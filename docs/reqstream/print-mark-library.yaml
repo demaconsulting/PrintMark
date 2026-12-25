@@ -176,11 +176,17 @@ sections:
           - PrintMark-MarkdownParser-InlineFormatting
           - PrintMark-MarkdownParser-InlineBreaks
           - PrintMark-MarkdownParser-InlineEscapes
+          - PrintMark-MarkdownParser-HtmlScriptTags
+          - PrintMark-MarkdownParser-LiteralBrackets
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
           - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
+          - PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms
+          - PrintMarkLibrary_Scripts_HtmlSupAndSubInHeadingLinkEmphasisTableAndContents_AreDrawnLikeTheMarkdownForms
+          - PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine
+          - PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText
 
       - id: PrintMark-Lib-Lists
         title: >-
@@ -300,12 +306,14 @@ sections:
           keeps its reading order and its header cells for assistive technology.
         children:
           - PrintMark-PandocPreprocessor-Tables
+          - PrintMark-PandocPreprocessor-TableContinuation
           - PrintMark-PandocPreprocessor-TablePlaceholders
           - PrintMark-MarkdownParser-PandocTables
         tests:
           - PrintMarkLibrary_PandocTables_RenderAsRealTables
           - PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible
           - PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic
+          - PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow
 
       - id: PrintMark-Lib-PandocTablesReported
         title: >-
@@ -712,6 +720,34 @@ sections:
           - PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion
           - PrintMarkLibrary_SystemFonts_On_BundledTextUnchangedAndInstalledFontReportedOrStillMissing
 
+      - id: PrintMark-Lib-ThemeFallbackFonts
+        title: >-
+          The library shall let a theme name fonts that it defines (the key `typography.fallback-fonts`) as the fallback
+          for the characters that none of the bundled fonts has, drawing a character with them only when the font of the
+          text and the bundled fonts lack it (so the Latin text keeps the font of its style), in the order bundled
+          fonts, theme fallback fonts, installed fonts (when the caller chose them), and a question mark, everywhere the
+          document draws text (body text, tables, headings, headers and footers, mathematics, and the text of SVG
+          pictures and diagrams), reading the fonts through the resolver of the theme so that the output is the same on
+          every machine, byte for byte on every build, with PDF/A and the accessibility checker still satisfied, and
+          reporting an unknown name or a font that cannot be used.
+        tags: [system]
+        justification: |
+          A build on a machine without a CJK font (a CI runner, a release build) cannot rely on installed fonts, and
+          setting the body font to a CJK font would restyle the whole document. A font that the project ships beside its
+          theme, used only for the characters nothing else has, closes the gap with output that depends on nothing but
+          the project; a name that does not resolve is the author's mistake and must be reported, never hidden.
+        children:
+          - PrintMark-Theming-FallbackFonts
+          - PrintMark-Layout-ThemeFallbackFonts
+          - PrintMark-Compiler-ThemeFallbackFonts
+          - PrintMark-Compiler-ThemeFallbackFontsOrder
+          - PrintMark-Compiler-ThemeFallbackFontsDiagnostics
+        tests:
+          - PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont
+          - PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont
+          - PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont
+          - PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey
+
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
@@ -771,7 +807,8 @@ sections:
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
           creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
           deterministic output), in the PDF file, shall name itself and its version as the producer, and shall derive
-          a title when none is given.
+          a title when none is given, and shall set the title of the PDF information from a `pdf-title` template of the
+          metadata when the document has one.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
@@ -783,8 +820,10 @@ sections:
           - PrintMark-Rendering-MetadataCreationDate
           - PrintMark-Rendering-MetadataEscaping
           - PrintMark-Compiler-Title
+          - PrintMark-Compiler-PdfTitle
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+          - PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
@@ -1371,6 +1410,7 @@ sections:
           - PrintMark-MarkdownParser-Tables
           - PrintMark-MarkdownParser-TableColumnSpans
           - PrintMark-MarkdownParser-TableWidths
+          - PrintMark-MarkdownParser-TableWidthsAuto
           - PrintMark-MarkdownParser-TableCellContent
           - PrintMark-MarkdownParser-TableCaptions
           - PrintMark-DocumentModel-Tables
@@ -1379,10 +1419,12 @@ sections:
           - PrintMark-Layout-TableHeadersAndCaptions
           - PrintMark-Rendering-Tables
           - PrintMark-LineBreaker-NaturalWidths
+          - PrintMark-LineBreaker-WholeTokenLimit
           - PrintMark-Theming-ContentStyles
         tests:
           - PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells
           - PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure
+          - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
 
       - id: PrintMark-Lib-TableRowSpans
         title: >-
@@ -1425,11 +1467,11 @@ sections:
       - id: PrintMark-Lib-PictureOptions
         title: >-
           The library shall apply the options of a picture (the theme of a diagram, the parameters of a chart, a model,
-          or an equation, the scale, the size, and the background) that are written as attributes after an image or a
-          diagram fence, or as the fragment of the address of the image, to every kind of picture that uses them, so
-          that two pictures of one file that differ in an option are drawn differently and a scale or a size gives the
-          natural size that the layout uses, and shall give the same file for the same input, a valid PDF/A file, and an
-          accessible structure.
+          or an equation, the scale, the size, the background, and the resolution of a page) that are written as
+          attributes after an image or a diagram fence, or as the fragment of the address of the image, to every kind of
+          picture that uses them, so that two pictures of one file that differ in an option are drawn differently and a
+          scale or a size gives the natural size that the layout uses, and shall give the same file for the same input,
+          a valid PDF/A file, and an accessible structure.
         tags: [system]
         justification: |
           Documents that were written for another tool choose the theme of a diagram, the parameter of a chart, or the
@@ -1437,7 +1479,9 @@ sections:
           and the difference must not depend on the way the files are provided to the compiler.
         children:
           - PrintMark-MarkdownParser-PictureAttributes
+          - PrintMark-MarkdownParser-PictureDpi
           - PrintMark-ImageLibrary-PictureOptions
+          - PrintMark-ImageLibrary-PictureDpi
           - PrintMark-ImageLibrary-PictureOptionsSize
           - PrintMark-ImageLibrary-PictureOptionsFit
           - PrintMark-ImageLibrary-PictureOptionsPassThrough
@@ -1450,7 +1494,8 @@ sections:
           - PrintMark-BlockLayouter-PictureOptionsUnused
         tests:
           - PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject
-
+          - PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic
+          - PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic
       - id: PrintMark-Lib-PictureOptionsReported
         title: >-
           The library shall report an option of a picture that does nothing (an attribute that neither PrintMark nor
@@ -1473,7 +1518,7 @@ sections:
         tests:
           - PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject
           - PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn
-
+          - PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject
       - id: PrintMark-Lib-TexMath
         title: >-
           The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a list
@@ -1817,8 +1862,8 @@ sections:
       - id: PrintMark-Lib-VectorFallback
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
-          feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations) as pixels instead, with
+          feature that a vector drawing cannot show, a filter that cannot be drawn for its element, a character that no
+          font face can show, or too many drawing operations) as pixels instead, with
           a warning, PM0038, that states the reason and that a strict project makes an error, so that no
           picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
@@ -1835,6 +1880,40 @@ sections:
           - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
           - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
           - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
+
+      - id: PrintMark-Lib-VectorSvgCoverage
+        title: >-
+          The library shall draw an SVG picture whose text has letter or word spacing or a font size given as a keyword,
+          initial, or relative to its parent, whose view box is placed with preserveAspectRatio none (or is under a
+          transform that scales unevenly or skews, which distorts the strokes as SVG renderers do), or whose shape,
+          group, text, or image has a filter as a vector drawing (no PM0038 and no image object for the first three, and
+          no image of the whole picture for the filter), at the size that the width and height of its root declare when
+          they are absolute and of other proportions than the view box (so that a picture of 300 by 100 over a square
+          view box with preserveAspectRatio none is a stretched figure of 225 by 75 points, as in a browser), and shall
+          draw only the element that has a filter as pixels
+          (one image of the element clipped to its filter region, reported by an information note and never PM0038),
+          with the output the same on every run and PDF/A and the accessibility checker satisfied.
+        tags: [system]
+        justification: |
+          After the basic features these are what still made real documents pixels (a larger file, text that cannot
+          be searched, blur when zoomed); a drawing that covers them keeps such figures as the vector graphics they
+          are, and the only part that cannot be paths, the result of a filter, stays small and local.
+        children:
+          - PrintMark-Layout-VectorSvgCoverage
+        tests:
+          - PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature
+          - PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points
+          - PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize
+          - PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote
+          - PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels
 
       - id: PrintMark-Lib-WideFigures
         title: >-
@@ -3613,14 +3692,33 @@ sections:
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant
 
+      - id: PrintMark-Lib-MathMlFences
+        title: >-
+          The library shall draw a `mathml` fence (plain, or `{.mathml caption="..."}`) as an equation figure with the
+          caption, the width, and the alternative text of a picture, as the same file that the picture of an `.mml` file
+          gives, report MathML that cannot be drawn as PM0026 (an error in a strict project) and show its source, and
+          give the same file for the same input, which stays PDF/A and accessible with the alternative text.
+        tags: [system]
+        justification: |
+          Documents written for the Pandoc pipeline write equations in a `mathml` fence; printing them as a code listing
+          without a report is silent wrong output.
+        children:
+          - PrintMark-MarkdownParser-MathMlFences
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant
+
       - id: PrintMark-Lib-DocumentWideLinks
         title: >-
           The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another
           input file that has the anchor (the Pandoc rule that the identifiers of all the files are one set), also for a
           Pandoc defaults file, as a link in the PDF file to the page of that heading, report an anchor that several
-          other files have as PM0043 (an error in a strict project) with the files named and keep the link text without
-          a link, turn the rule off with the project key `document-wide-links: false`, and give the same file for the
-          same input, which stays PDF/A and accessible.
+          other files have as PM0043 (an error in a strict project) with the files and the first of them in document
+          order (the one Pandoc would pick) named and keep the link text without a link, link to that first file with no
+          report when the Pandoc defaults file sets `x-printmark: {anchors: first}`, turn the rule off with the project
+          key `document-wide-links: false`, and give the same file for the same input, which stays PDF/A and accessible.
         tags: [system]
         justification: |
           In Pandoc, all input files form one document, so chapters of a multi-file document link to each other by the
@@ -3629,11 +3727,14 @@ sections:
           - PrintMark-MarkdownParser-DocumentWideLinks
           - PrintMark-ProjectFile-DocumentWideLinks
           - PrintMark-LinkTargets-DocumentWide
+          - PrintMark-LinkTargets-FirstAnchor
+          - PrintMark-PandocImport-FrameAnchors
         tests:
           - PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading
           - PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028
           - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
           - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
+          - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor
           - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant
 
       - id: PrintMark-Lib-SignatoryRowFields
@@ -3698,3 +3799,76 @@ sections:
           carry the rest of them, is a defect that an author cannot find in a long document.
         children:
           - PrintMark-Layout-SignatoryLayerNoLoss
+
+      - id: PrintMark-Lib-SignatoryGroupHeadings
+        title: >-
+          The library shall let a theme turn off the group heading of the signatory blocks (`signatories.group-headings:
+          false`) and a group choose for itself (`show-heading`), so that a stacked row can show the label of its group
+          (`{group}`) without the same label above the group; draw no heading of any kind for a hidden heading (no
+          heading text, no repeated heading, and no "(continued)" heading on a page that continues the group, with
+          `repeat-headings` too) and no invisible text in its place; keep the text of the heading for `{group}`; never
+          drop a signer; report a value that is not a boolean as PM0012; and give a file that stays PDF/A and accessible
+          and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document form that starts each row with its role shows that role twice when the heading above the
+          group cannot be turned off, and the only workaround, a heading nobody can see, leaves invisible text in the
+          file.
+        children:
+          - PrintMark-Layout-SignatoryGroupHeadings
+          - PrintMark-Theming-SignatoryGroupHeadings
+        tests:
+          - PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels
+          - PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup
+          - PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages
+          - PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce
+
+      - id: PrintMark-Lib-SignatoryRowWidths
+        title: >-
+          The library shall let a text field of a stacked signatory row carry a width (`{group:60pt}`, `{name:30ch}`,
+          any field of a signer, the metadata, the part, or the theme, also inside a conditional group; units pt, mm,
+          cm, in, and ch) and let a row reserve empty space (`{gap:60pt}`), so that the signing lines start at the same
+          place in every row whatever the label, the font, or the size, and a name row can start at the line; wrap a
+          text that is longer than its width inside it, never cut it, and let the row grow taller; never drop a signer;
+          not report a field with a width as an unknown field (PM0015); report a malformed width (PM0016) as a warning
+          and as an error with --strict, writing the field without a width; and give a file that stays PDF/A and
+          accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document cover that puts a label, a signing line, and a date in one row can only be set with
+          spaces that match the longest label in one font and size, and they break when the font, the size, or the
+          label changes.
+        children:
+          - PrintMark-Layout-SignatoryRowWidths
+          - PrintMark-Theming-SignatoryRowWidths
+        tests:
+          - PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows
+          - PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges
+          - PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn
+          - PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict
+          - PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA
+          - PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped
+          - PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth
+
+      - id: PrintMark-Lib-SignatoryContinuationTitle
+        title: >-
+          The library shall start every page that continues a signatories layer (the pages that carry the signers that
+          do not fit its box) with the title of the layer marked as continued (the `continuation-title` of the layer,
+          else the title and the continued marker, the plain title when the marker is empty), not only the first of
+          them, whether the group headings are shown, repeated, or hidden; draw the title of the pages after the first
+          as page decoration, so that the structure has one title and one heading; leave the body that follows without
+          it; never drop or repeat a signer; and give a file that stays PDF/A and accessible and is the same for the
+          same input.
+        tags: [system]
+        justification: |
+          A reader who opens the third page of a long approval list must see that its rows belong to the approvals box,
+          and with the group headings hidden the title is the only heading that page can carry.
+        children:
+          - PrintMark-Layout-SignatoryContinuationTitle
+        tests:
+          - PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage
+          - PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder
+          - PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage
+          - PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage

@@ -100,6 +100,18 @@ baseline check that does not report a doctored set, is a failure too.
   color and an undefined name are two errors, and the color that was named wrongly keeps its value.
 - `ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes`: a defined family has its faces and is used by a style, a
   family without a regular face and an unknown family are two errors, and the style keeps its family.
+- `ThemeBinder_FallbackFonts_*` (`PrintMark-ThemeBinder-FallbackFonts`, in `ThemeBinderFallbackFontsTests.cs`): the key
+  `typography.fallback-fonts` over a `fonts` section of two families. `_Default_IsEmpty`: the built-in look and themes
+  without the key have none. `_ListAndSingleName_BindInOrder`: a list keeps its order, one name is a list of one, and
+  the case of a name does not matter. `_UnknownName_IsReportedAndDropped`: a name that is not defined is one error that
+  names the key and the name at a line and is left out (and with no fonts at all every name is an error).
+  `_DuplicateName_IsDropped`: a repeated name, also in another case, keeps its first place.
+  `_NoneAndEmptyList_ClearTheList`: `none` and `[]` give an empty list and clear the list of a lower layer, while a
+  layer that does not mention the key keeps it. `_Layers_ChildNamesTheFontOfTheParentAndListsReplace`: the list in one
+  layer and the font in another work, and a higher list replaces a lower one.
+  `_WrongShape_IsReportedAndKeepsTheInheritedValue`: a map, a nested list, and an empty name are each one error and no
+  fallback fonts. `_Typography_IsASnapshot`: changing the list that was supplied does not change the typography, and no
+  list is an empty list.
 - `ThemeBinder_Bind_TypographyAndHeadingNumbers_AreBound`: the four switches, the numbering format and depth are bound,
   and justified typography justifies the body.
 - `ThemeBinder_Bind_BadTypographyValues_AreErrorsAndDefaultsKept`: counts out of range, a switch that is not true or
@@ -482,6 +494,14 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoryEmptyTextColumns`): no columns by default, `[name, role]` and `[role, company]`
   bound, one name, three names, an empty list, and a list with an empty name each one `PM0012` error with no columns in
   effect.
+- `ThemeBinder_Bind_SignatoryGroupHeadings_BooleanDefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `group-headings` is true by default; `false` and `true` are bound;
+  a higher layer wins over a lower one while a layer that does not write it keeps the lower value; a list, a map,
+  `maybe`, and `5` are each one `PM0012` error with the file and line of the value, and true is in effect.
+- `ThemeBinder_Bind_SignatoryGroupShowHeading_BooleanDefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `show-heading` of a group makes no choice by default; `false` and
+  `true` are bound; layers behave as for the theme switch; a list, a map, `maybe`, and `5` are each one `PM0012` error
+  at the line of the value and leave the group without a choice.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

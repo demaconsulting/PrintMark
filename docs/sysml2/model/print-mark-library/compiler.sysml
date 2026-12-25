@@ -150,6 +150,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");

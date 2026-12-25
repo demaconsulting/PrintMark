@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Help;
+using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Help;
@@ -284,6 +285,51 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the widths of the rows of the stacked layout as the signatory cards state them: the details card names the
+    ///     units, the limits of the width parser, the wrapping, and <c>PM0016</c>, and the signatories card points to it;
+    ///     every width the card shows as valid compiles in strict mode without a diagnostic, and every width it shows as not
+    ///     valid is one <c>PM0016</c>, a warning that becomes an error with <c>strict</c>, while the signer is still printed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_SignatoryRowWidths_ValidWidthsCompileAndBadOnesArePM0016()
+    {
+        // Arrange: the cards and the widths that the details card shows as valid and as not valid
+        var body = Flat("theme/signatories-details");
+        var overview = Flat("theme/signatories");
+        string[] valid = ["{group:60pt}", "{name:30ch}", "{role:2in|n/a}", "{gap:60pt}"];
+        string[] malformed = ["{group:60xx}", "{gap:0pt}", "{group:2em}", "{group:10%}", "{name:3000pt}", "{name:1.5ch}"];
+
+        // Act: one strict build with every valid width, and a lax and a strict build for each malformed one
+        var good = CompileRows(string.Concat(valid), strict: true);
+        var bad = malformed.Select(width => (Width: width, Lax: CompileRows(width, strict: false), Strict: CompileRows(width, strict: true))).ToList();
+
+        // Assert: the card states the units, the limits of the parser, the wrapping, and the diagnostic
+        Assert.All(valid.Concat(malformed), width => Assert.Contains($"`{width}`", body, StringComparison.Ordinal));
+        Assert.Contains("`pt` or no unit, `mm`, `cm`, `in`, or `ch`", body, StringComparison.Ordinal);
+        Assert.Contains($"a whole number from 1 to {SignatoryRowWidth.MaxCharacters}", body, StringComparison.Ordinal);
+        Assert.Contains($"more than 0 and at most {SignatoryRowWidth.MaxPoints.ToString(CultureInfo.InvariantCulture)} points", body, StringComparison.Ordinal);
+        Assert.Contains("is never cut", body, StringComparison.Ordinal);
+        Assert.Contains("is `PM0016`", body, StringComparison.Ordinal);
+        Assert.Contains("`PM0016` (an error with `strict`)", body, StringComparison.Ordinal);
+        Assert.Contains("`{gap:60pt}` is empty space; see", overview, StringComparison.Ordinal);
+        Assert.Contains("theme/signatories-details", overview, StringComparison.Ordinal);
+
+        // Assert: the valid widths are accepted, so the strict build reports nothing and prints the signer
+        Assert.DoesNotContain(good.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Ada Quill", good.Text, StringComparison.Ordinal);
+
+        // Assert: each malformed width is one PM0016, a warning that is an error with strict, and no signer is lost
+        Assert.All(bad, build =>
+        {
+            var warning = Assert.Single(build.Lax.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+            var error = Assert.Single(build.Strict.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+            Assert.Contains("Ada Quill", build.Lax.Text, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     ///     Gets the text of a card.
     /// </summary>
     /// <param name="id">The id of the card.</param>
@@ -347,6 +393,42 @@ public partial class PrintMarkHelpThemeFactTests
         var project = PrintMarkProject.Load(scope, "printmark.yaml");
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
         return PdfReadback.Open(new PrintMarkCompiler().Compile(project, out _));
+    }
+
+    /// <summary>
+    ///     The diagnostics and the text of a compiled project.
+    /// </summary>
+    /// <param name="Diagnostics">The diagnostics of the load followed by those of the compilation.</param>
+    /// <param name="Text">The text of the PDF file, or an empty text when the load failed.</param>
+    private sealed record RowBuild(IReadOnlyList<Diagnostic> Diagnostics, string Text);
+
+    /// <summary>
+    ///     Compiles a project with one author, a chapter, and a stacked signatory part whose first row is the given
+    ///     template followed by a signing line and whose second row is the name, so that the signer stays visible.
+    /// </summary>
+    /// <param name="row">The text of the first row template, before its signing line.</param>
+    /// <param name="strict">Whether the project is compiled in strict mode.</param>
+    /// <returns>The diagnostics and the text of the PDF file.</returns>
+    private static RowBuild CompileRows(string row, bool strict)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_help_rows_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.markdown"), "# Sheet\n\nText.\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "rows.theme.yaml"),
+            $"printmark-theme: 1\nsignatories:\n  layout: stacked\n  rows: [\"{row} {{signature-line:100pt}}\", \"{{name}}\"]\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\ntheme: [rows.theme.yaml]\nmetadata:\n  title: Sheet\n  author: [{name: Ada Quill, role: Author}]\n"
+            + "parts:\n  - {id: body, files: [a.markdown]}\n  - {id: sign, kind: signatories, groups: [authors], start: next}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
+        if (project.HasErrors)
+        {
+            return new RowBuild(project.Diagnostics, string.Empty);
+        }
+
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+        return new RowBuild(result.Diagnostics, PdfReadback.Open(bytes).AllText);
     }
 
     /// <summary>

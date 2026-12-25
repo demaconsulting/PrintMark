@@ -2,7 +2,7 @@ package PrintMarkLibrary_PandocImport {
     private import SoftwareItemMetadata::*;
 
     part def PandocImport {
-        doc /* Reads a Pandoc defaults file into the project model so that documentation built with Pandoc today builds from the same definition, and reports what PrintMark does not honor (the keys that only steer Pandoc or its templates, the template included, as information that never fails a strict build, and unknown keys as warnings). It resolves paths against the working folder or, when chosen by the host or the x-printmark base key, the folder of the defaults file, and reads the x-printmark frame (native project keys, or a project file that it names) and merges it with the Pandoc keys by fixed rules. The test of the table of contents part is in a second test file; the frame has its own. */
+        doc /* Reads a Pandoc defaults file into the project model so that documentation built with Pandoc today builds from the same definition, and reports what PrintMark does not honor (the keys that only steer Pandoc or its templates, the template included, as information that never fails a strict build, and unknown keys as warnings). It resolves paths against the working folder or, when chosen by the host or the x-printmark base key, the folder of the defaults file, and reads the x-printmark frame (native project keys, or a project file that it names) and its anchors setting, and merges it with the Pandoc keys by fixed rules. The test of the table of contents part is in a second test file; the frame has its own. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

@@ -36,6 +36,10 @@ There is no limit on the number of parts, files, or attachments, and none on the
 | Table of contents passes | {{maxTocPasses}} | `PM0029` warning: the last pass is printed. |
 | Roman page numbers | up to {{maxRoman}} | Higher numbers are printed as digits. |
 
+A filter on an element of an SVG is drawn as pixels for that element alone: at most {{maxFilteredElements}} such
+elements for a picture and {{maxElementPixels}} pixels for each (the resolution is lowered to fit). More than that, or
+an element that would get less than one pixel for four units, draws the whole picture as pixels (`PM0038` warning).
+
 ## Ranges of keys
 
 - `heading-numbers.depth`, `toc.depth`, and the `depth` of a contents part: 1 to 6.

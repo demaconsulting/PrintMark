@@ -58,6 +58,203 @@ public class TableLayoutTests
         Assert.Equal(0, emptyMax);
     }
 
+    // ----- content-based column widths (issue 69) -----
+
+    /// <summary>
+    ///     The words that the generated test names and requirement IDs of the matrix are made of.
+    /// </summary>
+    private static readonly string[] MatrixWords =
+    [
+        "Parser", "Table", "Layouter", "Widths", "Equal", "Ladder", "Report", "Matrix", "Footer", "Number", "Signatory",
+        "Heading", "Hyphen", "Natural", "Tokens", "Break", "Cover", "Anchor", "Bookmark", "Caption"
+    ];
+
+    /// <summary>
+    ///     Writes a table like the test matrix that a requirements tool generates: four columns (test name, requirement ID,
+    ///     passed, failed), a zero-width space after every underscore and hyphen of the names, and a separator row.
+    /// </summary>
+    /// <param name="rows">The number of body rows.</param>
+    /// <param name="separator">The separator row.</param>
+    /// <returns>The Markdown table and the pairs of test name and requirement ID.</returns>
+    private static (string Markdown, List<(string Test, string Requirement)> Rows) Matrix(int rows, string separator)
+    {
+        var markdown = new System.Text.StringBuilder("| Test | Requirement | Passed | Failed |\n" + separator + "\n");
+        var pairs = new List<(string, string)>();
+        for (var i = 0; i < rows; i++)
+        {
+            var test = "PrintMarkLibrary_" + string.Join('_', Enumerable.Range(0, i % 3 == 0 ? 2 : 10 + (i % 3)).Select(j => MatrixWords[((i * 3) + j) % MatrixWords.Length]));
+            var requirement = "PrintMark-" + string.Join('-', Enumerable.Range(0, 1 + (i % 2)).Select(j => MatrixWords[((i * 7) + j) % MatrixWords.Length]));
+            pairs.Add((test, requirement));
+            markdown.Append(System.Globalization.CultureInfo.InvariantCulture, $"| {test.Replace("_", "_\u200B", StringComparison.Ordinal)} | {requirement.Replace("-", "-\u200B", StringComparison.Ordinal)} | {i % 7} | 0 |\n");
+        }
+
+        return (markdown.ToString(), pairs);
+    }
+
+    /// <summary>
+    ///     Gets the number of lines of every body row of a laid-out table.
+    /// </summary>
+    private static List<int> LinesPerBodyRow(List<FlowRow> rows) =>
+        [.. rows.Where(row => !row.IsTableHeader).GroupBy(row => row.RowGroup).Select(group => group.Count())];
+
+    /// <summary>
+    ///     Proves the regression of issue 69 on a table like a generated test matrix: when the separator row carries no ratio,
+    ///     the numeric columns are as narrow as their content, the identifiers break only after a separator, the rows are much
+    ///     shorter than with equal shares, nothing is reported as too narrow, and the layout is repeatable.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares()
+    {
+        // Arrange: the same 40 rows with a separator that carries no ratio
+        var (markdown, pairs) = Matrix(40, "| --- | --- | ---: | ---: |");
+        var table = Assert.IsType<TableBlock>(Assert.Single(TableTestSupport.Parse(markdown).Document.Blocks));
+        Assert.All(table.Columns, column => Assert.Null(column.RelativeWidth));
+        Assert.All(pairs, pair => Assert.True(pair.Test.Length is <= 40 or > 70 && pair.Requirement.Length <= 40, $"{pair.Test} / {pair.Requirement}"));
+        var layouter = new BlockLayouter(LayoutTestSupport.DefaultTheme(), FontLibrary.Default);
+
+        // Act
+        var rows = LayOut(markdown, null, layouter);
+        var again = LayOut(markdown);
+
+        // Assert: nothing is too narrow, and the layout is repeatable
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(
+            Texts(rows).Select(text => (text.X, text.Top, text.Line.Text)),
+            Texts(again).Select(text => (text.X, text.Top, text.Line.Text)));
+
+        // Assert: the rows are at most 70 % as tall as with equal shares (a quarter of the frame less the padding is 107 points
+        // for the longer of the two texts of a row, whose lines are counted with the breaker)
+        var equalShareLines = pairs.Sum(pair => new[] { pair.Test, pair.Requirement }
+            .Max(text => LineBreaker.Break([LayoutTestSupport.Run(text, LayoutTestSupport.Style() with { BreakTokens = true })], (FrameWidth / 4) - 10, false).Count));
+        var bodyLines = LinesPerBodyRow(rows).Sum();
+        Assert.True(bodyLines <= 0.7 * equalShareLines, $"{bodyLines} lines against {equalShareLines} with equal shares");
+
+        // Assert: the numeric columns are as narrow as their headers, the free width goes to the test names
+        var header = Texts(rows.Where(row => row.IsTableHeader)).ToDictionary(text => text.Line.Text, text => text.X);
+        var passedWidth = header["Failed"] - header["Passed"];
+        var requirementWidth = header["Passed"] - header["Requirement"];
+        var testWidth = header["Requirement"] - header["Test"];
+        Assert.True(passedWidth < 0.6 * FrameWidth / 4, $"Passed column {passedWidth}");
+        Assert.True(testWidth > requirementWidth * 0.9, $"Test {testWidth}, requirement {requirementWidth}");
+
+        // Assert: an identifier breaks only after a separator (never between a hyphen and a digit, never inside a word), and the
+        // short requirement identifiers, which cost no line, stay whole
+        var columnStarts = new[] { header["Test"], header["Requirement"], header["Passed"] };
+        var cellLines = Texts(rows.Where(row => !row.IsTableHeader))
+            .Where(text => text.Line.Text.Length > 0)
+            .GroupBy(text => (text.Node.Parent, Column: columnStarts.Count(start => text.X >= start - 0.01) - 1));
+        var requirements = pairs.Select(pair => pair.Requirement).ToHashSet();
+        var wholeRequirements = 0;
+        foreach (var cell in cellLines.Where(group => group.Key.Column < 2))
+        {
+            var lines = cell.Select(text => text.Line.Text.Replace("\u200B", string.Empty, StringComparison.Ordinal)).ToList();
+            var whole = string.Concat(lines);
+            if (requirements.Contains(whole) && lines.Count == 1)
+            {
+                wholeRequirements++;
+            }
+
+            Assert.All(lines.Take(lines.Count - 1), line => Assert.True(line.EndsWith('_') || line.EndsWith('-'), $"{whole} was broken inside a word: {string.Join(" / ", lines)}"));
+        }
+
+        Assert.True(wholeRequirements >= 10, $"{wholeRequirements} requirement identifiers are whole");
+    }
+
+    /// <summary>
+    ///     Proves the layout of a generated trace matrix whose separator (<c>| :- | -----------: | :-: |</c>) carries the ratio
+    ///     2:12:3:3:3 in rows of more than 72 characters, with identifiers of more than 70 characters: the ratio would give the
+    ///     identifier column about 7 % of the width and the identifiers eight lines or more; the content layout is taken
+    ///     because it saves lines, so each identifier needs at most three lines, is broken only in whole pieces that join
+    ///     back, and nothing is reported as too narrow.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths()
+    {
+        // Arrange
+        string[] ids =
+        [
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-NavRailFitsAtTheSmallestWindowSize",
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-WindowActivationPicksUpNewlyInstalledPrograms",
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-DocumentListUnreadableNotice"
+        ];
+        var markdown = "| ID | Tests Linked | Passed | Failed | Not Executed |\n| :- | -----------: | :-: | :-: | :-: |\n"
+            + string.Concat(ids.Select(id => $"| {id} | 1 | 1 | 0 | 0 |\n"));
+        var table = Assert.IsType<TableBlock>(Assert.Single(TableTestSupport.Parse(markdown).Document.Blocks));
+        Assert.Equal(5, table.Columns.Count(column => column.RelativeWidth is > 0));
+        var layouter = new BlockLayouter(LayoutTestSupport.DefaultTheme(), FontLibrary.Default);
+
+        // Act
+        var rows = LayOut(markdown, null, layouter);
+
+        // Assert: no report, every identifier on at most three lines, and the lines join to the identifier
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(LinesPerBodyRow(rows), lines => Assert.InRange(lines, 1, 3));
+        var header = Texts(rows.Where(row => row.IsTableHeader)).ToDictionary(text => text.Line.Text, text => text.X);
+        var idLines = Texts(rows.Where(row => !row.IsTableHeader))
+            .Where(text => text.X < header["Tests"] - 1 && text.Line.Text.Length > 0)
+            .GroupBy(text => text.Node.Parent)
+            .Select(group => string.Concat(group.Select(text => text.Line.Text.Replace("\u200B", string.Empty, StringComparison.Ordinal))))
+            .ToList();
+        Assert.Equal(ids, idLines);
+
+        // Assert: the identifier column is the widest and the numeric columns are narrow
+        Assert.True(header["Tests"] - header["ID"] > 0.3 * FrameWidth, $"ID column {header["Tests"] - header["ID"]}");
+        Assert.True(header["Failed"] - header["Passed"] < 0.15 * FrameWidth);
+    }
+
+    /// <summary>
+    ///     Proves that the shares of a separator row with distinct dashes still win: a long table with 1:4 dashes gives the
+    ///     columns the 20/80 split, and never takes a column below its longest word.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_DistinctDashes_KeepTheRatioAndTheLongestWord()
+    {
+        // Arrange: a long second row, so that the dashes are read; a short word next to a long text
+        var text = LayoutTestSupport.Words(30);
+        var ratio = LayOut($"| ID | Text |\n|-----|--------------------|\n| first | {text} |\n");
+        var floor = LayOut("| Identifier-with-a-long-hyphenated-name-0001 | Text |\n|-|-----------------------------------------------|\n| a | " + text + " |\n");
+
+        // Act
+        var split = Texts(ratio.Where(row => row.IsTableHeader)).ToDictionary(item => item.Line.Text, item => item.X);
+        var lifted = Texts(floor.Where(row => row.IsTableHeader)).ToList();
+
+        // Assert: 20 % of the 468 point frame (plus the padding of the first column) for the ID column
+        Assert.Equal(FrameWidth * 0.2, split["Text"] - 5, 0);
+
+        // Assert: the first column is not below its longest whole word although its ratio is 2 %
+        // Assert: the first column is not below its longest whole word although its ratio is 2 %: the word is on one line
+        Assert.Equal("Identifier-with-a-long-hyphenated-name-0001", lifted[0].Line.Text);
+        Assert.True(lifted[1].X > 100, $"Text starts at {lifted[1].X}");
+    }
+
+    /// <summary>
+    ///     Proves that a long identifier of 70 characters stays whole in an automatic table while the table has the room, and
+    ///     that one character per line is still the floor (PM0027 is reported and nothing is dropped) when it has none.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_SeventyCharacterTokenAndOneGlyphFloor_KeepTheLadder()
+    {
+        // Arrange
+        var token = string.Concat(Enumerable.Repeat("abcdefgh_", 8))[..70];
+        var crowded = "| " + string.Join(" | ", Enumerable.Range(0, 14).Select(i => "H" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", 14)) + "\n| " + string.Join(" | ", Enumerable.Range(0, 14).Select(i => new string('W', 40 + i))) + " |\n";
+        var layouter = new BlockLayouter(LayoutTestSupport.DefaultTheme(), FontLibrary.Default);
+        var crowdedLayouter = new BlockLayouter(LayoutTestSupport.DefaultTheme(), FontLibrary.Default);
+
+        // Act
+        var roomy = LayOut($"| Name | Value |\n|---|---|\n| {token} | 1 |\n| another {token} line | 2 |\n", null, layouter);
+        var tight = LayOut(crowded, null, crowdedLayouter);
+
+        // Assert: the token is on one line (the whole token fits next to the short column)
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Contains(Texts(roomy), item => item.Line.Text == token);
+
+        // Assert: fourteen 40-character words cannot fit one page: the words break between characters, with the report
+        Assert.Contains(crowdedLayouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(14, Segments(tight).Count(segment => segment.Fragment is { IsFirst: true }));
+    }
+
+    private static IEnumerable<LineSegment> Segments(IEnumerable<FlowRow> rows) => Texts(rows).SelectMany(text => text.Line.Segments);
+
     // ----- rows -----
 
     /// <summary>
@@ -84,7 +281,7 @@ public class TableLayoutTests
     [Fact]
     public void BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether()
     {
-        // Arrange: a narrow description column forces wrapping
+        // Arrange: a long description column wraps, while the ID column is only as wide as its content
         var markdown = "| ID | Text |\n|---|---|\n| X1 | " + LayoutTestSupport.Words(80) + " |\n| X2 | short |\n";
 
         // Act
@@ -94,8 +291,14 @@ public class TableLayoutTests
         var first = rows.Where(row => !row.IsTableHeader && ReferenceEquals(row.RowGroup, rows.First(r => !r.IsTableHeader).RowGroup)).ToList();
         Assert.True(first.Count > 2);
         Assert.All(first.Take(first.Count - 1), row => Assert.True(row.KeepWithNext));
-        Assert.Equal(first.Count, first.Sum(row => row.Items.OfType<RowText>().Count(text => text.Line.Text.Length > 0 && text.X > 100)));
-        Assert.Single(Texts(first), text => text.Line.Text == "X1");
+
+        // The ID is on the first slice only, and the text column (every item to the right of the ID) holds one non-empty line on
+        // each slice, which together are the 80 words in order
+        var id = Assert.Single(Texts(first), text => text.Line.Text == "X1");
+        Assert.Equal(first[0], first.First(row => row.Items.Contains(id)));
+        var textLines = first.Select(row => Assert.Single(row.Items.OfType<RowText>(), text => text.X > id.X + 1 && text.Line.Text.Length > 0)).ToList();
+        Assert.Equal(first.Count, textLines.Count);
+        Assert.Equal(LayoutTestSupport.Words(80), string.Join(' ', textLines.Select(text => text.Line.Text.Trim())));
 
         // The last slice carries the body row index and count, which is how orphan and widow control sees rows
         Assert.Equal(0, first[^1].GroupLine);

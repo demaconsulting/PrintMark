@@ -327,6 +327,7 @@ sections:
               - ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey
             children:
               - PrintMark-DocumentMetadata-PdfInformation
+              - PrintMark-DocumentMetadata-PdfTitle
 
           - id: PrintMark-Project-Parts
             title: >-

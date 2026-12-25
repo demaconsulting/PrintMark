@@ -270,21 +270,36 @@ sections:
 
               - id: PrintMark-BlockLayouter-MissingGlyphHint
                 title: >-
-                  The BlockLayouter shall, when it reports a character that no font has (PM0035) and installed fonts are
-                  off, suggest the installed fonts (`--system-fonts`, `CompileOptions.UseSystemFonts`) in the message
-                  and say that the output then depends on the fonts of the machine, for a character of a script that
-                  installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and the like) and not for
-                  another character, shall not suggest them when installed fonts are on, and shall keep the code, the
+                  The BlockLayouter shall, when it reports a character that no font has (PM0035), for a character of a
+                  script that fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and the like) and not for
+                  another character, suggest first a font of the theme (`typography.fallback-fonts`, whose output is the
+                  same on every machine) and then, when installed fonts are off, the installed fonts (`--system-fonts`,
+                  `CompileOptions.UseSystemFonts`) with the note that the output then depends on the fonts of the
+                  machine, shall not suggest the installed fonts when they are on, and shall keep the code, the
                   severity, and the replacement unchanged.
                 justification: |
-                  A reader who finds a question mark in place of a CJK character should be told how to get it drawn, and
-                  that doing so makes the build depend on the machine; a suggestion that cannot help (a private-use
-                  character, or a character that the installed fonts lack too) would only mislead.
+                  A reader who finds a question mark in place of a CJK character should be told how to get it drawn, in
+                  the order that keeps the build repeatable (a font of the project) before the one that makes it depend
+                  on
+                  the machine; a suggestion that cannot help (a private-use character, or a character that the installed
+                  fonts lack too) would only mislead.
                 tests:
                   - BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff
                   - SystemFonts_ScriptOf_Character_NamesTheScriptOrNothing
                   - PrintMarkCompiler_SystemFonts_Off_MissingCharacterOfACommonScript_SuggestsTheOption
                   - PrintMarkCompiler_SystemFonts_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff
+
+              - id: PrintMark-BlockLayouter-MissingGlyphThemeFallback
+                title: >-
+                  The BlockLayouter shall, when the theme has fallback fonts, name them as searched in the message about
+                  a character that no font has (PM0035), advise adding a font to `typography.fallback-fonts` before the
+                  installed fonts, and not report a character that a fallback font of the theme has.
+                justification: |
+                  A message that says only that the bundled fonts lack a character would mislead an author who already
+                  named a font; the author needs to know that the font of the theme was tried and what to change.
+                tests:
+                  - BlockLayouter_MakeShowable_ThemeFallbackFonts_AreSearchedAndSuggestedBeforeInstalledFonts
+                  - BlockLayouter_MakeShowable_ThemeFallbackFontsAndInstalledFonts_NamesAllThatWereSearched
 
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
@@ -1238,11 +1253,10 @@ sections:
                   text of inline code that of the `inline-code` style, and other text that of the typography, measure
                   the cells with the widths of their tokens at every rung of the break ladder (a token of 20 characters
                   or fewer, such as REQ-001 or SYS_REQ-001, is whole until the hyphen rung), keep every such ID on one
-                  line in a table
-                  whose columns allow it, also when the source gives the column a width that is narrower than the ID,
-                  break an ID at all its natural points before any break between characters when the table is crowded,
-                  skip the natural and hyphen rungs when the switch is off, and report a table as too narrow (PM0027,
-                  Warning)
+                  line in a table whose columns allow it and where breaking it would not save a line (the rule of the
+                  TableLayouter), also when the source gives the column a width that is narrower than the ID, break an
+                  ID at all its natural points before any break between characters when the table is crowded, skip the
+                  natural and hyphen rungs when the switch is off, and report a table as too narrow (PM0027, Warning)
                   only when words are broken between characters, with a message that says so.
                 justification: |
                   The line breaker and the table layouter only act on what the layouter asks of them; the switches of
@@ -1673,3 +1687,83 @@ sections:
                   - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
                   - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
                   - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows
+
+              - id: PrintMark-BlockLayouter-SignatoryGroupHeadings
+                title: >-
+                  The BlockLayouter shall lay out a group whose heading is hidden (the theme switch or the choice of the
+                  group) with no heading row, no repeated heading, and no continued marker, in a stacked flow and in a
+                  table with or without column headers (which keep the column header), also with groups that an earlier
+                  page started; leave the heading text to the `{group}` field; print the empty text of an empty group
+                  without the heading unless the group chooses to show it; give the first row of the group the space of
+                  the caller or the title (the first group), the gap between two signers (a later stacked group), or
+                  the space after the table (a later table); and, after a cut anywhere, leave every signer shown or
+                  remaining exactly once.
+                justification: |
+                  A heading that is not drawn must not leave a gap, a marker, or an invisible line behind, and no signer
+                  may be lost where a page breaks.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GroupHeadingsOff_PrintsNoHeadingAndKeepsGroupField
+                  - BlockLayouter_BuildSignatoryLayout_Table_GroupHeadingsOff_KeepsColumnHeaderAndDropsHeading
+                  - BlockLayouter_BuildSignatoryLayout_PerGroupShowHeading_OverridesTheThemeBothWays
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_RepeatHeaderHasNoHeadingOrContinuedMarker
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_EmptyGroupPrintsEmptyTextWithoutHeading
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_GapBetweenGroupsEqualsSignerGap
+                  - BlockLayouter_RestAfter_GroupHeadingsOff_ContinuesEverySignerOnce
+
+              - id: PrintMark-BlockLayouter-SignatoryRowWidths
+                title: >-
+                  The BlockLayouter shall lay out a stacked row that has a field with a width (`{name:W}`, with a
+                  default `{name:W|default}`, also of the group, the index, the number, the part, the theme, and the
+                  metadata, and inside a conditional group) or a gap (`{gap:W}`) in columns, from left to right: a gap
+                  and a field take exactly their width (pt, mm, cm, in, or ch, the width of "0" in the font of the row),
+                  shorter text stands at the left edge of its width, longer text wraps inside it (between words, then
+                  between characters) and is never cut, the row is as tall as its tallest field, the signing and date
+                  lines, the anchors, and the signature fields stay on the first line at the same x in every row, the
+                  last text without a width wraps under its own start in the room that is left, a row whose fields are
+                  all empty is left out unless it has a line, a row wider than the block is reported (PM0032) and never
+                  dropped, and a row without a width or a gap is laid out as before.
+                justification: |
+                  The signing lines of all signers must start at the same place whatever the label, the font, and the
+                  size, and no text of a signer may be cut or lost.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GroupWidth_StartsEverySigningLineAtTheSameX
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ChWidth_IsTheWidthOfZeroInTheRowFont
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LongLabelWrapsWithinWidthAndGrowsTheRow
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WordWiderThanWidth_IsBrokenAndNeverCut
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ShorterTextIsLeftAlignedInItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapOnlyRowsKeepTheLeaveOutRule
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Units_GiveTheWidthInPoints
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnEveryKindOfField_StartsEachCellAtItsPlace
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LastRunWrapsInTheRemainingWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthWiderThanTheBlock_IsReportedAndNothingDropped
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_AnchorsAndSignatureFieldStayOnTheFirstLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RowsWithoutWidths_AreLaidOutAsBefore
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_NoSignerInAGroup_KeepsTheOtherGroupAligned
+
+              - id: PrintMark-BlockLayouter-SignatoryBadRowWidth
+                title: >-
+                  The BlockLayouter shall report a malformed width of a field or a gap of a stacked row (an unknown
+                  unit, em, a percentage, zero, a negative number, nothing, a word, more than 2000 pt, and characters
+                  that are zero, more than 200, or not whole) with PM0016, once for each width of a template, as a
+                  warning and as an error when the run is strict; shall write the field without a width and leave a
+                  malformed gap out, so that nothing a signer has is dropped; and shall not report a field with a
+                  width as a field that nothing defines (PM0015) while still reporting a name that nothing defines.
+                justification: |
+                  A misspelled width must not silently change a form, and a width must not turn a known field into an
+                  error.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs
+
+              - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
+                title: >-
+                  The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that
+                  are not among the rows of the request (so the tagged title stays the first row), in the style of the
+                  title and at the width of the blocks, with the space that the style leaves below it, lay out nothing
+                  for a request without one or with an empty text, and take the height of the title and the space below
+                  it off the page height that a block is measured against for the oversized-block report.
+                justification: |
+                  The pages after the first must hold the title that the first page has, and a block that only fits a
+                  page without it must still be reported.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom

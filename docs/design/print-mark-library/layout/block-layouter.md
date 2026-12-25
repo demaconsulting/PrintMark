@@ -433,7 +433,8 @@ cell (Table, THead, TBody, TR, TH, TD), the flat inline content of the cells, an
 short row does not reach, so that the structure is regular. Second it measures every cell with
 `LineBreaker.NaturalWidthsLadder` (plus the padding) and asks `TableLayouter` for the widths of every column at the five
 rungs of the break ladder (`MeasureColumnTiers`) and for the widths that fit the frame (`Fit`: the relative widths of
-the source when they cover every column; a full-width style fills the frame). The cell text has the `table.break-tokens`
+the source when they cover every column and the table can keep its whole words in them, otherwise the content; a
+full-width style fills the frame). The cell text has the `table.break-tokens`
 flag. When the fit is at the character rung (some word has to be broken between characters) a warning (`PM0027`) is
 reported with the message that words are broken between characters. When even one character per line does not fit in
 every column (rung 6) the layout scales the text of the table by the scale of the fit (the size of the text and of the
@@ -644,11 +645,33 @@ padding unless the style has four sides) and the color of its frame, so that the
 same, while `valign`, `stripe-start`, and a percentage `width` apply to the tables of the text only (a signer table
 always fills its width and has no stripes).
 
-When `SignatoryRequest.PageHeight` is set (the part, and the continuation pages of a layer), each chain of rows that
-must stay together (a heading, a column header, and the first signer of a table; the heading and the rows of the first
-stacked signer; the rows of any other stacked signer) that is taller than the page is reported once as
-`PM0022` (Warning) with the name of its signer (or the group), and still laid out: a block that no page can hold is
-split where it stops fitting and never dropped.
+A group whose heading is hidden (`SignatoryStyle.ShowsHeading` is false: `signatories.group-headings: false`, or the
+`show-heading` of the group) has no heading block at all: `BuildSignatoryLayout` adds no heading row, makes no repeated
+heading (so the `TableFlow` repeats nothing in the stacked layout and only the column header in a table, also for a
+group in `ContinuedGroups`), and never applies the continued marker, so no text of any kind stands in the place of the
+heading. `SignatoryGroupSpan.FirstRow` is then the first row of the first signer (or the column header). The first row
+of the group takes the space that the heading would have left: the space after the heading style when the heading is
+shown, else the space the caller (or the title) leaves for the first group, the signer gap or the space left by the
+group before it, whichever is greater, for a later group of the stacked layout (so two groups are as far apart as two
+signers), and the space after the table for a later table (`HiddenHeadingLead`). The same space is used for the empty
+text of a group without signers, which is printed without its heading (a group can choose `show-heading: true` to keep
+it). The `{group}` field reads `Signer.GroupHeading`, the heading text of the definition, and so is the same whether the
+heading is drawn or not. The cut that `RestAfter` makes and the layer cut (`PlanSignatories`) work on the rows and the
+signer rows as before, so a cut anywhere continues every signer once. When `SignatoryRequest.PageHeight` is set (the
+part, and the continuation pages of a layer), each chain of rows that must stay together (a heading, a column header,
+and the first signer of a table; the heading and the rows of the first stacked signer; the rows of any other stacked
+signer) that is taller than the page is reported once as `PM0022` (Warning) with the name of its signer (or the group),
+and still laid out: a block that no page can hold is split where it stops fitting and never dropped.
+
+When `SignatoryRequest.RepeatTitle` is set (the continuation pages of a layer, whose title every page that continues the
+layer shows), `BuildSignatoryLayout` also lays out that text in the style and at the width of the title and returns it
+as `SignatoryRowSet.RepeatTitle`: artifact rows that are not part of `Rows` (decoration with no structure element, like
+the repeated heading, so the tagged title stays the one that `Title` makes), each keeping with the next row, with the
+space the title style leaves below it as `RepeatTitleGap`. It is not a `TableFlow` header, because that is repeated only
+on a page that starts inside a group, while the title belongs on every page whatever its first row is (a new group, a
+signer of a group whose heading is hidden). The height of the rows and the gap are taken off the page height that the
+oversized-block report measures, since every page after the first holds them. The layer's first page and the part do not
+set it.
 
 ###### Stacked signatory blocks
 
@@ -690,6 +713,33 @@ thickness of the line below the baseline by `line.drop`; underscores are a `RowT
 in the color of the line. The first signature line and the first date line of a signer carry the anchor (a decoration
 `RowText`, as in the table) and the signature line the signature field (a `RowSignatureField` under the division of the
 signer, whose height the row makes room for); texts belong to the paragraph of their row.
+
+A text field can carry a width (`{group:60pt}`, `{name:30ch|none}`, `{company:2in}`) and `{gap:60pt}` reserves empty
+space. `ReadRowAtoms` opts in to widths in `FieldTemplate` (`widths: true`), so that `Expand` and `ResolveGroups` use
+the name without the width; it expands the field as before (the value, the default, the line breaks, the rule for an
+empty value, and the count that decides whether the row is left out), and, when the text after the colon is a width
+(`SignatoryRowWidth.TryParse`: `pt`, `mm`, `cm`, `in`, no unit, or whole characters with `ch`, which `ToPoints` turns
+into points with the width of "0" in the style of the piece), makes a cell atom (`RowAtom.Width`) of that width, also
+for an empty value so that the columns stay in place. `SignatoryRowToken.IsGap` recognizes a gap (the name `gap` with a
+colon; a bare `{gap}` is a field) and `IsNotAField` joins it with the line tokens, so that neither counts as a field of
+a conditional group or is checked by `ReportUnknownRowFields`, which lists names without widths, so `{group:60pt}` is
+the field `group`. A malformed width is not an atom: the field is written without a width and a gap is left out, so
+nothing is dropped, and `ReportBadRowWidths` (the same once-for-each-template pass as the unknown fields) reports each
+distinct malformed width of each template once with `PM0016`, a warning, and an error when the surface is strict.
+
+A row that has a cell or a gap is laid out in columns by `BuildLineRow` (a row that has a line and neither keeps the
+natural widths of the texts, the proportional shortening of the lines, and `PM0032` of before, and a row with neither is
+a paragraph). `CutRow` cuts the atoms into the pieces from left to right: a gap and a cell take exactly their width; the
+text of a cell is broken by `LineBreaker.Break` into the width (at spaces and separators first, then between characters,
+so a text that is longer than its width wraps and is never cut, and a letter that is wider than the width stands alone
+and overflows), so shorter text stands at the left edge of its width; other texts keep their natural width. When the row
+is wider than the block, `WrapLastText` breaks the last text (when only empty space follows it) in the room that is left
+to the right edge, hanging at the place where it starts. The row is as tall as its tallest cell, the lines, anchors, and
+signature fields are laid out on the first line of text (the height of the text of one line is that of a row without
+wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and each wrapped
+line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to right. The
+row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty texts, the
+anchors, and the names of signature fields do not read widths.
 
 The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
 signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that
@@ -814,19 +864,24 @@ A row of the rule thickness, with a rule across the frame width, and the spacing
 Makes the text showable through `FontFace.MakeShowable` (a character that neither the face nor any face of the fallback
 chain has becomes a question mark; a symbol that another face has, such as a check mark, an arrow, or an emoji, stays as
 written and is drawn with that face) and reports each distinct replaced character once, at the source and line of the
-first place, as a warning, `PM0035`. With installed fonts off (`FontLibrary.UsesSystemFonts` is false) the message of a
-character of a script that installed fonts commonly cover (`SystemFonts.ScriptOf`: CJK, Hangul, Thai, Devanagari,
-Arabic, and the like) says so and suggests `--system-fonts` (`CompileOptions.UseSystemFonts`), warning that the output
-then depends on the fonts installed on the machine that builds the document; a character of no such script gets the
-plain message. With installed fonts on, the character is one that no bundled, theme, or installed font has, and the
-message says so without the suggestion. The code, the severity, and the replacement do not change. Characters that only
-control where a line may break (the zero-width space) and the soft hyphen are not reported; they are not unsupported
-characters. The text that goes to the line breaker (`AddText`, the inline text of paragraphs, headings, table cells, and
-inline code) is made showable by `MakeShowableKeepingHints`, which makes the stretches between the two hint characters
-showable and keeps the hint characters themselves, so that a font without a glyph for one (Liberation Mono has none for
-the zero-width space) does not drop the author's hint; code blocks and the text of the header, footer, and layers are
-made showable as before. The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and
-the text of layers, so that a character is reported once for the whole document.
+first place, as a warning, `PM0035`. The message names the fonts that were searched: the bundled fonts, with "or the
+fallback fonts of the theme" when the library has theme fallback fonts (`FontLibrary.HasThemeFallbackFonts`), and, with
+installed fonts on, "or of the installed fonts that may be embedded". For a character of a script that fonts commonly
+cover (`SystemFonts.ScriptOf`: CJK, Hangul, Thai, Devanagari, Arabic, and the like) and with installed fonts off
+(`FontLibrary.UsesSystemFonts` is false), the message gives the suggestions in the order of their reliability: first to
+name a font that has the character in `typography.fallback-fonts` of the theme ("add a font that has it to" when the
+theme already has fallback fonts), noting that the font is read from the theme so the output is the same on every
+machine, and then `--system-fonts` (`CompileOptions.UseSystemFonts`), warning that the output then depends on the fonts
+installed on the machine that builds the document; a character of no such script gets the plain message. With installed
+fonts on, the character is one that no bundled, theme, or installed font has, and the message says so without the
+suggestions. The code, the severity, and the replacement do not change. Characters that only control where a line may
+break (the zero-width space) and the soft hyphen are not reported; they are not unsupported characters. The text that
+goes to the line breaker (`AddText`, the inline text of paragraphs, headings, table cells, and inline code) is made
+showable by `MakeShowableKeepingHints`, which makes the stretches between the two hint characters showable and keeps the
+hint characters themselves, so that a font without a glyph for one (Liberation Mono has none for the zero-width space)
+does not drop the author's hint; code blocks and the text of the header, footer, and layers are made showable as before.
+The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and the text of layers, so
+that a character is reported once for the whole document.
 
 #### Error Handling
 

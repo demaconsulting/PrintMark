@@ -200,6 +200,10 @@ with an independent reader.
   of the first because the dashes give it its width.
 - `PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic` (`PrintMark-Lib-PandocTables`): The document with every
   table form has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow` (`PrintMark-Lib-PandocTables`): The
+  multiline table of the issue, whose last cell wraps over two source lines, is a PDF/A-3u table of a header row and two
+  body rows (three rows, three header cells, six body cells), the text of both lines is in the one cell, nothing is
+  reported, the structure is accessible, and the same bytes come out twice.
 - `PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict` (`PrintMark-Lib-PandocTablesReported`): A header
   with a line of dash groups and no row gives the diagnostic `PM0050` as a warning and a successful compilation, and as
   an error and a failed compilation in a strict project; in both the text is printed and is no table and no heading.
@@ -250,6 +254,22 @@ with an independent reader.
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
   different lines, and has seven `PM0004` warnings and nothing else.
+- `PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms` (`PrintMark-Lib-InlineFormatting`): The table
+  and paragraph of #67 with `<sup>` and `<sub>` give no diagnostic, extract as `107 s-1`, `H2O`, and `mm/s2, CO2` with
+  the same glyph sizes and baseline shifts as the `^..^` and `~..~` forms, are identical in a second build, and pass the
+  PDF/A (`A3a`, `A3u`) and accessibility checks.
+- `PrintMarkLibrary_Scripts_HtmlSupAndSubInHeadingLinkEmphasisTableAndContents_AreDrawnLikeTheMarkdownForms`
+  (`PrintMark-Lib-InlineFormatting`): A strict project with a contents part and a list of tables, whose `<sup>` and
+  `<sub>` stand in a heading, link text, emphasis, strong emphasis, a table cell, and a table caption, reports nothing,
+  has on every page (the contents and the list of tables included) the glyphs, sizes, and rises of the Pandoc forms and
+  the same structure element for element, reads `Rate 107 of H2O` in the contents, the H1, and the bookmark, raises the
+  heading script and lowers the script of the link text, has the one web link to its address, is identical in a second
+  build, and passes the PDF/A (`A3a`, `A3u`) and accessibility checks.
+- `PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine` (`PrintMark-Lib-InlineFormatting`): `<del>`,
+  `<s>`, and `<strike>` each add the painted line of a strikethrough and report nothing.
+- `PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText` (`PrintMark-Lib-InlineFormatting`): The two
+  paragraphs of #68 give no diagnostic, extract with every interval bracket (`[10, 20) next to a link.`), are identical
+  in a second build, and pass the PDF/A (`A3a`, `A3u`) and accessibility checks.
 - `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
   reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.
@@ -313,6 +333,25 @@ with an independent reader.
   warning without the suggestion; the result is successful either way; and a PDF/A-3u file with the option has no PDF/A
   and no accessibility finding. The behavior with known fonts (which face, in what order, which is skipped) is verified
   with the fixture fonts by the tests of the FontLibrary and Compiler units.
+- `PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont`
+  (`PrintMark-Lib-ThemeFallbackFonts`): A strict project whose theme defines the fixture CJK font (a subset of Noto Sans
+  JP) next to the theme and names it in `typography.fallback-fonts` compiles a sentence of Latin words and five
+  ideographs (Japanese U+65E5 U+672C U+8A9E and Chinese U+4E2D U+6587, which the bundled fonts do not have) with no
+  diagnostic above information, on a machine where the installed fonts must not be asked (the face source of the
+  options fails when called); the text of the PDF file has the sentence, the Latin letters are drawn with Liberation
+  Sans, the five ideographs with one other font (the theme font), every embedded subset holds the glyphs that are
+  drawn, and the accessibility checker finds nothing. This is the acceptance case of the issue.
+- `PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  heading, body text, a table header and cell, a list item, a quotation, an admonition, inline code, a figure caption,
+  and a header and a footer written from a constant and a field draw their ideographs with the theme font, with no
+  diagnostic above information and no question mark in the text.
+- `PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  diagram-like SVG file whose label has Latin and Japanese words is drawn as vector text (no `PM0038`, no image object
+  in the file), the ideographs with the theme font and the Latin letters with Liberation Sans, and the text of the file
+  has the label.
+- `PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey` (`PrintMark-Lib-ThemeFallbackFonts`):
+  A document of Latin text, a check mark, an arrow, and an accented letter gives the same bytes whether or not the theme
+  names the fallback font, so the key acts only on characters that no bundled font has.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
   language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit
@@ -338,6 +377,9 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
+- `PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle` (`PrintMark-Lib-Metadata`): A `pdf-title`
+  template in the front matter is the title of the information dictionary and of the XMP metadata, the outline keeps
+  the heading, the file is valid PDF/A-3 and PDF/UA, and a title option wins.
 - `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
@@ -763,6 +805,79 @@ reads the PDF file back.
   The requirement `PrintMark-Lib-SignatoryLayerNoLoss` is proved by its children: the tests of
   `PrintMark-PageLayerPainter-SignatoriesNoRoom` and `PrintMark-PageLayerPainter-ContinuationEdges` (see the
   verification of the Layout subsystem and of the PageLayerPainter unit).
+- `PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the project of issue 64 (one author and two approvers, a stacked theme with
+  the rows `{group}  {signature-line:200pt} Date {date-line:80pt}` and `{name}{?, {role}}{?, {company}}`, built with
+  strict) with `group-headings: false` has no diagnostic; the text has `Author` once and `Approver` twice (outside the
+  names), no element of the tag tree has the text of a heading, the three lines that start with a label are drawn at a
+  readable size (no invisible text), and there is no accessibility finding; with the headings on the labels are there
+  twice for the first signer of each group.
+- `PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup` (`PrintMark-Lib-SignatoryGroupHeadings`):
+  with the headings off and `show-heading: true` on the approvers, and with the headings on and `show-heading: false` on
+  the authors, the build has no diagnostic and the label is printed once for the author and twice for the approvers.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): sixty approvers with `repeat-headings: true` and hidden headings need at
+  least three pages, no page holds "continued", every approver is there once and in order with the label in its row, and
+  there is no diagnostic and no accessibility finding; the same document with the headings on does print
+  `Approver (continued)`.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryGroupHeadings`, a
+  theory of the three PDF/A levels): the hidden headings with strict and a PDF/A level give a valid file with no PDF/A
+  or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the tool run with the command of issue 64
+  (`--file-access within --allow-root docs --strict`) and `group-headings: false` exits with 0 and reports nothing,
+  writes the same bytes twice, and has `Author` once and `Approver` twice with the anchors and `Date` of the signing
+  lines after the label; a `group-headings: sometimes` exits with a non-zero code and reports `PM0012`.
+- `PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows` (`PrintMark-Lib-SignatoryRowWidths`,
+  a theory of two name rows): the project of issue 64 (one author and two approvers) with the theme of issue 65, built
+  with strict, has no diagnostic (`{group:60pt}` is no unknown field); the three signing lines (rectangles of 200
+  points) start at the same x on the page, the names (`Jane Doe, Lead Engineer, ACME` among them) start at the left
+  edge for the row `{name}{?, {role}}{?, {company}}` and at the x of the line for `{gap:60pt}{name}...`, and there is no
+  accessibility finding.
+- `PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges` (`PrintMark-Lib-SignatoryRowWidths`, a
+  theory of row styles of 8, 14, and 12 points bold, with `60pt` and `9ch`): the three lines start at the same x, the
+  names under them start there too, and with `60pt` the label starts 60 points to the left of the line.
+- `PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn` (`PrintMark-Lib-SignatoryRowWidths`):
+  a group label of four words in a column of 60 points is in the file twice (once per signer of the group) with its
+  words in order, on at least four lines that end inside the column, and the three lines start at the same x.
+- `PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict` (`PrintMark-Lib-SignatoryRowWidths`):
+  the rows `{group:60xx}...` and `{gap:-5pt}{name}` give two `PM0016` warnings and a successful build without
+  `--strict`, with every signer printed and no `PM0015`, and two errors and a failed build with it.
+- `PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryRowWidths`, a theory of
+  the three PDF/A levels): rows with widths and a gap with strict and a PDF/A level give a valid file with four signing
+  lines, no PDF/A or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped` (`PrintMark-Lib-SignatoryRowWidths`): an
+  author and forty approvers in a signatories part with the rows of issue 65 need at least three pages, every approver
+  is there once and in order, the author once, the 41 signing lines start at the same x on every page, and there is no
+  diagnostic and no accessibility finding.
+- `PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth` (`PrintMark-Lib-SignatoryRowWidths`):
+  the tool run with the command of issue 65 (`--file-access within --allow-root docs --strict`) exits with 0 and reports
+  nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
+  role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
+  exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
+- `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
+  the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
+  author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the
+  title of the cover and "Approvals: Authors", every page between the cover and the body page starts with "Approvals:
+  (continued)" once (pages 2 and 3 of the issue, and the last), followed by "Approvers (continued)" on the third page,
+  the body page has no "Approvals", the file has the continued title once in all but the cover and the body, the
+  structure has it once as a paragraph, and there is no accessibility finding.
+- `PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the same file has `Approver 01` to `Approver 40` once each and in
+  order, `Jane Doe` once, and 41 signing lines of 200 points.
+- `PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): with `group-headings: false` every page that continues the layer
+  starts with "Approvals: (continued)" followed by an approver and has no "Approvers" heading, and with a
+  `continuation-title` of "Approvals, signatures" on the layer every page starts with that text and "Approvals:
+  (continued)" is not in the file; neither build has a diagnostic.
+- `PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryContinuationTitle`, a
+  theory of the three PDF/A levels): the cover of issue 66 with strict and a PDF/A level gives a valid file with no
+  PDF/A or accessibility finding and no warning, the same bytes on a second run, and the title on the third page.
+- `PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the tool run with the command of issue 66
+  (`--file-access within --allow-root docs --strict`) exits with 0 and reports nothing, writes the same bytes twice,
+  has "Approvals: (continued)" at the start of every page between the cover and the body, none on the cover and none
+  on the body page, and has the 40 approvers once each and in order.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore
@@ -959,6 +1074,12 @@ reads the PDF file back.
   repeated on the next page as decoration, and the accessibility checker reports nothing.
 - `PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure` (`PrintMark-Lib-Tables`): A grid table with a
   cell that spans two columns has that cell once among its data cells, next to its header cells, and no diagnostic.
+- `PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths` (`PrintMark-Lib-Tables`,
+  `PrintMark-TableLayouter-ContentWidths`): The two tables of the issue with separator rows of equal dashes compile with
+  no diagnostic, the second table's identifiers are on one line each and the long review ID of the first breaks only
+  after its hyphens (it costs the title column lines), "Failed" starts less than 15 % of the text width after "Passed"
+  (the numeric columns are narrow), the output is the same on a second run, and the accessibility checker reports
+  nothing.
 - `PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo` (`PrintMark-Lib-TableRowSpans`): A grid table
   whose first cell spans two rows has every cell once, and exactly one information (`PM0001`) names the source and the
   line.
@@ -986,6 +1107,20 @@ reads the PDF file back.
   the build in a strict project.
 - `PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn` (`PrintMark-Lib-PictureOptionsReported`):
   A size together with a scale is the warning `PM0025`, no image is drawn, and the line that names the image is written.
+- `PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic`
+  (`PrintMark-Lib-PictureOptions`): A strict PDF/A-3u project with `![Page](spec.pdf){page=1 dpi=96 width=2in}` gives no
+  diagnostic, no PDF/A or accessibility finding, one figure, an image 192 pixels wide (384 at `dpi=192`, and the 600 of
+  the figure style without it, or with `dpi=300`, which is the same file), the same placed size for all of them, and
+  the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic`
+  (`PrintMark-Lib-PictureOptions`, a theory of a `.vsdx` and a `.vsdm` file): a strict PDF/A-3u project with
+  `{page=1 dpi=96 width=2in}` on a Visio page gives no warning, no `PM0044` or `PM0025`, and no PDF/A or accessibility
+  finding, an image 192 pixels wide (384 at `dpi=192`), the same placed size of 144 points with either value and
+  without the option, a different file for the other value, and the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject`
+  (`PrintMark-Lib-PictureOptionsReported`): A `dpi` of 35, 1201, or `abc` on a PDF page, and a `dpi` on a PNG file or a
+  diagram, are one `PM0044` warning that names the value in a project that is not strict (the document is written), and
+  an error that fails the build in a strict project.
 - `PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`, in
   `PrintMarkLibraryWideFigureTests.cs`): The three figures of the issue (a 12000 by 600 SVG with a marker and a label
   filter, with no width, with a width of 600 pixels, and with the full width) are drawn as vectors with no diagnostic,
@@ -1015,7 +1150,7 @@ reads the PDF file back.
   (`PrintMark-Lib-WideFiguresBound`): A picture that declares 30 million units is the one `PM0025` of its line that
   names the file and the bound of 8000000 and does not advise a smaller width, and the document is still written.
 - `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped` (`PrintMark-Lib-ExtremeFigures`):
-  The repro of the review (an SVG one unit across and 10000 high with a blur filter, which the translator refuses), the
+  The repro of the review (an SVG one unit across and 10000 high with a pattern fill, which the translator refuses), the
   same on its side, and the same at 1 million units are each one image of at most 8192 pixels on each side (one pixel
   across for a tall one, one high for a wide one) with the one warning `PM0038` and no `PM0025`, `PM0024`, or `PM0026`,
   with files from a trusted scope, a scope that confines file access (within and block), memory, memory over a scope,
@@ -1083,6 +1218,37 @@ reads the PDF file back.
   SVG with a pattern is one image, with one `PM0038` of severity warning that names the pattern and the line, a figure
   with its alternative text, and a successful compile when the project is not strict; the same project with
   `strict: true` has the `PM0038` as an error and the compile is not successful.
+- `PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject` (`PrintMark-Lib-VectorSvgCoverage`, a theory of
+  the three files, in `PrintMarkLibrarySvgVectorTests.cs`): Each of the SVG files of the issue that reported the
+  features (letter spacing, the font size `initial`, and `preserveAspectRatio="none"`) compiles in a strict project with
+  no diagnostic of severity warning or worse, no `PM0038`, and no image object;
+  `PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject` has all three in one document at their
+  natural size (the uneven one 225 by 75 points) with their labels as extractable text,
+  `PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature` shows the character spacing operator in the spaced
+  figure and none in the other, and, for the uneven one at its natural size (no size or scale), a transform for each of
+  its two strokes, `PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points` compiles the
+  exact file of the issue as `![](un.svg)` and finds a figure of 225 by 75 points, the stretch `3 0 0 1 0 0 cm` under
+  each of the two strokes, no image object, and no diagnostic of severity warning or worse, and
+  `PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize` gives the sizes of the same file with the width and
+  height in points (225 by 75), with `width=3in` (216 by 72), with `size=100x100` (75 by 75), with a width only, and
+  with a percentage (75 by 75, the view box).
+- `PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun` and
+  `PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass` (`PrintMark-Lib-VectorSvgCoverage`): the three files give
+  the same bytes on every run, and the PDF/A-3a, -3b, and -3u files have no PDF/A and no accessibility finding.
+- `PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels` (`PrintMark-Lib-VectorSvgCoverage`): A
+  figure with a pattern between figures with the new features is the one `PM0038` and the one image object.
+- `PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote`
+  (`PrintMark-Lib-VectorSvgCoverage`): The file of the issue with a drop shadow on a shape compiles in a strict project
+  with no warning and no `PM0038`, has one image (one `Do`; two image objects, the image and its soft mask) and one
+  information note that names the element; `PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector`
+  keeps the label text extractable and the frame a path; `PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun`
+  gives the same bytes; `PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass` has no PDF/A or accessibility
+  finding at the three levels (the soft mask is allowed), and its image and soft mask follow the PDF/A-3 image and
+  transparency rules (an 8-bit `DeviceGray` soft mask of the size of the image with no mask of its own, no
+  interpolation or alternates, no soft mask in a graphics state, only standard blend modes, and the PDF/A output
+  intent), with the label beside the shadow still text; and
+  `PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels` shows that 16 filtered elements are a
+  drawing and 17 are pixels as a whole with `PM0038` and the reason.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
 - `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`,
@@ -1500,10 +1666,28 @@ The brace form of diagram fences and the links to headings of other files are in
   `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile`: with the key off the same links are
   PM0028 errors; an anchor of two other files is PM0043 and PM0028, with the files named; a Pandoc defaults file gets
   the links.
+- `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor`: a Pandoc defaults
+  file with three files that share an anchor is a PM0043 error in a strict build, whose message names the first file in
+  document order; with `x-printmark: {anchors: first}` the strict build succeeds with no PM0043 or PM0028, the link
+  annotation goes to the heading of that first file, and two compiles give the same bytes.
 - `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant` and
   `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
   bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
   accessibility finding.
+
+The `mathml` fence is in the same file (`PrintMark-Lib-MathMlFences`):
+
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings`: the two fences of the issue, compiled
+  as a strict project, are two Figure elements (alternative texts "MathML equation" and "An equation") with one numbered
+  caption, no listing, no MathML text, no report, and no accessibility finding.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture`: the fence with a caption and a width gives
+  the same bytes as `![An equation](x.mml){width=40%}`, and `alt=` is the alternative text of the figure.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026`: text that is not MathML, unfinished MathML,
+  and an empty fence are one PM0026 error in a strict project, on the line of the fence, with the source shown as code
+  and no Figure element.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant`: two compiles give the same bytes,
+  at the PDF/A levels a3a, a3b, and a3u, with the alternative text on both Figure elements and no PDF/A or accessibility
+  finding.
 
 #### TeX math
 

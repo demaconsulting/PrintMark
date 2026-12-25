@@ -180,8 +180,16 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     Names a figure for a message: the image path, or the kind of the diagram.
     /// </summary>
-    private static string Describe(FigureBlock figure) =>
-        figure.Picture.DisplayPath is { } path
-            ? $"The image '{path}'"
+    private static string Describe(FigureBlock figure)
+    {
+        if (figure.Picture.DisplayPath is { } path)
+        {
+            return $"The image '{path}'";
+        }
+
+        // An equation is a diagram written inline too, but it is named for what it is
+        return figure.Picture.Extension == ".mml"
+            ? "The equation (.mml)"
             : string.Create(CultureInfo.InvariantCulture, $"The diagram ({figure.Picture.Extension})");
+    }
 }

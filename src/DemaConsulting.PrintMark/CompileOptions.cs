@@ -267,7 +267,8 @@ public sealed class CompileOptions
     ///     behaves like <see cref="Resources"/> set to the scope, and is used only when <see cref="Resources"/> is
     ///     <see langword="null"/>. <see langword="null"/> by default: image files cannot be read (a figure whose picture is a
     ///     file is then replaced by text and reported), while diagrams written in the Markdown are still drawn, as vector
-    ///     graphics, under every scope; one that cannot be drawn as vectors is drawn as pixels, with a warning
+    ///     graphics, under every scope (an element with a filter is drawn as pixels for that element alone, with an information note);
+    ///     one that cannot be drawn as vectors is drawn as pixels, with a warning
     ///     (<c>PM0038</c>, an error in a strict project) that says why. A file named in a Markdown source is looked for
     ///     relative to the folder of that source, as the source name is a path of the scope. The caller owns the scope and
     ///     must not dispose it before the compilation ends. A project brings its own scope and resource path, so this option
@@ -334,7 +335,9 @@ public sealed class CompileOptions
     ///     <para>
     ///         <see langword="false"/> by default: nothing about the installed fonts is consulted, and the output is the same
     ///         on every machine. With <see langword="true"/> an installed font draws a character only when nothing else has it
-    ///         (the bundled fonts and the fonts of the theme always win, so text that they cover is unchanged), only a font
+    ///         (the bundled fonts and the fonts of the theme always win, so text that they cover is unchanged; the fonts of
+    ///         <c>typography.fallback-fonts</c> of the theme come before the installed fonts and are the way to a result that does not
+    ///         depend on the machine), only a font
     ///         whose license flag allows embedding in a PDF file is used (a font that forbids it is never used, so PDF/A
     ///         stays valid), and the choice is the same for the same machine. Each installed font that was used is reported
     ///         once as <see cref="DiagnosticCodes.SystemFontUsed"/> (PM0046, information, which a strict build accepts), and a

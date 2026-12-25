@@ -506,11 +506,10 @@ public class SvgTranslatorMarkerTests
     [InlineData("<path d=\"M 0 0 L 9 9\" stroke=\"#000\" marker-end=\"url(#a) url(#a)\"/>", "not a reference")]
     [InlineData("<path d=\"M 0 0 L 9 9\" stroke=\"#000\" opacity=\"0.5\" marker-end=\"url(#a)\"/>", "opacity")]
     [InlineData("<path d=\"M 0 0\" stroke=\"#000\" marker-end=\"url(#a)\"/>", "single point")]
-    [InlineData("<path d=\"M 0 0 L 9 9\" fill=\"none\" transform=\"scale(2 1)\" marker-end=\"url(#s)\"/>", "unevenly")]
     public void SvgTranslator_TryTranslate_Marker_UseThatCannotBeDrawn_ReasonNoDrawing(string body, string expected)
     {
-        // Arrange: a good marker "a" and a stroked one "s"
-        var svg = Svg($"<defs>{Arrow}<marker id=\"s\" markerWidth=\"5\" markerHeight=\"5\"><path d=\"M0 0 L5 5\" stroke=\"#000\"/></marker></defs>{body}");
+        // Arrange: a good marker "a"
+        var svg = Svg($"<defs>{Arrow}</defs>{body}");
 
         // Act
         var reason = Refused(svg);

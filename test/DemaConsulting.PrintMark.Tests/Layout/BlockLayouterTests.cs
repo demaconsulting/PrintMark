@@ -705,11 +705,11 @@ public class BlockLayouterTests
         _ = off.MakeShowable(offFace, "\u4E2D \u0E01 \uD55C \uE000", null, 1);
         _ = on.MakeShowable(onFace, "\u4E2D \u4E2E \uE000", null, 1);
 
-        // Assert: off, the three scripts name the option and the script, and the private-use character does not
+        // Assert: off, the three scripts name the option and the script (the theme fallback fonts first, then the option), and the private-use character does not
         Assert.Equal(4, off.Diagnostics.Count);
-        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+4E2D", StringComparison.Ordinal) && d.Message.Contains("CJK text: use --system-fonts", StringComparison.Ordinal));
-        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+0E01", StringComparison.Ordinal) && d.Message.Contains("Thai text: use --system-fonts", StringComparison.Ordinal));
-        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+D55C", StringComparison.Ordinal) && d.Message.Contains("Hangul text: use --system-fonts", StringComparison.Ordinal));
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+4E2D", StringComparison.Ordinal) && d.Message.Contains("CJK text: name a font that has it in 'typography.fallback-fonts' of the theme", StringComparison.Ordinal));
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+0E01", StringComparison.Ordinal) && d.Message.Contains("Thai text: name a font that has it in 'typography.fallback-fonts' of the theme", StringComparison.Ordinal));
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+D55C", StringComparison.Ordinal) && d.Message.Contains("Hangul text: name a font that has it in 'typography.fallback-fonts' of the theme", StringComparison.Ordinal));
         Assert.DoesNotContain("--system-fonts", off.Diagnostics.Single(d => d.Message.Contains("U+E000", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
         Assert.All(off.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingGlyph), (d.Severity, d.Code)));
 

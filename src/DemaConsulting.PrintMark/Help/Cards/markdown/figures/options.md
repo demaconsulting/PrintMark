@@ -66,6 +66,7 @@ and the chart [[#chart]] with them. The same names work as a fragment after the 
 | `scale=FACTOR` | the natural size times the factor, from 0.001 to 8192 | every kind |
 | `size=WxH` | the natural size in pixels; the picture is fitted into it | every kind |
 | `background=COLOR` | a CSS color behind the picture, such as `#fff4d6`; `transparent` for none | every kind |
+| `dpi=N` | the pixel resolution of a page, 36 to 1200; the size is unchanged | PDF, slide, Visio |
 
 The page, slide, and view options are described in
 [[markdown/figures/other-formats]]. `scale` and `size` change the
@@ -78,7 +79,9 @@ with a `size` or a `background` it is drawn again into pixels.
 
 - `PM0044` (warning; error in strict mode): an option did nothing. An attribute that is neither PrintMark's (`width`,
   `height`, `alt`, `caption`, `#label`, `.class`) nor an option above, an option that the kind does not use (`theme`
-  on a PDF page, `page=2` on a diagram), a chart parameter that the chart does not declare, or an option given twice
+  on a PDF page, `page=2` on a diagram), a chart parameter that the chart does not declare, a `dpi` that is not a number
+  from 36 to 1200 or is on a picture that is not a PDF page, slide, or Visio page (the dpi of the figure style is
+  used), or an option given twice
   with different values. The picture is still drawn; the message names the option.
 - `PM0025` (warning; error in strict mode): a value that cannot be used (an unknown theme, `size` with `scale`, a color
   that is not CSS); the figure shows its alt text instead.

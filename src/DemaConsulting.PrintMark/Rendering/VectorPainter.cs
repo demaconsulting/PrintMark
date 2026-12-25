@@ -218,6 +218,13 @@ internal static class VectorPainter
             return;
         }
 
+        // A path under a transform of its own (a stroke that an uneven scale distorts) is drawn inside a saved state
+        if (path.Transform is { } transform)
+        {
+            DrawTransformedPath(content, path, transform, ref state);
+            return;
+        }
+
         // A gradient fill is painted first, through the shape of the path as a clip; whatever else the path has (its stroke)
         // is then drawn like any other path
         if (path.FillGradient is { } gradient)
@@ -278,6 +285,64 @@ internal static class VectorPainter
             content.RestoreState();
             state = before;
         }
+    }
+
+    /// <summary>
+    ///     Draws a path under a transform of its own: the stroke width and the dashes are in the coordinates of the path, so the
+    ///     transform distorts them as it distorts the path, which is how an uneven scale draws a stroke in SVG.
+    /// </summary>
+    /// <remarks>
+    ///     Everything is inside one saved graphics state, so the transform and the settings of the stroke end with it, and the
+    ///     settings that were known before are put back (as after a translucent path).
+    /// </remarks>
+    /// <param name="content">The content builder.</param>
+    /// <param name="path">The path, in its own coordinates.</param>
+    /// <param name="transform">The transform from the coordinates of the path into the drawing.</param>
+    /// <param name="state">The settings written so far.</param>
+    private static void DrawTransformedPath(PdfContentBuilder content, VectorPath path, VectorTransform transform, ref PenState state)
+    {
+        var fillAlpha = path.Fill is null ? 1 : path.FillAlpha;
+        var strokeAlpha = path.Stroke is null ? 1 : path.StrokeAlpha;
+        var before = state;
+        content.SaveState();
+        if (fillAlpha < 1 || strokeAlpha < 1)
+        {
+            content.SetGraphicsState(new PdfExtGState
+            {
+                FillAlpha = fillAlpha < 1 ? fillAlpha : null,
+                StrokeAlpha = strokeAlpha < 1 ? strokeAlpha : null
+            });
+        }
+
+        content.Transform(new PdfMatrix(transform.A, transform.B, transform.C, transform.D, transform.E, transform.F));
+        if (path.Fill is { } fill && state.Fill != fill)
+        {
+            content.SetFillColor(ToPdfColor(fill));
+            state.Fill = fill;
+        }
+
+        if (path.Stroke is { } stroke)
+        {
+            SetStroke(content, path, stroke, ref state);
+        }
+
+        AppendSegments(content, path);
+        var rule = path.EvenOdd ? PdfFillRule.EvenOdd : PdfFillRule.NonZeroWinding;
+        if (path.Fill is not null && path.Stroke is not null)
+        {
+            content.FillAndStroke(rule);
+        }
+        else if (path.Fill is not null)
+        {
+            content.Fill(rule);
+        }
+        else
+        {
+            content.Stroke();
+        }
+
+        content.RestoreState();
+        state = before;
     }
 
     /// <summary>
@@ -428,6 +493,15 @@ internal static class VectorPainter
         content.BeginText()
             .SetFont(stretches[0].Face.Font, text.Size)
             .SetTextMatrix(new PdfMatrix(text.A, text.B, -text.C, -text.D, text.E, text.F));
+
+        // The spacing is graphics state that outlives the text object, so it is set for this run only and put back after it; a
+        // run without spacing writes nothing, which keeps the output of text without spacing as it was. It is in the units of
+        // the text, which the text matrix scales, so it needs no conversion
+        if (text.CharSpacing != 0)
+        {
+            content.SetCharacterSpacing(text.CharSpacing);
+        }
+
         for (var i = 0; i < stretches.Count; i++)
         {
             if (i > 0)
@@ -435,7 +509,12 @@ internal static class VectorPainter
                 content.SetFont(stretches[i].Face.Font, text.Size);
             }
 
-            content.ShowText(stretches[i].Text, false);
+            ShowStretch(content, stretches[i].Text, text);
+        }
+
+        if (text.CharSpacing != 0)
+        {
+            content.SetCharacterSpacing(0);
         }
 
         content.EndText();
@@ -446,6 +525,53 @@ internal static class VectorPainter
             state = before;
         }
     }
+
+    /// <summary>
+    ///     Shows the text of one stretch of one face, with the extra space after each space character that the word spacing of
+    ///     the run asks for.
+    /// </summary>
+    /// <remarks>
+    ///     The word spacing operator of PDF (<c>Tw</c>) applies only to the single-byte code 32, so it does nothing in an
+    ///     embedded font, whose codes have two bytes. The extra space is a position adjustment after each space instead
+    ///     (in thousandths of the font size, subtracted from the position, so extra width is negative); the space stays in the
+    ///     text, so readers that look at the text and not at the positions still see the word gap.
+    /// </remarks>
+    /// <param name="content">The content builder, inside a text object with the font of the stretch set.</param>
+    /// <param name="stretch">The text of the stretch.</param>
+    /// <param name="text">The run the stretch belongs to.</param>
+    private static void ShowStretch(PdfContentBuilder content, string stretch, VectorText text)
+    {
+        if (text.WordSpacing == 0 || stretch.IndexOfAny(WordSeparators) < 0)
+        {
+            content.ShowText(stretch, false);
+            return;
+        }
+
+        var adjustment = -text.WordSpacing / text.Size * 1000.0;
+        var items = new List<PdfTextItem>();
+        var start = 0;
+        for (var i = 0; i < stretch.Length; i++)
+        {
+            if (stretch[i] is ' ' or '\u00A0')
+            {
+                items.Add(PdfTextItem.FromString(stretch.Substring(start, i + 1 - start)));
+                items.Add(PdfTextItem.FromDouble(adjustment));
+                start = i + 1;
+            }
+        }
+
+        if (start < stretch.Length)
+        {
+            items.Add(PdfTextItem.FromString(stretch[start..]));
+        }
+
+        content.ShowText(items.ToArray());
+    }
+
+    /// <summary>
+    ///     The characters that word spacing is added after (the word separators of CSS that a font draws as a space).
+    /// </summary>
+    private static readonly char[] WordSeparators = [' ', '\u00A0'];
 
     /// <summary>
     ///     Converts a color to a PDF color.

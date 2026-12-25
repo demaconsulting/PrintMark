@@ -344,4 +344,110 @@ public class MarkdownParserSyntaxTests
         var link = result.Document.Blocks.OfType<Paragraph>().Single().Content.OfType<Link>().Single();
         Assert.Contains(link.Content, inline => inline is Superscript);
     }
+
+    /// <summary>
+    ///     Proves the reproduction of #68: a bracket that starts no link is a literal bracket, also when a real link follows
+    ///     in the same paragraph, and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Brackets_UnmatchedBeforeLink_AreLiteralWithoutReport()
+    {
+        // Act
+        var result = Parse("The half-open interval [0, 360) and the interval (0, 1] and a closed [0, 1] are fine.\n\nAnother half-open interval: [10, 20) next to a [link](https://example.com).\n");
+
+        // Assert: both paragraphs keep every bracket, the link is a link, and PM0007 is not raised
+        var paragraphs = result.Document.Blocks.OfType<Paragraph>().ToList();
+        Assert.Equal("The half-open interval [0, 360) and the interval (0, 1] and a closed [0, 1] are fine.", InlineText.ToPlainText(paragraphs[0].Content));
+        Assert.Equal("Another half-open interval: [10, 20) next to a link.", InlineText.ToPlainText(paragraphs[1].Content));
+        Assert.Equal("https://example.com/", Assert.Single(paragraphs[1].Content.OfType<Link>()).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that every place of a bracket that starts no link keeps it as text, with the text that follows it: more
+    ///     than one bracket, an image opener, a reference that is not defined, an escaped bracket, and brackets around
+    ///     emphasis.
+    /// </summary>
+    /// <param name="markdown">The paragraph with an unmatched bracket and a real link.</param>
+    /// <param name="expected">The plain text that must result.</param>
+    [Theory]
+    [InlineData("a [b and [c](https://example.org) d", "a [b and c d")]
+    [InlineData("[0, 1) and [2, 3) then [l](https://example.org)", "[0, 1) and [2, 3) then l")]
+    [InlineData("![x and [l](https://example.org)", "![x and l")]
+    [InlineData("[a][b] and [c](https://example.org)", "[a][b] and c")]
+    [InlineData("\\[10, 20) and [c](https://example.org)", "[10, 20) and c")]
+    [InlineData("[*one*, **two**) and [c](https://example.org)", "[one, two) and c")]
+    [InlineData("[10, *20*) next to [c](https://example.org) end", "[10, 20) next to c end")]
+    [InlineData("[10, 20) is [a *link*](https://example.org)", "[10, 20) is a link")]
+    [InlineData("x [ and [c](https://example.org) y", "x [ and c y")]
+    public void MarkdownParser_Brackets_UnmatchedBeforeLink_KeepTheBracketAndWhatFollows(string markdown, string expected)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert
+        var content = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content;
+        Assert.Equal(expected, InlineText.ToPlainText(content));
+        Assert.Single(content, inline => inline is Link);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that an unmatched bracket is kept in a heading, a table cell, a link text that holds another bracket, a
+    ///     list item, a quotation, and a footnote, and that the emphasis and the HTML scripts after it still work.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Brackets_UnmatchedBeforeLink_InEveryContainer_AreKept()
+    {
+        // Act
+        var result = Parse("# Range [0, 1) and [site](https://example.org)\n\n| Interval | Link |\n|---|---|\n| [0, 1) | [x](https://example.org) [y |\n\n- [2, 3) and [item](https://example.org)\n\n> [4, 5) and [quote](https://example.org)\n\nText[^n] [6, 7) and *em*<sup>2</sup> [z](https://example.org).\n\n[^n]: Note [8, 9) and [n](https://example.org).\n");
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        var heading = result.Document.Blocks.OfType<Heading>().Single();
+        Assert.Equal("Range [0, 1) and site", InlineText.ToPlainText(heading.Content));
+        var table = result.Document.Blocks.OfType<TableBlock>().Single();
+        Assert.Equal("[0, 1)", InlineText.ToPlainText(table.Body[0].Cells[0].Content));
+        Assert.Equal("x [y", InlineText.ToPlainText(table.Body[0].Cells[1].Content));
+        var paragraph = result.Document.Blocks.OfType<Paragraph>().Last();
+        Assert.Contains("[6, 7) and em", InlineText.ToPlainText(paragraph.Content), StringComparison.Ordinal);
+        Assert.Contains(paragraph.Content, inline => inline is Superscript);
+        Assert.Contains(paragraph.Content, inline => inline is Emphasis);
+    }
+
+    /// <summary>
+    ///     Proves that a link that really is broken is still diagnosed, truthfully, next to a literal bracket: the link text
+    ///     is written without a link, with the PM0006 message of the target, and never with PM0007.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Brackets_BrokenLinkBesideLiteralBracket_IsStillDiagnosed()
+    {
+        // Act
+        var result = Parse("The interval [0, 1) and a [broken link](missing.md) here.\n");
+
+        // Assert: the bracket is text, the link text is text, and the target is reported as what it is
+        var content = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content;
+        Assert.Equal("The interval [0, 1) and a broken link here.", InlineText.ToPlainText(content));
+        Assert.DoesNotContain(content, inline => inline is Link);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedConstruct);
+        var report = Assert.Single(result.Diagnostics);
+        Assert.NotEqual(DiagnosticCodes.UnsupportedConstruct, report.Code);
+        Assert.Contains("missing.md", report.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the brackets of a span (<c>[text]{.class}</c>) still work beside an unmatched bracket and a link.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Brackets_SpanBesideUnmatchedBracketAndLink_StillWorks()
+    {
+        // Act
+        var result = Parse("[0, 1) and [styled]{.note} and [c](https://example.org)\n");
+
+        // Assert: the span marker is read, the text of the unmatched bracket is kept, and the link is a link
+        var content = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content;
+        Assert.Equal("[0, 1) and styled and c", InlineText.ToPlainText(content));
+        Assert.Single(content.OfType<Link>());
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedConstruct);
+    }
 }

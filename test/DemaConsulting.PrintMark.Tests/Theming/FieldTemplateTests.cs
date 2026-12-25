@@ -1043,4 +1043,104 @@ public class FieldTemplateTests
         Assert.Empty(FieldTemplate.FieldNames(string.Empty));
         Assert.Throws<ArgumentNullException>(() => FieldTemplate.FieldNames(null!));
     }
+
+    /// <summary>
+    ///     Proves that the names of a template with widths are listed without the width and that the text of the width is
+    ///     kept: the colon splits at the last one, a default follows the width, a gap and a line token are not fields, and
+    ///     a field inside a conditional group is listed with its width; without the option a colon stays in the name.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth()
+    {
+        // Arrange
+        const string template = "{group:60pt}{gap:5mm}{signature-line:100pt}{name}{?, {role:30pt}}{x:5pt|d}{y:|}{{z:1}} {a.b:12ch | none}";
+        static bool NotAField(string expression) => SignatoryRowToken.IsNotAField(expression);
+
+        // Act
+        var withWidths = FieldTemplate.FieldNames(template, NotAField, widths: true);
+        var without = FieldTemplate.FieldNames("{a:b} {c:d|e}", null);
+
+        // Assert
+        Assert.Equal(
+            [
+                new TemplateField("group", false, "60pt"),
+                new TemplateField("name", false, null),
+                new TemplateField("role", false, "30pt"),
+                new TemplateField("x", true, "5pt"),
+                new TemplateField("y", true, string.Empty),
+                new TemplateField("a.b", true, "12ch")
+            ],
+            withWidths);
+        Assert.Equal([new TemplateField("a:b", false), new TemplateField("c:d", true)], without);
+    }
+
+    /// <summary>
+    ///     Proves how a name is split from its width: at the last colon, trimmed, with an empty width for a trailing colon and
+    ///     none for no colon.
+    /// </summary>
+    [Theory]
+    [InlineData("group:60pt", "group", "60pt")]
+    [InlineData(" group : 60pt ", "group", "60pt")]
+    [InlineData("a:b:c", "a:b", "c")]
+    [InlineData("name:", "name", "")]
+    [InlineData("name", "name", null)]
+    [InlineData(":60pt", "", "60pt")]
+    public void FieldTemplate_SplitWidth_SplitsAtTheLastColon(string namePart, string name, string? width)
+    {
+        // Act
+        var split = FieldTemplate.SplitWidth(namePart, out var text);
+
+        // Assert
+        Assert.Equal(name, split);
+        Assert.Equal(width, text);
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitWidth(null!, out _));
+    }
+
+    /// <summary>
+    ///     Proves that a template with widths expands as the template without them (the width is cut off the name, also with
+    ///     a default), that a conditional group is decided by the name and not by the width, and that without the option a name
+    ///     with a colon is a field of that name (a missing one), as before.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_Widths_StripTheWidthFromTheName()
+    {
+        // Arrange
+        var context = new FieldContext(Load("title: T\nauthor: A\n"));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var plain = FieldTemplate.Expand("{title:60pt}|{missing:5pt|d}|{?x{author:10ch}}|{?y{none:5pt}}", context, diagnostics, widths: true);
+        var kept = FieldTemplate.Expand("{title:60pt}|", context, diagnostics);
+
+        // Assert
+        Assert.Equal("T|d|xA|", plain);
+        Assert.Equal("|", kept);
+        Assert.Single(diagnostics);
+        Assert.Contains("title:60pt", diagnostics[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the groups of a template with widths are decided on the name without the width, and that a gap and a
+    ///     line token, which are not fields, neither keep a group nor remove it.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_ResolveGroups_Widths_DecideByTheNameWithoutTheWidth()
+    {
+        // Arrange
+        var context = new FieldContext(Load("role: Lead\n"));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var kept = FieldTemplate.ResolveGroups("{?, {role:40pt}}", context, diagnostics, isNotAField: SignatoryRowToken.IsNotAField, widths: true);
+        var dropped = FieldTemplate.ResolveGroups("{?, {company:40pt}}", context, diagnostics, isNotAField: SignatoryRowToken.IsNotAField, widths: true);
+        var gapOnly = FieldTemplate.ResolveGroups("{?{gap:10pt}{signature-line:20pt}}", context, diagnostics, isNotAField: SignatoryRowToken.IsNotAField, widths: true);
+        var asField = FieldTemplate.ResolveGroups("{?, {role:40pt}}", context, diagnostics);
+
+        // Assert
+        Assert.Equal(", {role:40pt}", kept);
+        Assert.Equal(string.Empty, dropped);
+        Assert.Equal("{gap:10pt}{signature-line:20pt}", gapOnly);
+        Assert.Equal(string.Empty, asField);
+        Assert.Empty(diagnostics);
+    }
 }

@@ -114,8 +114,13 @@ a path) go down a strict ladder, only as far as it needs: your break hints (`<wb
 [[markdown/spans]]); then `_ . / \ - :` and camelCase boundaries (never between a hyphen and a digit); then, if a
 piece is still too wide, a short id such as `SYS_REQ-001` at all its natural points; last between characters. The
 columns are sized for it (a column needs only its widest piece between hints). A word of 20 characters or fewer stays
-whole at every separator while the table allows it: its column is at least as wide as the word wherever there is room,
-also when the dashes of a pipe table give it less, and the columns of long words give up width first. When even one
+whole at every separator while the table allows it and breaking it saves no line: its column is at least as wide as the
+word wherever there is room, also when the dashes of a pipe table give it less, and the columns of long words give up
+width first (a wrapping table takes narrower ids when that saves a line). A word of more
+than 70 characters needs only its widest piece between natural points, so one very long name does not shrink the other
+columns. Dashes set a ratio only in a pipe table line over 72 characters (Pandoc sizes shorter ones by content);
+else columns follow their content (longest word at least, one line at most, the rest to the columns that wrap most).
+When even one
 character per line is too much, the widest columns are cut first. With `true` a longer hyphenated word stays whole
 while it fits a line. `false` skips the natural points and the id points, not the hints nor the standard Unicode
 (UAX #14) wrap after a hyphen: a hyphenated word of more than 20 characters wraps after its hyphens (never before a

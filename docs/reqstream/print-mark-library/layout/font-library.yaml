@@ -332,3 +332,43 @@ sections:
                   - FontLibrary_SystemFonts_UsedTwice_IsReportedOnce
                   - FontLibrary_SystemFonts_BoldText_PrefersTheBoldFace
                   - FontLibrary_SystemFonts_BundledTextOnly_NeverReadsTheSource
+
+              - id: PrintMark-FontLibrary-ThemeFallbackFonts
+                title: >-
+                  The FontLibrary shall, when it is given the names of custom families of the theme as fallback fonts,
+                  extend its fallback chain with them in the order given (each family one stage, the face of the weight
+                  and slant that match the text best), after the bundled fonts and before the installed fonts and the
+                  question mark, so that a character that a bundled font has is never drawn with a fallback font, the
+                  first listed font that has a character draws it, the Latin text keeps the font of its style, and the
+                  stretches are measured and drawn with the same faces every time; a library given no fallback fonts
+                  shall behave as before.
+                justification: |
+                  The characters that no bundled font has (CJK, an Armenian ligature) need a font that the project
+                  ships;
+                  placing it last keeps the style font for everything else, and a fixed order and chain keep the output
+                  the same on every machine and build.
+                tests:
+                  - FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont
+                  - FontLibrary_ThemeFallback_NotNamed_BehavesAsBefore
+                  - FontLibrary_ThemeFallback_CharacterOfABundledFont_IsNeverDrawnWithAThemeFont
+                  - FontLibrary_ThemeFallback_TwoFontsWithTheCharacter_TheFirstListedWins
+                  - FontLibrary_ThemeFallback_WithInstalledFonts_InstalledFontDrawsOnlyWhatTheThemeFontLacks
+                  - FontLibrary_ThemeFallback_CoveredByTheThemeFont_NeverReadsTheInstalledFonts
+                  - FontLibrary_ThemeFallback_BoldWithOnlyARegularFace_UsesItAndTheFamilyAsPrimaryIsItself
+                  - FontLibrary_ThemeFallback_CharacterNoFontHas_IsStillReplaced
+                  - FontLibrary_ThemeFallback_SameInput_GivesTheSameStretchesAndWidths
+                children:
+                  - PrintMark-Shared-Fonts-GlyphFallback
+
+              - id: PrintMark-FontLibrary-ThemeFallbackFontsUnusable
+                title: >-
+                  The FontLibrary shall let a fallback family that is not defined, or whose font files could not be
+                  loaded (the problem was reported when the fonts were loaded), contribute nothing to the chain, so that
+                  the other fallback fonts still draw and the characters that nothing has are replaced.
+                justification: |
+                  One wrong name or damaged font file must not stop the document or draw with a wrong font; it is
+                  already
+                  reported once, and the remaining fonts keep the output as complete as it can be.
+                tests:
+                  - FontLibrary_ThemeFallback_UnusableFamily_ContributesNothingAndIsReportedOnce
+                  - FontLibrary_ThemeFallback_DamagedFontFile_IsReportedAndTheNextFontStillDraws

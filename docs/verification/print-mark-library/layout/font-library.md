@@ -181,3 +181,57 @@ Verification*), and the option, the report, PDF/A, and the accessibility checker
 `PrintMarkCompiler_SystemFonts_*` (see *Compiler Verification*). The Fonts features that the unit relies on are verified
 by `Fonts_SystemFonts_FaceFromFileAndInstalledCatalog_ReportFileEmbeddingAndCoverage` (see *Fonts Integration
 Verification*).
+
+##### Theme fallback fonts (`Layout/FontLibraryThemeFallbackTests.cs`)
+
+The fallback fonts of the theme (`typography.fallback-fonts`) are verified with the fixture
+`Fixtures/Fonts/PrintMarkTestCjk-Regular.ttf`, a subset of 14 characters of Noto Sans JP (SIL Open Font License 1.1,
+renamed "PrintMark Test CJK", made by `Fixtures/Fonts/make_cjk_font.py` and described in `Fixtures/Fonts/README.md`),
+loaded through `CustomFonts.Load` as the family "Cjk" of a theme, and with the script fixtures as a second theme font
+and as installed fonts. The font files are real fonts, so the width, the embedding, and the text mapping are proved with
+a real CJK outline, not with a stub.
+
+- `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
+  U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the
+  Latin ones with the style face (the same instance as the primary face) and the Japanese and Chinese words with the
+  theme face; nothing is replaced or missing, every character of a stretch can be shown by its face, and the width
+  counts the ideographs.
+- `FontLibrary_ThemeFallback_NotNamed_BehavesAsBefore` (`PrintMark-FontLibrary-ThemeFallbackFonts`): a plain library, a
+  library whose custom font is defined but not named, an empty list, a name that nothing defines, and a list with no
+  custom fonts all replace the five characters by `?` and report them, and `HasThemeFallbackFonts` is false.
+- `FontLibrary_ThemeFallback_CharacterOfABundledFont_IsNeverDrawnWithAThemeFont`
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): with two theme fonts, one of which has the letter A that the bundled
+  fonts have, a check mark, an accented letter, an arrow, and the letter A are drawn with bundled faces and only the
+  ideograph with the theme font.
+- `FontLibrary_ThemeFallback_TwoFontsWithTheCharacter_TheFirstListedWins` (`PrintMark-FontLibrary-ThemeFallbackFonts`):
+  an ideograph that both theme fonts have is drawn with the font listed first (in both orders of the list), and a
+  character that only one has is drawn with that one.
+- `FontLibrary_ThemeFallback_WithInstalledFonts_InstalledFontDrawsOnlyWhatTheThemeFontLacks`
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): an ideograph that both the theme font and an installed (fixture) font
+  have is drawn with the theme font, a Hangul syllable that only the installed font has with the installed font, a
+  private-use character stays `?`, and the report of installed fonts names only the Hangul syllable.
+- `FontLibrary_ThemeFallback_CoveredByTheThemeFont_NeverReadsTheInstalledFonts`
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): with installed fonts on and a source that fails when read, text that the
+  theme font covers never reads the source.
+- `FontLibrary_ThemeFallback_BoldWithOnlyARegularFace_UsesItAndTheFamilyAsPrimaryIsItself`
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): bold italic text draws an ideograph with the regular face of the theme
+  font, and text whose style font is the fallback family itself draws its ideograph with that primary face.
+- `FontLibrary_ThemeFallback_CharacterNoFontHas_IsStillReplaced` (`PrintMark-FontLibrary-ThemeFallbackFonts`): a
+  character that no font has stays `?` and is reported next to the ideograph that is drawn, and a no-break space is
+  kept.
+- `FontLibrary_ThemeFallback_SameInput_GivesTheSameStretchesAndWidths` (`PrintMark-FontLibrary-ThemeFallbackFonts`): two
+  libraries made from the same fonts give the same stretches, faces, and width.
+- `FontLibrary_ThemeFallback_UnusableFamily_ContributesNothingAndIsReportedOnce`
+  (`PrintMark-FontLibrary-ThemeFallbackFontsUnusable`): a family whose file does not exist gives one `PM0018` error when
+  the fonts are loaded and nothing to the chain; the library with only that family replaces the ideograph, and the
+  library with the family and a working one draws it.
+- `FontLibrary_ThemeFallback_DamagedFontFile_IsReportedAndTheNextFontStillDraws`
+  (`PrintMark-FontLibrary-ThemeFallbackFontsUnusable`): the damaged fixture is reported as a font problem and never
+  draws, the next font draws the ideograph, and the character that only the damaged font has is `?`.
+
+The use of the fonts by the layout is verified by
+`LayoutSubsystem_Paginate_ThemeFallbackFonts_DrawBodyTableAndFurnitureWithTheThemeFont` (see *Layout Subsystem
+Verification*), the message by `BlockLayouter_MakeShowable_ThemeFallbackFonts_*` (see *BlockLayouter Verification*), and
+the compilation, SVG text, PDF/A, and the accessibility checker by the tests `PrintMarkLibrary_FallbackFonts_*` and
+`PrintMarkCompiler_ThemeFallbackFonts_*` (see *Compiler Verification*).

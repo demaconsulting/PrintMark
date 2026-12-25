@@ -25,9 +25,10 @@ consistent.
   collection with a key index), never in a hash table whose enumeration order is not specified. A key that is added
   again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
   keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
-- **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`.
-- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`, and
-  `TextOf`.
+- **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle` (the expanded
+  `pdf-title`, null until a caller sets it with `with`).
+- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`,
+  `ExpandPdfTitle`, and `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -88,7 +89,17 @@ Folds the maps from the lowest to the highest with `Merge`, so the later map alw
 from the names in `author` (a text, a list of text, a map with `name`, or a list whose items are texts or maps with
 `name`; blank and nameless items are skipped), joined with a comma and a space; `Keywords` from a list of text or one
 comma-separated text. A blank value counts as absent, so the fallback key is used when the preferred one is blank; when
-both are set the preferred key wins.
+both are set the preferred key wins. `ToPdfInfo` stays pure and does not read `pdf-title`.
+
+##### DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, constants, strict, diagnostics, source)
+
+Expands the `pdf-title` template (a scalar of the metadata) with `FieldTemplate.Expand` against the metadata and the
+theme constants, so the syntax, the conditional groups, and the diagnostics are those of the cells of a page header:
+a missing field is PM0015 (Info, Warning when strict) and a field that is only known while pages are laid out is a
+PM0016 error. `title` falls back to `fallbackTitle` (the first heading, else the first file name) like it does for the
+output name. White space of the result is collapsed to single spaces. The result is null, which leaves `title` as the
+PDF title, when there is no template, when the expansion added an error, and when the text is empty (then a PM0015 note
+says so). The method is a pure function of its arguments, so the output stays deterministic.
 
 #### Error Handling
 

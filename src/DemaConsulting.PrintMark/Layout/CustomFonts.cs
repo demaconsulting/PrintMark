@@ -106,6 +106,40 @@ internal sealed class CustomFonts
     public bool TryGetFont(SourceFace face, out PdfEmbeddedFont font) => _fonts.TryGetValue(face, out font!);
 
     /// <summary>
+    ///     Gets the loaded faces of the named families, for the fallback chain: the families in the order given, and in a
+    ///     family the regular, bold, italic, and bold italic faces that it has.
+    /// </summary>
+    /// <param name="families">The family names (compared ignoring case); a repeated name counts once.</param>
+    /// <returns>
+    ///     The faces. A family that is not defined or whose fonts could not be used (the problem was reported when the
+    ///     fonts were loaded) contributes nothing.
+    /// </returns>
+    public IReadOnlyList<SourceFace> FacesOf(IEnumerable<string> families)
+    {
+        ArgumentNullException.ThrowIfNull(families);
+
+        var result = new List<SourceFace>();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var family in families)
+        {
+            if (!taken.Add(family) || !_families.TryGetValue(family, out var faces))
+            {
+                continue;
+            }
+
+            foreach (var slot in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                if (faces.TryGetValue(slot, out var face))
+                {
+                    result.Add(face);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     ///     Reads and loads the faces of the font specifications.
     /// </summary>
     /// <param name="specs">The families.</param>

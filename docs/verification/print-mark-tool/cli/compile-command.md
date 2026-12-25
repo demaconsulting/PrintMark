@@ -425,6 +425,10 @@ compiled with `-o` for a name that holds a field in braces, and with `--meta tit
 and `--author`; the file has exactly the literal output name, the title of `--title` (which beats `--meta title`), and
 the author of `--author`. This scenario is tested by `CompileCommand_Run_ProjectWithOverrides_CommandLineWins`.
 
+**CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins**: A project with a `pdf-title` template
+gives the expanded text as the title of the file; `--title` beats the template; and `--meta pdf-title=...` replaces the
+template. This scenario is tested by `CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins`.
+
 **CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf**: A project with a subject and a language is compiled with
 `--subject`, `--keywords`, and `--language`; the file keeps the title of the project and carries the subject, the
 keywords, and the language of the command line. This scenario is tested by

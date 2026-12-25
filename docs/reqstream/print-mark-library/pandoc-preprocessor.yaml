@@ -146,6 +146,28 @@ sections:
               - PandocPreprocessor_Run_TabInRow_IsExpandedToTabStops
               - PandocPreprocessor_Run_TableWithoutBlankLineBefore_IsNotRecognized
 
+          - id: PrintMark-PandocPreprocessor-TableContinuation
+            title: >-
+              The PandocPreprocessor shall, in a multiline table with a header whose rows have no blank line between
+              them, add a line whose first column is empty and that has text in another column to the row above it (so
+              that the lines of a wrapped cell are one cell), shall start a row at a line with text in the first column
+              or with no row above, and shall leave the rows of a table that has blank lines between its rows, of a
+              headerless table, and of a simple table as they are.
+            justification: |
+              A cell of a multiline table that wraps over two source lines is one cell; turning its second line into a
+              row with empty first cells changes what the table says. Pandoc reads all the lines between blank lines
+              as one row, so the rule is a superset that matches how such tables are written, and the tables whose rows
+              are separated by blank lines are not affected.
+            tests:
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_ContinuationLineJoinsTheCell
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_SeveralContinuationLinesAndEmptyCells
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_AlignmentAndHeaderLinesAreUnchanged
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_EmptyFirstColumnOnTheFirstLineIsARow
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_FirstColumnTextStartsARow
+              - PandocPreprocessor_Run_MultilineTableWithBlankLines_RowsAreUnchanged
+              - PandocPreprocessor_Run_HeaderlessAndSimpleTables_EveryLineIsARowEvenWithAnEmptyFirstColumn
+              - PandocPreprocessor_Run_MultilineTableWithoutBlankLines_IsDeterministic
+
           - id: PrintMark-PandocPreprocessor-TablePlaceholders
             title: >-
               The PandocPreprocessor shall replace the lines of each table by one placeholder line at the indent of the

@@ -703,6 +703,10 @@ internal sealed record PageTemplate(
 ///     Whether a long unbroken word of ordinary text (an identifier, a path, a URL) that is wider than a line may break at
 ///     its natural points; off by default (tables and inline code have their own switches that are on by default).
 /// </param>
+/// <param name="FallbackFonts">
+///     The names of the theme fonts (families of the <c>fonts</c> section) that draw the characters that none of the bundled
+///     fonts has, in order; empty by default. The first font that has a character draws it.
+/// </param>
 internal sealed record Typography(
     bool Kerning,
     bool Justify,
@@ -711,8 +715,46 @@ internal sealed record Typography(
     double ScriptScale = Typography.DefaultScriptScale,
     double SuperscriptRise = Typography.DefaultSuperscriptRise,
     double SubscriptDrop = Typography.DefaultSubscriptDrop,
-    bool BreakTokens = false)
+    bool BreakTokens = false,
+    IReadOnlyList<string>? FallbackFonts = null)
 {
+    /// <summary>
+    ///     Gets the names of the fallback fonts in order: a private, read-only copy of the collection that was supplied;
+    ///     empty when none was.
+    /// </summary>
+    public IReadOnlyList<string> FallbackFonts
+    {
+        get;
+        init => field = ThemeCollections.Snapshot(value ?? [], nameof(FallbackFonts), 0);
+    } = ThemeCollections.Snapshot(FallbackFonts ?? [], nameof(FallbackFonts), 0);
+
+    /// <summary>
+    ///     Determines whether another typography has the same values, comparing the fallback fonts by content.
+    /// </summary>
+    /// <param name="other">The typography to compare with.</param>
+    /// <returns><see langword="true"/> when every value is equal.</returns>
+    public bool Equals(Typography? other) =>
+        other is not null
+        && (Kerning, Justify, Widows, Orphans, ScriptScale, SuperscriptRise, SubscriptDrop, BreakTokens).Equals(
+            (other.Kerning, other.Justify, other.Widows, other.Orphans, other.ScriptScale, other.SuperscriptRise, other.SubscriptDrop, other.BreakTokens))
+        && FallbackFonts.SequenceEqual(other.FallbackFonts);
+
+    /// <summary>
+    ///     Gets a hash code that is consistent with <see cref="Equals(Typography?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add((Kerning, Justify, Widows, Orphans, ScriptScale, SuperscriptRise, SubscriptDrop, BreakTokens));
+        foreach (var name in FallbackFonts)
+        {
+            hash.Add(name);
+        }
+
+        return hash.ToHashCode();
+    }
+
     /// <summary>
     ///     The default size of superscripts and subscripts: seven tenths of the text around them.
     /// </summary>

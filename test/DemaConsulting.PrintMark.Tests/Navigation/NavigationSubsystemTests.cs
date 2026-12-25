@@ -196,11 +196,11 @@ public class NavigationSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that a link to a file outside the root folder of the document is reported and the text of the link is
-    ///     kept, while a link to a file inside the root folder gets an address under the base address.
+    ///     Proves that a link to a file outside the root folder of the document gets an address that steps up from the
+    ///     base address, like a link to a file inside the root folder gets one under it, and that nothing is reported.
     /// </summary>
     [Fact]
-    public void NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText()
+    public void NavigationSubsystem_Parse_FileOutsideRootFolder_ResolvesAgainstBase()
     {
         // Arrange: the document lives in docs; src/inside.cs is under the root folder src, and ../other/x.cs is not
         var text = "# A\n\n[in](../src/inside.cs) and [out](../other/x.cs)\n";
@@ -208,11 +208,35 @@ public class NavigationSubsystemTests
         // Act
         var result = ParseUnder("https://example.com/repo", "src", false, ("docs/a.md", text));
 
-        // Assert: the link outside the root folder is reported with its text kept; the other one has an address
-        Assert.Equal(["https://example.com/repo/inside.cs"], LinksOf(result).Select(link => link.Uri));
-        var report = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, report.Code);
+        // Assert: both links have an address, the one outside the root folder steps up from the base folder repo
+        Assert.Equal(["https://example.com/repo/inside.cs", "https://example.com/other/x.cs"], LinksOf(result).Select(link => link.Uri));
+        Assert.Empty(result.Diagnostics);
         Assert.Contains("in and out", ParagraphTexts(result)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the report of a target that has no address names the base address as the remedy only when none
+    ///     is set: the project folder itself has no address under a base address that is set.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_Parse_TargetWithoutAddress_WithBaseUrl_DoesNotAskToSetIt()
+    {
+        // Arrange: ../docs is the root folder itself
+        var text = "# A\n\n[folder](../docs)\n";
+
+        // Act
+        var withBase = ParseUnder("https://example.com/repo/", "docs", false, ("docs/a.md", text));
+        var withoutBase = ParseUnder(null, "docs", false, ("docs/a.md", text));
+
+        // Assert
+        var based = Assert.Single(withBase.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, based.Code);
+        Assert.DoesNotContain("link-base-url", based.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("set", based.Message, StringComparison.Ordinal);
+        Assert.Empty(LinksOf(withBase));
+        var unset = Assert.Single(withoutBase.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, unset.Code);
+        Assert.Contains("link-base-url", unset.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -235,6 +235,16 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject`: a front matter block whose root
   is a list is a warning at its file and line and the heading is still the title; a language that is not a language tag
   is an error and the result is not successful.
+- `PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle`: a project with a `pdf-title` template (a document
+  number, the title, and an optional subtitle group) gives the expanded text as the Info title and as the XMP
+  `dc:title`, the file is valid PDF/A-3 and PDF/UA, and a second compilation gives the same title.
+- `PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree` (a theory of `A3a` and
+  `A3u`): a `pdf-title` with `&`, `<`, `>`, both quotes, accented and CJK letters, and an emoji is the Info title and
+  the XMP `dc:title` unchanged, the XMP packet is well-formed UTF-8 XML with the metacharacters escaped, and the PDF/A
+  and accessibility checks pass.
+- `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
+  the title of the project overrides win over the template, the template wins over `title`, and the front matter of
+  plain sources works the same way.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
@@ -367,6 +377,11 @@ others, or a diagnostic out of the order of the stages is a failure.
   missing figure image is a `PM0024` warning and the result is successful.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
+- `PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder` (issue 79, a theory over a trusted
+  and a contained scope with the outside file present or absent): links one level up, to a file that does not exist,
+  and two levels up from a subfolder become annotations that step up from the project's `link-base-url`, with no
+  diagnostic in a strict project; the contained scope, which refuses paths outside the project folder, makes no
+  difference because only the address is made.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
   drawn with the scope and reported as not found without one.
 - `PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope`: the byte and the stream
@@ -507,6 +522,26 @@ others, or a diagnostic out of the order of the stages is a failure.
   `_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff`: the message names the script, the option, and the
   dependence on the machine only with the option off and only for such a script; the code, the severity, and the success
   of the result do not change.
+- `PrintMarkCompiler_ThemeFallbackFonts_*` (`PrintMark-Compiler-ThemeFallbackFonts`, `-ThemeFallbackFontsOrder`, and
+  `-ThemeFallbackFontsDiagnostics`, in `PrintMarkCompilerThemeFallbackFontTests.cs`): the fallback fonts of the theme,
+  with the CJK fixture font (a subset of Noto Sans JP) read from memory or from a scratch project beside the theme.
+  `_KeyWithoutSystemFonts_NeverConsultsTheInstalledFonts`: with the key and the option off, a face source that fails
+  when asked is never asked, for text that the theme font covers and for a Hangul syllable that nothing covers (which is
+  one `PM0035` naming the theme fallback fonts and advising to add a font to the list). `_OutputIsDeterministicAndValid`
+  (a theory over no PDF/A and the levels A, B, and U): a heading, body, bold text, a list, and a table with ideographs
+  give the same bytes twice, no warning or error, the characters in the text, no accessibility issue, and every embedded
+  font holds the glyphs that the pages draw, with the bundled and the theme font both embedded.
+  `_LayeredThemes_ListInOneAndFontInAnother`: the font in one theme source and the list in another work together and a
+  later source with `none` brings the five `PM0035` back.
+  `_WithSystemFonts_ThemeFontDrawsWhatItHasAndInstalledFontTheRest`: with the key and the option, the ideograph that
+  both have is in the theme font, the Hangul syllable in the installed fixture, nothing is `PM0035`, and the one
+  `PM0046` note names only the Hangul syllable. `_WithoutTheKey_ReportsPM0035WithTheThemeSuggestionFirst`: the same text
+  with the font defined but not named gives five `PM0035` warnings whose message names `typography.fallback-fonts`
+  before `--system-fonts`, the question marks in the text, and a failing strict project.
+  `_UnknownName_IsAnErrorAndTheCharactersAreReported`: a name that the theme does not define is one error that names the
+  key and the name, and the five characters are still reported.
+  `_MissingFontFile_IsReportedOnceAndCharactersAreMissing`: a font file that is not there is one `PM0018` error and the
+  characters are `PM0035` warnings.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
 - `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level

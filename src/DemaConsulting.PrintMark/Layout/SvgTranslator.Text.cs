@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using DemaConsulting.PrintMark.Theming;
@@ -10,8 +11,8 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <remarks>
 ///     The text of a picture stays text (selectable, searchable, extractable) and is drawn with the fonts that the document
 ///     embeds anyway. A run is positioned by its start point and its anchor, with the widths that the face measures (the same
-///     metrics as CanvasNet measures with, since both resolve the family through the Fonts packages), and is never kerned or spaced, so a run is as wide as
-///     the pixels it replaces. A character that the face lacks is drawn with the face of the fallback chain that has it, so a
+///     metrics as CanvasNet measures with, since both resolve the family through the Fonts packages), and is never kerned, so a run is as wide as
+///     the pixels it replaces; the letter and word spacing that the SVG gives is part of its width and is carried by the run. A character that the face lacks is drawn with the face of the fallback chain that has it, so a
 ///     symbol in a diagram is text like the rest. A character that no bundled face can show, text that is positioned
 ///     character by character, text on a path, outlined text, spacing, and decorations make the whole picture fall back to
 ///     pixels.
@@ -315,7 +316,53 @@ internal sealed partial class SvgTranslator
     {
         var face = ResolveFace(run.Style);
         CheckShowable(face, run.Text);
-        return run.Text.Length == 0 ? 0 : face.MeasureUnkerned(run.Text, run.Style.FontSize);
+        if (run.Text.Length == 0)
+        {
+            return 0;
+        }
+
+        // The spacing is added after every character (the last one included, as browsers do, so that an anchor in the middle
+        // or at the end includes it): letter spacing after every code point (every glyph), word spacing after every space
+        var width = face.MeasureUnkerned(run.Text, run.Style.FontSize);
+        if (run.Style.LetterSpacing != 0)
+        {
+            CheckSpacedText(run.Text);
+            width += run.Style.LetterSpacing * CountCharacters(run.Text);
+        }
+
+        if (run.Style.WordSpacing != 0)
+        {
+            width += run.Style.WordSpacing * run.Text.Count(character => character is ' ' or '\u00A0');
+        }
+
+        return width;
+    }
+
+    /// <summary>
+    ///     Counts the characters of a text that letter spacing is added after: the code points, each of which is one glyph.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The number of code points.</returns>
+    private static int CountCharacters(string text) => text.EnumerateRunes().Count();
+
+    /// <summary>
+    ///     Checks that a text that is spaced has no character that joins with the one before it. Browsers do not put the space
+    ///     inside a cluster (a letter with its accent, an emoji with its modifier), and a drawing that spaces glyph by glyph
+    ///     would, so the picture is drawn as pixels, exactly, instead.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown when the text has a combining mark, a joiner, or a variation selector.</exception>
+    private static void CheckSpacedText(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var category = Rune.GetUnicodeCategory(rune);
+            if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark
+                || rune.Value is 0x200C or 0x200D)
+            {
+                throw new SvgUnsupportedException($"the SVG spaces text that has the combining character U+{rune.Value:X4}, which cannot be drawn as vectors exactly");
+            }
+        }
     }
 
     /// <summary>
@@ -364,7 +411,9 @@ internal sealed partial class SvgTranslator
             CheckCoordinate((matrix.A * x) + (matrix.C * baseline) + matrix.E),
             CheckCoordinate((matrix.B * x) + (matrix.D * baseline) + matrix.F),
             color,
-            alpha));
+            alpha,
+            CheckCoordinate(style.LetterSpacing),
+            CheckCoordinate(style.WordSpacing)));
     }
 
     /// <summary>
@@ -414,7 +463,7 @@ internal sealed partial class SvgTranslator
     {
         if (face.FindMissing(text) is [var codePoint, ..])
         {
-            throw new SvgUnsupportedException($"the text has the character U+{codePoint:X4}, which the bundled fonts do not have");
+            throw new SvgUnsupportedException($"the text has the character U+{codePoint:X4}, which no font has (not the bundled fonts, the fallback fonts of the theme, or the installed fonts that are on)");
         }
     }
 }

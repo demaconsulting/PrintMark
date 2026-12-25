@@ -13,16 +13,16 @@ metadata:
   status: Released for field use
   justification: No customer approval is needed for an internal procedure.
   author:
-    - {label: "Prepared by:", name: R. Delacroix, role: Maintenance engineer, company: Harbor Light Works}
-    - {label: "Prepared by:", name: J. Ferreira, company: Harbor Light Works}
+    - {name: R. Delacroix, role: Maintenance engineer, company: Harbor Light Works}
+    - {name: J. Ferreira, company: Harbor Light Works}
   reviewer:
-    - {label: "Reviewed by:", name: A. Haldorsen, role: Safety officer, company: Harbor Light Works}
+    - {name: A. Haldorsen, role: Safety officer, company: Harbor Light Works}
   approver:
-    - {label: "Approved by:", name: S. Lindqvist, role: Head of field service, company: Harbor Light Works}
-    - {label: "Approved by:", name: P. Abernathy, role: Quality manager, company: Harbor Light Works}
-    - {label: "Approved by:", name: M. Taylor, role: Reliability engineer, company: Harbor Light Works}
-    - {label: "Approved by:", name: T. Nakamura, role: Training lead, company: Harbor Light Works}
-    - {label: "Approved by:", name: E. Brandt, role: Field service planner, company: Harbor Light Works}
+    - {name: S. Lindqvist, role: Head of field service, company: Harbor Light Works}
+    - {name: P. Abernathy, role: Quality manager, company: Harbor Light Works}
+    - {name: M. Taylor, role: Reliability engineer, company: Harbor Light Works}
+    - {name: T. Nakamura, role: Training lead, company: Harbor Light Works}
+    - {name: E. Brandt, role: Field service planner, company: Harbor Light Works}
   revisions:
     - {version: "1.0", date: 2026-03-02, description: First issue for the new LED beacon.,
        author: R. Delacroix}

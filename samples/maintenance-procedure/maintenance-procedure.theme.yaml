@@ -16,22 +16,27 @@ navigation:
 signatories:
   title: Approvals
   layout: stacked
+  # The label of each signer comes from the heading of its group (the {group} field of the rows), so the headings above
+  # the groups are off; the group without signers keeps its own heading, because its empty text has no row to carry one
+  group-headings: false
   groups:
-    - {id: authors, key: author, heading: Authors}
-    - {id: reviewers, key: reviewer, heading: Reviewers}
-    - {id: approvers, key: approver, heading: Approvers}
+    - {id: authors, key: author, heading: "Prepared by:"}
+    - {id: reviewers, key: reviewer, heading: "Reviewed by:"}
+    - {id: approvers, key: approver, heading: "Approved by:"}
     - id: customers
       key: customer-approver
       heading: Customer approval
+      show-heading: true
       show-empty: true
       empty: "[N/A]{.placeholder} - {justification|no approver required}"
   # One block of rows for each signer: the signature and date lines are written in the row, and a row whose fields are
-  # all empty (a signer without a role) is left out
+  # all empty (a signer without a role) is left out. The label has a width of its own, so the signing lines of every
+  # group start at the same place and the rows under the line are indented to it with a gap of the same width
   rows:
-    - "{label} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
-    - "{name}"
-    - "{role}"
-    - "{company}"
+    - "{group:90pt}{signature-line:36ch} [Date]{.label} {date-line:14ch}"
+    - "{gap:90pt}{name}"
+    - "{gap:90pt}{role}"
+    - "{gap:90pt}{company}"
   row-style: sign-row
   signer-gap: 18
   line: {style: underscore, color: "#333333", length: 150pt}
@@ -122,8 +127,8 @@ page-templates:
         # only to its max-height. The approvers that do not fit continue, whole, on the page after the cover, under
         # "Approvals (continued)", and the "Issued" line above the box follows the top of the box
         rows:
-          - "{label} {signature-line:30ch} [Date]{.label} {date-line:12ch}"
-          - "{name}, {role}"
+          - "{group:90pt}{signature-line:30ch} [Date]{.label} {date-line:12ch}"
+          - "{gap:90pt}{name}, {role}"
         box: {of: content, left: 0, right: 0, bottom: 0.4in, max-height: 3.4in}
         padding: [10pt, 14pt]
         border: {color: "#B8C4CF", width: 0.75}

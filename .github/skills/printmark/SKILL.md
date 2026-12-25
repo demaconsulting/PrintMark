@@ -77,15 +77,15 @@ examples before writing a key.
 | Project file, its keys, and the kinds of parts | `project`, `project/schema`, `project/parts` |
 | A `definition.yaml` (Pandoc defaults) project | `project/pandoc` |
 | Add a document, section, or other part to a project | `project/parts` |
-| Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
+| Title, author, date, fields such as `{title}`, the PDF title (`pdf-title`) | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | TeX math (`$x^2$`, `$$...$$ {#eq:id}`, `@eq:id`, `canvasnet-math`) | `markdown/math` |
-| Long names, IDs like SYS_REQ-001 (`break-tokens`, PM0027) | `markdown/tables`, `theme/tables`, `theme/inline` |
+| Long names, IDs like SYS_REQ-001 (`break-tokens`), widths | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Breaking long words (`<wbr>`, `&shy;`, the 5-rung ladder) | `markdown/spans`, `markdown/tables`, `theme/inline` |
-| Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
+| Images, diagrams, PDF pages, slides, and models as figures; `mathml` fences | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
@@ -95,13 +95,17 @@ examples before writing a key.
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
 | Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
-| Signature page and signatories (row fields `{group}`, `{index}`, `{n}`) | `signatures`, `theme/signatories` |
+| Signature page, signatories (row widths, `group-headings`, `continuation-title`) | `signatures`, `theme/signatories` |
 | Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |
 | Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |
 | Hard limits, and file access | `limits`, `files` |
 | Every command-line option | `command-line` |
+
+Table column widths follow the content (the longest word at least, the text on one line at most). A pipe table whose
+separator row has equal dashes (`| --- | --- |`) or at most three dashes in every cell asks for no ratio; unequal dashes
+(`|----|------|`) in a table with a line over 72 characters are an explicit ratio, as in Pandoc.
 
 Every key of a theme is documented in the cards under `theme`, each with a working example
 (`help <card> --examples`). Most examples compile as they are. A few are snippets that need files that a card cannot
@@ -156,7 +160,8 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
   is a warning, an error in strict mode (`help project/pandoc`). Pandoc diagram fences in the brace form
   (`{.mermaid caption="..."}`) are drawn like the plain form, and `[x](#id)` may name a heading of another input file
-  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor). The relative paths
+  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor, and
+  `x-printmark: {anchors: first}` links to the first of them, as Pandoc does). The relative paths
   of an imported definition start at the working
   folder; a definition with bare names beside itself needs `--pandoc-base defaults-file` or
   `x-printmark: {base: defaults-file}` (the missing-file error says so), and `x-printmark` can carry a theme, a cover,
@@ -165,9 +170,12 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).
 - **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build. It also fails on a picture
-  option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`), so a picture never differs silently from
-  what was asked for. A TeX equation that cannot be drawn is shown as its source and fails it too (`PM0045`); write a
-  literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a document that is full of them.
+  option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`, a `dpi` outside 36 to 1200), so a picture
+  never differs silently from what was asked for. A TeX equation that cannot be drawn is shown as its source and fails
+  it too (`PM0045`); write a literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a
+  document that is full of them.
+- **Brackets and HTML scripts.** A `[` that starts no link (`[0, 360)`) is printed as typed with no diagnostic, and
+  `<sup>`/`<sub>`/`<del>` draw like `^x^`/`~x~`/`~~x~~`; `PM0004` still names a tag that is dropped.
 - **Files stay together.** Keep themes, images, and attachments next to the project or below it,
   so that the document moves with its folder and still builds when file access is restricted
   (`help files`).
@@ -186,8 +194,14 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   `help errors/strict` lists what strict mode changes and what it leaves alone.
 - *A `?` appears in the PDF*: no bundled font has that character (`PM0035`). Symbols such as check marks, arrows, and
   emoji do render through the font fallback chain, so replace the character (for example a private-use code point),
-  give the theme a font that has it (`help theme/typography`), or, for CJK, Hangul, Thai, and the like, add
-  `--system-fonts` so that an installed font draws it (`help theme/fonts`; the output then depends on the machine).
+  or, for CJK, Hangul, and the like, ship a font that has it in the theme (`fonts`) and name it in
+  `typography.fallback-fonts` (`help theme/fonts`; the PDF stays the same on every machine and strict mode passes).
+  As a last resort add `--system-fonts` so that an installed font draws it (the output then depends on the machine).
+- *A figure is pixels (`PM0038`)*: the message names the feature that the vector drawing cannot show (a pattern, a mask,
+  a filter that is not defined or is inside a `use`, an image that is a file, a character that no font has). Letter and
+  word spacing, font size keywords, `preserveAspectRatio="none"`, and a filter on a shape or group are not reasons: the
+  filter draws that element as pixels for itself only, with an Info note (`PM0026`) that never fails `--strict`; see
+  `help markdown/figures`.
 - *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`, also for the data file of
   a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`. The `--theme`,
   `--project`, `-o`, `--log`, and `--results` files are not confined, but a font or image that a `--theme` file names

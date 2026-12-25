@@ -22,8 +22,8 @@ All scenarios below pass on every target framework. A column narrower than its m
 reported as squeezed, widths that do not add up to the width of the table where they must, a spanning cell that distorts
 columns that already have room, a column below its floor (one glyph per line) at any rung but the last, a rung that is
 wider than the one before it, a column of short tokens that loses width before the columns of long tokens do, a column
-that fits at the hyphen rung and is cut because another column is far wider than the page, a scale that does not make
-the floors fit, or an exception for any of the inputs listed is a failure.
+that fits and is cut because another column is far wider than the page, a lower rung taken that saves no line, a scale
+that does not make the floors fit, or an exception for any of the inputs listed is a failure.
 
 #### Test Scenarios
 
@@ -39,6 +39,9 @@ the floors fit, or an exception for any of the inputs listed is a failure.
 - `TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched`: columns get their widest width, or are stretched in
   proportion for a full-width table.
 - `TableLayouter_AllocateWidths_NoColumns_Empty`: a table without columns gets no widths.
+- `TableLayouter_Fit_FullWidthWithZeroMaxima_FillsTheWidthInEqualShares` (`PrintMark-TableLayouter-FittingTables`): two
+  columns without any widest width in a full-width table of 100 points get 50 and 50 at rung 1, and the same columns in
+  a table that is not full width get 0 and 0.
 - `TableLayouter_AllocateWidths_Redistributes_ByWantedExtra`: narrowest widths plus a share of the rest in proportion to
   the wanted extra.
 - `TableLayouter_AllocateWidths_ManyShapes_SumToWidthWhenWrapping`: for many shapes of tables the widths add up to the
@@ -63,9 +66,16 @@ the floors fit, or an exception for any of the inputs listed is a failure.
 - `TableLayouter_Fit_FloorsDoNotFit_IsScaledAndReportsTheScale` (`PrintMark-TableLayouter-GlyphFloorScale`,
   `PrintMark-TableLayouter-BreakTokensSqueezed`): floors of 200 and 200 in a table of 300 are rung 6 with the scale 0.75
   and the widths 150 and 150, and the legacy allocation squeezes the same table.
-- `TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits` (`PrintMark-TableLayouter-BreakTokens`): relative
-  widths of 0.5 and 0.5 in 400 points are lifted to the natural widths (rung 3) or to the floors (rung 5) when those
-  fit, and are rung 6 when even the floors do not.
+- `TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits` (`PrintMark-TableLayouter-BreakTokens`,
+  `PrintMark-TableLayouter-RatioYields`): relative widths of 0.5 and 0.5 in 400 points that cannot give both columns
+  their whole words (300 and 300): when the natural widths fit (rung 3) the ratio is dropped and the content decides
+  (200 and 200), and when words must be broken between characters (rung 5) the ratio keeps deciding and the columns are
+  lifted to the floors; rung 6 when even the floors do not fit.
+- `TableLayouter_Fit_RelativeWidths_FloorAtTheMinimumAndYieldToTheContent` (`PrintMark-TableLayouter-RelativeWidths`,
+  `PrintMark-TableLayouter-RatioYields`): equal shares for an ID column (100 whole, 150 widest) and a name column (300
+  whole) are lifted to 150 and 300 in 450 points and to 100 and 300 in 400 points (rung 1, the explicit ratio never
+  below a column's minimum), and in 300 points, where the whole words (400) do not fit but the natural widths do, the
+  ratio is dropped and the widths 100 and 200 at rung 3 equal those of the same columns without relative widths.
 - `TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast` (`PrintMark-TableLayouter-WholeTokenMinimum`,
   `PrintMark-TableLayouter-Ladder`): an ID column of 60 points with nothing to give and a column of long names (300
   points, natural width 100) in 300 points get 60 and 240: only the long-name column shrinks, and the widths add up to
@@ -84,14 +94,45 @@ the floors fit, or an exception for any of the inputs listed is a failure.
   allocation, and a table of short tokens only, with nothing to give at the middle rungs, that does not fit gets 75 and
   75 at rung 5.
 - `TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade` (`PrintMark-TableLayouter-WholeTokenMinimum`,
-  `PrintMark-TableLayouter-GlyphFloorScale`): an ID column given 10 % of the table is lifted to its whole ID where the
-  width allows (60 and 340 in 400 points, rung 1), then to the natural widths (60 and 240 in 300 points, rung 3), then
-  to the hyphen widths (100 points, rung 4), then to the floors (60 points, rung 5), and is rung 6 with the scale 0.75
-  in 15 points.
-- `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
-  width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
-  keeps its hyphen rung), and in 100 points both are at one common level, never below their floors (the widest column
-  is cut first; the cut is not in proportion to the widths).
+  `PrintMark-TableLayouter-RatioYields`, `PrintMark-TableLayouter-GlyphFloorScale`): an ID column given 10 % of the
+  table is lifted to its whole ID where the width allows (60 and 340 in 400 points, rung 1); where the whole words do
+  not fit the ratio is dropped and the table takes the natural widths (60 and 240 in 300 points, rung 3), then the
+  hyphen widths (100 points, rung 4), then the floors (60 points, rung 5), and is rung 6 with the scale 0.75 in 15
+  points.
+- `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (whole
+  width 100, hyphen width 54) and a hash column that holds a word far wider than the table, in 468 points, get 100 and
+  368 (the ID column keeps its whole width while room is left), and in 100 points both are at one common level, never
+  below their floors (the widest column is cut first; the cut is not in proportion to the widths).
+- `TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
+  200, hyphen width 80) and a text column (40 whole, 300 widest) in 468 points wrap once either way, so the whole words
+  stay (rung 1, 200 for the ID column).
+- `TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords` (`PrintMark-TableLayouter-FewestLines`): an ID
+  column (whole 240, hyphen width 80) and a text column (40 whole, 600 widest) in 468 points: whole words leave the
+  text 2.63 lines and the natural rung 1.93, a saving of 0.70 line, which is a tie because real lines are whole, so the
+  whole words stay (rung 1, 240 for the ID column).
+- `TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines` (`PrintMark-TableLayouter-FewestLines`): an ID
+  column (394 points widest, 342 whole, 102 natural) and a title column (1236 widest, 185 whole, 114 natural) with two
+  narrow columns in 468 points get the natural rung with the title column wider than the 151 points of the
+  interpolation (about five lines for the title, not eight), and no character break.
+- `TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines`
+  (`PrintMark-TableLayouter-FewestLines`): the columns of the generic trace matrix (an identifier of 461 points widest
+  and 59 points whole, three narrow numeric columns) with the ratio 2:12:3:3:3 in 468 points: the ratio lifts the
+  identifier column only to 59 points (eight lines), so the content layout is taken, the identifier column has at least
+  its whole width, the identifier needs at most three lines, and nothing breaks between characters.
+- `TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept` (`PrintMark-TableLayouter-FewestLines`): the
+  ratio 0.1:0.9 for an ID column of 100 points whole and widest and a text column of 300 widest in 380 points lifts the
+  ID column from 38 to 100 points; the content layout would not save a line, so the ratio result (100 and 280, rung 1)
+  is kept.
+- `BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths`
+  (`PrintMark-TableLayouter-FewestLines`, in `TableLayoutTests.cs`): the generic repro (the separator
+  `| :- | -----------: | :-: | :-: | :-: |`, three identifiers of 76 to 93 characters, rows over 72 characters, so the
+  ratio is read) has every body row on one to three lines, the lines of each identifier join to the identifier, the
+  identifier column is more than 30 % of the frame, the numeric columns are narrow, and nothing is reported as too
+  narrow.
+- `TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
+  240, hyphen width 80) and a text column of 1000 points widest in 468 points: whole words leave the text about four
+  lines, the natural rung about three, so the table takes rung 3 (no character break), the ID column between 80 and
+  239 points and the text column more than the 228 points that whole words leave it.
 - `BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints` (`PrintMark-TableLayouter-Ladder`, in
   `TableLayouterLadderTests.cs`): a table of four columns whose cells hold a token of three camelCase pieces with
   `<wbr>`, a zero-width space, or `&shy;` between them is reported as nothing and breaks every token at its hints (each

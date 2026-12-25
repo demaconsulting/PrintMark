@@ -5,8 +5,9 @@ This document describes the unit-level verification strategy for the `VectorPain
 #### Verification Approach
 
 The unit is verified by unit tests in `Rendering/VectorPainterTests.cs` and `Rendering/VectorPainterShadingTests.cs`
-(gradients, images, and the clip rule) that build a `VectorDrawing` by hand (paths, text runs, gradients, images, and
-clips with known numbers and the bundled font faces), draw it with `VectorPainter.Draw` into the page of a real
+(gradients, images, and the clip rule), and `Rendering/VectorPainterSpacingTests.cs` (character and word spacing, and a
+stroke under a transform of its own). The tests build a `VectorDrawing` by hand (paths, text runs, gradients, images,
+and clips with known numbers and the bundled font faces), draw it with `VectorPainter.Draw` into the page of a real
 `PdfDocument` of PdfKit, save the document, and read the page back in two ways: the operators of the page content
 (`PdfReadback.cs`, the operator list of the page and its operands), and the effect of those operators, with the
 transforms and the graphics states applied (`Rendering/PageContentReadback.cs`, which interprets the content stream from
@@ -97,4 +98,28 @@ different operator lists for one drawing is a failure.
 - `VectorPainter_Draw_SameDrawing_SameOperations` and `VectorPainter_Draw_GradientImageAndClip_SameDrawingSameFile`:
   drawing the same drawing twice writes the same operators (the second with a gradient, an image, and a clip: the same
   file).
+- `VectorPainter_Draw_PathWithTransform_StrokeUnderTheTransformInItsOwnSavedState`,
+  `VectorPainter_Draw_PathWithTransform_PointsLandThroughBothTransforms`,
+  `VectorPainter_Draw_PathWithTransform_PenStateBeforeItIsRestored`,
+  `VectorPainter_Draw_PathWithTransform_OpacityStaysInsideItsState`, and
+  `VectorPainter_Draw_PathWithTransform_FillAndStrokeTogether` (`PrintMark-VectorPainter-LocalStroke`, in
+  `Rendering/VectorPainterSpacingTests.cs`): a path with a transform is a saved state, the transform, the settings, the
+  segments, and the stroke, with the width and the dashes in the coordinates of the path; its points land where the two
+  transforms put them; the settings known before it are known after it (a width and a color are written once more only
+  where they differ, and not again for the path after); the opacity is inside the state; and a fill with a stroke is
+  painted together.
+- `VectorPainter_Draw_CharacterSpacing_WrittenInsideTheTextObjectAndPutBack`,
+  `VectorPainter_Draw_CharacterSpacing_Negative_WrittenAsItIs`, and
+  `VectorPainter_Draw_CharacterSpacing_EveryGlyphIsMovedBySpacing` (`PrintMark-VectorPainter-CharacterSpacing`): the
+  character spacing is written after the text matrix and put back to zero before the end of the text object, a run
+  without spacing has no such operator, a negative value is written as it is, and the origin of every glyph is the
+  advance of the one before plus the spacing in the scale of the page.
+- `VectorPainter_Draw_WordSpacing_AdjustmentAfterEachSpace` and `VectorPainter_Draw_WordSpacing_NextWordMovesBySpacing`
+  (`PrintMark-VectorPainter-WordSpacing`): the word spacing is an adjustment (in thousandths of the font size, negative
+  for extra width) after each space in an array of strings, never the word spacing operator, and the next word moves by
+  the spacing, positive or negative, with the spaces still in the text.
+- `VectorPainter_Draw_Spacing_BothFallbackFaceAndOpacity_DoNotLeak` and
+  `VectorPainter_Draw_SpacingAndTransformedStrokes_AreDeterministic`: both spacings with a no-break space and a symbol
+  from a fallback face inside a translucent run do not leak into the next run, the save and restore are balanced, and
+  the same drawing, built twice from scratch and painted into two separate PDF files, gives byte-identical files.
 - `VectorPainter_Draw_NullArguments_Throw`: a missing content builder or drawing is refused.

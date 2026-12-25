@@ -414,6 +414,9 @@ sections:
               - PrintMark-VectorPainter-Clip
               - PrintMark-VectorPainter-Shadings
               - PrintMark-VectorPainter-Images
+              - PrintMark-VectorPainter-LocalStroke
+              - PrintMark-VectorPainter-CharacterSpacing
+              - PrintMark-VectorPainter-WordSpacing
 
           - id: PrintMark-Rendering-TableOfContents
             title: >-

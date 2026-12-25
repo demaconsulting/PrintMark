@@ -237,6 +237,12 @@ internal sealed partial class SvgTranslator
         ///     Gets the factor that lengths are scaled by (exact only for a similarity transform).
         /// </summary>
         public double LengthScale => Math.Sqrt(Math.Abs(Determinant));
+
+        /// <summary>
+        ///     Gets a value indicating whether the transform squashes the plane to a line or a point (it has no inverse), which
+        ///     SVG draws nothing under.
+        /// </summary>
+        public bool IsSingular => Math.Abs(Determinant) <= 1e-12 * Math.Max((A * A) + (B * B) + (C * C) + (D * D), 1e-300);
     }
 
     /// <summary>

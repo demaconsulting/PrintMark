@@ -603,6 +603,179 @@ public class ImageLibraryPictureOptionsTests
         Assert.Equal((100, 50), PictureOptions.None.Natural(100, 50));
     }
 
+    // ----- the resolution of a page picture -----
+
+    /// <summary>
+    ///     Proves that <c>dpi</c> sets the resolution of the pixels of a PDF page, slide, or Visio page, and not the size it is
+    ///     placed at: the natural size is the one without it, the pixels across a 2 inch width are 2 times the dpi, and a
+    ///     different dpi is a different picture.
+    /// </summary>
+    /// <param name="dpi">The dpi as written.</param>
+    /// <param name="pixels">The pixels across that a page placed at 144 points (2 inches) has.</param>
+    [Theory]
+    [InlineData("36", 72)]
+    [InlineData("96", 192)]
+    [InlineData("192", 384)]
+    [InlineData("150.5", 301)]
+    [InlineData("1200", 2400)]
+    public void ImageLibrary_TryGetPicture_PdfPageDpi_SetsThePixelsAndNotThePlacedSize(string dpi, int pixels)
+    {
+        // Arrange
+        var (library, owner) = Standard("trusted");
+        using (owner)
+        {
+            // Act
+            var plainNatural = Draw(library, File("spec.pdf", "page=1"));
+            var natural = Draw(library, File("spec.pdf", "page=1", $"dpi={dpi}"));
+            var placed = Draw(library, File("spec.pdf", "page=1", $"dpi={dpi}"), 144);
+            var plainPlaced = Draw(library, File("spec.pdf", "page=1"), 144);
+
+            // Assert
+            Assert.Equal((plainNatural.PixelWidth, plainNatural.PixelHeight), (natural.PixelWidth, natural.PixelHeight));
+            Assert.Equal(pixels, placed.Image!.Width);
+            Assert.Equal(300 * 2, plainPlaced.Image!.Width);
+            Assert.All([natural, placed], picture => Assert.Empty(picture.Problems));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dpi</c> equal to the dpi of the figure style draws what no <c>dpi</c> draws, and that the last of
+    ///     two <c>dpi</c> values wins.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_PdfPageDpi_SameAsStyleChangesNothingAndLastWins()
+    {
+        // Arrange
+        var (library, owner) = Standard("trusted");
+        using (owner)
+        {
+            // Act
+            var plain = Draw(library, File("spec.pdf"), 144);
+            var same = Draw(library, File("spec.pdf", null, "dpi=300"), 144);
+            var twice = Draw(library, File("spec.pdf", null, "dpi=96&dpi=192"), 144);
+
+            // Assert
+            Assert.Equal(plain.Image!.Width, same.Image!.Width);
+            Assert.Equal(384, twice.Image!.Width);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a slide takes <c>dpi</c> too, and that the same options draw the same pixels every time.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SlideDpi_SetsThePixelsAndIsDeterministic()
+    {
+        // Arrange
+        var (library, owner) = Library("trusted", ("deck.pptx", TestFormats.Pptx()));
+        var (other, otherOwner) = Library("trusted", ("deck.pptx", TestFormats.Pptx()));
+        using (owner)
+        using (otherOwner)
+        {
+            // Act
+            var low = Draw(library, File("deck.pptx", null, "slide=1&dpi=96"), 360);
+            var high = Draw(library, File("deck.pptx", null, "slide=1&dpi=192"), 360);
+            var again = Draw(other, File("deck.pptx", null, "slide=1&dpi=192"), 360);
+
+            // Assert
+            Assert.Equal(480, low.Image!.Width);
+            Assert.Equal(960, high.Image!.Width);
+            Assert.Equal(high.Image.Width, again.Image!.Width);
+            Assert.Equal(low.Image.Height * 2, high.Image.Height);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a Visio page takes <c>dpi</c> too, in a <c>.vsdx</c> and a <c>.vsdm</c> file: the 4 by 3 inch first page
+    ///     placed 4 inches wide has 4 times the dpi pixels across, its natural size does not change, one library gives two
+    ///     pictures for two values (not the remembered one), nothing is reported, and the same options draw the same size
+    ///     of pixels every time.
+    /// </summary>
+    /// <param name="name">The file name, which decides the kind.</param>
+    [Theory]
+    [InlineData("draw.vsdx")]
+    [InlineData("macro.vsdm")]
+    public void ImageLibrary_TryGetPicture_VisioDpi_SetsThePixelsAndNotTheSizeAndIsDeterministic(string name)
+    {
+        // Arrange
+        var (library, owner) = Library("trusted", (name, TestFormats.Vsdx()));
+        var (other, otherOwner) = Library("trusted", (name, TestFormats.Vsdx()));
+        using (owner)
+        using (otherOwner)
+        {
+            // Act
+            var plainNatural = Draw(library, File(name, "page=1"));
+            var natural = Draw(library, File(name, "page=1", "dpi=96"));
+            var low = Draw(library, File(name, "page=1", "dpi=96"), 288);
+            var high = Draw(library, File(name, "page=1", "dpi=192"), 288);
+            var again = Draw(other, File(name, "page=1", "dpi=192"), 288);
+
+            // Assert: the placed size is the natural size of the page, the pixels follow the dpi, and nothing is reported
+            Assert.Equal((plainNatural.PixelWidth, plainNatural.PixelHeight), (natural.PixelWidth, natural.PixelHeight));
+            Assert.Equal((384, 288), (low.Image!.Width, low.Image.Height));
+            Assert.Equal((768, 576), (high.Image!.Width, high.Image.Height));
+            Assert.Equal((high.Image.Width, high.Image.Height), (again.Image!.Width, again.Image.Height));
+            Assert.All([natural, low, high, again], picture => Assert.Empty(picture.Problems));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the value of <c>dpi</c> is read as written, the last one wins, a value out of range or that is not a
+    ///     number is left out, and that CanvasNet is not given it.
+    /// </summary>
+    [Fact]
+    public void PictureOptions_Read_ReadsDpiWithinBoundsAndNeverGivesItToCanvasNet()
+    {
+        // Act
+        var options = PictureOptions.Read(OptionsOf("dpi=96&dpi=144.5"));
+        var tooLow = PictureOptions.Read(OptionsOf("dpi=35"));
+        var tooHigh = PictureOptions.Read(OptionsOf("dpi=1201"));
+        var word = PictureOptions.Read(OptionsOf("dpi=abc"));
+        var kept = PictureOptions.WithoutDpi(OptionsOf("page=2&DPI=96"), ".pdf");
+        var onlyDpi = PictureOptions.WithoutDpi(OptionsOf("dpi=96"), ".vsdx");
+        var svg = PictureOptions.WithoutDpi(OptionsOf("dpi=96"), ".svg");
+
+        // Assert
+        Assert.Equal(144.5, options.Dpi);
+        Assert.Same(PictureOptions.None, tooLow);
+        Assert.Same(PictureOptions.None, tooHigh);
+        Assert.Same(PictureOptions.None, word);
+        Assert.Equal([new KeyValuePair<string, string>("page", "2")], kept);
+        Assert.Null(onlyDpi);
+        Assert.Single(svg!);
+        Assert.Equal("dpi=96", PictureOptions.KeyOf(OptionsOf("dpi=96")));
+        Assert.NotEqual(PictureOptions.KeyOf(OptionsOf("dpi=96")), PictureOptions.KeyOf(OptionsOf("dpi=192")));
+    }
+
+    /// <summary>
+    ///     Proves the bounds of the value that <c>dpi</c> takes (36 to 1200, with a point as the decimal separator).
+    /// </summary>
+    /// <param name="text">The value.</param>
+    /// <param name="valid">Whether it is accepted.</param>
+    [Theory]
+    [InlineData("36", true)]
+    [InlineData("1200", true)]
+    [InlineData("96.5", true)]
+    [InlineData(" 96 ", true)]
+    [InlineData("35", false)]
+    [InlineData("35.99", false)]
+    [InlineData("1201", false)]
+    [InlineData("0", false)]
+    [InlineData("-96", false)]
+    [InlineData("abc", false)]
+    [InlineData("", false)]
+    [InlineData("NaN", false)]
+    [InlineData("Infinity", false)]
+    [InlineData("96,5", false)]
+    public void PictureRef_TryReadDpi_AcceptsOnlyNumbersFrom36To1200(string text, bool valid)
+    {
+        // Act
+        var result = PictureRef.TryReadDpi(text, out _);
+
+        // Assert
+        Assert.Equal(valid, result);
+    }
+
     // ----- no files -----
 
     /// <summary>

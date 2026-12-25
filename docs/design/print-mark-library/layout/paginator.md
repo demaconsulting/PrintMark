@@ -152,9 +152,19 @@ named one of the removed layers: such a layer is placed as if the edge was not w
 target is absent by design; an id that never existed is refused at bind time). The rest request is laid
 out by `BuildSignatoryLayout` in the styles of the page of the layer at the content width of the continuation template,
 with the title (the `continuation-title` of the layer, else the `title` followed by the continued marker; the plain
-`title` when nothing was drawn on the first page, as the headings then do not continue anything) and the height of the
-content area as `PageHeight`. The rows are split into pages by the ordinary `SplitIntoPages` (so a group that spans
-three pages repeats its heading and column header as artifacts), and one `PageBuild` for each page is added straight
+`title` when nothing was drawn on the first page, as the headings then do not continue anything), the same text as
+`RepeatTitle` (the plain `title` when the marker is empty, nothing when there is no title), and the height of the
+content area as `PageHeight`. `BuildSignatoryLayout` lays out the repeated title as artifact rows
+(`SignatoryRowSet.RepeatTitle`, with the space `RepeatTitleGap` that the title style leaves below it) and takes their
+height off the page height that `ReportOversizedBlocks` measures. The rows are split into pages by the ordinary
+`SplitIntoPages` (so a group that spans three pages repeats its heading and column header as artifacts), which is given
+the repeated title as the page lead: every page after the first starts with it, then what the page repeats of a table,
+then the rows, and the first row below the lead keeps at least `RepeatTitleGap` above it. The lead is not a flow
+header, so it is on every page after the first, whether or not the page starts inside a group, and whether the group
+heading is hidden (`group-headings: false`) or repeated. It takes its room before any row of the page is placed, so no
+signer is dropped (the first row of a page is always placed), and a call without a lead (the pages of the document, the
+part) is laid out exactly as before. The title of the first of these pages is the tagged row of the request `Title`; the
+repeats are artifacts, so the structure has it once. One `PageBuild` for each page is added straight
 after the page of the layer, with the role `Body`, and the part and run of that page, without a restart. They are
 therefore numbered in that run by pass 1c, count in `{pages}`, in the blank page arithmetic of later parts, in the PDF
 page labels (a run that continues keeps one label range), and in the destinations of the contents and the bookmarks,

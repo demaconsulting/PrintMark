@@ -188,4 +188,130 @@ public class MarkdownParserPictureAttributesTests
         Assert.Equal("theme=dark&foo=1", figure.Picture.Fragment);
         Assert.Empty(result.Diagnostics);
     }
+
+    /// <summary>
+    ///     Proves that <c>dpi</c> is a picture option of a PDF page, a slide, and a Visio page (the issue's
+    ///     <c>{page=1 dpi=96}</c>), on a figure and an inline image, in any case, kept in the order written, with nothing
+    ///     reported even in a strict project, for the edges of the range (36 and 1200) and a fraction.
+    /// </summary>
+    /// <param name="markdown">The Markdown with the picture.</param>
+    /// <param name="options">The options that are kept.</param>
+    [Theory]
+    [InlineData("![x](f.pdf){page=1 dpi=96}\n", "page=1 dpi=96")]
+    [InlineData("![x](f.pdf){dpi=36}\n", "dpi=36")]
+    [InlineData("![x](f.pdf){dpi=1200}\n", "dpi=1200")]
+    [InlineData("![x](f.pdf){dpi=96.5}\n", "dpi=96.5")]
+    [InlineData("![x](f.pdf){DPI=96}\n", "DPI=96")]
+    [InlineData("![x](f.pptx){slide=2 dpi=150}\n", "slide=2 dpi=150")]
+    [InlineData("![x](f.vsdx){page=1 dpi=150}\n", "page=1 dpi=150")]
+    [InlineData("![x](f.vsdm){dpi=150}\n", "dpi=150")]
+    [InlineData("![x](f.PDF){dpi=96}\n", "dpi=96")]
+    [InlineData("See ![x](f.pdf){page=2 dpi=96} here.\n", "page=2 dpi=96")]
+    [InlineData("![x](f.pdf#page=2){dpi=96}\n", "dpi=96")]
+    public void MarkdownParser_Parse_DpiOfAPagePicture_IsKeptAndReportsNothing(string markdown, string options)
+    {
+        // Act
+        var strict = Parse(markdown, strict: true);
+
+        // Assert
+        Assert.Empty(strict.Diagnostics);
+        var picture = Assert.Single(strict.Document.Blocks) switch
+        {
+            FigureBlock figure => figure.Picture,
+            Paragraph paragraph => paragraph.Content.OfType<InlineImage>().Single().Picture,
+            var other => throw new InvalidOperationException(other.GetType().Name)
+        };
+        Assert.Equal(
+            options.Split(' ').Select(pair => pair.Split('=', 2)).Select(pair => (pair[0], pair[1])),
+            (picture.Options ?? []).Select(pair => (pair.Key, pair.Value)));
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dpi</c> that is not a number from 36 to 1200 is PM0044 with a message that says what is wrong with
+    ///     it and which resolution is used instead, is left out of the options of the picture while the others are kept, and
+    ///     is an error in a strict project.
+    /// </summary>
+    /// <param name="value">The value of <c>dpi</c>.</param>
+    /// <param name="strict">Whether the project is strict.</param>
+    [Theory]
+    [InlineData("35", false)]
+    [InlineData("35.9", false)]
+    [InlineData("1201", false)]
+    [InlineData("0", false)]
+    [InlineData("-96", false)]
+    [InlineData("abc", false)]
+    [InlineData("96dpi", false)]
+    [InlineData("1201", true)]
+    [InlineData("abc", true)]
+    public void MarkdownParser_Parse_DpiOutOfRangeOrNotANumber_IsPM0044(string value, bool strict)
+    {
+        // Act
+        var result = Parse($"![x](f.pdf){{page=1 dpi={value}}}\n", strict);
+
+        // Assert
+        var problem = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.PictureOptionIgnored, problem.Code);
+        Assert.Equal(strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, problem.Severity);
+        Assert.Contains($"'dpi={value}'", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("is not a number from 36 to 1200", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("figure style", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("the image 'f.pdf'", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(1, problem.Line);
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal([new KeyValuePair<string, string>("page", "1")], figure.Picture.Options);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dpi</c> on a picture that has no resolution (a raster file, an SVG file, a diagram, an equation,
+    ///     a model) is PM0044 that says which kinds take it, on a figure, an inline image, and a diagram fence, and is not
+    ///     kept.
+    /// </summary>
+    /// <param name="markdown">The Markdown.</param>
+    /// <param name="kind">The kind the message names.</param>
+    [Theory]
+    [InlineData("![x](a.png){dpi=96}\n", "png")]
+    [InlineData("![x](a.svg){dpi=96}\n", "svg")]
+    [InlineData("See ![x](a.png){dpi=96} here.\n", "png")]
+    [InlineData("![x](a.mmd){dpi=96}\n", "mmd")]
+    [InlineData("```mermaid {dpi=96}\nA --> B\n```\n", "mmd")]
+    [InlineData("```mathml {dpi=96}\n<math><mi>x</mi></math>\n```\n", "mml")]
+    public void MarkdownParser_Parse_DpiOnAPictureWithoutResolution_IsPM0044(string markdown, string kind)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert
+        var problem = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.PictureOptionIgnored, problem.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, problem.Severity);
+        Assert.Contains("'dpi=96'", problem.Message, StringComparison.Ordinal);
+        Assert.Contains($"is not used by a '{kind}' picture", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("PDF file, a PowerPoint slide, and a Visio page", problem.Message, StringComparison.Ordinal);
+        var options = Assert.Single(result.Document.Blocks) switch
+        {
+            FigureBlock figure => figure.Picture.Options,
+            Paragraph paragraph => paragraph.Content.OfType<InlineImage>().Single().Picture.Options,
+            var other => throw new InvalidOperationException(other.GetType().Name)
+        };
+        Assert.Null(options);
+    }
+
+    /// <summary>
+    ///     Proves that when <c>dpi</c> is written twice the bad one is reported and the good one is kept, and that the message
+    ///     of an unknown attribute now lists <c>dpi</c> among what a picture takes.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_DpiWrittenTwice_ReportsTheBadOneAndKeepsTheGoodOne()
+    {
+        // Act
+        var result = Parse("![x](f.pdf){dpi=abc dpi=96 foo=1}\n");
+
+        // Assert
+        Assert.Equal(2, result.Diagnostics.Count);
+        Assert.Contains(result.Diagnostics, d => d.Message.Contains("'dpi=abc'", StringComparison.Ordinal));
+        var unknown = Assert.Single(result.Diagnostics, d => d.Message.Contains("'foo'", StringComparison.Ordinal));
+        Assert.Contains("dpi (a PDF, slide, or Visio page)", unknown.Message, StringComparison.Ordinal);
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal([new KeyValuePair<string, string>("dpi", "96")], figure.Picture.Options);
+    }
 }

@@ -89,6 +89,7 @@ signatories:
 | `column-headers` | Whether the table has a header row | `true` |
 | `row-height` | The least height of a signer row in points, 1 to 400; the row grows with its text | 34 |
 | `group-heading-style` | The style of the heading of a group | `h3` |
+| `group-headings` | `false` prints no group heading (see *Hiding the Group Headings*) | `true` |
 | `empty-style` | The style of the text of an empty group | `body` |
 | `line` | The line to write on: `color`, `width`, `inset`, `bottom-gap` | `#333333`, 0.75, 4, 7 |
 | `repeat-headings` | Whether the heading (marked as continued) and column header repeat on a continued page | `true` |
@@ -108,6 +109,7 @@ A group has an `id`, which parts and layers use to select it, and these optional
 | `heading` | The heading of the group; the default is the `id` with a capital letter |
 | `empty` | The text when nobody is listed, a field text; the default is `N/A` |
 | `show-empty` | `false` leaves an empty group out unless a part or layer names it; the default is `true` |
+| `show-heading` | `true` or `false` for the heading of this group, over `group-headings` |
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
 write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
@@ -118,6 +120,29 @@ a warning says that words are broken between characters (`PM0027`).
 
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.
+
+#### Hiding the Group Headings
+
+A form whose rows start with their group (`{group}` in a stacked `rows` template, see *Row Fields*) shows the label
+twice when the heading above the group is printed too. `group-headings: false` in `signatories` turns every group
+heading off, and `show-heading` on a group decides for that group (`true` or `false`, over the theme):
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups:
+    - {id: authors, key: author, heading: Author}
+    - {id: approvers, key: approver, heading: Approver}
+  rows: ["{group}  {signature-line:200pt}  Date {date-line:80pt}", "{name}{?, {role}}{?, {company}}"]
+```
+
+A hidden heading is not drawn at all: no heading text, no invisible text in its place, no space for it (the first row
+of the group takes the space of the title or the page for the first group, and `signer-gap` for a later group of the
+stacked layout), and no heading that repeats with the "(continued)" marker on a page that continues the group, also with
+`repeat-headings: true`. The table layout keeps its column header. `{group}` still prints the `heading` of the group in
+every row, and a group without signers prints its `empty` text without a heading unless it has `show-heading: true`. A
+value that is not `true` or `false` is an error (`PM0012`).
 
 Character styles, written `[text]` with a class in braces after it (see *Character Styles* in *Themes*), work in these
 texts of the signatories: the title of a `kind: signatories` part (the `title` of the part in the project, or
@@ -162,8 +187,14 @@ Every signer of a layer always appears. The `height` of the box is the room on t
 that fit are drawn there, and the signers that do not fit continue on the pages that follow, as ordinary pages with the
 same layout, columns, and order, so a cover can keep a fixed "Approvals" frame whatever the number of signers. A signer
 is never split between the box and the next page. A group that was started in the box has its heading marked as
-continued on the next page (`Approvers (continued)`), and so has the title (`Approvals (continued)`); a group that
-continues over three or more pages repeats its heading and column header on each of them, as in a part. A box without a
+continued on the next page (`Approvers (continued)`). The title is marked as continued too (`Approvals (continued)`) and
+stands at the top of every page that continues the layer, not only the first of them, so that each of those pages says
+which box it belongs to, whether the group headings are shown, repeated, or hidden; a group that continues over three
+or more pages also repeats its heading and column header below the title, as in a part. The title of the first of these
+pages is tagged text; the title on the pages after it is page decoration, like a repeated heading, so the structure has
+the title once. The title of the box is not repeated on a page without signers of the layer, such as the body that
+follows. With `continued-marker: ""` and no `continuation-title`, the plain title stands on every continuation page.
+A box without a
 `height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
 over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
 `bottom` and no `top`, the approvals block at the foot of a cover) ends at its `bottom`, grows upward only to the top of
@@ -198,7 +229,7 @@ rather than a silent loss of signers, and so is a signatories layer on an insert
 | ----------------------- | -------------------- | ------------------------------------------ | ------------------- |
 | `continued-marker` | `signatories` | The text after a heading that continues | `(continued)` |
 | `continuation-template` | `signatories`, layer | The page template of the continuation | the content template |
-| `continuation-title` | layer | The whole title of the continuation pages | `title` and marker |
+| `continuation-title` | layer | The whole title of every continuation page | `title` and marker |
 
 The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields. Only
 when a single signer block is taller than a whole page, so that it cannot be placed without being split, is a warning
@@ -275,7 +306,9 @@ The space in a stacked block comes from a few places, and some settings of the t
   named), and the `space-before` and `space-after` of that style are used for the title as for any block.
 - A group with `heading: ""` has no heading row, but the signer below it still has the `space-after` of the heading
   style above it (and the `space-before` of the heading style is not used). To remove that space, name a
-  `group-heading-style` whose `space-after` is 0.
+  `group-heading-style` whose `space-after` is 0. A group with `show-heading: false` (or a theme with
+  `group-headings: false`) has no heading at all, so there is no heading style to take space from: see *Hiding the
+  Group Headings*, and `{group}` keeps the text of the `heading`, which `heading: ""` would remove.
 - A row has no tab stops: a tab character is white space like a space. The white space of a row without a line token
   collapses to single spaces and its leading spaces are dropped, as in any paragraph. To place text use the `align` of
   the row style, separate rows, or the lines of a row with a line token, whose texts, spaces, and lines are placed from
@@ -309,6 +342,49 @@ The first signature line of a signer carries the anchor `\s{n}\` and, when the s
 first date line carries `\d{n}\`. A second line of the same kind is only a line. The field sits on the signature line,
 and the row is made tall enough for the field above the line.
 
+#### Widths and Gaps
+
+A text field of a row can have a width, written like the length of a line token: `{group:60pt}`, `{name:30ch}`,
+`{role:2in|n/a}`. It works for every field of a row (`group`, `index`, `n`, the keys of a signer such as `name`,
+`role`, and `company`, the metadata, `{part.x}`, and `{theme.x}`), also inside a conditional group. The units are `pt`
+(or no unit), `mm`, `cm`, `in`, and `ch`, the width of the digit "0" in the font of the row (a whole number from 1 to
+200). A width is more than 0 and at most 2000 points. `{gap:60pt}` reserves that much empty space.
+
+| Written | Meaning |
+| ------- | ------- |
+| `{group:60pt}` | The field takes exactly 60 points, whatever its text |
+| `{name:30ch\|none}` | The same for a field with a default; the default is written after the width |
+| `{gap:60pt}` | Empty space of 60 points (a bare `{gap}` is an ordinary field named `gap`) |
+
+A field with a width takes exactly that width: shorter text stands at the left edge of it, and longer text wraps inside
+it, between words and, when a word is wider than the width, between characters. Text is never cut, so every word of a
+label is in the file, and the row grows taller by the extra lines. The signing line, the anchor, and the signature field
+stay on the first line of the row. This is what lines the signing lines up, whatever the label, the font, and the size:
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]
+  rows:
+    - "{group:60pt}{signature-line:200pt}  Date {date-line:80pt}"
+    - "{gap:60pt}{name}{?, {role}}{?, {company}}"
+```
+
+The label of every signer takes 60 points, so the lines of "Author" and "Approver" start at the same place, and the
+second row starts at that place with `{gap:60pt}`. Use `ch` to follow the font and the size (`{group:9ch}` and
+`{gap:9ch}`). The last text of a row with widths, such as the name above, that does not fit the rest of the line wraps
+in the room that is left, under its own start. A row with a field that has a width, or a gap, but no line is laid out
+the same way; a row without a width or a gap is laid out as before. A row whose fields are all empty is left out unless
+it has a line (a gap is not a field); a row with a line keeps the width of an empty field blank, so that the lines stay
+in place. Widths are read in the rows of the stacked layout only, not in the table layout, the headings, the empty
+texts, or the patterns of the anchors and the signature fields. A row whose widths alone are wider than the block is
+reported (`PM0032`) and still printed.
+
+A width that is not a width (`{group:60xx}`, `{gap:0pt}`, `{name:-5pt}`, `{group:2em}`, `{group:10%}`, `{name:3000pt}`,
+`{name:1.5ch}`, or `{group:}`) is reported with `PM0016`, once for each row template: a warning, and an error in a
+strict build. The field is then written without a width and a malformed gap is left out, so that no signer is lost.
+
 ### Row Fields
 
 Three fields are built in, so that a row can say which group and which place a signer has:
@@ -319,7 +395,8 @@ Three fields are built in, so that a row can say which group and which place a s
 - `{n}` is the number of the signer over all groups of the document, counted from 1, the number of the anchors.
 
 A row such as `"{group}  {signature-line:200pt}  Date {date-line:80pt}"` therefore begins every signing line with
-`Author` or `Approver`, as the standard cover of a controlled document does. The fields work in every row and in a
+`Author` or `Approver`, as the standard cover of a controlled document does; write `{group:60pt}` to give the label a
+width, so that all the lines start at the same place (see *Widths and Gaps*). The fields work in every row and in a
 conditional group (`{?{group} {index}}`). The table layout has them as columns (`columns: [group, index, name]`). Of the
 three names, only `{group}` differs between rows and the patterns of the anchors and the signature fields:
 there `{group}` is the `id` of the group (`approvers`), which is what an e-signature service matches, not the heading.
@@ -328,8 +405,9 @@ If the entry of a signer has a key of the same name (`index: A-7`), the key of t
 over a key of the same name in the metadata of the document. A name that is not a key of any signer of any group of the
 theme, not one of the three, not `name`, `role`, or `company`, and not a metadata path, `{part.x}`, `{theme.x}`, or a
 field of the page (`{page}`), is reported with `PM0015`, once for each row template: a warning, and an error in a strict
-build. The usual mistakes are `{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be
-missing and should not be reported.
+build. A width does not make the name another one (`{group:60pt}` is `{group}`). The usual mistakes are
+`{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be missing and should not be
+reported.
 
 ### Lines
 

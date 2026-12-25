@@ -497,6 +497,27 @@ sections:
                 tests:
                   - Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown
 
+              - id: PrintMark-Paginator-SignatoryContinuationTitle
+                title: >-
+                  The Paginator shall start every page that continues a signatories layer with the title of the layer
+                  (its `continuation-title`, else the title and the continued marker, the plain title when the marker is
+                  empty, nothing when the layer has no title), the plain title on the first of them when the layer drew
+                  nothing on its own page, above the repeated headings, whether the group headings are shown, repeated,
+                  or hidden; count the room of the title on every page after the first so that no page draws below its
+                  content area and no signer is dropped; draw the title after the first of those pages as decoration;
+                  and give the same pages for the same input.
+                justification: |
+                  The title is a page-level lead and not a header of a group, because a page may start at a new group
+                  or, with a hidden heading, at a signer, and each of those pages must still say which box it continues.
+                tests:
+                  - Paginator_Paginate_SignatoriesLayerRollover_RepeatsTitleOnEveryContinuationPage
+                  - Paginator_Paginate_SignatoriesLayerRollover_HeadingsShownOrHidden_TitleOnEveryContinuationPage
+                  - Paginator_Paginate_SignatoriesLayerRollover_ContinuationTitleMarkerAndNoTitle_DecideTheRepeatedText
+                  - Paginator_Paginate_SignatoriesLayerRollover_NothingPlacedOnLayerPage_FirstPagePlainThenContinuedTitle
+                  - Paginator_Paginate_SignatoriesLayerRollover_OneContinuationPage_HasTheContinuedTitleOnce
+                  - Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsAnArtifactAndTakesItsRoom
+                  - Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsDeterministicAndAtTheSamePlaceOnEveryPage
+
               - id: PrintMark-Paginator-Footnotes
                 title: >-
                   The Paginator shall reserve the room of the notes of a page while it fills the page, place a row after

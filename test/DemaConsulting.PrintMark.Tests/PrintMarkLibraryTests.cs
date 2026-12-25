@@ -1503,6 +1503,32 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a <c>pdf-title</c> template in the front matter becomes the title of the information dictionary and
+    ///     of the XMP metadata alike, that the page furniture and the outline keep the plain title, that the file is valid
+    ///     PDF/A-3 and PDF/UA, and that a title option wins.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle()
+    {
+        // Arrange
+        const string Markdown = "---\ntitle: Product Requirements\ndocnumber: TBD-1.0\npdf-title: \"{docnumber} {title}{? - {subtitle}}\"\ndate: 2026-11-30\n---\n\n# Product Requirements\n\nText\n";
+        var options = new CompileOptions { PdfA = PdfALevel.A3u, CompressStreams = false };
+
+        // Act
+        using var pdf = Compile(Markdown, options, out var result);
+        using var overridden = Compile(Markdown, new CompileOptions { Title = "Option", CompressStreams = false });
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal("TBD-1.0 Product Requirements", pdf.Document.Info.Title);
+        Assert.Equal("TBD-1.0 Product Requirements", pdf.Document.GetXmpInfo()?.Title);
+        Assert.Equal(["Product Requirements"], pdf.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Equal("Option", overridden.Document.Info.Title);
+    }
+
+    /// <summary>
     ///     Proves that a file made with the default options names the library and the release that made it, in the
     ///     information dictionary and in the XMP metadata alike, without the build metadata of the version.
     /// </summary>
@@ -1581,5 +1607,45 @@ public class PrintMarkLibraryTests
 
         // Assert: a failed call wrote nothing
         Assert.Equal(0, stream.Length);
+    }
+
+    /// <summary>
+    ///     Proves the table of issue 69 end to end: a table whose separator row has equal dashes is laid out by its content, so
+    ///     the numeric columns are narrow and the title column keeps the free width, a long identifier that costs the title
+    ///     column lines breaks after its hyphens (the fewest lines win) while the short ones stay whole, no warning is
+    ///     reported, the output is identical on a second run, and the file passes the PDF/A and accessibility checks.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths()
+    {
+        // Arrange: the two tables of the issue, with equal dashes
+        const string markdown = "| Review ID | Title | Files | Fingerprint |\n| --- | --- | ---: | --- |\n| Example-App-Host-Conversation-Lifecycle-Restore | Review that Example Host Conversation Lifecycle Restore Implementation is Correct | 14 | `0488559c1234abcd` |\n| Example-App-Host-ChangesPublish-Screen | Review that Example Host ChangesPublish Screen Implementation is Correct | 19 | `0ed76fa3abcdef12` |\n\n"
+            + "| Test | Requirement | Passed | Failed |\n| --- | --- | ---: | ---: |\n| ApiMark_NuGetPackageContainsDocs | Example-Lib-ApiMark | 3 | 0 |\n| GlyphTable_Covers_SymbolRangeAndEmptyTable_FollowGlyphLookup | Example-GlyphTable-Coverage | 6 | 0 |\n";
+        var options = new CompileOptions { PdfA = PdfALevel.A3u, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) };
+
+        // Act
+        using var pdf = Compile(markdown, options, out var result);
+        var first = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _);
+        var second = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _);
+        var lines = ContentLines(pdf, 0);
+        var texts = lines.Select(line => line.Text).ToList();
+
+        // Assert: nothing to report (no PM0027), a valid file, and the same bytes again
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(first, second);
+
+        // Assert: the second table's identifiers are on one line each (a line of the readback is a whole table row); the long review
+        // ID of the first table costs the title column lines, so it breaks, but only after its hyphens and in order
+        Assert.Contains(texts, text => text.StartsWith("ApiMark_NuGetPackageContainsDocs ", StringComparison.Ordinal));
+        var pieces = texts.Where(text => text is "Example-App-Host-" or "Conversation-Lifecycle-" or "Restore").ToList();
+        Assert.Equal("Example-App-Host-Conversation-Lifecycle-Restore", string.Concat(pieces));
+
+        // Assert: the numeric columns of the second table are narrow: "Failed" starts less than 15 % of the text width after "Passed"
+        var letters = pdf.Letters(0);
+        var joined = string.Concat(letters.Select(letter => letter.Text));
+        var passedAt = letters[joined.IndexOf("Passed", StringComparison.Ordinal)].Bounds.Left;
+        var failedAt = letters[joined.IndexOf("Failed", StringComparison.Ordinal)].Bounds.Left;
+        Assert.True(failedAt - passedAt < 0.15 * (LetterWidth - (2 * Margin)), $"Passed at {passedAt}, Failed at {failedAt}");
     }
 }

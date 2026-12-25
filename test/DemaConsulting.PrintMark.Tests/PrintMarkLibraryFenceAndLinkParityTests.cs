@@ -149,6 +149,129 @@ public class PrintMarkLibraryFenceAndLinkParityTests
     }
 
     /// <summary>
+    ///     The MathML fences of the issue: one plain, one in the brace form with a caption.
+    /// </summary>
+    private const string Equations =
+        "# Equations\n\n"
+        + "```mathml\n<math><mi>x</mi><mo>=</mo><mn>1</mn></math>\n```\n\n"
+        + "```{.mathml caption=\"An equation\"}\n<math><mi>y</mi><mo>=</mo><mn>2</mn></math>\n```\n";
+
+    /// <summary>
+    ///     Compiles one Markdown file (and the files next to it) as a strict project.
+    /// </summary>
+    private static byte[] CompileStrictProject(string markdown, out CompileResult result, params (string Name, string Text)[] files)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), markdown);
+        foreach (var (name, text) in files)
+        {
+            File.WriteAllText(Path.Join(scratch.Path, name), text);
+        }
+
+        File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nstrict: true\nfiles: [a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        return new PrintMarkCompiler(new CompileOptions { CreationDate = Date, AttachSources = false }).Compile(project, out result);
+    }
+
+    /// <summary>
+    ///     Proves that the fences of the issue draw two equations as figures, the second with its numbered caption, with the
+    ///     MathML source not printed as a listing, and that a strict project builds them with nothing reported.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings()
+    {
+        // Act
+        using var pdf = PdfReadback.Open(CompileStrictProject(Equations, out var result));
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        var text = pdf.FoldedAllText;
+        Assert.Contains("Figure 1: An equation", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Listing", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("<math>", text, StringComparison.Ordinal);
+        var figures = pdf.Elements.Where(element => element.Type == "Figure").ToList();
+        Assert.Equal(2, figures.Count);
+        Assert.Equal("MathML equation", figures[0].Alt);
+        Assert.Equal("An equation", figures[1].Alt);
+        Assert.Single(pdf.Elements, element => element.Type == "Caption");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a MathML fence is the same file, to the byte, as the picture of an <c>.mml</c> file with the same
+    ///     caption, and that <c>alt=</c> is the alternative text of the figure.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture()
+    {
+        // Arrange
+        const string mathMl = "<math><mi>y</mi><mo>=</mo><mn>2</mn></math>";
+
+        // Act
+        var fence = CompileStrictProject("# E\n\n```{.mathml caption=\"An equation\" width=40%}\n" + mathMl + "\n```\n", out var fenceResult);
+        var picture = CompileStrictProject("# E\n\n![An equation](x.mml){width=40%}\n", out var pictureResult, ("x.mml", mathMl));
+        var withAlt = CompileStrictProject("# E\n\n```mathml {alt=\"y equals two\"}\n" + mathMl + "\n```\n", out _);
+        using var altPdf = PdfReadback.Open(withAlt);
+
+        // Assert
+        Assert.Empty(fenceResult.Diagnostics);
+        Assert.Empty(pictureResult.Diagnostics);
+        Assert.Equal(picture, fence);
+        Assert.Equal("y equals two", Assert.Single(altPdf.Elements, element => element.Type == "Figure").Alt);
+    }
+
+    /// <summary>
+    ///     Proves that MathML that cannot be drawn (not MathML, unfinished, or empty) is PM0026, an error in a strict
+    ///     project, and that the source is then shown as code.
+    /// </summary>
+    [Theory]
+    [InlineData("this is not MathML")]
+    [InlineData("<math><mi>x</mi>")]
+    [InlineData("")]
+    public void PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026(string source)
+    {
+        // Act
+        var bytes = CompileStrictProject("# E\n\n```{.mathml caption=\"Bad\"}\n" + source + "\n```\n", out var result);
+
+        // Assert
+        Assert.False(result.Success);
+        var problem = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+        Assert.Equal(DiagnosticSeverity.Error, problem.Severity);
+        Assert.Equal(3, problem.Line);
+        Assert.Contains("MathML", problem.Message, StringComparison.Ordinal);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.DoesNotContain(pdf.Elements, element => element.Type == "Figure");
+        Assert.Contains(source, pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the output with MathML fences is identical for identical input and is PDF/A and accessible at every level.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfALevel.A3a, "A")]
+    [InlineData(PdfALevel.A3b, "B")]
+    [InlineData(PdfALevel.A3u, "U")]
+    public void PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant(PdfALevel level, string conformance)
+    {
+        // Arrange
+        var options = new CompileOptions { CreationDate = Date, PdfA = level, AttachSources = false };
+
+        // Act
+        var first = CompileDiagrams(Equations, options, out var result);
+        var second = CompileDiagrams(Equations, options, out _);
+        using var pdf = PdfReadback.Open(first);
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding or DiagnosticCodes.VectorFallback or DiagnosticCodes.DiagramRenderFailed);
+        Assert.Equal(conformance, pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Equal(2, pdf.Elements.Count(element => element.Type == "Figure" && !string.IsNullOrEmpty(element.Alt)));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Writes two chapters and a project that names them, and compiles it.
     /// </summary>
     private static byte[] CompileChapters(string first, string second, string extra, CompileOptions? options, out CompileResult result, string? third = null)
@@ -267,6 +390,47 @@ public class PrintMarkLibraryFenceAndLinkParityTests
         var target = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(0)).Action).Destination!;
         Assert.True(target.IsResolved);
         Assert.Equal("s2#setup-steps", target.Name);
+    }
+
+    /// <summary>
+    ///     Proves that a Pandoc defaults file with three files that share an anchor reports it as PM0043 with the file that
+    ///     Pandoc would link to (the first in document order), and that <c>x-printmark: {anchors: first}</c> makes the link go
+    ///     to that file with no report at all, also in a strict build, and the same on every run.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor()
+    {
+        // Arrange: the link is in a.md; z.md comes before b.md in the document, and both have the anchor
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), "# Alpha\n\nSee [the setup chapter](#setup-steps).\n");
+        File.WriteAllText(Path.Join(scratch.Path, "z.md"), "# Setup steps\n\nText.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "b.md"), "# Setup steps\n\nMore text.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "plain.yaml"), "input-files:\n  - a.md\n  - z.md\n  - b.md\n");
+        File.WriteAllText(Path.Join(scratch.Path, "first.yaml"), "input-files:\n  - a.md\n  - z.md\n  - b.md\nx-printmark:\n  anchors: first\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var strict = new ProjectOverrides { Strict = true };
+        var options = new CompileOptions { CreationDate = Date };
+
+        // Act
+        var plain = PrintMarkProject.Load(scope, "plain.yaml", strict);
+        var plainBytes = new PrintMarkCompiler(options).Compile(plain, out var plainResult);
+        var first = PrintMarkProject.Load(scope, "first.yaml", strict);
+        var firstBytes = new PrintMarkCompiler(options).Compile(first, out var firstResult);
+        var again = new PrintMarkCompiler(options).Compile(first, out _);
+        using var plainPdf = PdfReadback.Open(plainBytes);
+        using var pdf = PdfReadback.Open(firstBytes);
+
+        // Assert: the default names the winner; the setting resolves with no report
+        Assert.False(plainResult.Success);
+        var ambiguous = Assert.Single(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.AmbiguousLinkTarget);
+        Assert.Contains("Pandoc would link to the one in z.md.", ambiguous.Message, StringComparison.Ordinal);
+        Assert.Empty(plainPdf.Links(0));
+        Assert.True(firstResult.Success, string.Join("; ", firstResult.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(firstResult.Diagnostics, d => d.Code is DiagnosticCodes.LinkTargetNotFound or DiagnosticCodes.AmbiguousLinkTarget);
+        var target = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(0)).Action).Destination!;
+        Assert.True(target.IsResolved);
+        Assert.Equal("s2#setup-steps", target.Name);
+        Assert.Equal(firstBytes, again);
     }
 
     /// <summary>

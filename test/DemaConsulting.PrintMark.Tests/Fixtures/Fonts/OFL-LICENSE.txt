@@ -100,3 +100,17 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
 DEALINGS IN THE FONT SOFTWARE.
 
+----------------------------------------------------------------------------------------------------------------
+
+Noto Sans JP (the source of PrintMarkTestCjk-Regular.ttf)
+
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Noto is a trademark of Google LLC.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at:
+https://openfontlicense.org (the text of the license is the one copied above).
+
+PrintMarkTestCjk-Regular.ttf is a Modified Version of the regular weight of the variable font Noto Sans JP: it keeps
+14 characters, has no hinting and no layout features, and is renamed "PrintMark Test CJK" because the Reserved Font
+Name must not be used in a Modified Version. It is made by make_cjk_font.py and described in README.md.
+

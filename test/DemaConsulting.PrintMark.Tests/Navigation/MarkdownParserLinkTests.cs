@@ -20,6 +20,16 @@ public class MarkdownParserLinkTests
     private static ParseResult ParseAll(params (string Name, string Text)[] files) => ParseAll(null, false, files);
 
     /// <summary>
+    ///     Parses sources given as name and text pairs for a project in the folder <c>proj</c>: the links of its files are
+    ///     relative to that folder, which is what the base address names.
+    /// </summary>
+    private static ParseResult ParseAllUnder(string? baseUrl, bool strict, params (string Name, string Text)[] files)
+    {
+        var sources = files.Select(file => new MarkdownSource(file.Name, file.Text)).ToList();
+        return MarkdownParser.Parse(sources, LinkTargets.ForNames(sources, baseUrl, "proj", strict));
+    }
+
+    /// <summary>
     ///     Finds the links of every paragraph of a parse result, in order.
     /// </summary>
     private static List<Link> LinksOf(ParseResult result) =>
@@ -198,7 +208,153 @@ public class MarkdownParserLinkTests
         Assert.Empty(LinksOf(result));
         var diagnostic = Assert.Single(result.Diagnostics);
         Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, diagnostic.Code);
-        Assert.Contains("link-base-url", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("set 'link-base-url'", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves case A of issue 79: a file in the folder above the project folder, which need not be a file of the
+    ///     document, resolves as a relative reference against the base address, so that <c>../</c> steps up from it.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_ParentFolderFileOutsideProject_WithBaseUrl_ResolvesAgainstBase()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", "# Intro\n\n[A](../other/README.md)"));
+
+        // Assert
+        var link = Assert.Single(LinksOf(result));
+        Assert.Equal("https://example.com/repo/docs/other/README.md", link.Uri);
+        Assert.Null(link.Destination);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves case B of issue 79: a target outside the project folder gets an address whether or not the file
+    ///     exists.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MissingFileOutsideProject_WithBaseUrl_ResolvesAgainstBase()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", "# Intro\n\n[B](../missing/NOPE.md)"));
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/missing/NOPE.md", Assert.Single(LinksOf(result)).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves case F of issue 79: a file in a folder below the project folder reaches the folder next to the
+    ///     project folder with two steps up.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_TwoLevelsUpFromSubfolder_WithBaseUrl_ResolvesAgainstBase()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/chap/chapter.md", "## Chapter\n\n[F](../../other/README.md)"));
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/other/README.md", Assert.Single(LinksOf(result)).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the heading of the link to a file outside the project folder is kept as the fragment.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_OutsideProjectWithFragment_KeepsFragment()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", "# Intro\n\n[A](../other/README.md#install)"));
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/other/README.md#install", Assert.Single(LinksOf(result)).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that an empty, rooted, drive-letter, or other-scheme target stays unsupported with a base address,
+    ///     with the generic message that does not ask to set the base address.
+    /// </summary>
+    [Theory]
+    [InlineData("<>")]
+    [InlineData("/etc/x.md")]
+    [InlineData("\\\\server\\x")]
+    [InlineData("C:/x.md")]
+    [InlineData("ftp://example.com/y")]
+    public void MarkdownParser_Parse_TargetsWithoutAddress_WithBaseUrl_StayUnsupported(string target)
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", false, ("proj/intro.md", $"# Intro\n\n[x]({target})"));
+
+        // Assert
+        Assert.Empty(LinksOf(result));
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, diagnostic.Code);
+        Assert.DoesNotContain("link-base-url", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a percent-encoded rooted, UNC, drive-letter, or other-scheme target (also with a malformed escape
+    ///     or a leading encoded space) is PM0006 with a base address exactly as its decoded form is: an error in strict
+    ///     mode, a warning otherwise, and never a link under the base address.
+    /// </summary>
+    [Theory]
+    [InlineData("%2Fx/y.md")]
+    [InlineData("%2F%2Fab/x")]
+    [InlineData("%5C%5Cab%5Cx")]
+    [InlineData("%43%3A/x.md")]
+    [InlineData("C%3A%5Cx.md")]
+    [InlineData("ftp%3A%2F%2Fab.cd/x")]
+    [InlineData("javascript%3A1")]
+    [InlineData("%2F%ZZ/x.md")]
+    [InlineData("%20%2Fx/y.md")]
+    public void MarkdownParser_Parse_PercentEncodedTargetsWithoutAddress_StayUnsupported(string target)
+    {
+        // Act: the encoded target with a base address, in strict and in lax mode
+        var strict = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", $"# Intro\n\n[x]({target})"));
+        var lax = ParseAllUnder("https://example.com/repo/docs/proj/", false, ("proj/intro.md", $"# Intro\n\n[x]({target})"));
+
+        // Assert: no link in either mode, and PM0006 with the severity of the mode and the generic message
+        Assert.Empty(LinksOf(strict));
+        Assert.Empty(LinksOf(lax));
+        var error = Assert.Single(strict.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Error), (error.Code, error.Severity));
+        Assert.DoesNotContain("link-base-url", error.Message, StringComparison.Ordinal);
+        var warning = Assert.Single(lax.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Warning), (warning.Code, warning.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that a percent-encoded slash or space inside a relative path does not make the target unsupported: only
+    ///     a decoded path that starts rooted, with a drive letter, or with a scheme is refused, and this one is still
+    ///     resolved against the base address.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_PercentEscapesInsideRelativePath_ResolveAgainstBase()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", "# Intro\n\n[x](../other%2Fa%20b.md)"));
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/other/a%20b.md", Assert.Single(LinksOf(result)).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a rooted or drive-letter path is not turned into an address with a base address.
+    /// </summary>
+    [Theory]
+    [InlineData("/etc/x.md")]
+    [InlineData("C:/x.md")]
+    public void MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported(string target)
+    {
+        // Act
+        var result = ParseAll("https://example.com/repo/", false, ("docs/a.md", $"[x]({target})"));
+
+        // Assert
+        Assert.Empty(LinksOf(result));
+        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, Assert.Single(result.Diagnostics).Code);
     }
 
     /// <summary>
@@ -216,23 +372,6 @@ public class MarkdownParserLinkTests
         Assert.Equal("https://example.com/repo/src/code%20file.cs#L10", link.Uri);
         Assert.Null(link.Destination);
         Assert.Empty(result.Diagnostics);
-    }
-
-    /// <summary>
-    ///     Proves that a path that leaves the root folder, and an absolute path, are not turned into addresses.
-    /// </summary>
-    [Theory]
-    [InlineData("../../x.md")]
-    [InlineData("/etc/x.md")]
-    [InlineData("C:/x.md")]
-    public void MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported(string target)
-    {
-        // Act
-        var result = ParseAll("https://example.com/repo/", false, ("docs/a.md", $"[x]({target})"));
-
-        // Assert
-        Assert.Empty(LinksOf(result));
-        Assert.Equal(DiagnosticCodes.UnsupportedLinkTarget, Assert.Single(result.Diagnostics).Code);
     }
 
     /// <summary>

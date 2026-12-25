@@ -91,8 +91,9 @@ public class ImageLibraryWidePictureTests
     }
 
     /// <summary>
-    ///     Makes an SVG that is far taller or wider than it is broad, with a blur filter that the translator cannot draw as
-    ///     vectors (so the picture has to be pixels): the shape of the repro of the review (one unit by 10000).
+    ///     Makes an SVG that is far taller or wider than it is broad, with a pattern fill that the translator cannot draw as
+    ///     vectors (so the picture has to be pixels): the shape of the repro of the review (one unit by 10000). It used a blur
+    ///     filter once, which is drawn for the element alone as pixels now, inside a drawing.
     /// </summary>
     /// <param name="width">The width in user units.</param>
     /// <param name="height">The height in user units.</param>
@@ -102,8 +103,8 @@ public class ImageLibraryWidePictureTests
         var w = width.ToString(CultureInfo.InvariantCulture);
         var h = height.ToString(CultureInfo.InvariantCulture);
         return $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">"
-            + "<defs><filter id=\"blur\"><feGaussianBlur stdDeviation=\"0.2\"/></filter></defs>"
-            + $"<rect width=\"{w}\" height=\"{h}\" fill=\"#036\" filter=\"url(#blur)\"/>"
+            + $"<defs><pattern id=\"tile\" width=\"{w}\" height=\"{h}\" patternUnits=\"userSpaceOnUse\"><rect width=\"{w}\" height=\"{h}\" fill=\"#036\"/></pattern></defs>"
+            + $"<rect width=\"{w}\" height=\"{h}\" fill=\"url(#tile)\"/>"
             + "</svg>";
     }
 
@@ -555,7 +556,7 @@ public class ImageLibraryWidePictureTests
             Assert.True(found, problem?.Message);
             Assert.True(natural, problem2?.Message);
             Assert.NotNull(picture.Image);
-            Assert.Contains("filter", picture.FallbackReason, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("pattern", picture.FallbackReason, StringComparison.OrdinalIgnoreCase);
             Assert.InRange(picture.Image.Width, 1, 8192);
             Assert.InRange(picture.Image.Height, 1, 8192);
             Assert.True((long)picture.Image.Width * picture.Image.Height <= ImageLibrary.MaxVectorPixels);

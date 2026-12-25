@@ -245,6 +245,11 @@ used before a hint when the pieces between hints fit a line, and a hint width th
   `PrintMark-LineBreaker-GlyphFloor`): for seven kinds of text (an ID, words, a test name, a URL, a code with a hyphen
   before a digit, one letter, nothing) and four styles (breaking, letter spacing, small capitals, not breaking) every
   width is never above the one before it, and the floor is the widest single character, letter spacing included.
+- `LineBreaker_NaturalWidthsLadder_TokenOverTheLimit_CountsItsWidestStretchAtRungOne`
+  (`PrintMark-LineBreaker-WholeTokenLimit`): a 70-character token with an underscore after every eight letters keeps its
+  whole width, a 71-character one counts at its widest stretch between natural points (its natural width, below its
+  full width, which stays its widest width), a 200-character hash is unchanged, and the pair that the signatory block
+  reads (`NaturalWidths`, or the ladder with `capWholeTokens: false`) still measures the long token whole.
 - `LineBreaker_FindSoftBreaks_HyphenBeforeDigit_IsNoNaturalPoint` (`PrintMark-LineBreaker-HyphenBeforeDigit`): no
   natural point is between a hyphen and a digit (`a-1`, `-100`, `x-001`, `alpha_-1`, and the Unicode hyphen), while an
   underscore before a digit, a hyphen before a letter, and an en dash before a digit stay natural points.

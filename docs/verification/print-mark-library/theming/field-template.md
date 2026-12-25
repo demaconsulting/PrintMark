@@ -127,6 +127,19 @@ is a failure.
   conditional groups, while literal braces, the opener and the end of a group, a character style marker, an expression
   the caller accepts as not a field, and an unclosed brace list nothing; an empty template lists nothing and a null
   template is rejected.
+- `FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth` (`PrintMark-FieldTemplate-Widths`): with widths on, the
+  fields `{group:60pt}`, `{role:30pt}` inside a group, `{x:5pt|d}`, `{y:|}` (an empty width), and `{a.b:12ch | none}`
+  are listed without the width, each with the text of the width, while a gap, a line token, and a doubled brace list
+  nothing; with widths off `{a:b}` and `{c:d|e}` are fields named `a:b` and `c:d`.
+- `FieldTemplate_SplitWidth_SplitsAtTheLastColon` (`PrintMark-FieldTemplate-Widths`): `group:60pt` splits into `group`
+  and `60pt`, white space is trimmed, `a:b:c` splits at the last colon, `name:` has an empty width, `name` has none,
+  and a null name is rejected.
+- `FieldTemplate_Expand_Widths_StripTheWidthFromTheName` (`PrintMark-FieldTemplate-Widths`): with widths on
+  `{title:60pt}`, `{missing:5pt|d}`, and a group with `{author:10ch}` expand as the fields without the widths and a
+  group with an unset field is left out; with widths off `{title:60pt}` is a missing field of that name.
+- `FieldTemplate_ResolveGroups_Widths_DecideByTheNameWithoutTheWidth` (`PrintMark-FieldTemplate-Widths`): a group with
+  `{role:40pt}` stays when `role` has a value and goes when `company` has none, a group of a gap and a line token has
+  no field and stays, and without the option the width makes a different, unset field and the group goes.
 - `FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup`
   (`PrintMark-FieldTemplate-SplitSpans-Groups`): a span in a group that stays is kept with its marker, and a group
   without a value takes its span along, with no report.

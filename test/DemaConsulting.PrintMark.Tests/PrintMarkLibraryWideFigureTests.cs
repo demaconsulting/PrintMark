@@ -242,7 +242,7 @@ public class PrintMarkLibraryWideFigureTests
 
     /// <summary>
     ///     Gets the ways of giving the compiler its files with the extreme shapes: one unit across and far more than 8192 high,
-    ///     and the same on its side, that the translator cannot draw (a blur filter).
+    ///     and the same on its side, that the translator cannot draw (a pattern fill).
     /// </summary>
     public static TheoryData<string, int, int> ExtremeShapes()
     {
@@ -260,7 +260,7 @@ public class PrintMarkLibraryWideFigureTests
 
     /// <summary>
     ///     Proves that a picture with an extreme shape that the translator refuses (the repro of the review: one unit across, 10000
-    ///     high, with a filter) is never dropped: it is an image within what a surface holds, with no PM0025 and no other
+    ///     high, with a pattern fill) is never dropped: it is an image within what a surface holds, with no PM0025 and no other
     ///     problem than the warning that it is pixels, under every way of giving the compiler its files.
     /// </summary>
     /// <param name="mode">The way of giving the compiler its files.</param>

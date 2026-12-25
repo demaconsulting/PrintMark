@@ -32,13 +32,15 @@ sections:
               - id: PrintMark-TableLayouter-FittingTables
                 title: >-
                   The TableLayouter shall give every column its widest width when the table fits at those widths,
-                  growing the columns in proportion when the table is to fill its width, and shall give a table without
+                  growing the columns in proportion when the table is to fill its width (in equal shares when no column
+                  has a widest width), and shall give a table without
                   columns no widths.
                 justification: |
                   A table that fits should not wrap needlessly, and a table meant to span the page should span it.
                 tests:
                   - TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched
                   - TableLayouter_AllocateWidths_NoColumns_Empty
+                  - TableLayouter_Fit_FullWidthWithZeroMaxima_FillsTheWidthInEqualShares
 
               - id: PrintMark-TableLayouter-WrappingTables
                 title: >-
@@ -62,6 +64,73 @@ sections:
                   broken words where other columns have room.
                 tests:
                   - TableLayouter_AllocateWidths_RelativeWidths_HonoredRenormalizedAndLifted
+                  - TableLayouter_Fit_RelativeWidths_FloorAtTheMinimumAndYieldToTheContent
+                  - BlockLayouter_Layout_DistinctDashes_KeepTheRatioAndTheLongestWord
+
+              - id: PrintMark-TableLayouter-RatioYields
+                title: >-
+                  The TableLayouter shall drop the relative widths of a table, and size its columns by their content as
+                  it does without them, when even the lifting of narrow columns cannot give every column the width of
+                  its whole words and the content needs no break between characters (the hyphen rung fits), so that a
+                  ratio never breaks more words than the content layout would; when words must be broken between
+                  characters anyway, the relative widths shall keep deciding as before.
+                justification: |
+                  A ratio is a request, not a promise: the equal or unfitting shares of a generated table (a test
+                  matrix with long names next to two short numbers) broke identifiers and grew the document, while the
+                  content layout keeps them whole where it can. An author who wants the shares can give columns that
+                  fit their words.
+                tests:
+                  - TableLayouter_Fit_RelativeWidths_FloorAtTheMinimumAndYieldToTheContent
+                  - TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits
+                  - TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade
+
+              - id: PrintMark-TableLayouter-ContentWidths
+                title: >-
+                  The TableLayouter shall size the columns of a table without relative widths by their content like an
+                  automatic table: each column is at least as wide as its longest unbreakable token and at most as wide
+                  as its text on one line, a table that fits at the widest widths uses them, and otherwise every column
+                  starts at its narrowest width and the remaining width goes to the columns that wrap most in
+                  proportion to how much wider than the narrowest each would like to be, so that short numeric columns
+                  stay narrow.
+                justification: |
+                  Equal shares leave dead space beside long text and break identifiers; the content knows what each
+                  column needs, so a generated matrix is no longer than the table that its content asks for.
+                tests:
+                  - TableLayouter_AllocateWidths_Redistributes_ByWantedExtra
+                  - BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares
+                  - BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether
+                  - BlockLayouter_Layout_TwoHundredCharacterHashWithoutRatio_ContentGivesTheHashTheRoom
+                  - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
+
+              - id: PrintMark-TableLayouter-FewestLines
+                title: >-
+                  The TableLayouter shall, when a table wraps without breaking words between characters (the ladder
+                  chose a rung up to the hyphen rung), also try the natural rungs of the break ladder (never between
+                  characters) and take the rung whose estimated tallest cell (the widest width of a column over its
+                  width, at most over the columns) has the fewest lines, where a lower rung has to save at least one
+                  line (a saving of less than a line, which the estimate cannot tell from a tie because real lines are
+                  whole, is a tie) and on a tie the choice stays (the whole words), also for a table whose relative
+                  widths gave every column its whole words, and shall, when the shares of the relative widths give a
+                  column less than its whole words, take the content layout when it saves at least one line, and keep a
+                  ratio that costs no line.
+                justification: |
+                  Whole identifiers are kept for the reader, not at any price: a long ID column that leaves the title
+                  column a third of the page makes every row several lines taller, and breaking the ID after its
+                  hyphens costs fewer lines. Real lines are whole numbers, so an estimated saving under one line is a
+                  tie, and a tie keeps the identifiers whole. Equally, a ratio that a generator writes without intent
+                  (2:12:3:3:3 for an identifier column of more than 70 characters, whose whole width counts only as its
+                  widest piece) must not leave the identifiers eight lines each, while a ratio that costs no line is
+                  the author's.
+                tests:
+                  - TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords
+                  - TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords
+                  - TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung
+                  - TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines
+                  - TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines
+                  - TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept
+                  - BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths
+                  - BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares
+                  - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
 
               - id: PrintMark-TableLayouter-NarrowTables
                 title: >-
@@ -78,7 +147,8 @@ sections:
                   The TableLayouter shall, when the whole words of a table do not fit but the pieces of its long tokens
                   broken at their natural points do, give every column at least the width of its pieces and share the
                   rest of the width in proportion to what the columns want, without breaking any word between
-                  characters, and lift columns of relative width to the pieces before going further down the ladder.
+                  characters, also for a table whose relative widths could not give every column its whole words and
+                  were dropped.
                 justification: |
                   A table of long identifiers should be readable with broken names, not reported as too narrow.
                 tests:
@@ -91,10 +161,12 @@ sections:
                   The TableLayouter shall, when the whole tokens of a table do not fit, shrink the columns rung by rung
                   down the break ladder (from whole words toward the break hints, the natural points of long tokens,
                   all natural points of short tokens, and last one character per line); each step up to the hyphen
-                  rung in proportion to what each column can give, and the last step, below the hyphen rung and down
-                  to one character per line, taking the room from the widest columns first, so that a column of short
-                  tokens such as REQ-001 or SYS_REQ-001 keeps its whole width while a column of long names takes the
-                  loss, lift columns of relative width through the same steps, always
+                  rung in proportion to what each column can give, and the last step, down to one character per line,
+                  taking the room from the widest columns first, starting from their whole words, so that a column of
+                  short tokens such as REQ-001 or SYS_REQ-001 keeps its whole width (never cut at its hyphen before a
+                  digit) while any room is left and a column of long names takes the
+                  loss, take the same steps for a table whose relative widths could not give every column its whole
+                  words (the ratio is dropped), always
                   add up to the width of the table, and take the first rung whose widths fit.
                 justification: |
                   Requirement and trace tables are keyed on IDs; the ID column must never be narrower than its longest
@@ -114,18 +186,18 @@ sections:
                   widest cell at each rung, so that the second rung is the widest piece between the break hints of the
                   author with the hyphen of a soft hyphen counted, a spanning cell widening the columns it covers evenly
                   and only by what they lack, each rung never wider than the one before), and shall tell the caller
-                  which rung the table needs; the step from the hyphen rung (the natural points of short tokens and the
-                  hyphens before digits) down to one glyph per line shall take the
-                  room from the widest columns first, not in proportion to the widths, so that a column whose words fit
-                  at the hyphen rung is not cut
+                  which rung the table needs; the step down to one glyph per line shall take the
+                  room from the widest columns first, starting from their whole words, not in proportion to the
+                  widths, so that a column whose words fit keeps its whole width and is not cut
                   because another column holds a word that is far wider than the page.
                 justification: |
                   A word descends only as far as it needs: a hash that fits nowhere must not break the IDs that fit.
                   The rung is what lets the caller report character breaks and nothing else. The hints of the author are
                   the second rung, so a column that holds a token with hints needs only its widest piece before any
-                  natural point is used. The step below the hyphen rung is the widest-columns-first cut of the owner's
+                  natural point is used. The step down to the floors is the widest-columns-first cut of the owner's
                   decision, not a proportional one: a proportional cut would shorten the column of IDs because one
-                  other column holds a hash.
+                  other column holds a hash, and starting from the hyphen widths would cut REQ-001 into REQ- and 001
+                  while room is left.
                 tests:
                   - TableLayouter_MeasureColumnTiers_Rungs_FollowTheCellsAndNeverExceedTheOneBefore
                   - TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst

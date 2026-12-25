@@ -59,6 +59,13 @@ internal sealed record SignatoryRequest(
     ///     (<see cref="DiagnosticCodes.TextOverflow"/>).
     /// </summary>
     public double? PageHeight { get; init; }
+
+    /// <summary>
+    ///     Gets the text that every page after the first page of the rows repeats at its top, or <see langword="null"/> for
+    ///     none: the title of a layer whose signers go on over several pages, so that each of those pages says what it
+    ///     continues (the text of <see cref="Title"/> is only the first row of the first of them).
+    /// </summary>
+    public string? RepeatTitle { get; init; }
 }
 
 /// <summary>
@@ -66,7 +73,7 @@ internal sealed record SignatoryRequest(
 ///     each of its signers, so that a cut between two rows can be turned into the signers that remain.
 /// </summary>
 /// <param name="Group">The group, with all its signers.</param>
-/// <param name="FirstRow">The index of the first row of the group (the first row of its heading).</param>
+/// <param name="FirstRow">The index of the first row of the group (the first row of its heading, or of its first signer when the heading is hidden).</param>
 /// <param name="SignerRows">The index of the first row of each signer of the group, in order.</param>
 internal sealed record SignatoryGroupSpan(SignerGroup Group, int FirstRow, IReadOnlyList<int> SignerRows);
 
@@ -75,7 +82,19 @@ internal sealed record SignatoryGroupSpan(SignerGroup Group, int FirstRow, IRead
 /// </summary>
 /// <param name="Rows">The rows in order.</param>
 /// <param name="Spans">One span for each group that is drawn, in order.</param>
-internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyList<SignatoryGroupSpan> Spans);
+internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyList<SignatoryGroupSpan> Spans)
+{
+    /// <summary>
+    ///     Gets the rows (artifact copies of the title, never tagged) that every page after the first page of
+    ///     <see cref="Rows"/> starts with; empty when the request repeats no title.
+    /// </summary>
+    public IReadOnlyList<FlowRow> RepeatTitle { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the space in points that the repeated title leaves below it, as the title of the first page does.
+    /// </summary>
+    public double RepeatTitleGap { get; init; }
+}
 
 /// <summary>
 ///     Layout of the signatory blocks: groups of signers as tables with a line to sign on and a line to date, with the
@@ -126,6 +145,9 @@ internal sealed partial class BlockLayouter
     ///     (a group in <see cref="SignatoryRequest.ContinuedGroups"/>, and the heading that a following page repeats as an
     ///     artifact) ends with the continued marker of the theme. A block that cannot fit on a page of
     ///     <see cref="SignatoryRequest.PageHeight"/> even when it is alone on it is reported once, and still laid out.
+    ///     A group whose heading is hidden (<see cref="SignatoryStyle.GroupHeadings"/>, <see cref="SignatoryGroup.ShowHeading"/>)
+    ///     has no heading rows at all, so there is nothing to repeat and no continued marker on any page; its first row is
+    ///     then the first signer row (or the column header) and takes the space that the heading would leave.
     /// </remarks>
     /// <param name="request">What to draw. Must not be null.</param>
     /// <param name="gapBefore">The space above the first row in points.</param>
@@ -143,12 +165,25 @@ internal sealed partial class BlockLayouter
         var headingStyle = FindBlockStyle(style.GroupHeadingStyle);
         var emptyStyle = FindBlockStyle(style.EmptyStyle);
 
+        List<FlowRow> repeatTitle = [];
+        var repeatTitleGap = 0.0;
         if (request.Title is { Length: > 0 } title)
         {
             var titleStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
             var node = new StructureNode(StructureKind.Paragraph, null);
             rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null, request.Fields));
             pending = titleStyle.SpaceAfter;
+        }
+
+        if (request.RepeatTitle is { Length: > 0 } repeated)
+        {
+            // The title that every later page starts with is decoration (like the heading that a page repeats), so the one
+            // tagged title stays the one of the first page; it is laid out in the style and at the width of the first title
+            var repeatStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
+            repeatTitle = TextRows(repeated, repeatStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, repeatStyle.SpaceBefore, true, null, request.Fields)
+                .Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null })
+                .ToList();
+            repeatTitleGap = repeatStyle.SpaceAfter;
         }
 
         var visible = request.Groups
@@ -171,6 +206,7 @@ internal sealed partial class BlockLayouter
         if (stacked && visible.Count > 0)
         {
             ReportUnknownRowFields(request.Rows ?? style.Rows, request);
+            ReportBadRowWidths(request.Rows ?? style.Rows, request);
         }
 
         foreach (var group in visible)
@@ -181,22 +217,32 @@ internal sealed partial class BlockLayouter
             var signerRows = new List<int>();
             spans.Add(new SignatoryGroupSpan(group, firstRow, signerRows));
 
+            // A hidden heading is no block at all (no text of any kind is drawn), so there is nothing to repeat on a following
+            // page, no continued marker to print, and the first row of the group takes the space that the heading would leave
+            var showHeading = style.ShowsHeading(definition);
+            var firstGroup = spans.Count == 1;
+            var lead = showHeading ? headingStyle.SpaceAfter : HiddenHeadingLead(pending, firstGroup, stacked, style);
+
             // The heading of a group that an earlier page started ends with the marker; the heading that a later page
             // repeats always does
             var marker = style.ContinuedMarker;
             var continuedText = marker.Length == 0 ? definition.Heading : definition.Heading + " " + marker;
             var alreadyContinued = request.ContinuedGroups?.Contains(definition.Id) == true;
-            var headingNode = new StructureNode(StructureKind.Paragraph, null);
-            var heading = TextRows(alreadyContinued ? continuedText : definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
-            rows.AddRange(heading);
-            var repeatHeading = alreadyContinued || marker.Length == 0
-                ? heading
-                : TextRows(continuedText, headingStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, 0, true, flow);
+            List<FlowRow> repeatHeading = [];
+            if (showHeading)
+            {
+                var headingNode = new StructureNode(StructureKind.Paragraph, null);
+                var heading = TextRows(alreadyContinued ? continuedText : definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
+                rows.AddRange(heading);
+                repeatHeading = alreadyContinued || marker.Length == 0
+                    ? heading
+                    : TextRows(continuedText, headingStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, 0, true, flow);
+            }
 
             if (group.Signers.Count == 0)
             {
                 var emptyNode = new StructureNode(StructureKind.Paragraph, null);
-                var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, headingStyle.SpaceAfter);
+                var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, lead);
                 rows.AddRange(empty);
                 pending = emptyStyle.SpaceAfter;
                 continue;
@@ -213,7 +259,7 @@ internal sealed partial class BlockLayouter
                 for (var i = 0; i < group.Signers.Count; i++)
                 {
                     signerRows.Add(rows.Count);
-                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? headingStyle.SpaceAfter : style.SignerGap)
+                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? lead : style.SignerGap)
                         .Select(row => row with { Table = flow }));
                 }
 
@@ -226,12 +272,12 @@ internal sealed partial class BlockLayouter
             if (style.ColumnHeaders)
             {
                 var headNode = new StructureNode(StructureKind.TableHead, tableNode);
-                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow);
+                var header = BuildHeaderRow(columns, columnX, table, headNode, lead, flow);
                 rows.Add(header);
                 if (style.RepeatHeadings && table.RepeatHeader)
                 {
                     repeat.AddRange(repeatHeading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
-                    repeat.Add(header with { GapBefore = headingStyle.SpaceAfter, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null });
+                    repeat.Add(header with { GapBefore = showHeading ? headingStyle.SpaceAfter : 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null });
                 }
             }
             else if (style.RepeatHeadings && table.RepeatHeader)
@@ -256,7 +302,7 @@ internal sealed partial class BlockLayouter
                     request.SignatureFields,
                     first && !style.ColumnHeaders,
                     last,
-                    first && !style.ColumnHeaders ? headingStyle.SpaceAfter : 0,
+                    first && !style.ColumnHeaders ? lead : 0,
                     flow));
             }
 
@@ -265,11 +311,27 @@ internal sealed partial class BlockLayouter
 
         if (request.PageHeight is { } pageHeight)
         {
-            ReportOversizedBlocks(rows, spans, pageHeight);
+            // Every page after the first one also holds the repeated title, which leaves that much less room for a block
+            var lead = repeatTitle.Count == 0 ? 0 : repeatTitle.Sum(row => row.Height) + repeatTitleGap;
+            ReportOversizedBlocks(rows, spans, Math.Max(pageHeight - lead, 1));
         }
 
-        return new SignatoryRowSet(rows, spans);
+        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap };
     }
+
+    /// <summary>
+    ///     Works out the space above the first row of a group whose heading is not printed: the space that the caller or the
+    ///     title leaves for the first group, and, for a later group, the space that already follows the group before it, but
+    ///     in the stacked layout never less than the gap between two signers, so that two groups are as far apart as two
+    ///     signers are.
+    /// </summary>
+    /// <param name="pending">The space that follows what was laid out before, in points.</param>
+    /// <param name="firstGroup">Whether no group was laid out before this one.</param>
+    /// <param name="stacked">Whether the signers are stacked blocks of rows.</param>
+    /// <param name="style">The signatory style of the theme.</param>
+    /// <returns>The space above the first row of the group in points.</returns>
+    private static double HiddenHeadingLead(double pending, bool firstGroup, bool stacked, SignatoryStyle style) =>
+        !firstGroup && stacked ? Math.Max(pending, style.SignerGap) : pending;
 
     /// <summary>
     ///     Reports each stretch of rows that must stay together (a heading, a column header, and the first signer of a table,
@@ -563,9 +625,7 @@ internal sealed partial class BlockLayouter
         var reported = new HashSet<string>(StringComparer.Ordinal);
         foreach (var template in templates)
         {
-            foreach (var field in FieldTemplate.FieldNames(
-                template,
-                expression => SignatoryLineToken.TryParse(expression, out var lineToken, out _) && lineToken is not null))
+            foreach (var field in FieldTemplate.FieldNames(template, SignatoryRowToken.IsNotAField, widths: true))
             {
                 if (field.HasDefault || !reported.Add(field.Name) || IsKnownRowField(field.Name, known, request.Fields))
                 {
@@ -580,6 +640,65 @@ internal sealed partial class BlockLayouter
                     null));
             }
         }
+    }
+
+    /// <summary>
+    ///     Reports each width of a row template that is malformed (<c>{group:60xx}</c>, <c>{name:0pt}</c>, <c>{gap:-5pt}</c>):
+    ///     the field is then written without a width and a malformed gap is left out, so nothing a signer has is dropped.
+    /// </summary>
+    /// <remarks>
+    ///     Each distinct width of each template is reported once, with the code of the field template family
+    ///     (<see cref="DiagnosticCodes.BadField"/>): a warning, and an error when the surface is strict. The scan reads the
+    ///     templates without values, also inside a conditional group.
+    /// </remarks>
+    /// <param name="templates">The row templates.</param>
+    /// <param name="request">What to draw; its fields tell whether the run is strict.</param>
+    private void ReportBadRowWidths(IReadOnlyList<string> templates, SignatoryRequest request)
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var template in templates)
+        {
+            var gaps = new List<string>();
+            var fields = FieldTemplate.FieldNames(
+                template,
+                expression =>
+                {
+                    if (SignatoryRowToken.IsGap(expression, out var gapWidth))
+                    {
+                        gaps.Add(gapWidth!);
+                    }
+
+                    return SignatoryRowToken.IsNotAField(expression);
+                },
+                widths: true);
+            foreach (var gap in gaps)
+            {
+                ReportBadRowWidth("gap", gap, "the gap is left out", reported, request);
+            }
+
+            foreach (var field in fields.Where(field => field.Width is not null))
+            {
+                ReportBadRowWidth(field.Name, field.Width!, "the field is written without a width", reported, request);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Reports one width when it is malformed and was not reported before.
+    /// </summary>
+    private void ReportBadRowWidth(string name, string width, string consequence, HashSet<string> reported, SignatoryRequest request)
+    {
+        if (SignatoryRowWidth.TryParse(width, out _, out var problem) || !reported.Add(name + ":" + width))
+        {
+            return;
+        }
+
+        _diagnostics.Add(new Diagnostic(
+            request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+            DiagnosticCodes.BadField,
+            $"The width '{width}' of '{{{name}:{width}}}' in a signatory row {problem}; {consequence}.",
+            "signatories",
+            null));
     }
 
     /// <summary>
@@ -687,23 +806,45 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     A stretch of one row template of the stacked layout after its fields were expanded: text in a style, or a line.
+    ///     A stretch of one row template of the stacked layout after its fields were expanded: text in a style, a line, a text
+    ///     field of a fixed width, or a gap.
     /// </summary>
-    /// <param name="Text">The showable text (already changed by the text transform); empty for a line.</param>
+    /// <param name="Text">The showable text (already changed by the text transform); empty for a line and a gap.</param>
     /// <param name="Style">The style of the text, or of the line (its font measures the underscores).</param>
     /// <param name="Line">The line token, or <see langword="null"/> for text.</param>
-    private sealed record RowAtom(string Text, RunStyle Style, SignatoryLineToken? Line);
+    private sealed record RowAtom(string Text, RunStyle Style, SignatoryLineToken? Line)
+    {
+        /// <summary>
+        ///     Gets the width in points of a text field (<c>{group:60pt}</c>) or a gap, or <see langword="null"/> for text and
+        ///     lines that have no width of their own.
+        /// </summary>
+        public double? Width { get; init; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the atom is a gap (<c>{gap:60pt}</c>): empty space of <see cref="Width"/>.
+        /// </summary>
+        public bool IsGap { get; init; }
+    }
 
     /// <summary>
-    ///     A piece of a row with lines as it is laid out from left to right: a gap, text, or a line.
+    ///     A piece of a row with lines as it is laid out from left to right: a gap, text, a field of a fixed width, or a line.
     /// </summary>
     private sealed class RowPart
     {
         /// <summary>Gets or sets the width of the piece in points.</summary>
         public double Width { get; set; }
 
-        /// <summary>Gets or sets the segments of a piece of text; <see langword="null"/> for a gap or a line.</summary>
+        /// <summary>Gets or sets the segments of a piece of text on one line; <see langword="null"/> for a gap, a line, or text on several lines.</summary>
         public IReadOnlyList<LineSegment>? Segments { get; set; }
+
+        /// <summary>Gets or sets the unbroken text of a piece of text with its styles, so that it can be wrapped; <see langword="null"/> for the others.</summary>
+        public IReadOnlyList<(string Text, RunStyle Style)>? Source { get; set; }
+
+        /// <summary>
+        ///     Gets or sets the lines of a text field of a fixed width, or of text that wraps in the room that is left; the first
+        ///     line is on the line of the row and the others follow below it. <see langword="null"/> for the other pieces.
+        /// </summary>
+        public IReadOnlyList<TextLine>? Lines { get; set; }
 
         /// <summary>Gets or sets the line token of a line; <see langword="null"/> for a gap or text.</summary>
         public SignatoryLineToken? Token { get; set; }
@@ -768,8 +909,9 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Lays out one row template of a signer: one line when it holds a signature or date line, otherwise a paragraph that
-    ///     wraps; a row whose fields are all empty is left out.
+    ///     Lays out one row template of a signer: one line when it holds a signature or date line, a text field of a fixed
+    ///     width, or a gap (the row is then laid out in columns), otherwise a paragraph that wraps; a row whose fields are all
+    ///     empty is left out unless it holds a line.
     /// </summary>
     private List<FlowRow> BuildStackedRow(
         string template,
@@ -783,6 +925,9 @@ internal sealed partial class BlockLayouter
         var run = CreateRunStyle(rowStyle.Text, null);
         var atoms = ReadRowAtoms(template, run, context, out var fieldCount, out var filled);
         var hasLine = atoms.Any(atom => atom.Line is not null);
+
+        // A row with a text field of a fixed width or a gap is laid out in columns, like a row with lines
+        var columnar = atoms.Any(atom => atom.Width is not null || atom.IsGap);
         if (!hasLine && ((fieldCount > 0 && filled == 0) || atoms.All(atom => atom.Text.Trim().Length == 0)))
         {
             return [];
@@ -791,7 +936,7 @@ internal sealed partial class BlockLayouter
         var node = new StructureNode(StructureKind.Paragraph, division);
         var lineHeight = rowStyle.Text.LineHeight * rowStyle.Text.Size;
         var baseline = run.Face.BaselineOffset(rowStyle.Text.Size, lineHeight);
-        if (hasLine)
+        if (hasLine || columnar)
         {
             return [BuildLineRow(template, atoms, rowStyle, node, division, signer, request, done, lineHeight, baseline)];
         }
@@ -815,7 +960,10 @@ internal sealed partial class BlockLayouter
     ///     The template is split into character styles before any field is expanded, so that a value can never write a
     ///     span. A field the signer and the document do not have expands to nothing (the row is then left out when none of
     ///     its fields has a value) and its missing value is not reported here, because <see cref="ReportUnknownRowFields"/>
-    ///     reports a field that nothing defines once for the template; a malformed field is an error, as everywhere.
+    ///     reports a field that nothing defines once for the template; a malformed field is an error, as everywhere. A text
+    ///     field with a width (<c>{group:60pt}</c>) becomes an atom of that width (also when it is empty) and a gap
+    ///     (<c>{gap:60pt}</c>) an empty atom of its width; a malformed width gives a field without a width and no gap, and is
+    ///     reported by <see cref="ReportBadRowWidths"/>.
     /// </remarks>
     /// <param name="template">The row template.</param>
     /// <param name="run">The style of the row outside a span.</param>
@@ -836,7 +984,8 @@ internal sealed partial class BlockLayouter
             context,
             _diagnostics,
             "signatories",
-            isNotAField: expression => SignatoryLineToken.TryParse(expression, out var lineToken, out _) && lineToken is not null);
+            isNotAField: SignatoryRowToken.IsNotAField,
+            widths: true);
         foreach (var piece in FieldTemplate.SplitSpans(template))
         {
             var style = run;
@@ -875,15 +1024,38 @@ internal sealed partial class BlockLayouter
                         AddAtom(atoms, literal, style);
                         atoms.Add(new RowAtom(string.Empty, style, token));
                     }
+                    else if (SignatoryRowToken.IsGap(expression, out var gapText))
+                    {
+                        // A malformed gap is reported once for the template and is left out
+                        if (SignatoryRowWidth.TryParse(gapText, out var gapWidth, out _))
+                        {
+                            AddAtom(atoms, literal, style);
+                            atoms.Add(new RowAtom(string.Empty, style, null) { Width = gapWidth.ToPoints(style.Measure("0")), IsGap = true });
+                        }
+                    }
                     else
                     {
                         fieldCount++;
                         var scratch = new List<Diagnostic>();
-                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, "signatories");
+                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, "signatories", widths: true);
                         _diagnostics.AddRange(scratch.Where(diagnostic => diagnostic.Code != DiagnosticCodes.MissingField));
                         if (value.Length > 0)
                         {
                             filled++;
+                        }
+
+                        // A field with a width is a cell of that width (also when it is empty, so that the columns stay in
+                        // place); a malformed width is reported once for the template and the field has none
+                        var bar = expression.IndexOf('|', StringComparison.Ordinal);
+                        _ = FieldTemplate.SplitWidth(bar < 0 ? expression : expression[..bar], out var widthText);
+                        if (widthText is not null && SignatoryRowWidth.TryParse(widthText, out var cellWidth, out _))
+                        {
+                            AddAtom(atoms, literal, style);
+                            var shown = MakeShowable(style.Face, TextTransforms.Apply(value, style.Transform), null, null);
+                            atoms.Add(new RowAtom(shown, style, null) { Width = cellWidth.ToPoints(style.Measure("0")) });
+                        }
+                        else
+                        {
                             literal.Append(value);
                         }
                     }
@@ -920,13 +1092,16 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Lays out a row that holds signature or date lines as one line: the texts at their natural width and the lines at
-    ///     their length, from the left edge (or as the row style aligns them).
+    ///     Lays out a row that holds signature or date lines, text fields of a fixed width, or gaps as one line (taller when a
+    ///     text field wraps): the texts at their natural width, the fields and gaps at their width, and the lines at their
+    ///     length, from the left edge (or as the row style aligns them).
     /// </summary>
     /// <remarks>
-    ///     When the row is wider than the block the lines are shortened in proportion (never below nothing); a row that
-    ///     still does not fit is reported. The first signature line of a signer carries the anchor, the date line carries the
-    ///     date anchor, and a signature line carries the signature field when the surface asks for fields. The lines
+    ///     When the row is wider than the block the last text wraps in the room that is left (a row in columns only), the lines
+    ///     are shortened in proportion (never below nothing); a row that still does not fit is reported. The first signature
+    ///     line of a signer carries the anchor, the date line carries the date anchor, and a signature line carries the
+    ///     signature field when the surface asks for fields; they all sit on the first line of text, so the lines of every
+    ///     row start at the same place. The lines
     ///     (rules and underscores) and the anchors are artifacts; the texts belong to the paragraph of the row.
     /// </remarks>
     private FlowRow BuildLineRow(
@@ -946,6 +1121,13 @@ internal sealed partial class BlockLayouter
         var anchor = signatory.Anchors;
         var underscore = line.Style == SignatoryLineStyle.Underscore;
         var parts = CutRow(atoms, line, underscore);
+
+        // A row in columns that is wider than the block wraps its last text in the room that is left, under its own start
+        var columnar = atoms.Any(atom => atom.Width is not null || atom.IsGap);
+        if (columnar && parts.Sum(part => part.Width) > request.Width + 0.001)
+        {
+            WrapLastText(parts, request.Width);
+        }
 
         // Shorten the lines in proportion when the row is wider than the block
         var total = parts.Sum(part => part.Width);
@@ -987,13 +1169,23 @@ internal sealed partial class BlockLayouter
         var wantsField = request.SignatureFields && !done.Signature
             && lines.Any(part => part.Token!.Kind == SignatoryLineKind.Signature && part.Width > 0);
         var pad = wantsField ? Math.Max(0, fieldHeight - lineY) : 0;
-        var height = pad + (underscore ? lineHeight : Math.Max(lineHeight, ruleTop + line.Width));
+
+        // The lines sit on the first text line; a text field that wraps makes the row grow downward
+        var textExtent = lineHeight * Math.Max(parts.Select(part => part.Lines?.Count ?? 1).DefaultIfEmpty(1).Max(), 1);
+        var height = pad + (lines.Count > 0 && !underscore ? Math.Max(textExtent, ruleTop + line.Width) : textExtent);
 
         var items = new List<IRowItem>();
         var x = AlignmentOffset(rowStyle.Alignment, request.Width, total);
         foreach (var part in parts)
         {
-            if (part.Segments is not null)
+            if (part.Lines is not null)
+            {
+                for (var i = 0; i < part.Lines.Count; i++)
+                {
+                    items.Add(new RowText(x, pad + (i * lineHeight), lineHeight, baseline, part.Lines[i], node));
+                }
+            }
+            else if (part.Segments is not null)
             {
                 items.Add(new RowText(x, pad, lineHeight, baseline, new TextLine(part.Segments, part.Width, 0), node));
             }
@@ -1078,8 +1270,40 @@ internal sealed partial class BlockLayouter
     private const double MinUnderscoreWidth = 0.5;
 
     /// <summary>
+    ///     Wraps the last text of a row in columns in the room that is left to the right edge of the block, hanging at the
+    ///     place where the text starts, so that a long name after a gap runs under the indent and not off the block.
+    /// </summary>
+    /// <remarks>
+    ///     Only the last text is wrapped, and only when nothing but empty space follows it; the other texts keep their natural
+    ///     width, and a row that is still too wide is reported by the caller. When the pieces in front of the text leave no
+    ///     room (less than one point) the text is not wrapped.
+    /// </remarks>
+    /// <param name="parts">The pieces of the row; the last text is replaced by its wrapped form.</param>
+    /// <param name="width">The width of the block in points.</param>
+    private static void WrapLastText(List<RowPart> parts, double width)
+    {
+        var last = parts.FindLastIndex(part => part.Source is not null);
+        if (last < 0 || parts.Skip(last + 1).Any(part => part.Token is not null || part.Lines is not null || part.Segments is not null))
+        {
+            return;
+        }
+
+        var room = width - parts.Take(last).Sum(part => part.Width);
+        if (room < 1)
+        {
+            return;
+        }
+
+        var wrapped = LineBreaker.Break([.. parts[last].Source!.Select(piece => (IInlineItem)new TextItem(piece.Text, piece.Style))], room, false);
+        parts[last].Lines = wrapped;
+        parts[last].Segments = null;
+        parts[last].Width = wrapped.Count == 0 ? 0 : wrapped.Max(l => l.Width);
+    }
+
+    /// <summary>
     ///     Cuts the atoms of a row with lines into the pieces that are laid out from left to right: texts (without the white
-    ///     space at their ends, which becomes a gap), gaps, and lines with their width.
+    ///     space at their ends, which becomes a gap), gaps, text fields of a fixed width (wrapped inside it, never cut), and
+    ///     lines with their width.
     /// </summary>
     private List<RowPart> CutRow(List<RowAtom> atoms, SignatoryLine line, bool underscore)
     {
@@ -1135,7 +1359,12 @@ internal sealed partial class BlockLayouter
                     .SelectMany(entry => SmallCaps.Split(entry.Text, entry.Style))
                     .Select(piece => new LineSegment(piece.Text, piece.Style, piece.Style.Measure(piece.Text)))
                     .ToList();
-                parts.Add(new RowPart { Segments = segments, Width = segments.Sum(segment => segment.Width) });
+                parts.Add(new RowPart
+                {
+                    Segments = segments,
+                    Width = segments.Sum(segment => segment.Width),
+                    Source = [.. group]
+                });
             }
 
             if (trail > 0)
@@ -1148,6 +1377,25 @@ internal sealed partial class BlockLayouter
 
         foreach (var atom in atoms)
         {
+            if (atom.IsGap)
+            {
+                Flush();
+                parts.Add(new RowPart { Width = Math.Max(atom.Width ?? 0, 0) });
+                continue;
+            }
+
+            if (atom.Width is { } cellWidth && atom.Line is null)
+            {
+                // A text field of a fixed width takes exactly that width: shorter text stands at its left edge, longer text wraps
+                // inside it (the break ladder goes down to single characters) and is never cut, so the row grows taller
+                Flush();
+                var cellLines = atom.Text.Length == 0
+                    ? []
+                    : LineBreaker.Break([new TextItem(atom.Text, atom.Style)], Math.Max(cellWidth, 1), false);
+                parts.Add(new RowPart { Width = cellWidth, Lines = cellLines });
+                continue;
+            }
+
             if (atom.Line is not { } token)
             {
                 group.Add((atom.Text, atom.Style));

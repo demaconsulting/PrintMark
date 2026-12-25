@@ -62,6 +62,10 @@ is named and not defined without one error for each text, or a field that does n
   the bundled families.
 - `ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle`: a family that a theme defines with two faces is
   available and used by the body and the headings, and the built-in look defines none.
+- `ThemingSubsystem_Binder_FallbackFonts_AreBoundCheckedAndLayered` (`PrintMark-Theming-FallbackFonts`): a theme that
+  defines two fonts and names three in `typography.fallback-fonts` has the two in order and one error that names the key
+  and the unknown name, a higher layer with one name replaces the list (the font of the lower layer stays defined), and
+  the built-in look has no fallback fonts.
 - `ThemingSubsystem_BuiltInTheme_VariantWithOptions_DoesNotAffectDefault`: a variant with justified body text and
   numbered headings has the options and everything else of the default, and the original and a freshly created default
   are unchanged.
@@ -403,6 +407,13 @@ valid value, because the layers are merged before the values are read).
   a class that its template defines binds those values over a stacked theme, and a layer that says nothing has none (the
   theme applies); a layer with a layout of `rows`, a token of `0ch`, an empty row, and an undefined class gives four
   errors at the lines of the layer.
+- `PrintMark-Theming-SignatoryGroupHeadings` has no test of its own: it is proved by the tests of its children, the
+  `ThemeBinder` unit (`PrintMark-ThemeBinder-SignatoryGroupHeadings`: `group-headings` and `show-heading` default, bind,
+  layer, and are a `PM0012` error with the file and line when they are not booleans) and the `Theme` unit
+  (`PrintMark-Theme-SignatoryGroupHeadings`: the default, the choice of the group, and equality).
+- `PrintMark-Theming-SignatoryRowWidths` has no test of its own: it is proved by the tests of its children, the `Theme`
+  unit (`PrintMark-Theme-SignatoryRowWidth`: every unit of a width, the malformed widths, and the gap) and the
+  `FieldTemplate` unit (`PrintMark-FieldTemplate-Widths`: the width cut off the name, the opt-in, and the groups).
 - `ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid`
   (`PrintMark-Theming-SignatoryContinuation`): the default style has the marker `(continued)` and no continuation
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a

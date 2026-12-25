@@ -237,9 +237,12 @@ toc: {depth: 3, title: Contents}
 A link from a Markdown file to another file that is not part of the document needs an address to point at. When the
 project sets `link-base-url`, the path of the file, relative to the project folder, is appended to it. A file in
 `notes/` that links `[the script](../tools/build.ps1)` gets a link to
-`https://example.com/orchid/blob/main/tools/build.ps1`. Without the key, or for a file outside the project folder, the
-link text is written without a link (`PM0006`). The address must be absolute and use `http` or `https`. See *Links,
-Contents, and Bookmarks*.
+`https://example.com/orchid/blob/main/tools/build.ps1`. A file outside the project folder is resolved against the
+address as a relative reference, so `../` steps up from it: `[the samples](../../samples/README.md)` in a file of the
+project folder links to `https://example.com/orchid/samples/README.md`, whether or not the file exists. Without the key,
+the link text is written without a link (`PM0006`); so it is for an empty target, a target that starts with `/` or `\`,
+a drive letter, or another scheme. The address must be absolute and use `http` or `https`. See *Links, Contents, and
+Bookmarks*.
 
 ## Overrides
 

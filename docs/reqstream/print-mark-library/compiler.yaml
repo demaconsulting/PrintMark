@@ -852,6 +852,22 @@ sections:
               - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset
               - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject
 
+          - id: PrintMark-Compiler-PdfTitle
+            title: >-
+              The Compiler shall write the title of the PDF information and of the XMP metadata from the `pdf-title`
+              template of the metadata of a project or of the front matter of plain sources, expanded with the theme
+              constants, in this order of precedence: the title option, the title of the overrides, the template, the
+              title of the document, so that both titles agree and the file stays valid PDF/A and PDF/UA, while the
+              fields of the page furniture keep reading `title`.
+            justification: |
+              The title that a reader shows and an archive indexes is often longer than the title printed in the header
+              (a document number and a subtitle); the build must be able to set it from the metadata, and a title given
+              on the command line must still win because it is the last word of the person who runs the build.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle
+              - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
+              - PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+
           - id: PrintMark-Compiler-StrictMode
             title: >-
               The Compiler shall report a link to a heading or file of the document that cannot be found as an error
@@ -1007,12 +1023,14 @@ sections:
           - id: PrintMark-Compiler-LinkBaseUrl
             title: >-
               The Compiler shall, when the options give an absolute web address as the base for links, write a link to a
-              file outside the document as a link to that address followed by the path of the file.
+              file outside the document as a link to that address followed by the path of the file, resolved against
+              the base address as a relative reference (so a path above the project folder steps up from it).
             justification: |
               A document that is read as a PDF file cannot follow a path to a source file, but it can follow an
               address of the repository that holds it.
             tests:
               - PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute
+              - PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder
 
           - id: PrintMark-Compiler-LinkBaseUrlMissing
             title: >-
@@ -1134,6 +1152,49 @@ sections:
             tests:
               - PrintMarkCompiler_SystemFonts_On_UsedManyTimes_IsReportedOnce
               - PrintMarkCompiler_SystemFonts_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest
+
+          - id: PrintMark-Compiler-ThemeFallbackFonts
+            title: >-
+              The Compiler shall give the fallback fonts that the theme names to the font library of the compilation, so
+              that the characters no bundled font has are drawn with them, the fonts read through the resolver of the
+              theme like any other font of the theme, and a document with such characters compiles strict clean on a
+              machine with no installed font, with no installed font consulted unless the options chose them, and with
+              output that is the same bytes every time, a valid PDF/A file at every level, and a file that the
+              accessibility checker finds nothing in.
+            justification: |
+              The compiler is where the theme and the font library meet; a build that must not depend on the machine
+              needs
+              the fonts of the project to be read the same way on every machine and to produce the same bytes.
+            tests:
+              - PrintMarkCompiler_ThemeFallbackFonts_KeyWithoutSystemFonts_NeverConsultsTheInstalledFonts
+              - PrintMarkCompiler_ThemeFallbackFonts_OutputIsDeterministicAndValid
+              - PrintMarkCompiler_ThemeFallbackFonts_LayeredThemes_ListInOneAndFontInAnother
+
+          - id: PrintMark-Compiler-ThemeFallbackFontsOrder
+            title: >-
+              The Compiler shall, when the options also use installed fonts, draw with the theme fallback fonts what
+              they have and with the installed fonts only the rest, report the installed font once as information
+              (PM0046) for that rest only, and word PM0035 so that the theme fallback fonts are suggested before
+              `--system-fonts`.
+            justification: |
+              The order of the chain decides which characters make the build depend on the machine; the fonts of the
+              project must come first so that they are never replaced by a machine font.
+            tests:
+              - PrintMarkCompiler_ThemeFallbackFonts_WithSystemFonts_ThemeFontDrawsWhatItHasAndInstalledFontTheRest
+              - PrintMarkCompiler_ThemeFallbackFonts_WithoutTheKey_ReportsPM0035WithTheThemeSuggestionFirst
+
+          - id: PrintMark-Compiler-ThemeFallbackFontsDiagnostics
+            title: >-
+              The Compiler shall report a fallback font name that the theme does not define as an error naming the key
+              and the name, and a font file that cannot be read once as a font problem (PM0018), and shall still replace
+              the characters that no font has and report them (PM0035), so that no mistake of the theme hides the
+              finding about the characters.
+            justification: |
+              A strict build must fail for a wrong name or a missing font file, and the author must still see which
+              characters are affected.
+            tests:
+              - PrintMarkCompiler_ThemeFallbackFonts_UnknownName_IsAnErrorAndTheCharactersAreReported
+              - PrintMarkCompiler_ThemeFallbackFonts_MissingFontFile_IsReportedOnceAndCharactersAreMissing
 
           - id: PrintMark-Compiler-Attachments
             title: >-

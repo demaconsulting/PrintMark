@@ -410,6 +410,15 @@ internal sealed class FontFace
 ///         check marks, arrows, mathematical symbols, and emoji are drawn instead of left out.
 ///     </para>
 ///     <para>
+///         <b>Theme fallback fonts</b> (<c>typography.fallback-fonts</c>) extend the chain of one library: the bundled
+///         fonts come first, then the listed custom families of the theme (each family is one stage, in the order of the
+///         theme, and the face of the weight and slant that match the text best is used), then the installed fonts when
+///         they are on, and then the question mark. A theme font therefore draws only the characters that no bundled
+///         font has, and the Latin text keeps the font of its style. The fonts are read through the resolver of the theme,
+///         so the output is the same on every machine. The same library serves body text, tables, headers and footers,
+///         mathematics, and the text of pictures, so the one chain covers them all.
+///     </para>
+///     <para>
 ///         A character that no face of the chain has would be drawn as an empty box and make the PDF file inaccessible,
 ///         so <see cref="FontFace.MakeShowable"/> replaces it with a question mark before the text is measured or drawn,
 ///         and reports what it replaced so that the caller can warn the author.
@@ -482,6 +491,13 @@ internal sealed class FontLibrary
     private readonly FontResolver _resolver;
 
     /// <summary>
+    ///     The fallback chain of this library: the standard chain, then the theme's fallback fonts (one stage for each
+    ///     family, in the order of the theme), and no installed font (those come last, after the chain, see
+    ///     <see cref="ChooseSystemFace"/>).
+    /// </summary>
+    private readonly FontFallbackChain _chain;
+
+    /// <summary>
     ///     Whether the faces of this library apply kerning.
     /// </summary>
     private readonly bool _kerning;
@@ -518,13 +534,28 @@ internal sealed class FontLibrary
     ///     The installed fonts to use as the last resort for a character that no other face has, or <see langword="null"/>
     ///     (the default) to never use an installed font.
     /// </param>
-    public FontLibrary(bool kerning = false, CustomFonts? custom = null, SystemFonts? systemFonts = null)
+    /// <param name="fallbackFamilies">
+    ///     The names of the custom families of the theme that draw the characters that no bundled face has, in order, or
+    ///     <see langword="null"/> for none. They come after the bundled fonts and before the installed fonts, so only
+    ///     the characters that nothing before them has are drawn with them. A name that is not a usable custom family
+    ///     contributes nothing.
+    /// </param>
+    public FontLibrary(bool kerning = false, CustomFonts? custom = null, SystemFonts? systemFonts = null, IReadOnlyList<string>? fallbackFamilies = null)
     {
         _kerning = kerning;
         _customFonts = custom ?? CustomFonts.None;
         _systemFonts = systemFonts;
         _resolver = _customFonts.Faces.Count == 0 ? BundledResolver : CreateResolver(_customFonts.Faces);
+        var fallbackFaces = fallbackFamilies is { Count: > 0 } ? _customFonts.FacesOf(fallbackFamilies) : [];
+        HasThemeFallbackFonts = fallbackFaces.Count > 0;
+        _chain = HasThemeFallbackFonts ? StandardChain.Append(fallbackFaces) : StandardChain;
     }
+
+    /// <summary>
+    ///     Gets a value indicating whether the theme names fallback fonts that are usable, so that they come after the
+    ///     bundled fonts in the fallback chain of this library.
+    /// </summary>
+    public bool HasThemeFallbackFonts { get; }
 
     /// <summary>
     ///     Gets a value indicating whether this library uses installed fonts as the last resort.
@@ -609,7 +640,7 @@ internal sealed class FontLibrary
     internal IReadOnlyList<FaceRun> Split(FontFace primary, string text)
     {
         var stretches = new List<(FontFace Face, StringBuilder Text)>();
-        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
+        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, _chain))
         {
             var face = run.Face.Equals(primary.Source) ? primary : FallbackFace(run.Face);
             foreach (var rune in text.Substring(run.Start, run.Length).EnumerateRunes())
@@ -766,7 +797,7 @@ internal sealed class FontLibrary
             return null;
         }
 
-        var source = StandardChain.GetCandidates(primary.Source!).FirstOrDefault(candidate => candidate.Covers(rune.Value));
+        var source = _chain.GetCandidates(primary.Source!).FirstOrDefault(candidate => candidate.Covers(rune.Value));
         return source is null ? null : FallbackFace(source);
     }
 
@@ -784,7 +815,7 @@ internal sealed class FontLibrary
 
         // Whether the character before is drawn text that a mark can belong to (not white space, not the start of the text)
         var afterBase = false;
-        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
+        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, _chain))
         {
             var face = run.Face;
             var afterMissing = false;
@@ -820,7 +851,7 @@ internal sealed class FontLibrary
                     // space when no face does
                     if (Rune.IsWhiteSpace(rune))
                     {
-                        result.Append(StandardChain.GetCandidates(primary.Source!).Any(candidate => candidate.Covers(codePoint)) ? rune : new Rune(' '));
+                        result.Append(_chain.GetCandidates(primary.Source!).Any(candidate => candidate.Covers(codePoint)) ? rune : new Rune(' '));
                         afterBase = false;
                     }
                 }

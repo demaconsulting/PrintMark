@@ -25,6 +25,8 @@ public class PrintMarkLibraryPictureOptionsTests
         scratch.WriteText("d.mmd", "graph LR; A-->B");
         scratch.Write("photo.png", TestImages.Png(40, 20));
         scratch.Write("spec.pdf", TestFormats.Pdf());
+        scratch.Write("draw.vsdx", TestFormats.Vsdx());
+        scratch.Write("macro.vsdm", TestFormats.Vsdx());
         scratch.WriteText("guide.md", "# Guide\n\n" + markdown);
         using var scope = Scope.Trusted(scratch.Path);
         var project = PrintMarkProject.LoadFiles(scope, ["guide.md"], new ProjectOverrides { Strict = strict });
@@ -87,6 +89,116 @@ public class PrintMarkLibraryPictureOptionsTests
         Assert.Equal(3, warning.Line);
         Assert.False(strict.Success);
         Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.PictureOptionIgnored && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves the issue's <c>{page=1 dpi=96}</c> as a user runs it: no PM0044 even in a strict project, a valid PDF/A-3
+    ///     file with an accessible structure, the same bytes every time; <c>dpi</c> sets the pixels of the page (the image
+    ///     is twice as wide at 192 as at 96) and not its placed size, the default is unchanged by a <c>dpi</c> equal to the
+    ///     one of the figure style, and a different <c>dpi</c> gives a different file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic()
+    {
+        // Act
+        var (low, result) = Build("![Page](spec.pdf){page=1 dpi=96 width=2in}\n", true, PdfALevel.A3u);
+        var (again, _) = Build("![Page](spec.pdf){page=1 dpi=96 width=2in}\n", true, PdfALevel.A3u);
+        var (high, _) = Build("![Page](spec.pdf){page=1 dpi=192 width=2in}\n", true, PdfALevel.A3u);
+        var (plain, _) = Build("![Page](spec.pdf){page=1 width=2in}\n", true, PdfALevel.A3u);
+        var (styleDpi, _) = Build("![Page](spec.pdf){page=1 dpi=300 width=2in}\n", true, PdfALevel.A3u);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}")));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(low, again);
+        Assert.NotEqual(low, high);
+        Assert.NotEqual(low, plain);
+        Assert.Equal(plain, styleDpi);
+        using var readback = PdfReadback.Open(low);
+        Assert.Equal(1, readback.Elements.Count(element => element.Type == "Figure"));
+        Assert.Empty(readback.AccessibilityIssues);
+        Assert.Equal(192, ImageWidth(low));
+        Assert.Equal(384, ImageWidth(high));
+        Assert.Equal(600, ImageWidth(plain));
+        Assert.Equal(PlacedSize(low), PlacedSize(high));
+        Assert.Equal(PlacedSize(low), PlacedSize(plain));
+        Assert.Equal(144, PlacedSize(low).Width, 0.5);
+    }
+
+    /// <summary>
+    ///     Proves <c>dpi</c> with a Markdown <c>width</c> on a Visio page (<c>.vsdx</c> and <c>.vsdm</c>) as a user runs it: no
+    ///     PM0044 or PM0025 even in a strict project, a valid PDF/A-3 file, the same bytes every time; the 4 by 3 inch page
+    ///     placed 2 inches wide has 2 times the dpi pixels across (192 at 96, 384 at 192), the placed size is the same for
+    ///     both values and without the option, and a different <c>dpi</c> gives a different file.
+    /// </summary>
+    /// <param name="name">The Visio file.</param>
+    [Theory]
+    [InlineData("draw.vsdx")]
+    [InlineData("macro.vsdm")]
+    public void PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic(string name)
+    {
+        // Act
+        var (low, result) = Build($"![Drawing]({name}){{page=1 dpi=96 width=2in}}\n", true, PdfALevel.A3u);
+        var (again, _) = Build($"![Drawing]({name}){{page=1 dpi=96 width=2in}}\n", true, PdfALevel.A3u);
+        var (high, highResult) = Build($"![Drawing]({name}){{page=1 dpi=192 width=2in}}\n", true, PdfALevel.A3u);
+        var (plain, _) = Build($"![Drawing]({name}){{page=1 width=2in}}\n", true, PdfALevel.A3u);
+
+        // Assert: nothing is reported, the file is valid and deterministic, and only the pixels follow the dpi
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}")));
+        Assert.All([result, highResult], r => Assert.DoesNotContain(r.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.ImageNotDecodable);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(low, again);
+        Assert.NotEqual(low, high);
+        Assert.Equal(192, ImageWidth(low));
+        Assert.Equal(384, ImageWidth(high));
+        Assert.Equal(PlacedSize(low), PlacedSize(high));
+        Assert.Equal(PlacedSize(low), PlacedSize(plain));
+        Assert.Equal(144, PlacedSize(low).Width, 0.5);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dpi</c> that cannot be used (out of range, not a number, or on a picture that has no resolution)
+    ///     is a PM0044 warning with the document written at the dpi of the figure style, and an error in a strict project.
+    /// </summary>
+    /// <param name="markdown">The Markdown.</param>
+    [Theory]
+    [InlineData("![x](spec.pdf){page=1 dpi=35}\n")]
+    [InlineData("![x](spec.pdf){page=1 dpi=1201}\n")]
+    [InlineData("![x](spec.pdf){page=1 dpi=abc}\n")]
+    [InlineData("![x](photo.png){dpi=96}\n")]
+    [InlineData("![x](d.mmd){dpi=96}\n")]
+    public void PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject(string markdown)
+    {
+        // Act
+        var (pdf, lax) = Build(markdown, false);
+        var (_, strict) = Build(markdown, true);
+
+        // Assert
+        Assert.True(lax.Success);
+        Assert.NotEmpty(pdf);
+        var warning = Assert.Single(lax.Diagnostics, d => d.Code == DiagnosticCodes.PictureOptionIgnored);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("'dpi=", warning.Message, StringComparison.Ordinal);
+        Assert.False(strict.Success);
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.PictureOptionIgnored && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    private static int ImageWidth(byte[] pdf)
+    {
+        var raw = System.Text.Encoding.Latin1.GetString(pdf);
+        var match = System.Text.RegularExpressions.Regex.Match(raw, @"/Subtype\s*/Image\b[^>]*?/Width\s+(\d+)|/Width\s+(\d+)[^>]*?/Subtype\s*/Image", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.True(match.Success, "no image object");
+        return int.Parse(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static (double Width, double Height) PlacedSize(byte[] pdf)
+    {
+        var raw = System.Text.Encoding.Latin1.GetString(pdf);
+        var match = System.Text.RegularExpressions.Regex.Match(raw, @"q\s+([\d.]+)\s+0\s+0\s+([\d.]+)\s+[\d.-]+\s+[\d.-]+\s+cm\s*/\w+\s+Do", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.True(match.Success, "no placed image");
+        return (double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), double.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>

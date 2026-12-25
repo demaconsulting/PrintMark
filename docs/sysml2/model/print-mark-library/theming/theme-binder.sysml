@@ -13,6 +13,7 @@ package PrintMarkLibrary_ThemeBinder {
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderFallbackFontsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs",

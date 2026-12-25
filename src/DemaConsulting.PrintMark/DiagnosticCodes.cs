@@ -47,8 +47,9 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A link target cannot be linked: it is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address, a heading,
-    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known; the link text
-    ///     is written without a link (Warning; an Error in strict mode).
+    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known or no address
+    ///     can be made for it under the base address; the link text is written without a link (Warning; an Error in strict
+    ///     mode).
     /// </summary>
     public const string UnsupportedLinkTarget = "PM0006";
 
@@ -247,9 +248,12 @@ internal static class DiagnosticCodes
     ///     was replaced by a question mark (Warning; an Error in a strict project), once for each distinct character; the
     ///     message names the character. Symbols that the fallback chain draws (check marks, arrows, mathematical symbols,
     ///     emoji) are not reported. When the character is of a script that installed fonts commonly cover (CJK, Hangul, Thai,
-    ///     Devanagari, Arabic, and others) and <see cref="CompileOptions.UseSystemFonts"/> is off, the message suggests the
-    ///     option (<c>--system-fonts</c> of the tool) and says that the output then depends on the installed fonts; with the
-    ///     option on, a character that no installed font that may be embedded has is reported without the suggestion. Before
+    ///     Devanagari, Arabic, and others), the message suggests naming a font that has it in <c>typography.fallback-fonts</c>
+    ///     of the theme (the font is read from the theme, so the output stays the same on every machine) first, and then, when
+    ///     <see cref="CompileOptions.UseSystemFonts"/> is off, the option (<c>--system-fonts</c> of the tool) with the note that
+    ///     the output then depends on the installed fonts; with the
+    ///     option on, a character that no installed font that may be embedded has is reported without the suggestion of the option. A
+    ///     font of <c>typography.fallback-fonts</c> that has the character draws it, so it is not reported. Before
     ///     version 0.1.1 this code reported a symbol replaced by a look-alike, and a
     ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
@@ -271,8 +275,11 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A diagram or an SVG picture is drawn as pixels, not as vector graphics (Warning; an Error in a strict project): the
-    ///     vector drawing cannot show it exactly (a gradient, a pattern, a mask, a filter, an embedded image, a character
-    ///     that the bundled fonts do not have, or more operations than the limit), or the export of the diagram text failed
+    ///     vector drawing cannot show it exactly (a pattern, a mask, a filter that cannot be drawn for its element (a filter on a
+    ///     shape, a group, text, or an image that is defined in the picture is drawn as pixels for that element alone and is only
+    ///     an information note, never this warning), an image that is not embedded, a character
+    ///     that no bundled font, no fallback font of the theme (<c>typography.fallback-fonts</c>) and no installed font that is on
+    ///     has, or more operations than the limit), or the export of the diagram text failed
     ///     (the private scratch folder could not be made or written). The message names the reason; the picture is complete
     ///     and has the same size and place as a drawing would have, but a vector drawing was lost.
     /// </summary>

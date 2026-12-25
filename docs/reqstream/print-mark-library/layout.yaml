@@ -677,6 +677,23 @@ sections:
               - PrintMark-FontLibrary-SystemFontReport
               - PrintMark-BlockLayouter-MissingGlyphHint
 
+          - id: PrintMark-Layout-ThemeFallbackFonts
+            title: >-
+              The Layout subsystem shall, when it is given the fallback fonts of the theme, measure and draw a character
+              that no bundled font has with the first of those fonts that has it, in the text of the body, of tables, of
+              headings, and of the running header and footer, after the bundled fonts and before any installed font,
+              leaving every character that a bundled font has (and so the Latin text) with its style font, and shall
+              report a character that none of them has as before.
+            justification: |
+              Layout owns the measuring and the drawing of text; a font that is added at the end of the chain must give
+              the same width that is drawn, and must never change text that the bundled fonts already cover.
+            tests:
+              - LayoutSubsystem_Paginate_ThemeFallbackFonts_DrawBodyTableAndFurnitureWithTheThemeFont
+            children:
+              - PrintMark-FontLibrary-ThemeFallbackFonts
+              - PrintMark-FontLibrary-ThemeFallbackFontsUnusable
+              - PrintMark-BlockLayouter-MissingGlyphThemeFallback
+
           - id: PrintMark-Layout-StructureInformation
             title: >-
               The Layout subsystem shall tell, for every piece of content it places, which element of the document
@@ -927,6 +944,9 @@ sections:
               - PrintMark-TableLayouter-FittingTables
               - PrintMark-TableLayouter-WrappingTables
               - PrintMark-TableLayouter-RelativeWidths
+              - PrintMark-TableLayouter-RatioYields
+              - PrintMark-TableLayouter-ContentWidths
+              - PrintMark-TableLayouter-FewestLines
               - PrintMark-TableLayouter-NarrowTables
               - PrintMark-BlockLayouter-TableRows
               - PrintMark-BlockLayouter-TableColumns
@@ -1093,6 +1113,29 @@ sections:
               - PrintMark-SvgTranslator-NeverThrows
               - PrintMark-SvgTranslator-Arguments
 
+          - id: PrintMark-Layout-VectorSvgCoverage
+            title: >-
+              The Layout subsystem shall give an SVG picture whose text has letter or word spacing or a font size that
+              is a keyword, initial, or relative (an em or a percentage), whose view box is placed with
+              preserveAspectRatio none or is under a transform that scales unevenly or skews, or that has a filter on a
+              shape, a group, text, or an image, as a vector drawing placed like any other, with the filtered element
+              alone as one image inside it (and one information note that says so, never PM0038), falling back to
+              pixels as a whole with the reason only for the filters that cannot be drawn for an element.
+            justification: |
+              These features are what generated and hand-written pictures use most after the basic shapes; a picture
+              that is pixels for one of them loses its searchable text and its sharpness, so the drawing must cover
+              them exactly, and only a filter, which is a computation on pixels, may be pixels, for its element only.
+            tests:
+              - LayoutSubsystem_FigureVector_SpacingFontSizeAndUnevenScale_PlacedAsDrawingsWithNoNote
+              - LayoutSubsystem_FigureVector_FilterOnAShape_DrawingWithTheElementAsOneImageAndANote
+            children:
+              - PrintMark-SvgTranslator-LetterSpacing
+              - PrintMark-SvgTranslator-WordSpacing
+              - PrintMark-SvgTranslator-FontSizeKeywords
+              - PrintMark-SvgTranslator-NonUniformScale
+              - PrintMark-SvgTranslator-ElementFilters
+              - PrintMark-ImageLibrary-ElementRaster
+              - PrintMark-ImageLibrary-DeclaredSvgSize
           - id: PrintMark-Layout-WideFigures
             title: >-
               The Layout subsystem shall place a figure whose picture is far wider or taller than a surface of pixels
@@ -1176,6 +1219,8 @@ sections:
             tests:
               - LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption
               - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode
+              - LayoutSubsystem_FigureDiagram_MathMlDrawnAsEquation
+              - LayoutSubsystem_FigureFallback_InvalidMathMl_SourceShownAsCode
             children:
               - PrintMark-ImageLibrary-Diagrams
 
@@ -1940,3 +1985,44 @@ sections:
             children:
               - PrintMark-PageLayerPainter-SignatoriesNoRoom
               - PrintMark-PageLayerPainter-ContinuationEdges
+
+          - id: PrintMark-Layout-SignatoryGroupHeadings
+            title: >-
+              The Layout subsystem shall draw no heading block for a group whose heading is hidden, in the stacked
+              layout and in the table (which keeps its column header), with or without signers, also for the group of a
+              page that continues it: no heading row, no heading repeated with the signers on a following page, and no
+              "(continued)" heading; shall leave the text of the heading to the `{group}` field of the rows; and shall
+              continue every signer once and in order after any cut.
+            justification: |
+              The label that stands in each row must not be repeated above the group, and a page that continues the
+              group must not bring the heading back.
+            children:
+              - PrintMark-BlockLayouter-SignatoryGroupHeadings
+
+          - id: PrintMark-Layout-SignatoryRowWidths
+            title: >-
+              The Layout subsystem shall lay out the text fields of a stacked signatory row that have a width, and the
+              gaps, in columns: every field takes exactly its width, shorter text stands at its left edge, longer text
+              wraps inside it and is never cut, the row grows taller by the extra lines, and the lines, the anchors, and
+              the signature fields stay on the first line of text at the place that the widths before them give; shall
+              wrap the last text of such a row in the room that is left; shall report a malformed width; and shall lay
+              out a row without a width as before.
+            justification: |
+              Rows of a controlled form must line up whatever the text, and a label must never be cut or lost.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowWidths
+              - PrintMark-BlockLayouter-SignatoryBadRowWidth
+
+          - id: PrintMark-Layout-SignatoryContinuationTitle
+            title: >-
+              The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every
+              page that continues the layer (as the first row of the page, above the repeated group heading and column
+              header when the page has them), whether the group headings are shown, repeated, or hidden, take the room
+              of the title before any row of the page is placed so that no signer is dropped, and draw it as decoration
+              after the first of those pages so that the structure has it once.
+            justification: |
+              Every page of a long approval list must say which box it continues, and a title that takes no room would
+              push a signer off the page.
+            children:
+              - PrintMark-Paginator-SignatoryContinuationTitle
+              - PrintMark-BlockLayouter-SignatoryRepeatTitle

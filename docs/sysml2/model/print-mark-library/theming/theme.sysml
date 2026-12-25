@@ -341,6 +341,8 @@ package PrintMarkLibrary_Theme {
         attribute heading : String;
         attribute emptyText : String;
         attribute showEmpty : Boolean;
+        // Whether the heading is printed above the group; absent follows groupHeadings of the signatory style
+        attribute showHeading : Boolean [0..1];
     }
 
     attribute def SignatoryColumn {
@@ -380,6 +382,12 @@ package PrintMarkLibrary_Theme {
         enum Underscore;
     }
 
+    attribute def SignatoryRowWidth {
+        doc /* The width of a text field or a gap of a stacked row (such as 60pt or 12ch): a length in points, or a number of characters of the width of "0" in the font of the row. */
+        attribute points : Real [0..1];
+        attribute characters : Integer [0..1];
+    }
+
     enum def SignatoryLayout {
         doc /* How the signers are arranged: as a table, or as stacked blocks of rows. */
         enum Table;
@@ -409,6 +417,8 @@ package PrintMarkLibrary_Theme {
         attribute columnHeaders : Boolean;
         attribute rowHeight : Real;
         attribute groupHeadingStyle : String;
+        // Whether the group headings are printed (and repeated, with the continued marker, on a following page); a group can choose for itself
+        attribute groupHeadings : Boolean;
         attribute emptyStyle : String;
         attribute line : SignatoryLine;
         attribute repeatHeadings : Boolean;

@@ -143,6 +143,36 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that a project with a pdf-title template writes the expanded title to the information, that --title wins
+    ///     over it, and that --meta can supply the template.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Requirements, docnumber: TBD-1.0, pdf-title: \"{docnumber} {title}\"}\n");
+        var templated = folder.PathOf("templated.pdf");
+        var titled = folder.PathOf("titled.pdf");
+        var viaMeta = folder.PathOf("meta.pdf");
+
+        // Act
+        var first = Run("--project", project, "-o", templated);
+        var second = Run("--project", project, "-o", titled, "--title", "Option");
+        var third = Run("--project", project, "-o", viaMeta, "--meta", "pdf-title={title} ({docnumber})");
+
+        // Assert
+        Assert.Equal((0, 0, 0), (first.ExitCode, second.ExitCode, third.ExitCode));
+        using var templatedDocument = PdfDocument.Open(File.ReadAllBytes(templated));
+        using var titledDocument = PdfDocument.Open(File.ReadAllBytes(titled));
+        using var metaDocument = PdfDocument.Open(File.ReadAllBytes(viaMeta));
+        Assert.Equal("TBD-1.0 Requirements", templatedDocument.Info.Title);
+        Assert.Equal("Option", titledDocument.Info.Title);
+        Assert.Equal("Requirements (TBD-1.0)", metaDocument.Info.Title);
+    }
+
+    /// <summary>
     ///     Test that --strict turns the warnings of a project into errors and writes nothing.
     /// </summary>
     [Fact]

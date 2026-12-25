@@ -72,7 +72,8 @@ before:
    source); every other problem about the project as a whole (a file listed twice, a pattern that matches nothing, no
    input file, a language that is not a language tag, an output problem, a name used twice for an attachment) takes its
    source the same way, through `SourceOf`. `DocumentMetadata.Layer` merges the levels. The PDF information is derived
-   and the language must be a language tag.
+   and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfTitle` expands
+   the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is set.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project and a `ThemeAssets` that collects the references that host themes name), heading numbering of the

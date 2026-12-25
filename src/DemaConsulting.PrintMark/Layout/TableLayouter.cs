@@ -14,9 +14,11 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         fits at the widest widths uses them. Otherwise the table takes the first rung whose narrow widths fit and shares
 ///         the width between the widths of the rung before and the rung itself, so each column gives up width only in
 ///         proportion to what it can give at that rung: a column of short IDs gives last, and a column of long test names
-///         gives first. The one exception is the last step, below the hyphen rung and down to one character per line
-///         (rung 5): it takes the room from the widest columns first, not in proportion, so that a column whose words fit
-///         at the hyphen rung is not cut because another column holds a word far wider than the page. When even the floors
+///         gives first. The one exception is the last step, down to one character per line
+///         (rung 5): it takes the room from the widest columns first, not in proportion, starting from the whole words, so
+///         that a column whose words fit is not cut because another column holds a word far wider than the page. When
+///         the table fits at the whole words but wraps, a lower rung that saves a line in its tallest cell is taken (a tie
+///         keeps the words whole). When even the floors
 ///         do not fit, the result says that the text of the table has to be scaled down.
 ///     </para>
 ///     <para>
@@ -103,6 +105,12 @@ internal static class TableLayouter
         /// </summary>
         public bool NeedsScaling => Rung >= ScaledRung;
     }
+
+    /// <summary>
+    ///     The index in <see cref="ColumnTiers.Minimums"/> of the hyphen rung (rung 4), the last rung before words break
+    ///     between characters.
+    /// </summary>
+    private const int HyphenRungIndex = 3;
 
     /// <summary>
     ///     Tolerance in points below which a width difference is not worth reporting.
@@ -216,14 +224,30 @@ internal static class TableLayouter
     ///         the table takes the first rung whose narrow widths add up to no more than the width, and shares the width
     ///         between the narrow widths of the rung before (what a column would like) and the narrow widths of that rung
     ///         (what it needs), so each column gives up width only in proportion to what it can give at that rung. The last
-    ///         step, from the hyphen rung down to one glyph per line, belongs to breaking between characters: it shrinks the
-    ///         widest columns first (see <c>WaterFill</c>), so a column whose words fit at the hyphen rung is not cut because
-    ///         another column holds a word far wider than the page; no column is ever narrower than its floor. When even the
+    ///         step, to one glyph per line, belongs to breaking between characters: it shrinks the widest columns first
+    ///         from their whole words (see <c>WaterFill</c>), so a column whose words fit is not cut because another column
+    ///         holds a word far wider than the page, and a short identifier stays whole while any room is left; no column
+    ///         is ever narrower than its floor. When even the
     ///         floors do not fit, the result has the rung 6, a scale that makes them fit, and the floors scaled by it.
     ///     </para>
     ///     <para>
-    ///         When the source gave relative widths they are honored: a column that is too narrow for a rung takes what it
-    ///         needs from the columns that have more, rung by rung, and the table takes the first rung at which that works.
+    ///         When the source gave relative widths they are honored: a column that is too narrow for the words of the table
+    ///         takes what it needs from the columns that have more (rung 1 is never broken while the ratio can give every
+    ///         column its whole words). A ratio is a request, not a promise: when even that lifting cannot give every column
+    ///         its whole words and the content needs no break between characters (rung 4 fits), the ratio is dropped for
+    ///         this table and the content decides (the layout above), so a table with ratios that its words cannot honor is
+    ///         not broken up more than the same table without them. When words must be broken between characters anyway,
+    ///         the ratio keeps deciding: a column is lifted rung by rung, as before.
+    ///     </para>
+    ///     <para>
+    ///         Whole words are kept for their own sake only while that costs a line: when the table wraps without breaking
+    ///         between characters (the ladder chose a rung up to the hyphen rung), the layout is also tried at the natural
+    ///         rungs (hints, natural points, hyphens; never between characters) and takes the rung with the fewest lines in
+    ///         its tallest cell, estimated as the widest width of a column over its width. A lower rung must save at least
+    ///         one line; otherwise the choice stays, so a table whose identifiers cost the other columns no line keeps them
+    ///         whole. When the shares of a ratio give some column less than its whole words (the ratio lifts it to them, or
+    ///         to a piece of a very long token), the content layout is tried too and wins when it saves a line; a ratio
+    ///         that costs no line is kept.
     ///     </para>
     /// </remarks>
     /// <param name="tiers">The widths of the columns at the rungs.</param>
@@ -239,6 +263,95 @@ internal static class TableLayouter
     {
         ArgumentNullException.ThrowIfNull(tiers);
 
+        var fit = FitByLadder(tiers, relative, width, fullWidth);
+        if (fit.Rung > HyphenRungIndex + 1 || tiers.Whole.Length < 2 || tiers.Max.Sum() <= width + Tolerance)
+        {
+            return fit;
+        }
+
+        // The table wraps without breaking between characters. When the author's ratio gave a column less than its whole
+        // words (they are lifted to them, or to a piece of them), the content layout is tried as well: it wins when it saves
+        // a line, and a ratio that costs no line is kept
+        var best = fit;
+        var bestLines = EstimatedLines(tiers.Max, fit.Widths);
+        if (relative is not null && RatioGivesLessThanWholeWords(relative, tiers.Whole, width))
+        {
+            var content = Fit(tiers, null, width, fullWidth);
+            var contentLines = EstimatedLines(tiers.Max, content.Widths);
+            if (content.Rung <= HyphenRungIndex + 1 && contentLines <= bestLines - 1 + Tolerance)
+            {
+                return content;
+            }
+        }
+
+        // A lower rung that saves a line is taken (a tie keeps the whole words, or the rung that the ladder chose)
+        for (var k = 1; k <= HyphenRungIndex; k++)
+        {
+            if (tiers.Minimums[k].Sum() > width + Tolerance || tiers.Minimums[k].Sum() >= tiers.Whole.Sum() - Tolerance)
+            {
+                // Does not fit, or no column gives up anything at this rung: nothing to try
+                continue;
+            }
+
+            var widths = Share(tiers.Minimums[k], tiers.Max, width);
+            var lines = EstimatedLines(tiers.Max, widths);
+            if (lines <= bestLines - 1 + Tolerance)
+            {
+                best = new TableFit(widths, k + 1, 1);
+                bestLines = lines;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    ///     Determines whether the shares of a ratio give some column less than the width of its whole words.
+    /// </summary>
+    /// <param name="relative">The relative widths.</param>
+    /// <param name="whole">The width of every column when every word is whole.</param>
+    /// <param name="width">The width available to the table.</param>
+    /// <returns><see langword="true"/> when a column's share is below its whole width.</returns>
+    private static bool RatioGivesLessThanWholeWords(IReadOnlyList<double?> relative, IReadOnlyList<double> whole, double width)
+    {
+        if (relative.Count != whole.Count || relative.Any(value => value is not > 0))
+        {
+            return false;
+        }
+
+        var total = relative.Sum(value => value!.Value);
+        return Enumerable.Range(0, whole.Count).Any(i => (width * relative[i]!.Value / total) < whole[i] - Tolerance);
+    }
+
+    /// <summary>
+    ///     Estimates the lines of the tallest cell of a table: the widest width of a column over its width, at the most of
+    ///     all columns (at least one line).
+    /// </summary>
+    /// <param name="max">The widest width of each column.</param>
+    /// <param name="widths">The width of each column.</param>
+    /// <returns>The estimated number of lines.</returns>
+    private static double EstimatedLines(IReadOnlyList<double> max, IReadOnlyList<double> widths)
+    {
+        var lines = 1.0;
+        for (var i = 0; i < widths.Count; i++)
+        {
+            lines = Math.Max(lines, max[i] / Math.Max(widths[i], 1));
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    ///     Fits the columns by the break ladder alone (see <see cref="Fit"/>).
+    /// </summary>
+    /// <param name="tiers">The widths of the columns at the rungs.</param>
+    /// <param name="relative">The relative widths, or <see langword="null"/>.</param>
+    /// <param name="width">The width available to the table.</param>
+    /// <param name="fullWidth">Whether the table fills <paramref name="width"/>.</param>
+    /// <returns>The widths, the rung, and the scale.</returns>
+    private static TableFit FitByLadder(ColumnTiers tiers, IReadOnlyList<double?>? relative, double width, bool fullWidth)
+    {
+
         var count = tiers.Whole.Length;
         if (count == 0)
         {
@@ -248,31 +361,51 @@ internal static class TableLayouter
         var minimums = tiers.Minimums;
 
         // The source gave the widths: honor them (renormalized when they do not add up to the whole); a column that would
-        // be too narrow for a rung takes what it needs from the columns that have more than they need
+        // be too narrow for its whole words takes what it needs from the columns that have more than they need, and when
+        // that is not enough and no word has to break between characters, the ratio is dropped and the content decides
         if (relative is not null && relative.Count == count && relative.All(value => value is > 0))
         {
             var total = relative.Sum(value => value!.Value);
-            for (var k = 0; k < minimums.Count; k++)
+            var first = LiftNarrowColumns(Relative(relative, total, width), minimums[0], out var wholeSqueezed);
+            if (!wholeSqueezed)
             {
-                var lifted = LiftNarrowColumns(Relative(relative, total, width), minimums[k], out var squeezed);
-                if (!squeezed)
-                {
-                    return new TableFit(lifted, k + 1, 1);
-                }
+                return new TableFit(first, 1, 1);
             }
 
-            return Scaled(minimums[^1], width);
+            // A ratio is a request, not a promise: when honoring it would break whole words (rung 1 does not fit in these
+            // shares) and the content can do without breaking between characters (rung 4 fits), the ratio is dropped for
+            // this table and its content decides. When words must be broken between characters anyway, the shares of the
+            // author keep deciding and the rungs are tried with them, as before.
+            if (minimums[HyphenRungIndex].Sum() > width + Tolerance)
+            {
+                for (var k = 1; k < minimums.Count; k++)
+                {
+                    var lifted = LiftNarrowColumns(Relative(relative, total, width), minimums[k], out var squeezed);
+                    if (!squeezed)
+                    {
+                        return new TableFit(lifted, k + 1, 1);
+                    }
+                }
+
+                return Scaled(minimums[^1], width);
+            }
         }
 
         var sumMax = tiers.Max.Sum();
         if (sumMax <= width + Tolerance)
         {
-            // Everything fits unwrapped; a full-width table grows its columns in proportion
+            // Everything fits unwrapped; a full-width table grows its columns in proportion (in equal shares when no column
+            // has any width, so that it still fills the width)
             var scale = fullWidth && sumMax > 0 ? width / sumMax : 1;
             var widths = new double[count];
             for (var i = 0; i < count; i++)
             {
                 widths[i] = tiers.Max[i] * scale;
+            }
+
+            if (fullWidth && sumMax <= 0)
+            {
+                Array.Fill(widths, width / count);
             }
 
             return new TableFit(widths, 1, 1);
@@ -305,7 +438,7 @@ internal static class TableLayouter
                 return new TableFit(exact, 1, 1);
             }
 
-            return new TableFit(k == minimums.Count - 1 ? WaterFill(minimums[k - 1], minimums[k], width) : Interpolate(minimums[k - 1], minimums[k], width), k + 1, 1);
+            return new TableFit(k == minimums.Count - 1 ? WaterFill(minimums[0], minimums[k], width) : Interpolate(minimums[k - 1], minimums[k], width), k + 1, 1);
         }
 
         return Scaled(minimums[^1], width);
@@ -317,11 +450,11 @@ internal static class TableLayouter
     ///     is not above the level keeps its whole upper width.
     /// </summary>
     /// <remarks>
-    ///     This is the step from the hyphen rung down to the floors (breaking between characters): a word descends only as
-    ///     far as it needs, so a column whose words fit at the hyphen rung is not cut because another column holds a word
-    ///     that is far wider than the page.
+    ///     This is the step down to the floors (breaking between characters): a word descends only as far as it needs, so a
+    ///     column whose words fit is not cut because another column holds a word that is far wider than the page, and a
+    ///     short identifier keeps its whole width while any room is left (it is never cut at its hyphen before a digit then).
     /// </remarks>
-    /// <param name="upper">The width each column has at most (its hyphen rung).</param>
+    /// <param name="upper">The width each column has at most (its whole words).</param>
     /// <param name="floor">The width each column has at least (one glyph); their sum must not exceed <paramref name="width"/>.</param>
     /// <param name="width">The width of the table; it lies between the sums of <paramref name="floor"/> and <paramref name="upper"/>.</param>
     /// <returns>The widths, which add up to <paramref name="width"/> (to the sum of <paramref name="floor"/> when the table is narrower, and to that of <paramref name="upper"/> when it is wider).</returns>

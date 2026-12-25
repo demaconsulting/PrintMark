@@ -45,10 +45,15 @@ The late fields are `page`, `page.number`, `pages`, `pages.total`, `physical-pag
   every field in it is empty or unset, and written otherwise.
 - `[text]{.class}` marks `text` with the character style `class` (see *Spans* below). The markers are not fields: they
   are split off with `SplitSpans` before the fields of each piece are expanded.
+- A caller can opt in to widths (`widths: true` on `Expand`, `ResolveGroups`, and `FieldNames`; the rows of a stacked
+  signatory block do): the text after the last colon of the name (before the bar) is a width and not part of the name,
+  so `{group:60pt}` and `{name:12ch|none}` are the fields `group` and `name`, the second with a default. The width is
+  not checked here (`SplitWidth` cuts it off, `TemplateField.Width` carries it, and the caller reads it); a caller that
+  does not opt in sees a colon as part of the name, as before, so headers, footers, and file names are unchanged.
 
 #### Key Methods
 
-##### FieldTemplate.Expand(template, context, diagnostics, source, line, filter)
+##### FieldTemplate.Expand(template, context, diagnostics, source, line, filter, widths)
 
 Preconditions: the template, the context, and the list of diagnostics are not null (otherwise `ArgumentNullException`).
 The method scans the template once, copying text and expanding each field; the result is the expanded text and problems
@@ -90,7 +95,7 @@ not changed. It is for the places that read the values of the metadata without a
 table layout of the signatories, which the paginator and the layer painter pass the copy to; they print the line breaks
 of a role as the stacked layout does through `Expand`.
 
-##### FieldTemplate.ResolveGroups(template, context, diagnostics, source, line, isNotAField)
+##### FieldTemplate.ResolveGroups(template, context, diagnostics, source, line, isNotAField, widths)
 
 Decides every conditional group `{? ...}` of a template and returns a template without groups, still holding the
 fields that remain. `Expand` calls it first, so every caller of `Expand` gets groups. A caller that splits a template
@@ -130,10 +135,12 @@ each piece with `Expand` and make it showable in its own style; the pieces of on
 as one line (see *PageLayerPainter Design*). A missing (null) template is rejected with `ArgumentNullException`, as for
 `Expand`.
 
-##### FieldTemplate.FieldNames(template, isNotAField)
+##### FieldTemplate.FieldNames(template, isNotAField, widths)
 
 Lists the fields of a template as `TemplateField` values (the trimmed name before the bar, and whether a bar, and so a
-default, follows), in order and with duplicates, without values and without diagnostics. It follows the brace rules of
+default, follows; with `widths` the name is without the width, which is in `TemplateField.Width`, unchecked, and null
+when the field has none), in order and with duplicates, without values and without diagnostics. It follows the brace
+rules of
 `ResolveGroups`: a doubled brace is skipped as a pair, the opener `{?` of a group is skipped as two characters, the
 single `}` that ends a group is not a field, a field is `{` up to the next `}`, and a character style marker
 (`]{.class}`) and an expression that `isNotAField` accepts (the line tokens of a signatory row) are not fields. A field

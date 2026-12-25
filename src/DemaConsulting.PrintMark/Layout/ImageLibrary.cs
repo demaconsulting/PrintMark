@@ -70,7 +70,9 @@ internal sealed record PictureProblem(string Code, string Message);
 ///         The vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are drawn as vectors when they can be: CanvasNet returns
 ///         their SVG text in memory (<see cref="PictureRenderer.Vector"/>, under every file access: no scratch folder and no
 ///         file is made) and <see cref="SvgTranslator"/> translates it. The drawing has the natural size that CanvasNet gives
-///         the picture, so the layout is identical. A composition of other pictures (an SVG whose linked files CanvasNet
+///         the picture (except that an SVG with a <c>viewBox</c> and an absolute <c>width</c> and <c>height</c> of other
+///         proportions has the size they give, as in a browser, so that <c>preserveAspectRatio="none"</c> stretches it; a
+///         <c>size</c> or <c>scale</c> option decides the size then), so the layout is identical. A composition of other pictures (an SVG whose linked files CanvasNet
 ///         embeds as images) is one drawing that holds them as images. A source that cannot be drawn as vectors (a pattern,
 ///         a mask, an image that is a file, a character that no bundled font has, too many operations) is drawn into pixels
 ///         by CanvasNet, and the reason is
@@ -222,7 +224,8 @@ internal sealed class ImageLibrary
         /// </summary>
         /// <param name="rasterScale">The scale of the embedded pixels (1 is 96 dpi).</param>
         /// <returns>The request.</returns>
-        public PictureRequest Request(double rasterScale = 1) => new(Resources, Fragment, Options, rasterScale);
+        public PictureRequest Request(double rasterScale = 1) =>
+            new(Resources, Fragment, PictureOptions.WithoutDpi(Options, System.IO.Path.GetExtension(Location.Name)), rasterScale);
     }
 
     /// <summary>
@@ -393,6 +396,14 @@ internal sealed class ImageLibrary
         // What is drawn depends on the resolution of the figure style (the pictures that a composition embeds, and the width
         // of the pixels), so the drawings are remembered per resolution
         var extension = source.Extension.ToLowerInvariant();
+
+        // The dpi written on a page picture is the resolution of its pixels, in place of the one of the figure style; it
+        // never changes the size the picture is placed at
+        if (PictureRef.TakesDpi(extension) && PictureOptions.Read(data.Options).Dpi is { } pictureDpi)
+        {
+            style = style with { Dpi = pictureDpi };
+        }
+
         var renderKey = string.Create(CultureInfo.InvariantCulture, $"{key}|{style.Dpi}");
         var rasterScale = style.Dpi / 96.0;
 
@@ -519,9 +530,10 @@ internal sealed class ImageLibrary
         ViewerSvg rendered;
         int naturalWidth;
         int naturalHeight;
+        bool declared;
         try
         {
-            (rendered, naturalWidth, naturalHeight) = RenderVector(data, rasterScale);
+            (rendered, naturalWidth, naturalHeight, declared) = RenderVector(data, rasterScale);
         }
         catch (ViewerException ex) when (ex.Code == "unsupported-format")
         {
@@ -542,13 +554,53 @@ internal sealed class ImageLibrary
 
         // CanvasNet applies the scale and the size to the SVG that it gives (so its natural size is the size the options
         // give), and the background to everything it draws but an SVG file: the drawing of an SVG file is painted over the
-        // background here
+        // background here (at the size the picture declares, when its width and height give it a size of its own)
         var background = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase) ? PictureOptions.Read(data.Options).Background : null;
-        var placement = background is null ? null : new SvgPlacement(rendered.Width, rendered.Height, background);
-        return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement)
-            ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, notes, drawing) { Problems = refusals }, null, string.Empty)
+        var (sizeWidth, sizeHeight) = declared ? (naturalWidth, naturalHeight) : (rendered.Width, rendered.Height);
+        var placement = background is null ? null : new SvgPlacement(sizeWidth, sizeHeight, background);
+
+        // An element with a filter is drawn as pixels for that element alone (the rest of the picture is vector); the notes
+        // about them belong to the picture only when it is a drawing after all
+        var elementNotes = new List<string>();
+        return SvgTranslator.TryTranslate(rendered.Text, sizeWidth, sizeHeight, fonts, MaxVectorOperations, out var drawing, out var reason, placement, ElementRasterizer(elementNotes))
+            ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, [.. notes, .. elementNotes], drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason, naturalWidth, naturalHeight);
     }
+
+    /// <summary>
+    ///     Makes the rasterizer that draws one element of an SVG with a filter into pixels (RGBA, transparent where the element
+    ///     draws nothing), through CanvasNet, like every other picture of the library.
+    /// </summary>
+    /// <remarks>
+    ///     The SVG of the element is the text that the translator wrote from the picture, so it holds only what the picture holds
+    ///     (data addresses of images and no file name): it is drawn with a resolver that refuses every file, never a file or the
+    ///     scope of the compile, so an element can read nothing that the picture could not. A refusal or failure of CanvasNet is
+    ///     the reason that the whole picture is pixels, as it was before elements were drawn one by one.
+    /// </remarks>
+    /// <param name="notes">Receives one note for each element that was drawn as pixels (the caller keeps them when the picture is a drawing).</param>
+    /// <returns>The rasterizer.</returns>
+    private static SvgElementRasterizer ElementRasterizer(List<string> notes) =>
+        (SvgElementRaster request, out string problem) =>
+        {
+            var options = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("background", "transparent")]);
+            var (picture, failure) = PictureRenderer.Rasterize(
+                Encoding.UTF8.GetBytes(request.Svg),
+                ContentLocation.Parse("element.svg"),
+                options,
+                request.PixelWidth,
+                request.PixelHeight,
+                true,
+                true);
+            if (picture?.Image is not { } image)
+            {
+                problem = failure?.Message ?? "the picture of the element cannot be drawn";
+                return null;
+            }
+
+            notes.Add($"The filter on the element '{request.Element}' is drawn as pixels ({picture.PixelWidth} x {picture.PixelHeight}) for that element only; the rest of the picture is drawn as vectors.");
+            problem = string.Empty;
+            return image;
+        };
 
     /// <summary>
     ///     Gets the SVG of a vector source and its natural size, whatever the natural size is.
@@ -567,14 +619,16 @@ internal sealed class ImageLibrary
     ///         that is asked for, and they are applied to the natural size here.
     ///     </para>
     ///     <para>
-    ///         Only a natural size beyond <see cref="MaxNaturalSize"/> is refused, with the size that it is.
+    ///         Only a natural size beyond <see cref="MaxNaturalSize"/> is refused, with the size that it is. The natural size is
+    ///         the one CanvasNet gives, except for an SVG whose declared width and height give another size (see
+    ///         <see cref="DeclaredNaturalSize"/>).
     ///     </para>
     /// </remarks>
     /// <param name="data">The source.</param>
     /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels.</param>
-    /// <returns>The SVG that CanvasNet gave, and the natural width and height of the picture in user units.</returns>
+    /// <returns>The SVG that CanvasNet gave, the natural width and height of the picture in user units, and whether they are the size that the width and height of the SVG declare.</returns>
     /// <exception cref="ViewerException">Thrown when CanvasNet refuses the source, or the natural size is beyond the sanity bound.</exception>
-    private (ViewerSvg Rendered, int Width, int Height) RenderVector(Source data, double rasterScale)
+    private (ViewerSvg Rendered, int Width, int Height, bool Declared) RenderVector(Source data, double rasterScale)
     {
         var request = data.Request(rasterScale);
         ViewerSvg? natural = null;
@@ -589,7 +643,10 @@ internal sealed class ImageLibrary
 
         if (natural is not null)
         {
-            return (natural, CheckedSize(data, natural.Width), CheckedSize(data, natural.Height));
+            var declared = DeclaredNaturalSize(natural.Text, PictureOptions.Read(data.Options));
+            return declared is { } own
+                ? (natural, CheckedSize(data, own.Width), CheckedSize(data, own.Height), true)
+                : (natural, CheckedSize(data, natural.Width), CheckedSize(data, natural.Height), false);
         }
 
         var sizing = PictureOptions.Read(data.Options);
@@ -608,7 +665,8 @@ internal sealed class ImageLibrary
             }
 
             // The sizing options apply to the natural size (the scale is not limited here, as it is for the size of a raster file,
-            // because the picture is not placed at it: only the proportions of a picture of this size matter)
+            // because the picture is not placed at it: only the proportions of a picture of this size matter). The width and
+            // height of the SVG that CanvasNet gave are those of the reduced size, so the declared size is not read here
             var (width, height) = RefinedNaturalSize(rendered, divisor);
             if (sizing.Size is { } box)
             {
@@ -619,7 +677,7 @@ internal sealed class ImageLibrary
                 (width, height) = (width * factor, height * factor);
             }
 
-            return (rendered, CheckedSize(data, (int)Math.Round(Math.Min(width, int.MaxValue))), CheckedSize(data, (int)Math.Round(Math.Min(height, int.MaxValue))));
+            return (rendered, CheckedSize(data, (int)Math.Round(Math.Min(width, int.MaxValue))), CheckedSize(data, (int)Math.Round(Math.Min(height, int.MaxValue))), false);
         }
 
         throw SizeRefusal(data, $"more than {8192L * SizeDivisors[^1]}");
@@ -712,6 +770,111 @@ internal sealed class ImageLibrary
             ? (boxWidth, boxHeight)
             : null;
     }
+
+    /// <summary>
+    ///     Gets the natural size that the width and height of the root element of an SVG declare, when it is not the size of its
+    ///     <c>viewBox</c> that CanvasNet gives.
+    /// </summary>
+    /// <remarks>
+    ///     CanvasNet reports the size of the <c>viewBox</c> as the size of a picture that has one, even when the root has an
+    ///     absolute <c>width</c> and <c>height</c> of other proportions, which is the size a browser draws it at (and which
+    ///     makes <c>preserveAspectRatio="none"</c> stretch it). Only a picture that has a <c>viewBox</c>, an absolute
+    ///     <c>width</c> and <c>height</c> (a number, or a number with <c>px</c>, <c>pt</c>, <c>pc</c>, <c>mm</c>, <c>cm</c>, or
+    ///     <c>in</c>, at 96 per inch) whose proportions differ from the <c>viewBox</c>, and no <c>size</c> or <c>scale</c> option
+    ///     has this size, so every other picture keeps the size that CanvasNet gives (CanvasNet applies those options to the
+    ///     width and height of the SVG it gives, so they decide the size then). A picture that CanvasNet gives only at a
+    ///     fraction of its size is not asked here, because the width and height of that SVG are the reduced ones.
+    /// </remarks>
+    /// <param name="svg">The text of the SVG that CanvasNet gave.</param>
+    /// <param name="sizing">The sizing options of the picture.</param>
+    /// <returns>The declared width and height in user units (at least 1), or <see langword="null"/> when CanvasNet's size stands.</returns>
+    private static (int Width, int Height)? DeclaredNaturalSize(string svg, PictureOptions sizing)
+    {
+        if (sizing.ChangesSize || ViewBoxSize(svg) is not { } box)
+        {
+            return null;
+        }
+
+        var start = svg.IndexOf("<svg", StringComparison.Ordinal);
+        var end = start < 0 ? -1 : svg.IndexOf('>', start);
+        if (end < 0)
+        {
+            return null;
+        }
+
+        var tag = svg[start..end];
+        if (AbsoluteLength(tag, "width") is not { } width || AbsoluteLength(tag, "height") is not { } height)
+        {
+            return null;
+        }
+
+        // The same proportions as the viewBox are the size that CanvasNet gives, up to the rounding of the sides
+        if (Math.Abs((width * box.Height) - (height * box.Width)) <= 1e-3 * width * box.Height)
+        {
+            return null;
+        }
+
+        return ((int)Math.Round(Math.Clamp(width, 1, int.MaxValue)), (int)Math.Round(Math.Clamp(height, 1, int.MaxValue)));
+    }
+
+    /// <summary>
+    ///     Reads an attribute of the start tag of the root element of an SVG as an absolute length in user units (pixels).
+    /// </summary>
+    /// <param name="tag">The start tag of the root element.</param>
+    /// <param name="name">The name of the attribute.</param>
+    /// <returns>The length, or <see langword="null"/> when the attribute is absent, relative (a percentage, <c>em</c>, <c>ex</c>), or not a positive number.</returns>
+    private static double? AbsoluteLength(string tag, string name)
+    {
+        // The name is found after white space, so that stroke-width and the like are not taken for it
+        var at = 0;
+        var value = (string?)null;
+        while ((at = tag.IndexOf(name + "=", at, StringComparison.Ordinal)) >= 0)
+        {
+            var quote = at + name.Length + 1;
+            if (at > 0 && char.IsWhiteSpace(tag[at - 1]) && quote < tag.Length && tag[quote] is '"' or '\'')
+            {
+                var close = tag.IndexOf(tag[quote], quote + 1);
+                value = close < 0 ? null : tag[(quote + 1)..close];
+                break;
+            }
+
+            at += name.Length;
+        }
+
+        if (value is null)
+        {
+            return null;
+        }
+
+        var text = value.Trim();
+        var factor = 1.0;
+        foreach (var (unit, perUnit) in LengthUnits)
+        {
+            if (text.EndsWith(unit, StringComparison.Ordinal))
+            {
+                text = text[..^unit.Length];
+                factor = perUnit;
+                break;
+            }
+        }
+
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number) && number > 0
+            ? number * factor
+            : null;
+    }
+
+    /// <summary>
+    ///     The absolute units of a length and how many pixels each is (CSS: 96 pixels to the inch).
+    /// </summary>
+    private static readonly (string Unit, double Pixels)[] LengthUnits =
+    [
+        ("px", 1),
+        ("pt", 96.0 / 72),
+        ("pc", 16),
+        ("mm", 96 / 25.4),
+        ("cm", 96 / 2.54),
+        ("in", 96)
+    ];
 
     /// <summary>
     ///     Asks the renderer for the SVG of a source.

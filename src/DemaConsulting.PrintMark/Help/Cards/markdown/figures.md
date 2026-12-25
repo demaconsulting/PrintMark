@@ -8,6 +8,7 @@ children:
   - inline-images
   - options
   - other-formats
+  - svg-vector
   - wide-pictures
 see-also:
   - markdown
@@ -59,23 +60,23 @@ percent. `scale=`, `size=`, `background=`, `theme=`, and `param-NAME=` change ho
 The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, JPEG 2000, SVG, `.mmd` (Mermaid), `.puml`
 (PlantUML), `.vl.json` (Vega-Lite), `.mml` (MathML), and pages of `.pdf`, `.pptx`, `.vsdx`, and `.vsdm` files and
 `.scad` models, which take a fragment such as `#page=2`, see [[markdown/figures/other-formats]]. A fence with the
-language `mermaid`, `plantuml` (`puml`), or `vega-lite` (`vegalite`, `vl`), or `openscad` with the class `draw`, is a
-diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays readable as
-code when the diagram cannot be drawn. The Pandoc form, ```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, is the
-same diagram, also with `.plantuml`, `.puml`, and `.vega-lite`. The attributes that only a Pandoc filter reads
+language `mermaid`, `plantuml` (`puml`), `vega-lite` (`vegalite`, `vl`), `mathml` (`mml`), or `openscad` with the class
+`draw`, is a diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays
+readable as code when the diagram cannot be drawn. The Pandoc form,
+```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, is the same diagram, with `{.mathml}` too. The attributes that
+only a Pandoc filter reads
 (`imageClass`, `format`) are ignored with a note (`PM0014`, information). A raster file may have at most
 {{maxRasterPixels}} pixels.
 
 ## Vector or pixels
 
-Diagrams, equations, and SVG pictures are written as vector graphics (paths and real text, sharp at any zoom,
-selectable), at the size and place that pixels would take. A picture is a vector drawing only when all of it can be
-drawn exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. Style
-sheets (type, class, and id selectors), clip paths, `use`, gradients, and embedded PNG or JPEG images stay vector. What
-falls back: patterns, masks, filters other than a plain background behind a label, an image that is a file or web
-address, a gradient on an outline or on text, other style sheet constructs, the SVG 2 joins `miter-clip` and `arcs`,
-text with a character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG
-is used as made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
+Diagrams, equations, and SVG pictures are written as vector graphics, at the size and place that pixels would take (an
+SVG: its absolute `width` and `height` when they differ in proportion from its `viewBox`). A picture is a vector
+drawing only when all of it can be drawn exactly,
+else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. A filter on an
+element is drawn as pixels for that element alone (a note, not `PM0038`); what stays vector and what falls back is in
+[[markdown/figures/svg-vector]]. A page, slide, model, or raster file is pixels by
+nature and never `PM0038`.
 
 A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and
 a file that an SVG links to are read through the content resolver from the folder of the picture, see
@@ -92,7 +93,8 @@ searched in the folder of the Markdown file, then in `resource-path`.
 - `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged file, a declared size beyond
   8000000 units, a page or fragment that does not exist, or an option value that cannot be used.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
-  an error, or its data file or include is missing or refused. A diagram in a footnote is reported with it too.
+  an error, or its data file or include is missing or refused. A diagram in a footnote is reported with it too. As a
+  note (information) it also says that the filter on an element is drawn as pixels for that element alone.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
   names the reason.
 - `PM0044` (warning; error in strict mode): an option of the picture does nothing, see

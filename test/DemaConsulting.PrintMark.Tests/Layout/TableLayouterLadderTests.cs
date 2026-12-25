@@ -103,14 +103,14 @@ public class TableLayouterLadderTests
     }
 
     /// <summary>
-    ///     Proves that the step to the floors shrinks the widest column first: a column whose words fit at the hyphen rung
-    ///     keeps that width while a column that holds a word far wider than the table takes the loss, so a word descends only
-    ///     as far as it needs.
+    ///     Proves that the step to the floors shrinks the widest column first from the whole words: a column whose words fit
+    ///     keeps its whole width (even above its hyphen rung) while a column that holds a word far wider than the table takes
+    ///     the loss, so a word descends only as far as it needs.
     /// </summary>
     [Fact]
     public void TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst()
     {
-        // Arrange: an ID column (hyphen rung 54) and a hash column (nothing to give above one glyph per line)
+        // Arrange: an ID column (whole 100, hyphen rung 54) and a hash column (nothing to give above one glyph per line)
         var tiers = new TableLayouter.ColumnTiers([100, 1100], [100, 1100], [100, 1100], [100, 1100], [54, 1100], [15, 10]);
 
         // Act
@@ -120,7 +120,7 @@ public class TableLayouterLadderTests
         // Assert
         Assert.Equal(5, fit.Rung);
         Assert.True(fit.BreaksCharacters);
-        Assert.Equal([54.0, 414.0], fit.Widths);
+        Assert.Equal([100.0, 368.0], fit.Widths);
 
         // Assert: when the table is narrower, the common level goes below the ID column's width, never below a floor
         Assert.Equal(100, tight.Widths.Sum(), 6);
@@ -183,7 +183,7 @@ public class TableLayouterLadderTests
     /// <summary>
     ///     Proves that a 200-character hash that cannot fit any column breaks between characters, with exactly one report of
     ///     the warning, while the short ID and the prose of the same table descend no further than they need: the ID is whole
-    ///     and no prose word is broken.
+    ///     and no prose word is broken (the explicit ratio of the separator row keeps room for the ID).
     /// </summary>
     [Fact]
     public void BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole()
@@ -191,7 +191,7 @@ public class TableLayouterLadderTests
         // Arrange
         var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
         Assert.Equal(200, hash.Length);
-        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
+        var markdown = $"| ID | Hash | Remarks |\n|--|-----|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
 
         // Act
         var rows = LayOut(markdown, null, out var layouter);
@@ -210,6 +210,160 @@ public class TableLayouterLadderTests
         Assert.Contains(segments, segment => segment.Text == "REQ-001" && segment.Fragment is null);
         Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
         Assert.Equal(1, segments.Count(segment => segment.Fragment is { IsFirst: true } && segment.Fragment.Whole == hash));
+    }
+
+    /// <summary>
+    ///     Proves that the same table with a separator row without a ratio (equal dashes) is laid out by its content: the hash
+    ///     breaks between characters in the room that the short columns leave (one report, pieces that join back, fewer and
+    ///     longer pieces than with a ratio), no prose word is broken, and the short ID stays whole (it is never cut at its
+    ///     hyphen before a digit while any room is left).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TwoHundredCharacterHashWithoutRatio_ContentGivesTheHashTheRoom()
+    {
+        // Arrange
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
+
+        // Act
+        var rows = LayOut(markdown, null, out var layouter);
+
+        // Assert
+        Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var segments = Segments(rows);
+        var hashPieces = segments.Where(segment => segment.Fragment?.Whole == hash).ToList();
+        Assert.InRange(hashPieces.Count, 2, 3);
+        Assert.Equal(hash, string.Concat(hashPieces.Select(segment => segment.Text)));
+        Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
+        Assert.DoesNotContain(segments, segment => segment.Fragment?.Whole == "REQ-001");
+        Assert.Contains(segments, segment => segment.Text == "REQ-001");
+    }
+
+    /// <summary>
+    ///     Proves that whole words are kept when breaking saves no line: the table wraps, but a lower rung would not make the
+    ///     tallest cell a line shorter, so the identifier column keeps its whole width.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords()
+    {
+        // Arrange: an ID column (whole 200, 80 at its hyphens) and a text column that wraps once either way
+        var tiers = new TableLayouter.ColumnTiers([200, 300], [200, 40], [200, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(200, fit.Widths[0], 6);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
+    ///     Proves that an estimated saving of less than a line is a tie, because real lines are whole numbers, and that a tie
+    ///     keeps the whole words: whole words leave the text column 2.63 lines and the natural rung 1.93.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords()
+    {
+        // Arrange: an ID column (whole 240, 80 at its hyphens) and a text column of 600 points widest
+        var tiers = new TableLayouter.ColumnTiers([240, 600], [240, 40], [240, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: rung 1, the ID column whole, the rest to the text column
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(240, fit.Widths[0], 6);
+        Assert.Equal(228, fit.Widths[1], 6);
+    }
+
+    /// <summary>
+    ///     Proves that a lower rung is taken when it saves lines: whole identifiers would leave the text column about four
+    ///     lines, breaking them at their hyphens leaves it about three, and the identifiers are never cut between characters.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung()
+    {
+        // Arrange: an ID column (whole 240, 80 at its hyphens) and a long text column
+        var tiers = new TableLayouter.ColumnTiers([240, 1000], [240, 40], [240, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: the natural rung, not the character rung, and the text column gets the room that the IDs gave up
+        Assert.Equal(3, fit.Rung);
+        Assert.False(fit.BreaksCharacters);
+        Assert.InRange(fit.Widths[0], 80, 239);
+        Assert.True(fit.Widths[1] > 468 - 240);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
+    ///     Proves the issue of a generated trace matrix (an identifier of more than 70 characters, whose whole width counts
+    ///     only as its widest piece, next to numeric columns, with the separator ratio 2:12:3:3:3): the ratio would leave the
+    ///     identifier column at its piece and the identifiers on about eight lines, so the content layout, which saves lines,
+    ///     is taken and the identifiers need about three lines.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines()
+    {
+        // Arrange: the measured columns of the generic repro (an 83-character identifier, three narrow numeric columns)
+        var tiers = new TableLayouter.ColumnTiers(
+            [460.8, 67.4, 43.3, 37.5, 70.7], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [19, 15.8, 16.3, 15.8, 16.9]);
+        double?[] ratio = [2.0 / 23, 12.0 / 23, 3.0 / 23, 3.0 / 23, 3.0 / 23];
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, ratio, 468, false);
+
+        // Assert: the identifier column gets the room (about 3 lines for the identifier, not 8), nothing breaks between characters
+        Assert.False(fit.BreaksCharacters);
+        Assert.True(460.8 / fit.Widths[0] <= 3, $"ID column {fit.Widths[0]}");
+        Assert.True(fit.Widths[0] >= tiers.Whole[0]);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a ratio that costs no line is kept: the first column is lifted to its whole words, but the content
+    ///     layout would not make the tallest cell a line shorter, so the author's shares stay.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept()
+    {
+        // Arrange: an ID column (100 whole and widest) and a text column that fits one line in the rest
+        var tiers = new TableLayouter.ColumnTiers([100, 300], [100, 40], [100, 40], [60, 40], [60, 40], [10, 10]);
+        double?[] ratio = [0.1, 0.9];
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, ratio, 380, false);
+
+        // Assert: the ID column is lifted from its 38 points to its 100, the text column gets the rest (280 of its 300
+        // is about one line, as the content layout gives), and the ratio path is kept (rung 1)
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(100, fit.Widths[0], 6);
+        Assert.Equal(280, fit.Widths[1], 6);
+    }
+
+    /// <summary>
+    ///     Proves that a table that needs the natural rung is balanced by the fewest lines too, not only a table that fits at
+    ///     the whole words: the interpolation between whole words and natural points (an ID column of 394 points widest and a
+    ///     title column of 1236) would leave the title eight lines, the natural rung with the shared rest about five.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines()
+    {
+        // Arrange: an ID column and a long title column of a generated review plan, and two narrow columns
+        var tiers = new TableLayouter.ColumnTiers(
+            [394.3, 1236.4, 31.7, 60.1], [341.5, 184.8, 31.7, 60.1], [341.5, 184.8, 31.7, 60.1], [101.9, 114.0, 31.7, 60.1], [72.8, 79.1, 31.7, 60.1], [19, 19, 15.8, 15.8]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: the natural rung, with the title column wider than the interpolation gave it (150.6), no character break
+        Assert.Equal(3, fit.Rung);
+        Assert.False(fit.BreaksCharacters);
+        Assert.True(fit.Widths[1] > 200, $"Title column {fit.Widths[1]}");
+        Assert.True(1236.4 / fit.Widths[1] < 6, $"Title lines {1236.4 / fit.Widths[1]}");
+        Assert.Equal(468, fit.Widths.Sum(), 6);
     }
 
     /// <summary>

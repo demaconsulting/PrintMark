@@ -118,7 +118,12 @@ Links are resolved against the input files, not against the file system. A file 
 the file scope) or, without a scope, its normalized name matches an input; paths are compared by the path identity rule
 of the operating system (ignoring case on Windows and macOS, exactly on Linux), the same rule as the file scope. A link
 to an input becomes a jump to a destination; a link to a file that is not an input becomes a web address under the
-base address when there is one and the file lies under the root folder, or is reported and written as text otherwise.
+base address when there is one, or is reported and written as text otherwise. The path is expressed relative to the root
+folder and resolved as an RFC 3986 relative reference against the base address, so a file outside the root folder (for
+example `../other/README.md` from the project folder) steps up from the base address with `..`, whether or not the file
+exists; no file is opened for it. A link is reported only when no address can be made for it: the target of the
+project folder itself, or a root folder above the base folder of the scope. The report asks for a base address
+only when none is set.
 The path and the root folder are normalized before they are compared, so that a project file given as
 `./printmark.yaml` (a root folder with a dot segment) gives the same addresses as one given without it; the segments of
 the path and the fragment of the link are each encoded as URI components, so that a space, a number sign, or a

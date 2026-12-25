@@ -190,6 +190,59 @@ sections:
                 tests:
                   - VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity
                   - VectorPainter_Draw_Image_FileHasTheImageObjectOnceAndTheMaskOfAnAlphaChannel
+              - id: PrintMark-VectorPainter-LocalStroke
+                title: >-
+                  The VectorPainter shall draw a path that carries a transform of its own (a stroke under a transform
+                  that scales the axes unevenly or skews) inside a saved state under that transform, with the segments,
+                  the line width, and the dashes in the coordinates of the path so that the transform distorts them, and
+                  put back the line settings that were known before it, with the opacity staying inside the state.
+                justification: |
+                  A line is as wide as the transform makes it in each direction; written under the transform itself,
+                  the stroke is distorted exactly as in an SVG renderer, and a setting that leaked out of the state
+                  would change the paths that follow.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_PathWithTransform_StrokeUnderTheTransformInItsOwnSavedState
+                  - VectorPainter_Draw_PathWithTransform_PointsLandThroughBothTransforms
+                  - VectorPainter_Draw_PathWithTransform_PenStateBeforeItIsRestored
+                  - VectorPainter_Draw_PathWithTransform_OpacityStaysInsideItsState
+                  - VectorPainter_Draw_PathWithTransform_FillAndStrokeTogether
+
+              - id: PrintMark-VectorPainter-CharacterSpacing
+                title: >-
+                  The VectorPainter shall draw a run of text that has character spacing with the character spacing
+                  operator set for that run only and put back to zero after it (in the units of the text), moving every
+                  glyph by the spacing, positive or negative, and write nothing for a run without spacing.
+                justification: |
+                  Letter spacing of a label must move the glyphs exactly as the width that layout measured; spacing that
+                  stayed in force would change the text that follows, and a run without spacing must be written as it
+                  always was.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorText
+                tests:
+                  - VectorPainter_Draw_CharacterSpacing_WrittenInsideTheTextObjectAndPutBack
+                  - VectorPainter_Draw_CharacterSpacing_Negative_WrittenAsItIs
+                  - VectorPainter_Draw_CharacterSpacing_EveryGlyphIsMovedBySpacing
+                  - VectorPainter_Draw_Spacing_BothFallbackFaceAndOpacity_DoNotLeak
+
+              - id: PrintMark-VectorPainter-WordSpacing
+                title: >-
+                  The VectorPainter shall draw a run of text that has word spacing with a position adjustment after each
+                  space and no-break space (in thousandths of the font size, negative for extra width, and never the
+                  word spacing operator, which does nothing in an embedded font), keeping the spaces in the text, with
+                  the characters drawn by each face of the run.
+                justification: |
+                  Embedded fonts use two-byte codes, to which the word spacing operator does not apply; an adjustment
+                  after the space moves the next word as the measured width says and leaves the word gap in the text
+                  that readers extract.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorText
+                tests:
+                  - VectorPainter_Draw_WordSpacing_AdjustmentAfterEachSpace
+                  - VectorPainter_Draw_WordSpacing_NextWordMovesBySpacing
+                  - VectorPainter_Draw_SpacingAndTransformedStrokes_AreDeterministic
+
               - id: PrintMark-VectorPainter-Deterministic
                 title: >-
                   The VectorPainter shall write the same operations, in the order of the drawing, whenever it draws the

@@ -345,4 +345,64 @@ public class PandocFrameTests
         Assert.Equal([PartKind.Toc, PartKind.Content], model.Parts.Select(p => p.Kind));
         Assert.Equal(["docs/x/a.md"], model.Parts[1].Sources);
     }
+
+    /// <summary>
+    ///     Proves that <c>anchors: first</c> is read from the frame, alone (which is not a frame, so the import stays the plain
+    ///     one) and with native keys, with <c>base</c>, and with a <c>project</c> pointer; that <c>report</c> and no key
+    ///     leave it off; and that it is not reported as an unknown key.
+    /// </summary>
+    [Fact]
+    public void PandocFrame_AnchorsKey_IsReadAlone_WithNativeKeysAndWithProjectPointer()
+    {
+        // Act
+        var (alone, aloneDiagnostics) = Import("input-files: [a.md]\ntable-of-contents: true\nx-printmark: {anchors: first}\n");
+        var (withKeys, keysDiagnostics) = Import("input-files: [a.md]\nx-printmark:\n  anchors: first\n  base: defaults-file\n  theme: [t.yaml]\n");
+        var (report, reportDiagnostics) = Import("input-files: [a.md]\nx-printmark: {anchors: report}\n");
+        var (none, noneDiagnostics) = Import("input-files: [a.md]\nx-printmark: {base: defaults-file}\n");
+        var (pointer, pointerDiagnostics) = Import(
+            "input-files: [a.md]\nx-printmark:\n  anchors: first\n  project: p.yaml\n",
+            loadProject: _ => new ProjectFile("p.yaml", string.Empty, null, null, [], MetaMap.Empty, [], null, [], false,
+                new Dictionary<string, RunSpec> { [ProjectFile.DefaultRun] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) }, null, false,
+                [new PartSpec("body", PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [ProjectFile.InputFilesToken])]));
+
+        // Assert
+        Assert.True(alone!.AnchorsFirst);
+        Assert.Equal([PartKind.Toc, PartKind.Content], alone.Parts.Select(p => p.Kind));
+        Assert.True(withKeys!.AnchorsFirst);
+        Assert.Equal(["docs/x/t.yaml"], withKeys.ThemeFiles);
+        Assert.False(report!.AnchorsFirst);
+        Assert.False(none!.AnchorsFirst);
+        Assert.True(pointer!.AnchorsFirst);
+        Assert.Equal(["a.md"], Assert.Single(pointer.Parts).Sources);
+        Assert.Empty(aloneDiagnostics);
+        Assert.Empty(keysDiagnostics);
+        Assert.Empty(reportDiagnostics);
+        Assert.Empty(noneDiagnostics);
+        Assert.Empty(pointerDiagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a value of <c>anchors</c> other than <c>first</c> and <c>report</c> is a PM0012 error at the value,
+    ///     like a bad <c>base</c>, and that a native project file does not have the key (an unknown key, PM0013).
+    /// </summary>
+    [Fact]
+    public void PandocFrame_AnchorsKey_BadValueIsPM0012_AndNativeProjectsHaveNoSuchKey()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "native.yaml", "printmark: 1\nanchors: first\nfiles: [a.md]\n");
+        Write(scratch, "a.md", "A\n");
+
+        // Act
+        var (model, diagnostics) = Import("input-files: [a.md]\nx-printmark:\n  anchors: always\n");
+        var native = Load(scratch, "native.yaml");
+
+        // Assert
+        Assert.Null(model);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, Path, 3), (error.Severity, error.Code, error.Source, error.Line ?? 0));
+        Assert.Contains("'x-printmark.anchors' must be first or report, not 'always'.", error.Message, StringComparison.Ordinal);
+        Assert.Contains(native.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("anchors", StringComparison.Ordinal));
+        Assert.False(native.Model!.AnchorsFirst);
+    }
 }

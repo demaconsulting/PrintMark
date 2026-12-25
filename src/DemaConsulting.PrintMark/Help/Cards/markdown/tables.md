@@ -65,8 +65,9 @@ examples:
 ---
 A table is written as a pipe table or a grid table. The first row is the header, and the header repeats on every page
 that the table continues on. In the separator row of a pipe table, `:--` aligns a column left, `--:` right, and `:-:`
-in the middle; when a source line is longer than 72 characters, the widths of the columns follow the dashes of the
-separator. The document [[#tables]] has one table of each kind. The tables of Pandoc work too, see below.
+in the middle. Columns are as wide as their content needs; unequal dashes (`|----|--|`) set the widths only in a
+line over 72 characters, as Pandoc sizes shorter tables by content. The document [[#tables]] has one of each
+kind. The tables of Pandoc work too, see below.
 
 ## Captions
 
@@ -88,21 +89,21 @@ to the end of the line.
 
 - **Simple table**: a header line, a line of dash groups (at least two), and one line for each row. The table ends at
   a blank line, or at a closing line of dashes.
-- **Headerless table**: a line of dash groups, the rows, and a closing line of dashes. It has no header row.
+- **Headerless table**: a line of dash groups, the rows, and a closing line of dashes.
 - **Multiline table**: a line of dashes, the header lines, a line of dash groups, the rows, and a closing line of
   dashes. A row may span lines and the rows are separated by blank lines; the lines of a cell are joined with a space.
-  Without a header, the top line holds the dash groups, as in a headerless table.
+  With no blank lines, an empty first column continues the row above.
+  Without a header, the top line holds the dash groups.
 
 The alignment follows the header text over the dashes: flush with both ends is the default, flush left or flush right
 aligns that way, and anything else is centered. A headerless table takes it from its first row. A multiline table
 always takes the widths of its columns from the length of its dashes, and a simple table only when a line is longer
 than 72 characters. The cells are Markdown, so emphasis, links, code, spans, and `<br>` work in them. A caption is
-written as for a pipe table. A table inside a list item, indented by the text of the item, works as well; tables in
+written as for a pipe table. A table inside a list item, indented as the item is, works as well; tables in
 block quotations and in code are not read.
 
 A line of dashes alone is not a table: a single group under a line is a heading (`Title` and `-----`), and `- - -` is a
-horizontal rule. Text that looks like a table but fits none of the forms is never turned into a heading or lost: it is
-written as it is and reported as `PM0050`.
+horizontal rule. Text that looks like a table but fits no form is written as it is and reported as `PM0050`.
 
 ## Styling
 

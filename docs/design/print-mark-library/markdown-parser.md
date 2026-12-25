@@ -71,11 +71,11 @@ Constructs and their treatment:
 | Image in a cell, heading, caption, or link; empty or remote address | its alt text, or `[image]` | `PM0002` |
 | Absolute web or mail link | `Link` with normalized address | none |
 | Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found (error if strict) |
-| Link to a file outside | `Link` with an address under the base | `PM0006` without a base (error if strict) |
+| Link to a file outside | `Link` with an address under the base | `PM0006` with no base or address (error if strict) |
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
-| Inline HTML tag | `<wbr>`: hint; known element: tag dropped (see below); other: text | `PM0004` (not `<wbr>`) |
+| Inline HTML tag | `<wbr>`: hint; drawn pairs (below); known element: dropped; other: text | `PM0004` (not hint) |
 | Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
 | `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
@@ -84,6 +84,7 @@ Constructs and their treatment:
 | `$$...$$`, with an optional `{#eq:name}` | `MathBlock`; the paragraph is split around it | none (`PM0045` at layout) |
 | `$` that opens no math (`costs $5 and $6`) | its text | none |
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
+| Bracket that starts no link | a literal `[` or `![` and the text after it | none |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
 The severity of a diagnostic is a warning unless stated: `PM0001` and `PM0051` are Info. Strict mode (the `Strict` flag
@@ -134,6 +135,12 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   the content), so no word is lost.
 - Table captions and definitions: see *Caption-aware definition lists* below.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
+- Brackets that start no link: when a real link follows in the same paragraph, Markdig keeps an earlier `[` (or `![`)
+  that opened nothing as a `LinkDelimiterInline` that holds everything after it. CommonMark and Pandoc read it as an
+  ordinary character, so the converter writes its literal (`ToLiteral()`) and then converts the inlines inside it into
+  the same list (so an HTML tag marker inside still pairs with its partner), with no diagnostic; the plain text used for
+  heading anchors does the same. The generic report of `PM0007` for an unknown inline container remains for a construct
+  that is really dropped, and its message says what is true: the text inside was kept and the construct itself was not.
 - Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
   as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
   names each tag (the line is that of the tag).
@@ -151,18 +158,25 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   - A **known element** (`KnownHtmlElements`: the formatting, grouping, list, table, heading, and sectioning elements of
     HTML, with the obsolete formatting ones such as `font`, `center`, and `tt`) keeps the behavior of 0.1.0: the tag is
     dropped and the content kept. `br` becomes a `HardBreak`, the model's own hard break, so it also works in a table
-    cell. The tags of bold (`b`, `strong`), italic (`i`, `em`, `cite`, `dfn`, `var`), strikethrough (`s`,
-    `strike`, `del`), and code (`code`, `kbd`, `samp`, `tt`) are kept as markers while the inlines of a container are
-    converted, and `ResolveHtmlTags` pairs each opening tag with its closing tag among the siblings (nested pairs of the
-    same element are counted) and wraps the content in `Strong`, `Emphasis`, `Strikethrough`, or `CodeSpan` (the plain
-    text of the content). A tag without its partner is dropped. The pairing is per container, so a pair cannot reach
-    across a Markdown emphasis or a link boundary; such a pair loses only its tags.
+    cell. The tags of bold (`b`, `strong`), italic (`i`, `em`, `cite`, `dfn`, `var`), strikethrough (`s`, `strike`,
+    `del`), superscript (`sup`), subscript (`sub`), and code (`code`, `kbd`, `samp`, `tt`) are kept as markers while the
+    inlines of a container are converted, and `ResolveHtmlTags` pairs each opening tag with its closing tag among the
+    siblings (nested pairs of the same element are counted) and wraps the content in `Strong`, `Emphasis`,
+    `Strikethrough`, `Superscript`, `Subscript`, or `CodeSpan` (the plain text of the content). The content of a `sup`
+    or `sub` is kept as it is, nested inline content included; unlike the caret and tilde forms, white space inside it
+    does not turn the tags back into text, because the tags leave no doubt about where the script ends. A tag without
+    its partner is dropped. The pairing is per container, so a pair cannot reach across a Markdown emphasis or a link
+    boundary; such a pair loses only its tags.
   - **Any other name** (`<file>`, `<name>`, `<path>`, `<my-element/>`, a declaration or CDATA) is written as literal
     text, as typed, merged with its neighbors. It is almost always a placeholder that the author meant to show, and
     dropping it silently changed the sentence while the PDF file looked complete (the defect of 0.1.0). The list of
     known elements deliberately leaves out HTML elements that are everyday placeholder words (`input`, `output`,
     `source`, `title`, `data`, `label`, `link`, `form`, `option`, `select`): they show as typed, like `<file>`, and a
     document that really means the HTML element writes it in Markdown instead.
+  - The elements that are drawn (`DrawnHtmlElements`: `sup`, `sub`, `del`, `s`, `strike`) are not reported when their
+    tags pair, because nothing is lost; the marker carries its tag and line, and `ResolveHtmlTags` reports a tag of them
+    that it drops (no partner) with `PM0004` and a message that says which partner is missing. Every other known element
+    keeps its report as released, also `b`, `i`, `code`, and `br`, which are drawn too (a deliberately narrow change).
   - The severity stays Warning for both, as released: strict mode escalates only the findings of loading, the unresolved
     links, and the image problems, so a Warning here does not fail a strict build, and an Info would hide the report
     from the tools that list warnings. Dropping the tag of a known element loses no text of the author (its markup is
@@ -187,11 +201,15 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   (`ResolveRelative`): a path is made absolute with the rules of the project paths and looked up among the sources
   (`LinkTargets.TryFindSource`); a file of the document gives its destination (the first heading when there is no
   fragment, else the heading that the fragment names, tried case-insensitively and percent-decoded); a file outside the
-  document gives `LinkTargets.MakeUrl` (null without a base address); anything else (a scheme, a rooted path, a drive
-  letter) is unsupported. A link without text shows its address. A link that cannot be followed is replaced by its
-  text, or by the target as written when it has no text, so that nothing disappears. In strict mode the diagnostic of
-  every such link, an unsupported target as well as a file outside the document without a base address, has the severity
-  Error; the severity is chosen once, from the `Strict` flag, before any target is examined.
+  document gives `LinkTargets.MakeUrl`, which resolves the path against the base address as an RFC 3986 relative
+  reference, so a path that leaves the project folder steps up from the base (null without a base address, or when no
+  address exists under it; the report asks to set `link-base-url` only when none is set); anything else (a scheme, a
+  rooted path, a drive letter, tested on the target as written and again on its percent-decoded path so that an escape
+  such as `%2F` or `%3A` cannot hide one) is unsupported. A link without text shows its address. A link that cannot be
+  followed is replaced by its text, or by the target as written when it has no text, so that nothing disappears. In
+  strict mode the diagnostic of every such link, an unsupported target as well as a file outside the document without
+  an address, has the severity Error; the severity is chosen once, from the `Strict` flag, before any target is
+  examined.
 - Code: line endings are normalized to line feeds (CRLF and a lone CR both become LF, also for the text of a source that
   is nested too deeply to parse) and trailing blank lines at the end of the block are removed; every
   other character, space, and blank line is kept as written. The language is the first word of the info string, or the
@@ -204,17 +222,19 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   percentages, lengths, and pixels (0.75 points). The address is split at its first `#` (`SplitAddress`) into the path,
   which is percent-decoded and gives the kind (`ExtensionOf`), and the fragment (`report.pdf#page=2`), which is kept as
   written for CanvasNet; the picture parameters among the attributes after the image (`page`, `slide`, `view`,
-  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size`, `background`, `define-NAME`, `param-NAME`;
-  `IsPictureOption`) are kept in `PictureRef.Options` in the order and case written (`ScanAttributes` keeps the case
-  that `ParseAttributes` folds), for a figure, an image in a line of text, and a diagram fence.
-  `ReportUnknownPictureAttributes` reports the other attributes (the bare words included) once for the picture as
-  `PM0044`, a warning and an error when the targets are strict, naming them in the order and case written and listing
-  what a picture takes; the ones that are PrintMark's (`width`, `height`, `alt`, `caption`, `#id`, a class, and `draw`
-  on a fence) are not reported, an image that is written as text is not looked at, and the fragment of the address is
-  left to CanvasNet, which reports a parameter that the kind does not use when the picture is drawn. An address with a
-  scheme (two or more letters before the colon) is a remote image and is never fetched. A fenced block whose first word
-  is a diagram language becomes a figure whose picture is the diagram text; the rest of the info string is read as
-  attributes, and the code block (without options) is kept as the fallback.
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size`, `background`, `dpi`, `define-NAME`,
+  `param-NAME`; `IsPictureOption`) are kept in `PictureRef.Options` in the order and case written (`ScanAttributes`
+  keeps the case that `ParseAttributes` folds), for a figure, an image in a line of text, and a diagram fence; a `dpi`
+  is kept only for a PDF page, a slide, or a Visio page and only as a number from 36 to 1200, and `ReportBadDpi` reports
+  another one as `PM0044` (not a number in range, or not used by that kind of picture, and that the dpi of the figure
+  style is used). `ReportUnknownPictureAttributes` reports the other attributes (the bare words included) once for the
+  picture as `PM0044`, a warning and an error when the targets are strict, naming them in the order and case written and
+  listing what a picture takes; the ones that are PrintMark's (`width`, `height`, `alt`, `caption`, `#id`, a class, and
+  `draw` on a fence) are not reported, an image that is written as text is not looked at, and the fragment of the
+  address is left to CanvasNet, which reports a parameter that the kind does not use when the picture is drawn. An
+  address with a scheme (two or more letters before the colon) is a remote image and is never fetched. A fenced block
+  whose first word is a diagram language becomes a figure whose picture is the diagram text; the rest of the info string
+  is read as attributes, and the code block (without options) is kept as the fallback.
 - Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
   item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
   with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,
@@ -231,7 +251,15 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span
   is not supported (only column spans are promised): the cell stays in its own row and the fallback is reported once per
   table with `PM0001` (Info), naming the source and the line of the table. Relative
-  column widths are used only when the longest line of the table is longer than 72 characters (the Pandoc rule).
+  column widths come from the separator row only when the longest line of the table is longer than 72 characters (the
+  Pandoc rule: Pandoc sizes a pipe table whose lines fit the column width of 72 characters to its content and ignores
+  its dashes, so a short table with distinct dashes also follows its content) and the dashes carry a ratio: Markdig
+  turns every separator, `| --- | --- |` included, into percentages,
+  so `SeparatorDashCounts` reads the dashes of every cell from the second line of the table in the source text (after a
+  block quote or list indent, ignoring escaped pipes; a grid table, whose line starts with `+`, and a separator that has
+  not one cell for every column give no counts and keep the percentages of Markdig). `SeparatorCarriesRatio` is false,
+  and every column gets no relative width so that the content decides, when all counts are equal or all are at most
+  three (`MaxNeutralDashes`); distinct counts (`|----|------------|`) are the explicit ratios.
   A paragraph that starts with `Table:` or `: ` directly before or after a table (and the table has no caption yet)
   is that table's caption, without the prefix and without a trailing `{#label}`.
 - Admonitions: the text after the opening colons of a fenced div gives the kind (the first word, the `custom-style`, or
@@ -374,25 +402,37 @@ reported.
 
 A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
 arguments, whose braces are removed): its classes are the keys that start with a dot, and the first class that names a
-diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, `openscad`, `scad`, in
-any case; a model only with the class or the word `draw`, otherwise the block stays code) makes the block the same
-`FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the label (`#`) from the
-braces and the code block as the fallback. A brace fence with no such class stays code (its language is the first class,
-as before). The keys other than the classes, the label, `draw`, the picture options, and `caption`, `alt`, `width`, and
-`height`: `imageClass` and `format` are the attributes that only a Pandoc filter reads, and they are reported once for
-the block as `Info` with `PM0014` (they never fail a strict build); any other key is an attribute that nothing reads and
-is `PM0044`, as for an image (`ReportUnknownPictureAttributes`). The `background` of the Pandoc filter is an option of
-the picture that is applied, not an ignored attribute. A diagram in a footnote is replaced there by its text
-(`KeepNoteBlocks`), and that is also reported as `PM0026`, a warning, and an error when the targets are strict.
+diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, `mathml`, `mml`,
+`openscad`, `scad`, in any case; a model only with the class or the word `draw`, otherwise the block stays code) makes
+the block the same `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the
+label (`#`) from the braces and the code block as the fallback. A brace fence with no such class stays code (its
+language is the first class, as before). The keys other than the classes, the label, `draw`, the picture options, and
+`caption`, `alt`, `width`, and `height`: `imageClass` and `format` are the attributes that only a Pandoc filter reads,
+and they are reported once for the block as `Info` with `PM0014` (they never fail a strict build); any other key is an
+attribute that nothing reads and is `PM0044`, as for an image (`ReportUnknownPictureAttributes`). The `background` of
+the Pandoc filter is an option of the picture that is applied, not an ignored attribute. A diagram in a footnote is
+replaced there by its text (`KeepNoteBlocks`), and that is also reported as `PM0026`, a warning, and an error when the
+targets are strict.
+
+A `mathml` (or `mml`) fence is the same `FigureBlock` with the extension `.mml`: the MathML text is the picture, so
+CanvasNet draws it exactly as it draws an `.mml` file, with the picture options (`display`, `width`, `alt`, `caption`).
+The default alternative text is "MathML equation" and an unknown attribute is reported against "a MathML equation".
+MathML that CanvasNet cannot draw (a syntax error, or an empty fence) is `PM0026` and shows the code block, and the
+layouter names the figure "The equation (.mml)" in its messages (`BlockLayouter.Describe`).
 
 #### Anchors of other files (`ResolveRelative`)
 
 Every source is registered before any is converted, so the anchors of all files are known when a link is
-converted. A link that has no path (`#anchor`) and is not found in the table of its own file is looked up in the tables
-of the other files (in the order of the document) when `LinkTargets.DocumentWide` is set: one table that has the anchor
+converted. The parser keeps the names of the sources in document order (`_anchorOrder`, filled as the sources are
+registered), so the order never depends on a dictionary. A link that has no path (`#anchor`) and is not found in the
+table of its own file is looked up in the tables of the other files, in that order, when `LinkTargets.DocumentWide` is
+set: one table that has the anchor
 (`AnchorTable.TryFind`, so by exact anchor, the automatic anchor of a heading with a custom identifier, then ignoring
-case) gives its destination (the destination names carry the position of the file, so they are unique in the document),
-two or more tables give no destination, `PM0043` with the names of the files, and the `PM0028` that was always reported.
+case) gives its destination (the destination names carry the position of the file, so they are unique in the document).
+Two or more tables give, when `LinkTargets.FirstAnchorWins` is set, the destination in the first of them (what Pandoc
+does) with no diagnostic; otherwise no destination, `PM0043` with the names of the files and the sentence "Pandoc would
+link to the one in" the first of them (with the two remedies, `file.md#anchor` and `x-printmark: {anchors: first}`), and
+the `PM0028` that was always reported.
 A link that names a file is never looked up in other files.
 
 #### Pandoc constructs

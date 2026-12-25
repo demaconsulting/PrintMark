@@ -800,6 +800,53 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves issue 79 through a real project: with a link base address, links to files outside the project folder
+    ///     (one level up, a file that does not exist, and two levels up from a subfolder) become addresses that step up
+    ///     from the base address, with no diagnostic even in strict mode. It holds when the scope is the folder above the
+    ///     project (trusted) and when the scope is the project folder itself under a policy that refuses everything
+    ///     outside it (contained, no link followed), with the file outside present or absent: only the address is made,
+    ///     the file is never opened.
+    /// </summary>
+    [Theory]
+    [InlineData("trusted", true)]
+    [InlineData("trusted", false)]
+    [InlineData("contained", true)]
+    [InlineData("contained", false)]
+    public void PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder(string kind, bool targetExists)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "proj/printmark.yaml", "printmark: 1\nstrict: true\nlink-base-url: https://example.com/repo/docs/proj/\nfiles: [intro.md, chap/chapter.md]\n");
+        Write(scratch, "proj/intro.md", "# Intro\n\n[A](../other/README.md#install) [B](../missing/NOPE.md)\n");
+        Write(scratch, "proj/chap/chapter.md", "## Chapter\n\n[F](../../other/README.md)\n");
+        if (targetExists)
+        {
+            Write(scratch, "other/README.md", "# Other\n\n## Install\n");
+        }
+
+        var folder = Path.Join(scratch.Path, "proj");
+        using var scope = kind == "contained" ? Scope.Contained(folder, [folder], LinkMode.Block) : Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, kind == "contained" ? "printmark.yaml" : "proj/printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+
+        // Act
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var targets = Regex.Matches(pdf.Raw, @"/URI \(([^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value);
+        Assert.Equal(
+            [
+                "https://example.com/repo/docs/other/README.md#install",
+                "https://example.com/repo/docs/missing/NOPE.md",
+                "https://example.com/repo/docs/other/README.md"
+            ],
+            targets);
+    }
+
+    /// <summary>
     ///     Proves that the image scope of the options lets the compiler read a picture next to the Markdown file, and that
     ///     without a scope the picture is reported instead of read.
     /// </summary>
@@ -916,6 +963,165 @@ public class PrintMarkCompilerProjectTests
         Assert.Equal(Date, fromProject.Document.Info.CreationDate);
         Assert.DoesNotContain(projectResult.Diagnostics, d => d.Code == DiagnosticCodes.NoDocumentDate);
         Assert.Null(overridden.Document.GetXmpInfo()?.PdfA);
+    }
+
+    /// <summary>
+    ///     Proves that the <c>pdf-title</c> template of a project sets the title of the PDF information and of the XMP
+    ///     metadata (the two agree, and the file stays valid PDF/A-3 and PDF/UA), that the page furniture still reads the
+    ///     plain <c>title</c>, and that the output is reproducible.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle()
+    {
+        // Arrange: the example of the issue, with the en dash group that appears when a subtitle is set
+        const string Yaml = "printmark: 1\nfiles: [a.md]\npdfa: a3u\nmetadata:\n  title: Product Requirements\n  subtitle: Draft\n  docnumber: TBD-1.0\n  date: 2026-11-30\n  pdf-title: \"{docnumber} {title}{? – {subtitle}}\"\n";
+        var options = new CompileOptions { CompressStreams = false };
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\ntext\n", out var result, options);
+        using var again = Build(Yaml, "# Intro\n\ntext\n", out _, options);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal("TBD-1.0 Product Requirements – Draft", pdf.Document.Info.Title);
+        Assert.Equal("TBD-1.0 Product Requirements – Draft", pdf.Document.GetXmpInfo()?.Title);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Equal(pdf.Document.Info.Title, again.Document.Info.Title);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info && d.Code != DiagnosticCodes.NoDocumentDate);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>pdf-title</c> with the XML special characters (<c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>, and both quotes),
+    ///     accented and CJK letters, and a character outside the Basic Multilingual Plane is written unchanged to the PDF
+    ///     information and to the XMP metadata of a PDF/A-3 file: the XMP packet is well-formed UTF-8 XML whose
+    ///     <c>dc:title</c> is that text, the special characters are escaped in it, and the PDF/A and accessibility checks pass.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree(PdfALevel level)
+    {
+        // Arrange: a title with every XML special character, accents, CJK, and an emoji (a surrogate pair in UTF-16)
+        const string Expected = "R&D <Spec> \"Q1\" 'final' Caf\u00e9 \u00c5 \u65e5\u672c \U0001F680 Plan";
+        const string Yaml = "printmark: 1\nfiles: [a.md]\nmetadata:\n  title: Plan\n  date: 2026-11-30\n"
+            + "  pdf-title: \"R&D <Spec> \\\"Q1\\\" 'final' Caf\u00e9 \u00c5 \u65e5\u672c \U0001F680 {title}\"\n";
+        var options = new CompileOptions { CompressStreams = false, PdfA = level };
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\ntext\n", out var result, options);
+
+        // Assert: nothing above information is reported, and both titles are the text unchanged
+        Assert.True(result.Success);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(Expected, pdf.Document.Info.Title);
+        Assert.Equal(Expected, pdf.Document.GetXmpInfo()?.Title);
+
+        // Assert: the XMP packet is well-formed UTF-8 XML whose dc:title is the text, with the special characters escaped
+        var raw = pdf.Raw;
+        var start = raw.IndexOf("<x:xmpmeta", StringComparison.Ordinal);
+        var end = raw.IndexOf("</x:xmpmeta>", StringComparison.Ordinal) + "</x:xmpmeta>".Length;
+        Assert.True(start >= 0 && end > start, "The file has no uncompressed XMP packet.");
+        var packet = System.Text.Encoding.UTF8.GetString(System.Text.Encoding.Latin1.GetBytes(raw[start..end]));
+        var xmp = System.Xml.Linq.XDocument.Parse(packet);
+        System.Xml.Linq.XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        Assert.Equal(Expected, xmp.Descendants(dc + "title").Single().Value);
+        Assert.Contains("R&amp;D &lt;Spec&gt;", packet, StringComparison.Ordinal);
+
+        // Assert: the file is valid PDF/A-3 at the level and passes the accessibility check
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the edge cases of the <c>pdf-title</c> template: a missing optional field drops its group, the title
+    ///     falls back to the first heading inside the template, a template that expands to nothing leaves the title as the
+    ///     PDF title (with a note), a missing field is a note that is a warning when strict, a field that exists only while
+    ///     pages are laid out is an error, and white space is collapsed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules()
+    {
+        // Act
+        using var dropped = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, docnumber: D-1, pdf-title: \"{docnumber} {title}{? - {subtitle}}\"}\n", "# Intro\n\ntext\n", out var droppedResult);
+        using var heading = Build("printmark: 1\nfiles: [a.md]\nmetadata: {pdf-title: \"X {title}\"}\n", "# Intro\n\ntext\n", out _);
+        using var empty = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{nothing}\"}\n", "# Intro\n\ntext\n", out var emptyResult);
+        using var missing = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber|} {title}\"}\n", "# Intro\n\ntext\n", out var missingResult);
+        using var spaced = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"  A   {title}\\n  B  \"}\n", "# Intro\n\ntext\n", out _);
+
+        // Assert
+        Assert.Equal("D-1 T", dropped.Document.Info.Title);
+        Assert.DoesNotContain(droppedResult.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal("X Intro", heading.Document.Info.Title);
+        Assert.Equal("T", empty.Document.Info.Title);
+        Assert.Contains(emptyResult.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("expands to nothing", StringComparison.Ordinal));
+        Assert.Equal("T", missing.Document.Info.Title);
+        Assert.DoesNotContain(missingResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("A T B", spaced.Document.Info.Title);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>pdf-title</c> with a missing field reports it like a header cell does (a note, a warning when
+    ///     strict), and that a late field is a PM0016 error and leaves the title as the PDF title.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "lenient.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber} {title}\"}\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber} {title}\"}\n");
+        Write(scratch, "late.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{title} {page}\"}\n");
+
+        // Act
+        var lenient = Load(scratch, "lenient.yaml");
+        var strict = Load(scratch, "strict.yaml");
+        var late = Load(scratch, "late.yaml");
+
+        // Assert
+        Assert.Contains(lenient.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("docnumber", StringComparison.Ordinal));
+        Assert.False(lenient.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Error });
+        Assert.True(strict.HasErrors);
+        Assert.Contains(late.Diagnostics, d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error });
+        Assert.True(late.HasErrors);
+        Assert.Null(late.Info.PdfTitle);
+    }
+
+    /// <summary>
+    ///     Proves the precedence of the PDF title: the title of the compiler options and the title of the overrides (the
+    ///     <c>--title</c> of the tool) win over <c>pdf-title</c>, which wins over <c>title</c>; and that a <c>pdf-title</c> in
+    ///     the front matter of plain sources works.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"P {title}\"}\n");
+        var project = Load(scratch, "printmark.yaml");
+        var overridden = Load(scratch, "printmark.yaml", new ProjectOverrides { Title = "Override" });
+        MarkdownSource[] plainSources = [new("doc.md", "---\ntitle: T\npdf-title: \"P {title}\"\n---\n\n# Intro\n\ntext\n")];
+        var plainOptions = new CompileOptions { CompressStreams = false };
+
+        // Act
+        using var fromTemplate = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(project, out _));
+        using var fromOverrides = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(overridden, out _));
+        using var fromOptions = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Title = "Option" }).Compile(project, out _));
+        using var plain = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(plainSources, out var plainResult));
+        using var plainOption = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Title = "Option" }).Compile(plainSources, out _));
+
+        // Assert
+        Assert.Equal("P T", fromTemplate.Document.Info.Title);
+        Assert.Equal("Override", fromOverrides.Document.Info.Title);
+        Assert.Equal("Option", fromOptions.Document.Info.Title);
+        Assert.Equal("P T", plain.Document.Info.Title);
+        Assert.Equal("P T", plain.Document.GetXmpInfo()?.Title);
+        Assert.True(plainResult.Success);
+        Assert.Equal("Option", plainOption.Document.Info.Title);
     }
 
     /// <summary>

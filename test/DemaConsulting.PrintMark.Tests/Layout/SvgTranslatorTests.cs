@@ -534,27 +534,36 @@ public class SvgTranslatorTests
     }
 
     /// <summary>
-    ///     Proves that a stroke width, the dashes, and the dash offset are scaled with the shape, and that a stroke that cannot
-    ///     be scaled by one factor (uneven scaling) returns a reason while a fill does not need one.
+    ///     Proves that a stroke width, the dashes, and the dash offset are scaled with the shape, that a stroke under a transform
+    ///     that scales unevenly is drawn under that transform in the coordinates of the shape (so that it is distorted with it),
+    ///     and that a fill needs no such thing.
     /// </summary>
     [Fact]
     public void SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform()
     {
         // Arrange
         var scaled = Svg("<g transform=\"scale(2)\"><line x2=\"9\" stroke=\"#000\" stroke-width=\"1.5\" stroke-dasharray=\"3 1\" stroke-dashoffset=\"1\"/></g>");
-        var uneven = Svg("<g transform=\"scale(2 1)\"><line x2=\"9\" stroke=\"#000\"/></g>");
+        var uneven = Svg("<g transform=\"scale(2 1)\"><line x2=\"9\" stroke=\"#000\" stroke-width=\"3\" stroke-dasharray=\"3 1\" stroke-dashoffset=\"1\"/></g>");
         var unevenFill = Svg("<g transform=\"scale(2 1)\"><rect width=\"5\" height=\"5\"/></g>");
 
         // Act
         var path = OnlyPath(Translate(scaled));
-        var reason = Refused(uneven);
+        var distorted = OnlyPath(Translate(uneven));
         var fillPath = OnlyPath(Translate(unevenFill));
 
-        // Assert
+        // Assert: the even scale scales the width; the uneven one leaves the width, the dashes, and the points as they are in the
+        // shape and carries the transform for the painter
+        Assert.Null(path.Transform);
         Assert.Equal(3, path.StrokeWidth, 9);
         AssertNumbers([6, 2], path.Dash);
         Assert.Equal(2, path.DashPhase, 9);
-        Assert.Contains("unevenly", reason, StringComparison.Ordinal);
+        Assert.NotNull(distorted.Transform);
+        AssertNumbers([2, 0, 0, 1, 0, 0], [distorted.Transform.A, distorted.Transform.B, distorted.Transform.C, distorted.Transform.D, distorted.Transform.E, distorted.Transform.F]);
+        Assert.Equal(3, distorted.StrokeWidth, 9);
+        AssertNumbers([3, 1], distorted.Dash);
+        Assert.Equal(1, distorted.DashPhase, 9);
+        AssertNumbers([0, 0, 9, 0], distorted.Coordinates);
+        Assert.Null(fillPath.Transform);
         AssertNumbers([0, 0, 10, 0, 10, 5, 0, 5], fillPath.Coordinates);
     }
 
@@ -817,14 +826,20 @@ public class SvgTranslatorTests
     // ----- what is not drawn as vectors -----
 
     /// <summary>
-    ///     Proves that each feature that the translator cannot draw exactly (including text with an outline, with a position for each character, or with spacing or decoration) returns a reason that names it, and no drawing.
+    ///     Proves that each feature that the translator cannot draw exactly (including text with an outline, with a position for each character, or with a percentage as spacing or a decoration) returns a reason that names it, and no drawing.
     /// </summary>
     [InlineData("<text x=\"0\" y=\"10\" stroke=\"#000\">A</text>", "outline")]
     [InlineData("<text x=\"0 5 10\" y=\"10\">ABC</text>", "single characters")]
-    [InlineData("<text x=\"0\" y=\"10\" letter-spacing=\"2\">A</text>", "letter-spacing")]
+    [InlineData("<text x=\"0\" y=\"10\" letter-spacing=\"50%\">A</text>", "letter-spacing")]
+    [InlineData("<text x=\"0\" y=\"10\" letter-spacing=\"2mm\">A</text>", "letter-spacing")]
+    [InlineData("<text x=\"0\" y=\"10\" word-spacing=\"10%\">A</text>", "word-spacing")]
+    [InlineData("<text x=\"0\" y=\"10\" letter-spacing=\"wide\">A</text>", "letter-spacing")]
     [InlineData("<text x=\"0\" y=\"10\" text-decoration=\"underline\">A</text>", "text-decoration")]
     [InlineData("<text x=\"0\" y=\"10\" font-size=\"0\">A</text>", "font-size")]
-    [InlineData("<text x=\"0\" y=\"10\" font-size=\"2em\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"2rem\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"2ex\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"-1em\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"huge\">A</text>", "font-size")]
     [InlineData("<text x=\"0\" y=\"10\" dominant-baseline=\"ideographic\">A</text>", "dominant-baseline")]
     [InlineData("<text x=\"0\" y=\"10\"><textPath href=\"#p\">A</textPath></text>", "textPath")]
     [Theory]
@@ -871,11 +886,12 @@ public class SvgTranslatorTests
     }
 
     /// <summary>
-    ///     Proves that a root element that changes the placement (another alignment, a transform), or that is not an SVG,
-    ///     returns a reason.
+    ///     Proves that a root element that changes the placement (an alignment that is not understood, a transform), or that is
+    ///     not an SVG, returns a reason.
     /// </summary>
     [Theory]
-    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" preserveAspectRatio=\"none\"/>", "preserveAspectRatio")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" preserveAspectRatio=\"xMidYMid cover\"/>", "preserveAspectRatio")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" preserveAspectRatio=\"defer none\"/>", "preserveAspectRatio")]
     [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" transform=\"scale(2)\"/>", "transform")]
     [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 0 100\"/>", "viewBox")]
     [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1\"/>", "viewBox")]

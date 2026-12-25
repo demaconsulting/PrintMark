@@ -75,8 +75,8 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
   (`{docrev|}`); it is written when any field has a value. A default that is not empty (`{docrev|n/a}`) is a value.
 - White space is kept as written: the space after `{?` is part of the group, so write `{? Rev {docrev}}` for a space
   before `Rev`.
-- A group with no field has no condition and is always written. The line tokens `{signature-line}` and `{date-line}` of
-  a signatory row are not fields.
+- A group with no field has no condition and is always written. The line tokens `{signature-line}` and `{date-line}` and
+  `{gap:60pt}` of a signatory row are not fields.
 - Filters, defaults, `part.` and `theme.` fields, and the late fields (`{page}`) work inside a group. A span written
   inside the group, as in `{? [Rev ]{.label}{docrev}}`, goes with it.
 - A group cannot contain another group, and every group must be closed; both are `PM0016` errors and the group is left
@@ -88,6 +88,10 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 
 The groups work in every place that reads fields: header and footer cells, layer text, `when`, and `src`, the title and
 rows of signatories, and the `output` of a project.
+
+## The PDF title
+
+`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it.
 
 ## Line breaks in values
 

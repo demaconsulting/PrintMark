@@ -476,6 +476,14 @@ warning, and writes a PDF file with the title and numbered sections. With `--str
 `--strict`, names the project in the error, and writes no file. This scenario is tested by
 `PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails`.
 
+**PrintMarkTool_Strict_PandocDefaultsAmbiguousAnchor_NamesTheWinnerAndAnchorsFirstBuilds**: A Pandoc defaults file lists
+three files, and the first links to a heading anchor that the other two have. With `--strict` the tool exits with code
+1, reports `PM0043` with the message that names the second file (the first with the anchor in document order, the one
+Pandoc would pick), and writes no file. With `x-printmark: {anchors: first}` the tool exits with code 0 and reports
+neither `PM0043` nor `PM0028`, and two runs give the same file byte for byte; with `anchors: all` it exits with code 1
+and names the key and the values. This scenario is tested by
+`PrintMarkTool_Strict_PandocDefaultsAmbiguousAnchor_NamesTheWinnerAndAnchorsFirstBuilds`.
+
 **PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails**: Two plain Markdown files, with no project and
 no theme, hold a link to a heading that does not exist, a link to a missing heading of the other file, and a link to a
 file outside the document; without `--strict` standard error has a `Warning:` line with `PM0028` for each anchor and

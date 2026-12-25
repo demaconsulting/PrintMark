@@ -241,6 +241,12 @@ so `Hint` is clamped to `Whole`): `Glyph <= Hyphen <= Natural <= Hint <= Whole <
 between natural points, and a mixed cell the larger of the two. Table layout uses the widths to size every column at the
 lowest rung that its words need. Input without text gives all zeros.
 
+`NaturalWidthsLadder(items, capWholeTokens)` caps a long token by default (`WholeTokenLimit`, 70 text elements): a token
+of more than 70 elements with natural points counts at its widest stretch between natural points (and not at its whole
+width) in `Whole`, so one name of 100 characters does not push every other column of the table down the ladder, while
+a token of up to 70 elements, a token without natural points (a hash), and a picture are measured as before.
+`NaturalWidths`, which the signatory block calls, passes `false` and so measures every token whole as it always did.
+
 ##### LineBreaker.RemoveBreakHints(text)
 
 Removes U+200B and U+00AD from a text, for the places that use text as a name and not as a line (a document title, a

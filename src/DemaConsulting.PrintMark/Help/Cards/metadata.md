@@ -60,18 +60,20 @@ still printed.
 ## The title and the PDF information
 
 The title is the metadata `title`, else the first level-1 heading, else the first file name, else `Untitled`. The PDF
-information takes the author from `author` (text, a list of text, or a list of maps with `name`), the subject from
+information takes the author from `author` (text, a list, or a list of maps with `name`), the subject from
 `subject` else `description`, the keywords from `keywords` (a list or comma-separated text), and the language from
-`language` else `lang` (default `en-US`). A language must look like `en-US`, or the compiler reports `PM0012`.
+`language` else `lang` (default `en-US`). A bad language tag is a `PM0012` error.
 The producer is `DemaConsulting.PrintMark <version>`.
+
+`pdf-title` is a field template for the PDF title; see [[metadata/fields]].
 
 `canvasnet-math: false` turns TeX math off, see [[markdown/math]].
 
 ## Dates
 
-The compiler never reads the clock. A creation date is written only when the
-host sets one, or when PDF/A or attachments are on; then the date is the host's date, else the metadata `date` (read as
-UTC), else 1970-01-01 with the information `PM0033`. The metadata `date` alone does not set a date.
+The compiler never reads the clock. A creation date is written only when the host sets one, or when PDF/A or
+attachments are on: the host's date, else the metadata `date` (UTC), else 1970-01-01 with the information
+`PM0033`. `date` alone sets no date.
 
 ## Diagnostics
 

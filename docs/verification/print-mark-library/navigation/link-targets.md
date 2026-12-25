@@ -36,22 +36,42 @@ lost is a failure.
   without file knowledge find nothing.
 - `LinkTargets_Parse_ScopeBased_ResolvesLinkAcrossFolders`: a link between files of different folders is resolved by the
   parser through the targets, with no diagnostics.
-- `LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside`: the root folder is stripped from the address, a file
-  outside it gets none, and targets without a base address make none.
+- `LinkTargets_MakeUrl_RootFolder_StripsRootAndResolvesOutside`: the root folder is stripped from the address, a file
+  outside it is resolved against the base address, and targets without a base address make none.
+- `LinkTargets_MakeUrl_OutsideRoot_StepsUpFromBase` (`PrintMark-LinkTargets-ExternalOutsideRoot`): a theory of root
+  folders and paths one and two levels up (and from a folder below the root) gives the RFC 3986 result.
+- `LinkTargets_MakeUrl_BaseWithoutTrailingSlash_IsAFolder`: a base address without a trailing slash is a folder, so
+  stepping up leaves its last name.
+- `LinkTargets_MakeUrl_AboveHostRoot_IsClampedAtTheRoot`: steps above the host root stop at the root, with no error.
+- `LinkTargets_MakeUrl_OnlyStepsUp_IsTheParentFolder`: `..` and `../..` are the parent folders of the base address.
+- `LinkTargets_MakeUrl_RootAboveScopeBase_GivesNoAddress`, `LinkTargets_MakeUrl_PathIsTheRootFolder_GivesNoAddress`: a
+  root folder above the base folder of the scope with a path not under it, and the root folder itself, give no address.
+- `LinkTargets_MakeUrl_OutsideRootWithFragment_KeepsEncodedFragment`,
+  `LinkTargets_MakeUrl_OutsideRootWithColon_StaysAPath`, and
+  `LinkTargets_MakeUrl_BackslashPath_ResolvesLikeSlashesOnWindows` (checked on Windows only, where the backslash
+  separates folders): the fragment is kept and encoded, a colon in a name cannot make a scheme, and a backslash path
+  resolves like the slash path.
+- `LinkTargets_Parse_OutsideFolderThroughScope_MakesAddressWithoutOpeningTheFile`: through a contained scope whose
+  policy blocks links and refuses paths outside it, and through a trusted scope, with the target present or absent, a
+  link outside the project folder gets its address with no exception and no diagnostic in strict mode: only the address
+  is made, the file is never opened.
 - `LinkTargets_MakeUrl_DotSegmentsInRootOrPath_AreNormalized`: a root folder or a path with dot segments gives the same
   address as the plain spelling.
-- `LinkTargets_MakeUrl_DotSegmentsLeavingRoot_AreRefused`: a path that leaves the root folder through dot segments gets
-  no address.
+- `LinkTargets_MakeUrl_DotSegmentsLeavingRoot_ResolveAgainstBase`: a path that leaves the root folder through dot
+  segments resolves against the base address.
 - `LinkTargets_MakeUrl_FragmentWithReservedCharacters_IsEncoded`: a space, number sign, question mark, ampersand, slash,
   and non-ASCII letter in the fragment are percent-encoded.
 - `LinkTargets_MakeUrl_BaseUrlWithQueryOrFragment_GivesNoAddress`: a base address with a query or a fragment is not
   valid and gives no address.
-- `LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused`: a space in a segment is escaped, and an
-  empty path or one that climbs out of the folder gets no address.
+- `LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrResolved`: a space in a segment is escaped, a path
+  that climbs out of the folder is the folder above the base address, and an empty path gets no address.
 - `LinkTargets_IsValidBaseUrl_Text_AcceptsWebAddressesOnly`: web addresses without a query or fragment are accepted;
   other schemes, relative text, addresses with a query or fragment, and null are not.
 - `LinkTargets_ForNames_Settings_AreKept`: the base address, root folder, and strict setting are read back, and the
   targets without file knowledge have none of them.
 - `LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff` (`PrintMark-LinkTargets-DocumentWide`): the
   document-wide anchor rule is on unless the factory is told otherwise, and on for the targets without file knowledge.
+- `LinkTargets_ForNames_FirstAnchorWins_DefaultsOffAndIsKept` (`PrintMark-LinkTargets-FirstAnchor`): the first-anchor
+  setting is off unless the factory is told otherwise, is read back when set, and is off for the targets without file
+  knowledge.
 - `LinkTargets_ForNames_NullSources_ThrowsArgumentNullException`: a missing list of inputs is rejected.

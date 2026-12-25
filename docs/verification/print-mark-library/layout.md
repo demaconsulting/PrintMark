@@ -154,6 +154,11 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   paragraph with an ideograph that only an installed (fixture) font has, a check mark, and Latin text is laid out as
   written with no diagnostic, the ideograph in the installed face and everything else in bundled faces, one installed
   font is reported, and the same paragraph laid out without installed fonts shows a question mark and one `PM0035`.
+- `LayoutSubsystem_Paginate_ThemeFallbackFonts_DrawBodyTableAndFurnitureWithTheThemeFont`
+  (`PrintMark-Layout-ThemeFallbackFonts`): a library with the fixture CJK font as a theme fallback font lays out an
+  ideograph in the body, in a table cell, and in the header and the footer of a page template with no diagnostic, each
+  text as written, the body text in stretches of the bundled face and the theme face, and the same document laid out
+  without the font shows question marks and four `PM0035` warnings.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
   boxes carry the right structure elements with the right nesting.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block
@@ -214,6 +219,16 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   file): an SVG file with a style sheet, a clip path, `use`, two gradients, and three embedded images, placed 3 inches
   wide, is a drawing (no image of the picture) with exactly the width and the height that its proportions give, holds
   the three images as drawing operations, and has no diagnostic.
+- `LayoutSubsystem_FigureVector_SpacingFontSizeAndUnevenScale_PlacedAsDrawingsWithNoNote`
+  (`PrintMark-Layout-VectorSvgCoverage`, in `Layout/FigureVectorRenderingTests.cs`): the SVG files of the issue that
+  reported them (letter spacing, the font size `initial`, and a view box of 100 by 100 with a width and height of 300 by
+  100 and `preserveAspectRatio="none"`, with no size option) are placed as drawings (no image of the picture), have no
+  diagnostic, the uneven one is 225 by 75 points and three paths of which two are strokes under a transform; the spaced
+  label is a run with the character spacing 3.
+- `LayoutSubsystem_FigureVector_FilterOnAShape_DrawingWithTheElementAsOneImageAndANote`
+  (`PrintMark-Layout-VectorSvgCoverage`, in the same file): an SVG with a drop shadow on a rounded rectangle between a
+  frame and a label is a drawing of a path, one image, and a text run (not an image of the picture), with no `PM0038`
+  and one information note that says the element is pixels.
 - `LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth` (`PrintMark-Layout-VectorFallback`, in the same
   file): an SVG that a vector drawing cannot show (a pattern), placed 3 inches wide, is drawn as pixels at about 300
   dots per inch of the placed width (900 pixels), at 450 pixels when the figure style says 150 dots per inch, and at 500
@@ -256,9 +271,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   the same file): three figures of two Markdown files that are pixels for the same reason (the same message) are three
   `PM0038` diagnostics with the files and lines `a.md` 1, `a.md` 5, and `b.md` 1, and three images.
 - `LayoutSubsystem_FigureWide_ExtremeShapes_PixelsWithinASurfaceAndNeverDropped` (`PrintMark-Layout-ExtremeFigures`, in
-  the same file): a picture one unit across and 10000 high and one 10000 across and one high, each with a filter that
-  the translator refuses, are two images of one to 8192 pixels on each side, with two `PM0038` warnings at lines 1 and 3
-  and no `PM0025` or `PM0024`.
+  the same file): a picture one unit across and 10000 high and one 10000 across and one high, each with a pattern fill
+  that the translator refuses (a blur filter drew only its element as pixels once the translator drew filters on
+  elements), are two images of one to 8192 pixels on each side, with two `PM0038` warnings at lines 1 and 3 and no
+  `PM0025` or `PM0024`.
 - `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows`
   (`PrintMark-Layout-PictureFileAccess`, in `Layout/FigureLayoutTests.cs`): with the image library of a scope that
   confines file access and of a trusted scope, an SVG picture that links to a real, readable PNG outside the folder of
@@ -588,6 +604,20 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   `PrintMark-PageLayerPainter-SignatoriesNoRoom` (a box with no room for a signer is a `PM0032` error in every mode, a
   box lower than one signer continues every signer) and `PrintMark-PageLayerPainter-ContinuationEdges` (a layer placed
   against a layer that a continuation page leaves out is placed as if the edge was not written, with no report).
+- `PrintMark-Layout-SignatoryGroupHeadings` has no test of its own: it is proved by the tests of its child, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryGroupHeadings`: no heading row, repeated heading, or continued
+  marker for a hidden heading in either layout, the choice of a group over the theme, the empty text, the space around
+  the first row, and every signer once after any cut).
+- `PrintMark-Layout-SignatoryRowWidths` has no test of its own: it is proved by the tests of its children, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowWidths`: the lines at the same x in every row, wrapping
+  inside the width and never cutting, the gap, the units, every kind of field, the last text, the anchors and signature
+  fields, and rows without widths as before; `PrintMark-BlockLayouter-SignatoryBadRowWidth`: `PM0016` for a malformed
+  width and no `PM0015` for a field with a width).
+- `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
+  `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
+  headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as
+  decoration that takes its room) and the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRepeatTitle`: the
+  artifact rows of the title and the page height of the oversized-block report).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not

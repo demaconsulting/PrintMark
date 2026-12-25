@@ -11,8 +11,9 @@ namespace DemaConsulting.PrintMark.Layout;
 internal sealed record SvgPlacement(int Width, int Height, string? Background);
 
 /// <summary>
-///     The three picture options that change the size and the surface of a picture (<c>scale</c>, <c>size</c>, and
-///     <c>background</c>), read from the attributes that follow an image.
+///     The picture options that PrintMark reads itself: the ones that change the size and the surface of a picture
+///     (<c>scale</c>, <c>size</c>, and <c>background</c>) and the resolution of a page picture (<c>dpi</c>), read from the
+///     attributes that follow an image.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -33,7 +34,8 @@ internal sealed record SvgPlacement(int Width, int Height, string? Background);
 /// <param name="Size">The width and height of the picture in pixels, or <see langword="null"/> for none.</param>
 /// <param name="Background">The CSS color behind the picture, or <see langword="null"/> for none.</param>
 /// <param name="Invalid">Whether one of the three was written with a value that cannot be read (CanvasNet refuses such a picture when it draws it).</param>
-internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Size, string? Background, bool Invalid = false)
+/// <param name="Dpi">The resolution in pixels per inch that the pixels of a PDF, slide, or Visio page are drawn at, or <see langword="null"/> for the resolution of the figure style; it does not change the size the picture is placed at, and CanvasNet is never given it.</param>
+internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Size, string? Background, bool Invalid = false, double? Dpi = null)
 {
     /// <summary>
     ///     The largest width or height in pixels that a scaled natural size may have, which keeps the arithmetic of the layout
@@ -79,6 +81,7 @@ internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Si
         double? scale = null;
         (int, int)? size = null;
         string? background = null;
+        double? dpi = null;
         var invalid = false;
         foreach (var (name, value) in options)
         {
@@ -96,10 +99,14 @@ internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Si
                 case "background":
                     background = text.Length > 0 ? text : null;
                     break;
+                case "dpi":
+                    // A value outside the range is reported where the picture is read, and is left out here
+                    dpi = PictureRef.TryReadDpi(text, out var resolution) ? resolution : null;
+                    break;
             }
         }
 
-        return scale is null && size is null && background is null && !invalid ? None : new PictureOptions(scale, size, background, invalid);
+        return scale is null && size is null && background is null && dpi is null && !invalid ? None : new PictureOptions(scale, size, background, invalid, dpi);
     }
 
     /// <summary>
@@ -156,6 +163,24 @@ internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Si
 
         height = boxHeight;
         return width;
+    }
+
+    /// <summary>
+    ///     Takes <c>dpi</c> out of the attributes that CanvasNet is given: the resolution is PrintMark's (the width the
+    ///     pixels of a page are drawn at), and CanvasNet would refuse it together with a width.
+    /// </summary>
+    /// <param name="attributes">The attributes of the picture, or <see langword="null"/>.</param>
+    /// <param name="extension">The kind of the picture as a file extension with the dot; another kind keeps the attribute, which CanvasNet then reports as a parameter that the kind does not use.</param>
+    /// <returns>The attributes without <c>dpi</c>, or <see langword="null"/> when none remain.</returns>
+    public static IReadOnlyList<KeyValuePair<string, string>>? WithoutDpi(IReadOnlyList<KeyValuePair<string, string>>? attributes, string extension)
+    {
+        if (attributes is null || !PictureRef.TakesDpi(extension))
+        {
+            return attributes;
+        }
+
+        var kept = attributes.Where(pair => !pair.Key.Equals("dpi", StringComparison.OrdinalIgnoreCase)).ToList();
+        return kept.Count == 0 ? null : kept;
     }
 
     /// <summary>

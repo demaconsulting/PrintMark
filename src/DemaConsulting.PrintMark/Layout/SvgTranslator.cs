@@ -38,19 +38,22 @@ internal sealed class SvgUnsupportedException : Exception
 ///         the fonts by their family list (resolved by the font library: a bundled family, a custom family of the theme, or a
 ///         common name such as Arial that maps to a bundled family, with the fallback chain for symbols). It also
 ///         draws the markers of shapes (arrowheads and other end shapes, see the markers part of this class) and the one filter
-///         that diagrams use for the background of a label (a flat color box behind text, see the filters part). The look
+///         that diagrams use for the background of a label (a flat color box behind text, see the filters part), and any other filter
+///         of a shape, group, text, or image as one image of that element alone (see the raster part). The look
 ///         that tools write into a <c>style</c> element is resolved first (see the styles part), and the translator draws
 ///         <c>linearGradient</c> and <c>radialGradient</c> fills (the paint part), <c>clip-path</c> (the clip part),
 ///         <c>use</c> with the <c>symbol</c> and <c>svg</c> that it uses (the use part), and <c>image</c> elements with PNG
 ///         or JPEG data addresses, which is what CanvasNet writes for a composition of other pictures (the images part).
 ///     </para>
 ///     <para>
-///         The rule is translate or fall back: whatever the translator cannot draw exactly (a pattern, a mask, any other
-///         filter, a gradient used as a stroke or as the fill of text, a spread method other than pad, a clip path with several
+///         The rule is translate or fall back: whatever the translator cannot draw exactly (a pattern, a mask, a filter that
+///         cannot be drawn for its element, a gradient used as a stroke or as the fill of text, a spread method other than pad, a clip path with several
 ///         shapes, a marker used in a way that cannot be drawn exactly, an image that is not embedded, a style sheet with a
 ///         combinator, a pseudo-class, or an at-rule, a <c>use</c> of another file, a line join of SVG 2, a number that is out of range after the transforms, a
 ///         character that no bundled font has, or a picture with more operations than the limit) returns a reason and
-///         no drawing at all, so that the caller draws the whole picture as pixels. A picture is never drawn in part. The input
+///         no drawing at all, so that the caller draws the whole picture as pixels. A picture is never drawn in part or by a guess:
+///         the one thing that is pixels inside a drawing is the result of a filter on an element, drawn by a rasterizer that the
+///         caller supplies and placed as an image. The input
 ///         is never trusted: the XML is read with no DTD and no resolver, nesting, size, and operation counts are limited, and
 ///         no content makes the translator throw.
 ///     </para>
@@ -103,6 +106,11 @@ internal sealed partial class SvgTranslator
     private const double MaxCoordinate = 1e7;
 
     /// <summary>
+    ///     The largest absolute letter or word spacing (in user units) that is drawn.
+    /// </summary>
+    private const double MaxSpacing = 10_000;
+
+    /// <summary>
     ///     The namespace of SVG elements.
     /// </summary>
     private const string SvgNamespace = "http://www.w3.org/2000/svg";
@@ -125,7 +133,7 @@ internal sealed partial class SvgTranslator
     private static readonly string[] UnsupportedProperties =
     [
         "filter", "mask", "clip-path", "text-decoration",
-        "letter-spacing", "word-spacing", "textLength", "lengthAdjust", "writing-mode", "vector-effect", "paint-order",
+        "textLength", "lengthAdjust", "writing-mode", "vector-effect", "paint-order",
         "rotate", "direction", "mix-blend-mode", "font", "text-overflow", "clip", "isolation"
     ];
 
@@ -258,10 +266,12 @@ internal sealed partial class SvgTranslator
     /// </summary>
     /// <param name="fonts">The fonts the text is drawn with.</param>
     /// <param name="maxOperations">The most operations the drawing may have.</param>
-    private SvgTranslator(FontLibrary fonts, int maxOperations)
+    /// <param name="rasterizer">Draws one element with a filter into pixels, or <see langword="null"/>.</param>
+    private SvgTranslator(FontLibrary fonts, int maxOperations, SvgElementRasterizer? rasterizer)
     {
         _fonts = fonts;
         _budget = maxOperations;
+        _rasterizer = rasterizer;
     }
 
     /// <summary>
@@ -296,6 +306,8 @@ internal sealed partial class SvgTranslator
     /// <param name="FillIsCurrent">Whether the fill is <c>currentColor</c> (inherited as that keyword, so that it follows the <c>color</c> of the element that is painted).</param>
     /// <param name="StrokeIsCurrent">Whether the stroke is <c>currentColor</c>.</param>
     /// <param name="FillPaintId">The id of the gradient that fills (when the fill is <c>url(#id)</c>, in which case <paramref name="Fill"/> is <see langword="null"/>), or <see langword="null"/>.</param>
+    /// <param name="LetterSpacing">The space added after every character in user units (<c>letter-spacing</c>; 0 for <c>normal</c>).</param>
+    /// <param name="WordSpacing">The space added after every space character in user units (<c>word-spacing</c>; 0 for <c>normal</c>).</param>
     private sealed record Style(
         Rgb? Fill,
         double FillColorAlpha,
@@ -325,7 +337,9 @@ internal sealed partial class SvgTranslator
         double ColorAlpha,
         bool FillIsCurrent,
         bool StrokeIsCurrent,
-        string? FillPaintId = null)
+        string? FillPaintId = null,
+        double LetterSpacing = 0,
+        double WordSpacing = 0)
     {
         /// <summary>
         ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text, no markers).
@@ -357,6 +371,7 @@ internal sealed partial class SvgTranslator
     /// <param name="drawing">Receives the drawing when the translation is exact.</param>
     /// <param name="reason">Receives why no drawing could be made, worded to complete "is drawn as pixels, not as vectors: ..." (empty on success).</param>
     /// <param name="placement">How the picture sits in the size it is given (the <c>background</c> of an SVG file, which CanvasNet does not apply to the text of a drawing), or <see langword="null"/> to draw it at its natural size on no background.</param>
+    /// <param name="rasterizer">Draws one element into pixels, for an element that has a filter (the rest of the picture stays vector), or <see langword="null"/> when the caller has none: a filter on anything but text then returns a reason, and the whole picture is pixels.</param>
     /// <returns><see langword="true"/> when <paramref name="drawing"/> is set.</returns>
     public static bool TryTranslate(
         string svg,
@@ -366,7 +381,8 @@ internal sealed partial class SvgTranslator
         int maxOperations,
         [NotNullWhen(true)] out VectorDrawing? drawing,
         out string reason,
-        SvgPlacement? placement = null)
+        SvgPlacement? placement = null,
+        SvgElementRasterizer? rasterizer = null)
     {
         drawing = null;
         reason = string.Empty;
@@ -386,7 +402,7 @@ internal sealed partial class SvgTranslator
 
         try
         {
-            drawing = new SvgTranslator(fonts, maxOperations).Run(svg, naturalWidth, naturalHeight, placement);
+            drawing = new SvgTranslator(fonts, maxOperations, rasterizer).Run(svg, naturalWidth, naturalHeight, placement);
             return true;
         }
         catch (SvgUnsupportedException ex)
@@ -490,15 +506,27 @@ internal sealed partial class SvgTranslator
         {
             throw new SvgUnsupportedException("the SVG has a transform on the root element");
         }
-        var matrix = RootMatrix(props, naturalWidth, naturalHeight);
+        var matrix = RootMatrix(props, naturalWidth, naturalHeight, out var slice);
         _viewport = ViewportSize(props, naturalWidth, naturalHeight);
 
         // A placement size that differs from the natural size fits the natural picture into it (centered, the whole picture
         // visible, with the proportions kept), which is what CanvasNet does for the other kinds of picture
+        var cutAtPicture = false;
         if (width != naturalWidth || height != naturalHeight)
         {
             var fitScale = Math.Min(width / (double)naturalWidth, height / (double)naturalHeight);
-            matrix = new Matrix(fitScale, 0, 0, fitScale, (width - (naturalWidth * fitScale)) / 2, (height - (naturalHeight * fitScale)) / 2).Then(matrix);
+            var fit = new Matrix(fitScale, 0, 0, fitScale, (width - (naturalWidth * fitScale)) / 2, (height - (naturalHeight * fitScale)) / 2);
+            matrix = fit.Then(matrix);
+
+            // A viewBox that covers the picture (slice) reaches beyond it, and the picture is smaller than the drawing here, so
+            // the cut at the edge of the picture is made by a clip (otherwise the edge of the drawing would make it)
+            if (slice)
+            {
+                var edge = RectanglePath(0, 0, naturalWidth, naturalHeight, 0, 0);
+                Spend(1);
+                _ops.Add(new VectorClipStart(edge.Verbs.ToArray(), TransformCoordinates(edge.Coordinates, fit)));
+                cutAtPicture = true;
+            }
         }
 
         var style = Inherit(Style.Initial, props);
@@ -507,7 +535,13 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException("the SVG has an opacity on the whole picture");
         }
 
+        _ancestors.Add(props);
         ReadChildren(reader, style, matrix, 1);
+        if (cutAtPicture)
+        {
+            _ops.Add(new VectorClipEnd());
+        }
+
         return new VectorDrawing(width, height, _ops);
     }
 
@@ -527,17 +561,20 @@ internal sealed partial class SvgTranslator
     /// <summary>
     ///     Computes the transform from the user units of the root element to the natural size of the picture.
     /// </summary>
+    /// <remarks>
+    ///     The <c>viewBox</c> is mapped into the picture by its <c>preserveAspectRatio</c>: <c>meet</c> (the default) fits the
+    ///     whole box, <c>slice</c> covers the picture (the rest is cut off at its edge), and <c>none</c> scales the two axes
+    ///     separately, so that a stroke is drawn wider in one direction than in the other, as SVG renderers do.
+    /// </remarks>
     /// <param name="props">The properties of the root element.</param>
     /// <param name="naturalWidth">The natural width in pixels.</param>
     /// <param name="naturalHeight">The natural height in pixels.</param>
+    /// <param name="slice">Receives whether the <c>viewBox</c> covers the picture and is cut off at its edge.</param>
     /// <returns>The transform.</returns>
-    private static Matrix RootMatrix(Dictionary<string, string> props, int naturalWidth, int naturalHeight)
+    private static Matrix RootMatrix(Dictionary<string, string> props, int naturalWidth, int naturalHeight, out bool slice)
     {
-        if (props.TryGetValue("preserveAspectRatio", out var aspect) && aspect.Trim() is not ("xMidYMid" or "xMidYMid meet" or ""))
-        {
-            throw new SvgUnsupportedException($"the SVG uses the preserveAspectRatio '{Shorten(aspect)}'");
-        }
-
+        var (alignX, alignY, sliced, stretch) = ParseAspectRatio(props.GetValueOrDefault("preserveAspectRatio"), "the SVG uses");
+        slice = false;
         if (!props.TryGetValue("viewBox", out var viewBox))
         {
             // Without a viewBox the user units are pixels and the drawing is the size that the width and height give
@@ -562,10 +599,21 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException("the viewBox of the SVG is not valid");
         }
 
-        // Centered and scaled to fit, which is what the default alignment of SVG means
-        var scale = Math.Min(naturalWidth / box[2], naturalHeight / box[3]);
-        var tx = ((naturalWidth - (box[2] * scale)) / 2) - (box[0] * scale);
-        var ty = ((naturalHeight - (box[3] * scale)) / 2) - (box[1] * scale);
+        // none: each axis has a scale of its own
+        if (stretch)
+        {
+            var scaleX = naturalWidth / box[2];
+            var scaleY = naturalHeight / box[3];
+            return new Matrix(scaleX, 0, 0, scaleY, -box[0] * scaleX, -box[1] * scaleY);
+        }
+
+        // Scaled to fit (or to cover) and placed by the alignment, which is centered by default
+        var fit = Math.Min(naturalWidth / box[2], naturalHeight / box[3]);
+        var cover = Math.Max(naturalWidth / box[2], naturalHeight / box[3]);
+        var scale = sliced ? cover : fit;
+        slice = sliced && cover > fit;
+        var tx = ((naturalWidth - (box[2] * scale)) * alignX) - (box[0] * scale);
+        var ty = ((naturalHeight - (box[3] * scale)) * alignY) - (box[1] * scale);
         return new Matrix(scale, 0, 0, scale, tx, ty);
     }
 
@@ -657,7 +705,7 @@ internal sealed partial class SvgTranslator
             return;
         }
 
-        var filter = TakeFilter(name, props);
+        var filter = TakeFilter(name, props, out var filterId);
         var clipId = TakeClipReference(props);
         RejectUnsupported(props);
         var style = Inherit(parent, props);
@@ -666,6 +714,20 @@ internal sealed partial class SvgTranslator
         if (opacity <= 0)
         {
             r.Skip();
+            return;
+        }
+
+        // A filter that is not the flat background of text is drawn for this element alone as pixels (as is that one when its
+        // text is turned or has an opacity, which a box behind it cannot show exactly); everything else stays vector
+        if (filterId is not null && (filter is null || (name == "text" && (opacity < 1 || !IsAxisAligned(matrix)))))
+        {
+            if (matrix.IsSingular)
+            {
+                r.Skip();
+                return;
+            }
+
+            RasterizeElement(r, name, props, filterId, clipId, parent, matrix, opacity, depth);
             return;
         }
 
@@ -685,7 +747,9 @@ internal sealed partial class SvgTranslator
                     return;
                 }
 
+                _ancestors.Add(props);
                 ReadChildren(r, style, matrix, depth);
+                _ancestors.RemoveAt(_ancestors.Count - 1);
                 EndClip(clip);
                 return;
             case "text":
@@ -840,7 +904,7 @@ internal sealed partial class SvgTranslator
         if (path is not null)
         {
             EmitPath(path, style, matrix, opacity, fillable);
-            if (name is "path" or "line" or "polyline" or "polygon")
+            if (_measureDepth == 0 && name is "path" or "line" or "polyline" or "polygon")
             {
                 DrawMarkers(path, style, matrix, opacity);
             }
@@ -915,13 +979,18 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException("the SVG has an opacity on a shape that has a fill and a stroke");
         }
 
-        // A stroke width is scaled by one factor, which is exact for a similarity transform only
-        if (stroke is not null && !matrix.IsSimilarity())
+        // A stroke is as wide as the transform makes it in each direction, which one scale factor gives only for a similarity
+        // transform. Under any other (an uneven scale, a skew) the fill is drawn as usual, and the stroke is drawn under the
+        // transform itself, in the coordinates of the element, so that it is distorted as SVG renderers distort it. An element
+        // under a transform that squashes it to a line or a point is not drawn at all
+        if (stroke is not null && matrix.IsSingular)
         {
-            throw new SvgUnsupportedException("the SVG scales a stroked shape unevenly or skews it");
+            return;
         }
 
-        Spend(1);
+        var distorted = stroke is not null && !matrix.IsSimilarity();
+        var hasFill = fill is not null || gradient is not null;
+        Spend(distorted && hasFill ? 2 : 1);
         var coordinates = new double[path.Coordinates.Count];
         for (var i = 0; i + 1 < coordinates.Length; i += 2)
         {
@@ -929,6 +998,38 @@ internal sealed partial class SvgTranslator
             var y = path.Coordinates[i + 1];
             coordinates[i] = CheckCoordinate((matrix.A * x) + (matrix.C * y) + matrix.E);
             coordinates[i + 1] = CheckCoordinate((matrix.B * x) + (matrix.D * y) + matrix.F);
+        }
+
+        if (distorted)
+        {
+            if (hasFill)
+            {
+                _ops.Add(new VectorPath(path.Verbs.ToArray(), coordinates, fill, fillAlpha, style.EvenOdd, null, 1, 0, VectorCap.Butt, VectorJoin.Miter, 4, [], 0, gradient));
+            }
+
+            _ops.Add(new VectorPath(
+                path.Verbs.ToArray(),
+                path.Coordinates.Select(CheckCoordinate).ToArray(),
+                null,
+                1,
+                style.EvenOdd,
+                stroke,
+                strokeAlpha,
+                CheckCoordinate(style.StrokeWidth),
+                style.Cap,
+                style.Join,
+                CheckCoordinate(style.MiterLimit),
+                ScaleLengths(style.Dash, 1),
+                style.Dash.Length == 0 ? 0 : CheckCoordinate(style.DashOffset),
+                null,
+                new VectorTransform(
+                    CheckCoordinate(matrix.A),
+                    CheckCoordinate(matrix.B),
+                    CheckCoordinate(matrix.C),
+                    CheckCoordinate(matrix.D),
+                    CheckCoordinate(matrix.E),
+                    CheckCoordinate(matrix.F))));
+            return;
         }
 
         var scale = matrix.LengthScale;
@@ -1099,11 +1200,27 @@ internal sealed partial class SvgTranslator
     private static Style Inherit(Style parent, Dictionary<string, string> props)
     {
         var style = parent;
+
+        // The font size is applied before the other properties: it is what an em of the spacing is of, and an em or a percentage
+        // of the font size itself is of the size that the parent has
+        if (props.TryGetValue("font-size", out var sizeText) && sizeText.Trim() != "inherit")
+        {
+            style = style with { FontSize = ParseFontSize(sizeText.Trim(), parent.FontSize) };
+        }
+
         foreach (var (name, raw) in props)
         {
             var value = raw.Trim();
             if (value == "inherit")
             {
+                continue;
+            }
+
+            // The keywords of CSS that reset a property: the initial value, or (for these inherited properties) what the parent has
+            if (name is "font-weight" or "font-style" or "font-family" or "text-anchor"
+                && (value.Equals("initial", StringComparison.OrdinalIgnoreCase) || value.Equals("unset", StringComparison.OrdinalIgnoreCase)))
+            {
+                style = value.Equals("initial", StringComparison.OrdinalIgnoreCase) ? WithInitial(style, name) : style;
                 continue;
             }
 
@@ -1149,7 +1266,7 @@ internal sealed partial class SvgTranslator
                     style = style with { FontFamily = value };
                     break;
                 case "font-size":
-                    style = style with { FontSize = ParseFontSize(value) };
+                    // Applied before the loop
                     break;
                 case "font-weight":
                     style = style with { FontWeight = ParseFontWeight(value, style.FontWeight) };
@@ -1174,7 +1291,76 @@ internal sealed partial class SvgTranslator
             }
         }
 
+        // The spacing comes after the loop because an em of it is of the font size of the element itself
+        if (props.TryGetValue("letter-spacing", out var letterText) && letterText.Trim() != "inherit")
+        {
+            style = style with { LetterSpacing = ParseSpacing(letterText.Trim(), style.FontSize, parent.LetterSpacing, "letter-spacing") };
+        }
+
+        if (props.TryGetValue("word-spacing", out var wordText) && wordText.Trim() != "inherit")
+        {
+            style = style with { WordSpacing = ParseSpacing(wordText.Trim(), style.FontSize, parent.WordSpacing, "word-spacing") };
+        }
+
         return ResolveCurrentColors(style);
+    }
+
+    /// <summary>
+    ///     Gives an inherited property of the text its initial value, which is what the CSS keyword <c>initial</c> means.
+    /// </summary>
+    /// <param name="style">The style so far.</param>
+    /// <param name="name">The name of the property: <c>font-weight</c>, <c>font-style</c>, <c>font-family</c>, or <c>text-anchor</c>.</param>
+    /// <returns>The style with the initial value of the property.</returns>
+    private static Style WithInitial(Style style, string name) =>
+        name switch
+        {
+            "font-weight" => style with { FontWeight = Style.Initial.FontWeight },
+            "font-style" => style with { Italic = Style.Initial.Italic },
+            "font-family" => style with { FontFamily = Style.Initial.FontFamily },
+            _ => style with { Anchor = Style.Initial.Anchor }
+        };
+
+    /// <summary>
+    ///     Parses a <c>letter-spacing</c> or <c>word-spacing</c>: <c>normal</c> (no extra space), a length (a number, <c>px</c>,
+    ///     <c>pt</c>, or <c>em</c> of the font size of the element), <c>initial</c>, or <c>unset</c>.
+    /// </summary>
+    /// <param name="value">The trimmed value.</param>
+    /// <param name="fontSize">The font size of the element in user units, which an <c>em</c> is of.</param>
+    /// <param name="inherited">The spacing of the parent, which <c>unset</c> keeps (both properties are inherited).</param>
+    /// <param name="what">The name of the property, for the reason.</param>
+    /// <returns>The space in user units.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for a percentage, a unit that is not worked out, or a value that is not a length.</exception>
+    private static double ParseSpacing(string value, double fontSize, double inherited, string what)
+    {
+        var text = value.ToLowerInvariant();
+        switch (text)
+        {
+            case "normal" or "initial":
+                return 0;
+            case "unset":
+                return inherited;
+        }
+
+        double spacing;
+        if (text.EndsWith('%'))
+        {
+            throw new SvgUnsupportedException($"the {what} '{Shorten(value)}' is a percentage, which cannot be drawn as vectors");
+        }
+
+        if (text.EndsWith("em", StringComparison.Ordinal) && !text.EndsWith("rem", StringComparison.Ordinal))
+        {
+            spacing = ParseNumber(text[..^2], what) * fontSize;
+        }
+        else if (text.EndsWith("pt", StringComparison.Ordinal))
+        {
+            spacing = ParseNumber(text[..^2], what) * 4 / 3;
+        }
+        else
+        {
+            spacing = ParseLength(text, what);
+        }
+
+        return Math.Abs(spacing) <= MaxSpacing ? spacing : throw new SvgUnsupportedException($"the {what} '{Shorten(value)}' is not usable");
     }
 
     /// <summary>
@@ -1351,15 +1537,76 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
-    ///     Parses a font size in user units (a number, <c>px</c>, or <c>pt</c>).
+    ///     The size of text in user units that <c>font-size: medium</c> (and <c>initial</c>) means, and the sizes that the other
+    ///     keywords of CSS stand for, which are the sizes that browsers use at that medium size.
     /// </summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The size in user units, more than 0 and at most 10000.</returns>
-    private static double ParseFontSize(string value)
+    private static readonly Dictionary<string, double> FontSizeKeywords = new(StringComparer.Ordinal)
     {
-        var size = value.EndsWith("pt", StringComparison.Ordinal)
-            ? ParseNumber(value[..^2], "font-size") * 4 / 3
-            : ParseLength(value, "font-size");
+        ["xx-small"] = 9,
+        ["x-small"] = 10,
+        ["small"] = 13,
+        ["medium"] = 16,
+        ["large"] = 18,
+        ["x-large"] = 24,
+        ["xx-large"] = 32,
+        ["xxx-large"] = 48
+    };
+
+    /// <summary>
+    ///     The factor between one size and the next that <c>larger</c> and <c>smaller</c> step by.
+    /// </summary>
+    private const double FontSizeStep = 1.2;
+
+    /// <summary>
+    ///     Parses a font size in user units: a number, <c>px</c>, <c>pt</c>, <c>em</c> or a percentage (of the size of the parent),
+    ///     a size keyword (<c>xx-small</c> through <c>xxx-large</c>, <c>medium</c>), <c>larger</c> or <c>smaller</c> (one step
+    ///     of 1.2 from the size of the parent), <c>initial</c> (the medium size), or <c>unset</c> (the size of the parent).
+    /// </summary>
+    /// <param name="value">The trimmed value.</param>
+    /// <param name="inherited">The font size of the parent in user units.</param>
+    /// <returns>The size in user units, more than 0 and at most 10000.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for a unit that is not worked out, a value that is not a size, or a size that is not usable.</exception>
+    private static double ParseFontSize(string value, double inherited)
+    {
+        var text = value.ToLowerInvariant();
+        double size;
+        if (text == "initial")
+        {
+            size = FontSizeKeywords["medium"];
+        }
+        else if (text == "unset")
+        {
+            size = inherited;
+        }
+        else if (text == "larger")
+        {
+            size = inherited * FontSizeStep;
+        }
+        else if (text == "smaller")
+        {
+            size = inherited / FontSizeStep;
+        }
+        else if (FontSizeKeywords.TryGetValue(text, out var keyword))
+        {
+            size = keyword;
+        }
+        else if (text.EndsWith('%'))
+        {
+            size = ParseNumber(text[..^1], "font-size") * inherited / 100;
+        }
+        else if (text.EndsWith("em", StringComparison.Ordinal) && !text.EndsWith("rem", StringComparison.Ordinal))
+        {
+            size = ParseNumber(text[..^2], "font-size") * inherited;
+        }
+        else if (text.EndsWith("pt", StringComparison.Ordinal))
+        {
+            size = ParseNumber(text[..^2], "font-size") * 4 / 3;
+        }
+        else
+        {
+            size = ParseLength(text, "font-size");
+        }
+
         return size is > 0 and <= 10_000 ? size : throw new SvgUnsupportedException($"the font-size '{Shorten(value)}' is not usable");
     }
 

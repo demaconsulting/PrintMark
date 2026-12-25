@@ -191,6 +191,26 @@ public class TableLayouterTests
     }
 
     /// <summary>
+    ///     Proves that a full-width table whose columns have no widest width still fills the width, in equal shares, while a
+    ///     table that is not full width keeps the zero widths.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_FullWidthWithZeroMaxima_FillsTheWidthInEqualShares()
+    {
+        // Arrange
+        var tiers = new TableLayouter.ColumnTiers([0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]);
+
+        // Act
+        var full = TableLayouter.Fit(tiers, null, 100, true);
+        var content = TableLayouter.Fit(tiers, null, 100, false);
+
+        // Assert
+        Assert.Equal(1, full.Rung);
+        Assert.Equal([50.0, 50.0], full.Widths);
+        Assert.Equal([0.0, 0.0], content.Widths);
+    }
+
+    /// <summary>
     ///     Proves the documented rejection of null arguments: the cells of a measurement and the narrowest and widest widths
     ///     of an allocation.
     /// </summary>

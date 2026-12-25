@@ -82,6 +82,13 @@ and never lets a bad picture stop the document.
   instead of them (`PictureOptions.ForRedraw`): a `size` becomes the width and the height in the proportions of the box
   (so the box keeps its margins), within 8192 pixels, and a `scale` is dropped (the proportions are those of the natural
   drawing). The `background` stays.
+- **The resolution of a page** (`dpi`, `PrintMark-ImageLibrary-PictureDpi`). A PDF page, a slide, and a Visio page take
+  `dpi` (36 to 1200; `PictureRef.TakesDpi` and `PictureRef.TryReadDpi`, which the parser uses as well). It is
+  PrintMark's own: `Source.Request` takes it out of the attributes before CanvasNet is given them (CanvasNet reads it
+  too, but refuses a width with it), `PictureOptions.Read` reads it (`Dpi`), and `TryGetPicture` replaces the `Dpi` of
+  the figure style with it for that picture, so the render key, the width of the pixels (`TargetSize`), and the note
+  about a lowered resolution use it. It never changes the natural size or the size the picture is placed at. The parser
+  keeps it only for those kinds and only in range, so the library does not see another.
 - **The cache key of a source** includes the options, written once in a normal form (`PictureOptions.KeyOf`: the fixed
   names in lower case, a repeated name counted once with its last value, the options sorted by name, and the case of
   the name of a model variable or chart parameter kept), so two sets of options of one file are two pictures and one set
@@ -243,7 +250,17 @@ embedded as data), so the picture is the same wherever the files came from. The 
   files and the warnings about the options (the notes `image-fragment-unknown-parameter`,
   `image-fragment-duplicate-parameter`, and `vl-param-unknown`, which are `PM0044`) are split off into `Problems`. For
   a picture that falls back to pixels the notes of the pixel drawing are used instead.
-- When the translator gives a reason (a pattern, a mask, a filter other than the background of a label, an image that is
+- An element with a filter (a drop shadow on a shape, a blur) is drawn for that element alone: `Draw` gives the
+  translator a rasterizer (`ElementRasterizer`) that renders the stand-alone SVG of the element with
+  `PictureRenderer.Rasterize` at the size asked for, with the attribute `background=transparent` (so the image has an
+  alpha channel and the picture shows around the shadow) and a resolver that refuses every file (`NoResources`: the SVG
+  of the element holds data addresses only, so an element reads nothing that the picture could not, and no file scope is
+  involved). Each element that is drawn that way adds one note ("the filter on the element ... is drawn as pixels (w
+  x h) for that element only; the rest of the picture is drawn as vectors", reported as information `PM0026`, never
+  `PM0038`); the notes belong to the picture only when the translation succeeds, so a picture that is pixels as a whole
+  has none of them. A refusal of CanvasNet becomes a reason of the translator and the whole picture is pixels, as
+  before.
+- When the translator gives a reason (a pattern, a mask, a filter that cannot be drawn for its element, an image that is
   not embedded in the SVG, a character that no font face has, too many operations, and so on) there is no drawing and
   the reason is the fallback reason; the pixels decide whether the picture is fine (a mistake is the same on both
   routes).
@@ -287,6 +304,34 @@ of the picture are left out of these asks, because CanvasNet refuses a size toge
 the natural size here. If no divisor is enough, or the natural size is beyond `MaxNaturalSize`, the picture is refused
 (`PM0025`). The seam of the renderer (`PictureRenderer.VectorRenderer`) is called for each ask, so a test can give it
 any size.
+
+##### Natural size that the width and height declare (`DeclaredNaturalSize`)
+
+CanvasNet reports the size of the `viewBox` as the natural size of an SVG that has one, even when the root element
+declares a `width` and `height` of other proportions, which is the size that a browser draws it at. Taking the size from
+CanvasNet would map the `viewBox` uniformly into a box of its own proportions, so `preserveAspectRatio="none"` would
+never stretch the picture (the file `width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` would
+be a 75 by 75 point square instead of 225 by 75 points with distorted strokes). `RenderVector` therefore reads the root
+element of the SVG that CanvasNet gave (the attributes are kept as written) and, when all of these hold, the natural
+size is the declared one, rounded to whole pixels, instead of the size of CanvasNet:
+
+- the picture has a valid `viewBox`;
+- the root has an absolute `width` and an absolute `height`, each a positive number, unitless or with `px`, `pt`, `pc`,
+  `mm`, `cm`, or `in` (96 pixels to the inch, as CSS does); a percentage, `em`, `ex`, `auto`, or a missing side
+  keeps the size of CanvasNet, and so does a picture with no `viewBox`, for which CanvasNet already gives the
+  declared size;
+- the proportions of the declared size differ from those of the `viewBox` (to within one part in a thousand): the same
+  proportions are the size that CanvasNet gives, so that every picture that is not stretched is laid out as it was;
+- the picture has no `size` or `scale` option: CanvasNet applies them to the width and height of the SVG it gives, so
+  they decide the size, as they did;
+- CanvasNet gives the picture at its natural size: a picture that is larger than a surface holds is asked again at a
+  fraction of its size (*Natural size beyond a surface*), and the width and height of that SVG are the reduced ones, so
+  such a picture keeps the size from that route.
+
+The picture, the drawing the translator makes, and the placement of a `background` all have that size, and so does the
+picture that is drawn as pixels when the translator cannot draw it (`TryGetPixelFallback` places the proportions of the
+natural size, and CanvasNet draws the pixels of the SVG into that box with the same `preserveAspectRatio`), so the
+figure is the same size on both routes.
 
 ##### PictureRenderer
 

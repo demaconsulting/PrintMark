@@ -55,7 +55,7 @@ used). See *Command-Line Reference*.
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
-| `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
+| `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
@@ -102,19 +102,23 @@ used). See *Command-Line Reference*.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
   written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
-  style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
-  the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
-  comment is dropped without a report. `<wbr>` is not reported either: it is a break hint (see *Break Hints* in the
-  Markdown chapter), and only a stray closing tag `</wbr>` is.
+  style. The paired tags `<sup>`, `<sub>`, `<del>`, `<s>`, and `<strike>` are drawn like `^x^`, `~x~`, and `~~x~~` and
+  are not reported; one without its partner is dropped and reported. A tag of any other name, such as `<file>` used as a
+  placeholder, is written as typed, so it stays visible in the PDF file. The warning names the tag. They are warnings
+  that a strict build does not turn into errors. An HTML comment is dropped without a report. `<wbr>` is not reported
+  either: it is a break hint (see *Break Hints* in the Markdown chapter), and only a stray closing tag `</wbr>` is.
 - `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
   definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
   are not reported, see *Footnotes*.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
-  document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
-  Bookmarks*. It is an error in a strict build.
+  document. A link to a file outside the document needs `link-base-url` in the project, which is not asked for again
+  when it is already set (the target is then one that has no address: empty, rooted, a drive letter, another scheme, or
+  the project folder itself); see *Links, Contents, and Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
-  levels deep.
+  levels deep. Its message says what was kept: the text inside the construct, not the construct itself. A square
+  bracket that starts no link (`[0, 360)`, also in a paragraph that holds a link) is not one of them: it is written as
+  a bracket, as CommonMark and Pandoc do.
 - `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
   with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
   The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with
@@ -140,12 +144,14 @@ used). See *Command-Line Reference*.
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it, see *Themes*. For a character of a script that installed fonts
-  commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts of India) the
-  message names the script and suggests `--system-fonts` (`CompileOptions.UseSystemFonts` in the library), and warns
-  that the output then depends on the fonts installed on the machine that builds the document; a character of no such
-  script (a private-use character, a symbol) gets no suggestion. It is a warning, and an error in a strict build, like
-  `PM0019`, `PM0024`, and `PM0025`.
+  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes*. For a character of a
+  script that fonts commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts
+  of India) the message names the script and suggests, first, naming a font that has it in `typography.fallback-fonts`
+  of the theme (the output stays the same on every machine) and then `--system-fonts` (`CompileOptions.UseSystemFonts`
+  in the library), and warns that the output then depends on the fonts installed on the machine that builds the
+  document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
+  fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
+  `PM0024`, and `PM0025`.
 - `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
   that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
   (the first eight, then a count), once for each installed font that was used, and says that the document now depends on
@@ -180,7 +186,8 @@ used). See *Command-Line Reference*.
   holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200 or an absolute
   length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or
   out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`,
-  or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
+  or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group `show-heading` that is not
+  `true` or `false`), and a `header: inherit` or `footer: inherit` on a template
   that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
@@ -203,7 +210,9 @@ used). See *Command-Line Reference*.
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
-  metadata key is ignored there. Rename or remove one of them.
+  metadata key is ignored there. Rename or remove one of them. It is also a warning (an error in strict mode) for a
+  width of a field or a gap in a stacked signatory row that is not a width, such as `{group:60xx}` or `{gap:0pt}`: the
+  field is written without it (see *Signatories, Revisions, and Attachments*).
 - `PM0017` is reported for a key that a later release will honor, such as `content.columns`. Remove the key.
   (`text-transform`, `font-variant`, and `letter-spacing` are supported; a wrong value is a `PM0012` error, and any of
   these keys on the code,
@@ -247,10 +256,11 @@ used). See *Command-Line Reference*.
   note never fails a strict build.
 - `PM0044` means that an option of a picture did nothing, and the picture is drawn without it. Either an attribute
   after an image or a fence is neither PrintMark's (`width`, `height`, `alt`, `caption`, `#label`, `.class`) nor an
-  option of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`,
+  option of the picture (`theme`, `scale`, `size`, `background`, `dpi`, `param-NAME`, `define-NAME`, `display`, `page`,
   `slide`, `view`, `azimuth`, `elevation`, `projection`), or the kind of picture does not use an option or a parameter
   of the fragment (`theme=dark` on a PDF page, `part.scad#bogus=1`, a chart parameter that the chart does not declare),
-  or an option is given twice with different values. The message names the option and the picture. It is an error in a
+  or a `dpi` is not a number from 36 to 1200 or is on a picture that is not a PDF page, slide, or Visio page, or an
+  option is given twice with different values. The message names the option and the picture. It is an error in a
   strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
   Markdown*.
 - `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. The
@@ -264,7 +274,9 @@ used). See *Command-Line Reference*.
   See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
+  pattern, a mask, a filter that cannot be drawn for its element (one that is not defined, a CSS function such as
+  `blur()`, or one inside a `use` or a marker; a filter on a shape, group, text, or image is drawn as pixels for that
+  element alone and reported only as a note, `PM0026`, information), an image that is a file or a web address (not
   embedded in the SVG, also when it is a link that cannot be read), a gradient on an outline or on text, a repeating
   gradient, a style sheet with a combinator, a pseudo-class, an attribute selector, or an at-rule, a `use` of another
   file, a clip path with several shapes, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text in a character
@@ -276,10 +288,11 @@ used). See *Command-Line Reference*.
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
   numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
 - `PM0043` means that a link `#anchor` names no heading of its own file and that the headings of two or more other files
-  have the anchor, so PrintMark cannot tell which one is meant; the message names the files. The link text is written
-  without a link (with `PM0028` too). It is an error in a strict build. Write the link with the file
-  (`b.md#anchor`) to choose, or rename a heading. A link that exactly one other file can answer needs no report, see
-  *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+  have the anchor, so PrintMark cannot tell which one is meant; the message names the files and the first one in
+  document order, the file that Pandoc would link to. The link text is written without a link (with `PM0028` too). It is
+  an error in a strict build. Write the link with the file (`b.md#anchor`) to choose, rename a heading, or, in an
+  imported Pandoc definition, set `x-printmark: {anchors: first}` to link to the first file with no report. A link that
+  exactly one other file can answer needs no report, see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
 - `PM0014` is also reported, as information, for an attribute of a diagram fence that only a Pandoc filter reads
   (`imageClass` and `format` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
 - `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:

@@ -255,6 +255,12 @@ internal static class LineBreaker
     internal const int ShortTokenLength = 20;
 
     /// <summary>
+    ///     The longest token, in text elements, that table layout keeps whole while the table has the room (rung 1); a longer
+    ///     token needs only its widest stretch between natural points at rung 1.
+    /// </summary>
+    internal const int WholeTokenLimit = 70;
+
+    /// <summary>
     ///     The zero-width space (U+200B), which marks a place where a line may break and is not drawn. The parser turns the
     ///     HTML tag <c>&lt;wbr&gt;</c> into this character, so the two are one thing.
     /// </summary>
@@ -503,7 +509,7 @@ internal static class LineBreaker
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
     public static (double Min, double Max) NaturalWidths(IReadOnlyList<IInlineItem> items)
     {
-        var ladder = NaturalWidthsLadder(items);
+        var ladder = NaturalWidthsLadder(items, capWholeTokens: false);
         return (ladder.Hint, ladder.Max);
     }
 
@@ -544,9 +550,10 @@ internal static class LineBreaker
     ///     long test names break at their natural points before anything else breaks.
     /// </remarks>
     /// <param name="items">The text items and forced breaks in order. Must not be null.</param>
+    /// <param name="capWholeTokens">Whether a token longer than <see cref="WholeTokenLimit"/> characters counts at its widest stretch between natural points, not at its whole width, for <see cref="WidthLadder.Whole"/>; <see langword="false"/> measures every token whole.</param>
     /// <returns>The widths; all 0 for input without text.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
-    public static WidthLadder NaturalWidthsLadder(IReadOnlyList<IInlineItem> items)
+    public static WidthLadder NaturalWidthsLadder(IReadOnlyList<IInlineItem> items, bool capWholeTokens = true)
     {
         ArgumentNullException.ThrowIfNull(items);
 
@@ -591,6 +598,9 @@ internal static class LineBreaker
             double wholeChunk = 0;
             double naturalStretch = 0;
             double hyphenStretch = 0;
+            double tokenWhole = 0;
+            double tokenNatural = 0;
+            double tokenHyphen = 0;
             for (var i = index; i < end; i++)
             {
                 var word = pieces[i];
@@ -601,9 +611,9 @@ internal static class LineBreaker
                 chunk += word.Width;
                 wholeChunk += word.Width;
                 hint = Math.Max(hint, chunk + tail);
-                whole = Math.Max(whole, wholeChunk);
+                tokenWhole = Math.Max(tokenWhole, wholeChunk);
                 glyph = Math.Max(glyph, WidestElement(word, tail));
-                AddStretches(word, tail, ref naturalStretch, ref hyphenStretch, ref natural, ref hyphen);
+                AddStretches(word, tail, ref naturalStretch, ref hyphenStretch, ref tokenNatural, ref tokenHyphen);
                 if (word.BreakAfter)
                 {
                     chunk = 0;
@@ -627,6 +637,12 @@ internal static class LineBreaker
                 }
             }
 
+            // A token longer than the limit does not ask the table for its whole width: its widest stretch between natural points
+            // is what it needs, so one very long name does not push every other column down the ladder
+            var overLimit = capWholeTokens && TokenLength(pieces, index, end) > WholeTokenLimit;
+            whole = Math.Max(whole, overLimit ? Math.Min(tokenWhole, tokenNatural) : tokenWhole);
+            natural = Math.Max(natural, tokenNatural);
+            hyphen = Math.Max(hyphen, tokenHyphen);
             index = end;
         }
 
@@ -688,6 +704,29 @@ internal static class LineBreaker
         }
 
         return end;
+    }
+
+    /// <summary>
+    ///     Counts the text elements of a token (a picture counts as one more than the limit allows for a short token).
+    /// </summary>
+    /// <param name="pieces">The pieces.</param>
+    /// <param name="start">The index of the first word piece of the token.</param>
+    /// <param name="end">The index after the last word piece of the token.</param>
+    /// <returns>The number of text elements; a token with a picture is never over the whole-token limit.</returns>
+    private static int TokenLength(List<Piece> pieces, int start, int end)
+    {
+        var length = 0;
+        for (var i = start; i < end; i++)
+        {
+            if (pieces[i].Picture is not null)
+            {
+                return 0;
+            }
+
+            length += StringInfo.ParseCombiningCharacters(pieces[i].Text).Length;
+        }
+
+        return length;
     }
 
     /// <summary>

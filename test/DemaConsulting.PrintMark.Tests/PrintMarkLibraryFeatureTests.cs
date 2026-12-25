@@ -3218,8 +3218,8 @@ public class PrintMarkLibraryFeatureTests
     {
         // Arrange: ninety rows with a note that wraps over two lines
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        const string note = "Prune lightly each winter, mulch the base well in spring, and water deeply through the dry weeks of late summer.";
-        Write(scratch, "a.md", "| Item | Notes |\n|---|---|\n" + string.Concat(Enumerable.Range(1, 90).Select(i => $"| Item {i:000} | {note} |\n")));
+        const string note = "Prune lightly each winter, mulch the base well in spring, and water deeply.";
+        Write(scratch, "a.md", "| Item | Notes |\n|--|-------|\n" + string.Concat(Enumerable.Range(1, 90).Select(i => $"| Item {i:000} | {note} |\n")));
         Write(scratch, "t.yaml", "printmark-theme: 1\nstyles:\n  table: {valign: middle, padding: [2, 4, 6, 8], stripe-start: odd, width: 60%}\n");
 
         // Act
