@@ -105,7 +105,7 @@ sections:
                   - TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast
                   - TableLayouter_Fit_RungBoundaries_FillTheTableExactly
                   - TableLayouter_Fit_BelowTheHyphenRung_BreaksCharactersThenScales
-                  - TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrProportional
+                  - TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrWaterFilled
                   - TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade
 
               - id: PrintMark-TableLayouter-Ladder
@@ -122,6 +122,7 @@ sections:
                 justification: |
                   A word descends only as far as it needs: a hash that fits nowhere must not break the IDs that fit.
                   The rung is what lets the caller report character breaks and nothing else. The hints of the author are
+                  the second rung, so a column that holds a token with hints needs only its widest piece before any
                   natural point is used. The step below the hyphen rung is the widest-columns-first cut of the owner's
                   decision, not a proportional one: a proportional cut would shorten the column of IDs because one
                   other column holds a hash.

@@ -76,7 +76,7 @@ public class TableLayouterTokenTests
         Assert.False(broken.BreaksCharacters);
         Assert.Equal(1.0, broken.Scale);
 
-        // Assert: nothing to give at rungs 3 and 4, so the columns shrink toward one glyph per line in proportion
+        // Assert: nothing to give at rungs 3 and 4, so the columns shrink toward one glyph per line, widest column first
         Assert.Equal(300, plain.Widths.Sum(), 6);
         Assert.Equal(5, plain.Rung);
         Assert.True(plain.BreaksCharacters);
@@ -253,10 +253,10 @@ public class TableLayouterTokenTests
 
     /// <summary>
     ///     Proves that a table that fits with whole tokens is laid out exactly as by the legacy allocation, and that a column
-    ///     set with nothing to give at the middle rungs goes straight to the character rung in proportion.
+    ///     set with nothing to give at the middle rungs goes straight to the character rung, taking the room from the widest columns first (water-filling).
     /// </summary>
     [Fact]
-    public void TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrProportional()
+    public void TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrWaterFilled()
     {
         // Arrange
         var fits = new TableLayouter.ColumnTiers([400, 400], [100, 100], [100, 100], [70, 70], [50, 50], [10, 10]);
