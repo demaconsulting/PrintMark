@@ -1409,6 +1409,20 @@ internal static partial class MarkdownParser
         }
 
         /// <summary>
+        ///     Tests whether a link target has a form that never names a file relative to the linking file: a scheme, a
+        ///     rooted path (<c>/</c> or <c>\</c>, which includes a UNC path), or a drive letter.
+        /// </summary>
+        /// <remarks>
+        ///     Used on the target as written and again on its percent-decoded path, so that an escape cannot turn an
+        ///     unsupported target into one that is resolved against the base address.
+        /// </remarks>
+        /// <param name="target">The trimmed target or decoded path; must not be empty.</param>
+        /// <returns><see langword="true"/> when the target cannot be resolved as a relative file path.</returns>
+        private static bool IsRootedOrSchemeTarget(string target) =>
+            HasScheme(target) || target.StartsWith('/') || target.StartsWith('\\')
+            || (target.Length >= 2 && char.IsAsciiLetter(target[0]) && target[1] == ':');
+
+        /// <summary>
         ///     Tests whether an address starts with a scheme (<c>https:</c>, <c>data:</c>), which makes it not a local file.
         /// </summary>
         /// <param name="url">The address.</param>
@@ -2729,8 +2743,7 @@ internal static partial class MarkdownParser
                 $"The link target '{address}' is not an absolute http, https, or mailto address, a heading, or a file of the document; the link text was written without a link.",
                 severity);
             var trimmed = address.Trim();
-            if (trimmed.Length == 0 || HasScheme(trimmed) || trimmed.StartsWith('/') || trimmed.StartsWith('\\')
-                || (trimmed.Length >= 2 && char.IsAsciiLetter(trimmed[0]) && trimmed[1] == ':'))
+            if (trimmed.Length == 0 || IsRootedOrSchemeTarget(trimmed))
             {
                 return unsupported;
             }
@@ -2741,6 +2754,13 @@ internal static partial class MarkdownParser
             var path = hash >= 0 ? trimmed[..hash] : trimmed;
             var query = path.IndexOf('?', StringComparison.Ordinal);
             path = DecodeUrl(query >= 0 ? path[..query] : path);
+
+            // The decoded path is what is resolved, so it is checked again: a percent-encoded rooted path, drive letter,
+            // or scheme (an encoded slash, backslash, or colon) is as unsupported as the same target written plainly
+            if (path.Length > 0 && IsRootedOrSchemeTarget(path.Trim()))
+            {
+                return unsupported;
+            }
 
             var targetSource = _source;
             if (path.Length > 0)

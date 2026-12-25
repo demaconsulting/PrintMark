@@ -1,6 +1,6 @@
 ---
 title: Signatory columns and lines
-summary: Columns, row height, empty text, and signing lines.
+summary: Columns, row sizes, empty text, and signing lines.
 aliases:
   - signatory-lines
 tags:
@@ -58,10 +58,10 @@ examples:
 
       The plan is ready for sign-off.
 ---
-The `signatories` section styles the table of signers, the text of a group without signers, and the line that a
-signature is written on. The theme [[#theme]] sets all of them; [[#project]]
-applies it to [[#plan]]. The groups, the rows of the stacked layout, and the page layer are in
-[[theme/signatories]].
+The `signatories` section styles the table of signers, the widths in the rows of the stacked layout, the text of a
+group without signers, and the line that a signature is written on. The theme [[#theme]] sets the
+table, the empty text, and the line; [[#project]] applies it to [[#plan]]. The groups, the rows of
+the stacked layout, and the page layer are in [[theme/signatories]].
 
 ## Columns
 
@@ -105,8 +105,19 @@ belong to the table:
   is an absolute length (`pt`, `mm`, `cm`, `in`), never `%` or `em`.
 - `drop`: 0 to 20 points, default 1.5: how far a `rule` hangs below the baseline of its row.
 
+## Widths in rows
+
+A field of a stacked row (see [[theme/signatories]]) takes a width after a colon, as in `{group:60pt}`,
+`{name:30ch}`, or `{role:2in|n/a}` (a default follows the width): `pt` or no unit, `mm`, `cm`, `in`, or `ch` (the
+width of "0" in the font of the row, a whole number from 1 to 200), more than 0 and at most 2000 points.
+`{gap:60pt}` is that much empty space. Shorter text stands at the left of the width;
+longer text wraps inside it, between words or characters, and is never cut, so the row grows taller. A width that is
+not one (`{group:60xx}`, `{gap:0pt}`, `{group:2em}`, `{group:10%}`, `{name:3000pt}`, `{name:1.5ch}`) is `PM0016`:
+the field is written without it, and a bad gap is left out.
+
 ## Diagnostics
 
 `PM0012`: a column without a `field`, an `align` or `style` that is not one of the choices, a number outside its
 range, an `empty-text` with `columns` that are not two names, or a `%` or `em` where only an absolute length is
-accepted. A wrong value is ignored and the earlier value stays.
+accepted. A wrong value is ignored and the earlier value stays. `PM0016` (an error with `strict`): a row width or gap
+that is not a width. `PM0032` (a warning): a row wider than the block even without its lines; it is still printed.

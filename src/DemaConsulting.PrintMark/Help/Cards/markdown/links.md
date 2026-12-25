@@ -68,7 +68,7 @@ text. The project [[#project]] shows each kind with the files [[#alpha]] and [[#
   `https://example.com/docs/`, `../samples/README.md` is `https://example.com/samples/README.md`), whether or not
   the file exists; it is never opened. Without `link-base-url` it is `PM0006`.
 - An empty target, one with another scheme, one that starts with `/` or `\`, a drive letter, or the project folder
-  itself is `PM0006`.
+  itself is `PM0006`, also when written with percent escapes (`%2F`, `%3A`).
 
 ## Anchors
 
