@@ -299,7 +299,8 @@ with an independent reader.
   gives the same bytes.
 - `PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules` (`PrintMark-Lib-FontWeights`, in
   `PrintMarkLibraryFontWeightTests.cs`): A theme with a Light Montserrat body and table, an ExtraBold heading, a `900`
-  heading, and a span class of weight `medium` compiles with no diagnostic; the body is drawn in Light, the heading and
+  heading, and a span class of weight `medium` compiles with exactly three `PM0052` warnings (Montserrat has no Light
+  Italic, no Medium, and no Black face); the body is drawn in Light, the heading and
   the strong word in it in ExtraBold, emphasis in the italic face, the strong word of the body in Bold, bold italic in
   Bold Italic, the code in Liberation Mono Regular, the span in Regular (the nearest face), the table header in Bold,
   and the cell in Light.
@@ -315,17 +316,27 @@ with an independent reader.
   with no diagnostic, the accessibility checks find nothing, and Montserrat ExtraBold and Light and Noto Sans Bold,
   Italic, and Bold Italic are embedded as subsets with their own names.
 - `PrintMarkLibrary_WeightTheFamilyLacks_DrawsTheNearestFace` (same requirement): Light and Black headings and a weight
-  600 body in Liberation Sans compile with no diagnostic and are drawn in the regular, the bold, and the bold face.
+  600 body in Liberation Sans compile with three `PM0052` warnings (Light, Semi-Bold, and Black) and are drawn in the
+  regular, the bold, and the bold face.
 - `PrintMarkLibrary_WeightsTwice_IsByteIdentical` (same requirement): The same project compiled twice as PDF/A-3u gives
   the same bytes.
 - `PrintMarkLibrary_CustomFontWeightSlots_DrawTheFaceOfTheSlot` (`PrintMark-Lib-CustomFontWeights`, three cases: within
   and block scopes, and PDF/A-3u): A theme that defines the family Brand from three Montserrat files as `regular`,
   `light`, and `extra-bold` (relative to the project folder) and sets the body in `light`, the heading in `extra-bold`,
-  and a second heading in `black` compiles in strict mode with no diagnostic; the body and an italic word are drawn with
+  and a second heading in `black` compiles (not strict) with two `PM0052` warnings, no Light Italic and no Black face
+  of Brand; the body and an italic word are drawn with
   the light file, and both headings with the extra-bold file.
 - `PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode` (`PrintMark-Lib-SvgFontWeight`): An SVG file
   with Montserrat text of `font-weight` 300, 800, and `bold`, shown as a figure, compiles in strict mode with a confined
   scope and no diagnostic, and the PDF file embeds Montserrat Light, ExtraBold, and Bold.
+- `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText`,
+  `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode`,
+  `PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode`, and
+  `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText` (`PrintMark-Lib-FaceNotAvailable`, in
+  `PrintMarkLibraryFaceFallbackTests.cs`): a face that a family lacks is one `PM0052` warning however much text asks for
+  it, an error with a failed result in a strict project, and nothing in the standard cases, the weights that Montserrat
+  has, derived text, or characters that other families draw; SVG labels at a weight that their family lacks give the
+  same single finding (see *Compiler Verification* for the scenarios).
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`

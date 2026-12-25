@@ -905,14 +905,36 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
 
+          - id: PrintMark-Compiler-StrictModeFaces
+            title: >-
+              The Compiler shall report a face that a family does not have (PM0052), found by the font library while the
+              document is laid out and drawn, once for each family, weight, and slant after the document is rendered,
+              as an error when the project is strict, so that the result is not successful, and as a warning otherwise,
+              and shall draw the nearest face of the family in both cases.
+            justification: |
+              A build that publishes controlled documents must not publish a document that is not set in the weights
+              and styles of its design without anyone noticing, while an author who is still writing wants the document
+              with a warning; the text is complete, so this is a difference from the design, the same kind of finding
+              as a picture option that does nothing, and strict mode is a property of a project.
+            tests:
+              - PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText
+              - PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode
+              - PrintMarkLibrary_DistinctRequests_AreReportedOnceEachInAStableOrder
+              - PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode
+              - PrintMarkLibrary_BundledFamilyWithTwoWeights_ReportsOnlyTheWeightsItLacks
+              - PrintMarkLibrary_InlineCodeInExtraBoldAndLightText_ReportsNothing
+              - PrintMarkLibrary_CustomFamilyWithoutBoldAndItalic_IsReportedUntilTheFacesAreDeclared
+              - PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText
+              - PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported
+
           - id: PrintMark-Compiler-StrictModeOthersStay
             title: >-
               The Compiler shall leave the other warnings of the layout stage as warnings in strict mode, except those
               that the requirements of strict mode name: the image problems (PM0019, PM0024, PM0025), the diagram that
               cannot be drawn (PM0026), the character that no font face can show (PM0035), the text or signer block that
               cannot be placed (PM0022), the vector drawing lost to pixels (PM0038), the cross-reference problems
-              (PM0039, PM0040, PM0041), the option of a picture that does nothing (PM0044), and the TeX math that is
-              shown as its source (PM0045).
+              (PM0039, PM0040, PM0041), the option of a picture that does nothing (PM0044), the TeX math that is
+              shown as its source (PM0045), and the face that a family does not have (PM0052).
             justification: |
               Strict mode must fail a build for a loss of content and for nothing else; a warning that only informs must
               not stop a release, and a host that must fail on it checks the result itself.

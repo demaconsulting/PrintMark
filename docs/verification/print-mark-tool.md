@@ -551,6 +551,20 @@ second build writes the same bytes; and the file embeds `Montserrat-ExtraBold`, 
 `Montserrat-Bold` (the strong word) as subsets. This scenario is tested by
 `PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly`.
 
+**PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict**: A project whose theme sets the body in
+`weight: light` (Liberation Sans has no Light face), with a heading and forty paragraphs that have strong words, gives
+exit code 0, the PDF file, and exactly one line
+`Warning: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead.` on the standard
+error; the same project with `--strict` gives exactly one `Error: PM0052` line, exit code 1, and no PDF file. This
+scenario is tested by `PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict`.
+
+**PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared**: A project whose theme
+defines the family `Brand` from one font file (the CFF test font) and sets the body in it, with a strong word and Greek
+letters, gives exit code 0 and `Warning: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead.`;
+the same project with the `bold` key naming the same file, built with `--strict`, gives exit code 0 with no `PM0052` and
+no `PM0035` (the Greek letters are drawn by another family of the chain). This scenario is tested by
+`PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared`.
+
 **PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
 `<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
 with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the

@@ -375,6 +375,30 @@ others, or a diagnostic out of the order of the stages is a failure.
   warning otherwise, with the question mark in the text in both.
 - `PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds`: without a project (no strict mode) a
   missing figure image is a `PM0024` warning and the result is successful.
+- `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText`,
+  `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode`, and
+  `PrintMarkLibrary_DistinctRequests_AreReportedOnceEachInAStableOrder` (system tests in
+  `PrintMarkLibraryFaceFallbackTests.cs`, `PrintMark-Compiler-StrictModeFaces`, `PrintMark-Lib-FaceNotAvailable`): a
+  Light body and table in Liberation Sans over sixty paragraphs, twenty list items, and twenty rows give exactly one
+  `PM0052` Warning, with the bold header and strong words and the inline code reporting nothing and the result
+  successful; the same project in strict mode gives the same message as an Error and the result is not successful; a
+  Thin heading, a Light body, and emphasis in it (Light Italic) give three findings in the order Thin, Light, Light
+  Italic, the same on a second compilation.
+- `PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode` (a theory over the built-in theme,
+  Liberation Serif, Noto Sans, Montserrat with an ExtraBold heading, a Light Montserrat body, and a bold Liberation Mono
+  body), `PrintMarkLibrary_BundledFamilyWithTwoWeights_ReportsOnlyTheWeightsItLacks` (`bold: true` and `weight: bold`
+  report nothing in Liberation Mono, `weight: light` is one finding for Liberation Mono), and
+  `PrintMarkLibrary_InlineCodeInExtraBoldAndLightText_ReportsNothing` (inline code in an ExtraBold heading, a Light
+  paragraph, and a table cell never asks Liberation Mono for 800 or 300): bold, italic, bold italic, a table, inline
+  code, and Greek, an arrow, and an emoji drawn by other families of the chain report nothing in a strict project.
+- `PrintMarkLibrary_CustomFamilyWithoutBoldAndItalic_IsReportedUntilTheFacesAreDeclared`
+  (`PrintMark-Compiler-StrictModeFaces`): a custom family with a regular face only gives `PM0052` for Italic, Bold, and
+  Bold Italic under the name of the family, and the same family that names the regular file for the `bold`, `italic`,
+  and `bold-italic` keys compiles strict clean with no diagnostic.
+- `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText` (a theory over strict mode) and
+  `PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported`: two SVG labels at the weight 300 in Liberation Sans and a
+  third in bold give one `PM0052` (an Error when strict), and a cover text layer with a Thin title is one finding, so
+  the SVG text and the layers go through the same report.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder` (issue 79, a theory over a trusted

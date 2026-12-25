@@ -642,6 +642,29 @@ sections:
         tests:
           - PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode
 
+      - id: PrintMark-Lib-FaceNotAvailable
+        title: >-
+          The library shall report a weight or slant that a family has no face of (Light in Liberation Sans, a Light
+          italic in Montserrat, bold text in a custom family with only a regular face, an SVG label at a weight that
+          its family lacks) as PM0052 once for each family, weight, and slant, however much text asks for it, naming the
+          family, the face that was asked for, and the face that is used, as a warning, and as an error when the project
+          is strict; shall draw the nearest face of the family in both cases; and shall report nothing for the standard
+          faces of the bundled families, for the weights that Montserrat has, for faces that a custom family declares,
+          for inline code and other derived text, or for characters that another font of the fallback chain draws.
+        tags: [system]
+        justification: |
+          A document that asks for a Light subtitle and is drawn in Regular is not as designed, and a build that
+          publishes controlled documents must be able to refuse it; the author needs to know which faces are missing,
+          once each, and must not be warned about text that nothing in the theme asked for.
+        children:
+          - PrintMark-Layout-FaceNotAvailable
+          - PrintMark-Compiler-StrictModeFaces
+        tests:
+          - PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText
+          - PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode
+          - PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode
+          - PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText
+
       - id: PrintMark-Lib-TextWrapping
         title: >-
           The library shall wrap running text at spaces (and after hyphens inside words) so that every line fits

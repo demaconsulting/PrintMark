@@ -218,6 +218,31 @@ a real CJK outline, not with a stub.
   `CustomFonts_Load_BadWeightSlotFile_IsReportedAndTheFamilyStaysUsable` (a junk light file is one error, the other
   faces of the family load, and a family with a junk regular file is not defined), and
   `FontSpec_Equality_ComparesTheFilesOfTheOtherWeightsByValue`.
+- `FontLibraryFaceFallbackTests.cs` (`PrintMark-FontLibrary-FaceNotAvailable`; the bundled families, and custom families
+  made from the real Montserrat Regular face or a junk file in a scratch folder):
+  `FontLibrary_FaceFallbackReport_NoRequest_IsEmpty`; `_WeightTheFamilyLacks_IsOneWarningThatNamesBothFaces` (Noto Sans
+  at 300 gives one Warning `PM0052` with no source and no line whose text is "The font 'Noto Sans' has no Light face;
+  its Regular face is used instead." plus the advice, and the face that is drawn is the Regular one);
+  `_ItalicTheFamilyLacks_NamesTheItalicFaces` (Montserrat Light italic gives "no Light Italic face; its Italic face",
+  and Extra-Bold italic gives "no Extra-Bold Italic face; its Bold Italic face");
+  `_WeightWithoutKeyword_IsNamedByItsNumber` (350 upright and italic in Liberation Sans);
+  `_SameRequestManyTimes_IsReportedOnce` (500 rounds through a family name and through a family list give one warning);
+  `_ExactAndSubstitutedRequestForTheSameFace_OnlyTheSubstituteIsReported`;
+  `_DistinctRequests_AreReportedOnceEachInASortedOrder` (five requests, asked twice and out of order, give five warnings
+  sorted by family, weight, and slant); `_OrderOfTheRequests_DoesNotChangeTheReport` (two libraries asked in opposite
+  orders give the same messages); `_StandardCasesOfBundledFamilies_ReportNothing` (regular, bold, italic, and bold
+  italic by the flags and by 400 and 700, for a family name and a family list, for Liberation Sans, Serif, and Mono,
+  Noto Sans, Montserrat, and the common names `Arial` and `monospace`); `_MontserratFaces_ReportNothing` (300, 400, 700,
+  and 800 upright and 400 and 700 italic); `_LiberationMonoLight_IsReportedAndBoldIsNot` (the bold theme on a bundled
+  family is exact and 300 is not); `_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared` (a family with a regular
+  file only is reported under its own name, in weight and slant order, for bold, italic, and bold italic, and a family
+  that names the regular file for those slots is not); `_UnusableFamily_IsNotReported` (a junk file: the stand-in face
+  is drawn and nothing is reported); `_UnusableFamilyThenTheStandIn_StillReportsTheRealRequest` (the stand-in request
+  first does not hide the same request for Liberation Sans); `_GlyphsFromAnotherFamilyOfTheChain_ReportNothing` (Greek,
+  an arrow, and an emoji in Montserrat Light text are drawn by other families, `Split` gives more than one stretch,
+  nothing is reported); and `_ListWithNoKnownFamily_NamesTheFamilyThatDrawsTheText` (a list of an unknown family at 300
+  is reported as Liberation Sans). `FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace` (in
+  `FontWeightTests.cs`) proves the names of the faces.
 - `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
   (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
   U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the

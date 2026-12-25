@@ -27,7 +27,8 @@ alternative text (`PM0002`) is an error, a picture that was not found or cannot 
 of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a picture that lost
 its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a character
 that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
-that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is shown as its TeX source (`PM0045`) are
+that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a
+weight or slant that a font has no face of (`PM0052`) are
 errors, the
 warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
 file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
@@ -88,6 +89,7 @@ used). See *Command-Line Reference*.
 | `PM0046` | Info | An installed font drew characters (`--system-fonts`); the output depends on this machine |
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
+| `PM0052` | Warning (Error, strict) | A weight or slant has no face in the family; the nearest face is drawn |
 
 ## What to Do
 
@@ -152,6 +154,18 @@ used). See *Command-Line Reference*.
   document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
   fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
   `PM0024`, and `PM0025`.
+- `PM0052` means that a text asks for a weight or a slant that its font family has no face of, so that the nearest face
+  of the family is drawn instead: a Light subtitle in Liberation Sans, a Light italic in Montserrat, or bold text in a
+  custom family that declares only a regular face. The text is complete, but it is not set as the theme asks. The
+  message names the family, the face that was asked for, and the face that is used, for example "The font 'Noto Sans'
+  has no Light face; its Regular face is used instead.". It is reported once for each family, weight, and slant, however
+  many paragraphs, tables, headers, or SVG labels ask for it, so the number of messages is the number of faces that are
+  missing. It is a warning, and an error in a strict build, because a document that is not set in the weights of its
+  design should not be published without notice. Choose a weight that the family has (Montserrat has Light, Regular,
+  Bold, and ExtraBold; the other bundled fonts have a regular and a bold face and the italics), or declare the face
+  under `fonts` (naming the same font file again for the weight is allowed). A character that the font of the text lacks
+  and that another bundled font draws is not a missing face (see `PM0035`), and the code font of inline code never asks
+  for a weight that it lacks. See *Font Weights* in *Themes*.
 - `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
   that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
   (the first eight, then a count), once for each installed font that was used, and says that the document now depends on

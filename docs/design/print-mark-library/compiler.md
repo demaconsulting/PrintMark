@@ -118,7 +118,9 @@ SVG picture drawn as pixels instead of as vector graphics, with the reason; a wa
 message for a character of a script that fonts commonly cover suggests first a font of the theme in
 `typography.fallback-fonts`, and then, with installed fonts off, the option),
 `PM0046` (an installed font drew characters, a note that never fails a strict build; from the font library, added by the
-compiler after rendering), `PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix
+compiler after rendering), `PM0052` (a weight or slant that a family has no face of, so that the nearest face is drawn;
+once for each family, weight, and slant; from the font library, added by the compiler after rendering; a warning, an
+error in strict mode), `PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix
 marker that has no effect, a warning that stays a warning in strict mode; it comes from the parser and the block
 layouter), `PM0039`, `PM0040`, and `PM0041` (a numbered cross-reference to a label that does not exist, a label that two
 targets have, and a target that has no number; found by the block layouter, warnings that are errors in strict mode),
@@ -168,18 +170,25 @@ The private core that every `Compile` overload calls, for sources with or withou
    the fields of its front matter, the generated documents, and the flag of the part that says whether its headings are
    in the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics
    through `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`,
-   `PM0024`, `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, or `PM0045` becomes an
-   error, so a missing figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture
-   that lost its vector drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter that the
-   chart does not declare), an equation that is shown as its TeX source, or a cross-reference to a label that does not
-   exist (a duplicate label, a target without a number) cannot pass a strict build, while the placeholder text, the
-   pixels, the TeX source, or the question mark is still laid out; every other layout warning, and every diagnostic
-   without a project, is added as it is.
+   `PM0024`, `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, `PM0045`, or `PM0052`
+   becomes an error, so a missing figure or logo, a diagram or chart that cannot be drawn, a character that no font has,
+   a picture that lost its vector drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter
+   that the chart does not declare), an equation that is shown as its TeX source, a face that a family does not have, or
+   a cross-reference to a label that does not exist (a duplicate label, a target without a number) cannot pass a strict
+   build, while the placeholder text, the pixels, the TeX source, the nearest face, or the question mark is still laid
+   out; every other layout warning, and every diagnostic without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics, then the notes of the installed fonts that were used (`FontLibrary.SystemFontReport`, one
    `PM0046` Info for each; none without `UseSystemFonts`), which are not part of `ApplyStrictToLayout`, so that a strict
-   project keeps them as information.
+   project keeps them as information, and then the faces that a family lacks (`FontLibrary.FaceFallbackReport`, one
+   `PM0052` Warning for each family, weight, and slant), which go through `ApplyStrictToLayout` so that a strict project
+   makes them errors. The report is asked for after the render, next to the installed fonts, when every face has been
+   asked for; the library of the compilation is created once (stage 5), so a request that many pages and runs make is
+   still one finding. `PM0052` is an error in strict mode for the reason that decides `PM0035` and `PM0044`:
+   the document is complete but differs from what the author asked for (a Light subtitle that is drawn in Regular),
+   which a build that publishes controlled documents must not accept without notice; the nearest face is drawn in both
+   cases, and an author who is still writing sees a warning.
 7. Check the bytes with `CheckAccessibility` and, for PDF/A, `CheckPdfA` (strict projects make a finding an error).
 8. Return the bytes and the `CompileResult` with the page count of the layout.
 

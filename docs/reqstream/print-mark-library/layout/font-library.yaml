@@ -325,6 +325,41 @@ sections:
                   - PrintMark-Shared-Fonts-AdditionalFaces
                   - PrintMark-Shared-Fonts-FacesFromBytes
 
+              - id: PrintMark-FontLibrary-FaceNotAvailable
+                title: >-
+                  The FontLibrary shall, when a request for a face of a family (by a family name or a family list, a
+                  weight, and a slant) is answered with a face of another weight or slant because the family has no face
+                  that satisfies it, report one warning (PM0052) for each family, requested weight, and requested slant,
+                  in the order of the family, the weight, and the slant, however many runs of text ask for it, naming
+                  the family, the face that was asked for (the weight keyword or number, and Italic), and the face that
+                  is used; shall report nothing for a request that a face satisfies exactly, for the regular, bold,
+                  italic, and bold italic faces of the bundled families, for the weights that Montserrat has, or for a
+                  face that a custom family declares; and shall not report a character that another family of the
+                  fallback chain draws, nor a family of the theme whose fonts could not be loaded (that is PM0018).
+                justification: |
+                  A theme that asks for a Light subtitle and silently gets Regular has lost its design without anyone
+                  knowing; the author needs one message for each face that is missing, not one for each word. The
+                  request is the only thing that can be a missing face: a glyph that comes from another family of the
+                  chain is the fallback chain at work, and a broken font file was already reported when it was loaded.
+                tests:
+                  - FontLibrary_FaceFallbackReport_NoRequest_IsEmpty
+                  - FontLibrary_FaceFallbackReport_WeightTheFamilyLacks_IsOneWarningThatNamesBothFaces
+                  - FontLibrary_FaceFallbackReport_ItalicTheFamilyLacks_NamesTheItalicFaces
+                  - FontLibrary_FaceFallbackReport_WeightWithoutKeyword_IsNamedByItsNumber
+                  - FontLibrary_FaceFallbackReport_SameRequestManyTimes_IsReportedOnce
+                  - FontLibrary_FaceFallbackReport_ExactAndSubstitutedRequestForTheSameFace_OnlyTheSubstituteIsReported
+                  - FontLibrary_FaceFallbackReport_DistinctRequests_AreReportedOnceEachInASortedOrder
+                  - FontLibrary_FaceFallbackReport_OrderOfTheRequests_DoesNotChangeTheReport
+                  - FontLibrary_FaceFallbackReport_StandardCasesOfBundledFamilies_ReportNothing
+                  - FontLibrary_FaceFallbackReport_MontserratFaces_ReportNothing
+                  - FontLibrary_FaceFallbackReport_LiberationMonoLight_IsReportedAndBoldIsNot
+                  - FontLibrary_FaceFallbackReport_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared
+                  - FontLibrary_FaceFallbackReport_UnusableFamily_IsNotReported
+                  - FontLibrary_FaceFallbackReport_UnusableFamilyThenTheStandIn_StillReportsTheRealRequest
+                  - FontLibrary_FaceFallbackReport_GlyphsFromAnotherFamilyOfTheChain_ReportNothing
+                  - FontLibrary_FaceFallbackReport_ListWithNoKnownFamily_NamesTheFamilyThatDrawsTheText
+                  - FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace
+
               - id: PrintMark-FontLibrary-SystemFonts
                 title: >-
                   The FontLibrary shall, when it is given installed fonts, draw a character that neither the face of the

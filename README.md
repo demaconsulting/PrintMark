@@ -68,7 +68,8 @@ PrintMark provides:
   file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation, Noto, and Montserrat, a bundled family
-  that a theme names with no font file and sets in Light, Regular, Bold, or ExtraBold with `weight:`, with a fallback
+  that a theme names with no font file and sets in Light, Regular, Bold, or ExtraBold with `weight:`, a weight or style
+  that a family has no face for reported once as `PM0052`, with a fallback
   chain that
   draws symbols and emoji), so the output does not depend on
   installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,

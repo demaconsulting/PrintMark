@@ -657,6 +657,21 @@ sections:
               - PrintMark-BlockLayouter-StrongWeight
               - PrintMark-SvgTranslator-FontWeightFace
 
+          - id: PrintMark-Layout-FaceNotAvailable
+            title: >-
+              The Layout subsystem shall draw a request for a weight or slant that the family has no face of with the
+              nearest face of the family, and shall have the font library that serves every request of the document
+              (the body, the headings, tables, captions, footnotes, the page furniture and layers, and the text of
+              SVG pictures) report each such request once for each family, weight, and slant, without reporting the
+              characters that the fallback chain draws.
+            justification: |
+              Every text of the document asks for its face through the one font library, so the report is complete
+              whichever part of the document asks, and a request that is repeated for each word or paragraph is still
+              one finding.
+            tests:
+              - LayoutSubsystem_Paginate_FaceTheFamilyLacks_IsReportedOncePerFamilyWeightAndSlant
+            children:
+              - PrintMark-FontLibrary-FaceNotAvailable
           - id: PrintMark-Layout-UnencodableCharacters
             title: >-
               The Layout subsystem shall replace each character that no font face can show (neither the face of the text

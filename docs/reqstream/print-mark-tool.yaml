@@ -402,6 +402,21 @@ sections:
         tests:
           - PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly
 
+      - id: PrintMark-Tool-FaceNotAvailable
+        title: >-
+          The tool shall write one PM0052 warning on the error stream for a weight or style that a font has no face of,
+          however much text asks for it, naming the family and the faces, exit with code 0 and write the PDF file, and
+          with `--strict` write it as an error, exit with code 1, and write no PDF file; a custom family that declares
+          the face (also by naming the same file again) and the characters that the fallback chain draws shall report
+          nothing, also with `--strict`.
+        tags: [system]
+        justification: |
+          A documentation build reads the diagnostics from the error stream and the exit code; a face that is missing
+          must fail a strict build the same way a missing picture does, and a font that declares its faces must pass.
+        tests:
+          - PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict
+          - PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared
+
       - id: PrintMark-Tool-BreakHints
         title: >-
           The tool shall compile a project whose paragraph, table cell, and inline code hold long words with `<wbr>`,

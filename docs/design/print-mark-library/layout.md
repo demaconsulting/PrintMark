@@ -18,8 +18,9 @@ The subsystem has thirteen units. In the order in which data flows through them:
   including the files that the theme states for each weight of a custom family), measures text (with kerning when the
   theme asks for it) as the sum of the stretches that each use the face that has the glyphs (`FontFace.Runs`, with the
   fallback chain of the font packages for check marks, arrows, mathematical symbols, and emoji, then the fallback fonts
-  that the theme names with `typography.fallback-fonts`), tells which characters a face can show, and replaces the
-  characters that no face can show.
+  that the theme names with `typography.fallback-fonts`), tells which characters a face can show, replaces the
+  characters that no face can show, and records each request for a weight or slant that a family has no face of (once
+  for each family, requested weight, and requested slant) for the report that the compiler asks for after rendering.
 - **LineBreaker**: breaks styled inline text into lines that fit a width, with optional justification, measures the
   natural widths of text, wraps preformatted and highlighted text (code), and cuts text of small capitals into the
   pieces that are drawn (`SmallCaps.Split`).
@@ -174,7 +175,9 @@ placed picture; `FontLibrary` uses nothing in the subsystem.
 
 The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the faces of the font
 packages for the life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation
-adds the custom fonts of its theme, which were read through the file scope when the project was loaded). The
+adds the custom fonts of its theme, which were read through the file scope when the project was loaded; the library of a
+compilation also holds the requests for a face that its families lack, which the compiler reads once after the
+rendering). The
 `ImageLibrary` of one compilation, which keeps the file scope that pictures are read through and the pictures it
 decoded; it is not shared between compilations. And the state of one `BlockLayouter` run (numbers, reported characters
 and styles, the outline), which `Reset` clears completely. Because pictures are read through the file scope when the

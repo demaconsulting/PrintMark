@@ -90,8 +90,8 @@ control of the key check or of the fact check that does not fail are failures.
 
 #### Diagnostic codes
 
-- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 48 codes, `PM0001` to `PM0046`,
-  `PM0050`, and `PM0051`, and the card `errors/codes` names every one and no other.
+- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 49 codes, `PM0001` to `PM0046`,
+  `PM0050` to `PM0052`, and the card `errors/codes` names every one and no other.
 - `PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode`: the comparison reports `PM0007` when the card text lacks it and
   `PM0099` when the text names it without a constant.
 - `PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode`: no title, summary, body, or example (name, file name,
@@ -101,9 +101,9 @@ control of the key check or of the fact check that does not fail are failures.
   negative controls).
 - `PrintMarkHelp_StrictCard_NamesEveryCodeThatStrictModeMakesAnError` (`PrintMark-PrintMarkHelp-StrictSeverity`): one
   warning of every defined code is given to the strict step of the compiler (`PrintMarkCompiler.ApplyStrictToLayout`),
-  and the codes whose warning becomes an error (including `PM0035`, `PM0038`, `PM0044`, and `PM0045`) are each named in
-  the section "What becomes an error" of the card `errors/strict` and have the severity "Error in strict" in their row
-  of the card `errors/codes`, so that the cards follow the compiler and not a copy of its list.
+  and the codes whose warning becomes an error (including `PM0035`, `PM0038`, `PM0044`, `PM0045`, and `PM0052`) are each
+  named in the section "What becomes an error" of the card `errors/strict` and have the severity "Error in strict" in
+  their row of the card `errors/codes`, so that the cards follow the compiler and not a copy of its list.
 - `PrintMarkHelp_StrictCard_InformationStaysInformation`: a note of `PM0046` stays information after the strict step and
   is not among the escalated codes, the card `errors/strict` lists it under what stays as it is, and its row in the card
   `errors/codes` has the severity Info and never "Error in strict".

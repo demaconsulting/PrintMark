@@ -276,6 +276,14 @@ the four basic faces. In the text of SVG pictures that PrintMark draws as vector
 1 to 1000, or `normal`, `bold`, `bolder`, and `lighter`) chooses the face in the same way, so a `font-weight="300"` in
 Montserrat text is drawn in Light.
 
+When a family has no face that the text asks for (Light in Liberation Sans, a Light italic in Montserrat, bold text in a
+`fonts` family that declares only a regular face, an SVG label at a weight that its family lacks), the nearest face is
+drawn and PrintMark reports it once for each family, weight, and slant as `PM0052`: a warning, and an error with
+`--strict`. For example, "The font 'Noto Sans' has no Light face; its Regular face is used instead." Choose a weight
+that the family has, or declare the face under `fonts` (the same file may be named for several weights). Emphasis in a
+Light Montserrat paragraph asks for a Light italic, which Montserrat does not have, so it is reported once and drawn
+in the Italic face. See *Diagnostics*.
+
 ### Fallback Fonts
 
 The bundled fonts have no CJK ideographs, kana, or Hangul. A theme can supply a font for them and put it at the end of
