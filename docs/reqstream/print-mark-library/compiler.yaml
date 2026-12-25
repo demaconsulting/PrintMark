@@ -866,6 +866,7 @@ sections:
             tests:
               - PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle
               - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
+              - PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
 
           - id: PrintMark-Compiler-StrictMode
             title: >-

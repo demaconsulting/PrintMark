@@ -686,6 +686,40 @@ public class ImageLibraryPictureOptionsTests
     }
 
     /// <summary>
+    ///     Proves that a Visio page takes <c>dpi</c> too, in a <c>.vsdx</c> and a <c>.vsdm</c> file: the 4 by 3 inch first page
+    ///     placed 4 inches wide has 4 times the dpi pixels across, its natural size does not change, one library gives two
+    ///     pictures for two values (not the remembered one), nothing is reported, and the same options draw the same size
+    ///     of pixels every time.
+    /// </summary>
+    /// <param name="name">The file name, which decides the kind.</param>
+    [Theory]
+    [InlineData("draw.vsdx")]
+    [InlineData("macro.vsdm")]
+    public void ImageLibrary_TryGetPicture_VisioDpi_SetsThePixelsAndNotTheSizeAndIsDeterministic(string name)
+    {
+        // Arrange
+        var (library, owner) = Library("trusted", (name, TestFormats.Vsdx()));
+        var (other, otherOwner) = Library("trusted", (name, TestFormats.Vsdx()));
+        using (owner)
+        using (otherOwner)
+        {
+            // Act
+            var plainNatural = Draw(library, File(name, "page=1"));
+            var natural = Draw(library, File(name, "page=1", "dpi=96"));
+            var low = Draw(library, File(name, "page=1", "dpi=96"), 288);
+            var high = Draw(library, File(name, "page=1", "dpi=192"), 288);
+            var again = Draw(other, File(name, "page=1", "dpi=192"), 288);
+
+            // Assert: the placed size is the natural size of the page, the pixels follow the dpi, and nothing is reported
+            Assert.Equal((plainNatural.PixelWidth, plainNatural.PixelHeight), (natural.PixelWidth, natural.PixelHeight));
+            Assert.Equal((384, 288), (low.Image!.Width, low.Image.Height));
+            Assert.Equal((768, 576), (high.Image!.Width, high.Image.Height));
+            Assert.Equal((high.Image.Width, high.Image.Height), (again.Image!.Width, again.Image.Height));
+            Assert.All([natural, low, high, again], picture => Assert.Empty(picture.Problems));
+        }
+    }
+
+    /// <summary>
     ///     Proves that the value of <c>dpi</c> is read as written, the last one wins, a value out of range or that is not a
     ///     number is left out, and that CanvasNet is not given it.
     /// </summary>

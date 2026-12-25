@@ -25,6 +25,8 @@ public class PrintMarkLibraryPictureOptionsTests
         scratch.WriteText("d.mmd", "graph LR; A-->B");
         scratch.Write("photo.png", TestImages.Png(40, 20));
         scratch.Write("spec.pdf", TestFormats.Pdf());
+        scratch.Write("draw.vsdx", TestFormats.Vsdx());
+        scratch.Write("macro.vsdm", TestFormats.Vsdx());
         scratch.WriteText("guide.md", "# Guide\n\n" + markdown);
         using var scope = Scope.Trusted(scratch.Path);
         var project = PrintMarkProject.LoadFiles(scope, ["guide.md"], new ProjectOverrides { Strict = strict });
@@ -119,6 +121,38 @@ public class PrintMarkLibraryPictureOptionsTests
         Assert.Equal(192, ImageWidth(low));
         Assert.Equal(384, ImageWidth(high));
         Assert.Equal(600, ImageWidth(plain));
+        Assert.Equal(PlacedSize(low), PlacedSize(high));
+        Assert.Equal(PlacedSize(low), PlacedSize(plain));
+        Assert.Equal(144, PlacedSize(low).Width, 0.5);
+    }
+
+    /// <summary>
+    ///     Proves <c>dpi</c> with a Markdown <c>width</c> on a Visio page (<c>.vsdx</c> and <c>.vsdm</c>) as a user runs it: no
+    ///     PM0044 or PM0025 even in a strict project, a valid PDF/A-3 file, the same bytes every time; the 4 by 3 inch page
+    ///     placed 2 inches wide has 2 times the dpi pixels across (192 at 96, 384 at 192), the placed size is the same for
+    ///     both values and without the option, and a different <c>dpi</c> gives a different file.
+    /// </summary>
+    /// <param name="name">The Visio file.</param>
+    [Theory]
+    [InlineData("draw.vsdx")]
+    [InlineData("macro.vsdm")]
+    public void PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic(string name)
+    {
+        // Act
+        var (low, result) = Build($"![Drawing]({name}){{page=1 dpi=96 width=2in}}\n", true, PdfALevel.A3u);
+        var (again, _) = Build($"![Drawing]({name}){{page=1 dpi=96 width=2in}}\n", true, PdfALevel.A3u);
+        var (high, highResult) = Build($"![Drawing]({name}){{page=1 dpi=192 width=2in}}\n", true, PdfALevel.A3u);
+        var (plain, _) = Build($"![Drawing]({name}){{page=1 width=2in}}\n", true, PdfALevel.A3u);
+
+        // Assert: nothing is reported, the file is valid and deterministic, and only the pixels follow the dpi
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}")));
+        Assert.All([result, highResult], r => Assert.DoesNotContain(r.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.ImageNotDecodable);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(low, again);
+        Assert.NotEqual(low, high);
+        Assert.Equal(192, ImageWidth(low));
+        Assert.Equal(384, ImageWidth(high));
         Assert.Equal(PlacedSize(low), PlacedSize(high));
         Assert.Equal(PlacedSize(low), PlacedSize(plain));
         Assert.Equal(144, PlacedSize(low).Width, 0.5);

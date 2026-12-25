@@ -194,6 +194,111 @@ public class PrintMarkLibraryMarkdownParityTests
     }
 
     /// <summary>
+    ///     Proves the remaining contexts of #67 through the whole pipeline: HTML scripts in a heading, link text, emphasis, a
+    ///     table cell, and a table caption, which also reach the generated table of contents, the list of tables, and the
+    ///     bookmarks, are drawn on every page exactly like the Pandoc forms (the same glyphs, sizes, and rises), the
+    ///     heading script is raised and the link script lowered, the structure is the same element for element, the one web
+    ///     link goes to its address, the bookmark and the contents read the plain text, nothing is reported in a strict
+    ///     project, the output is deterministic, and the PDF/A and accessibility checks pass.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Scripts_HtmlSupAndSubInHeadingLinkEmphasisTableAndContents_AreDrawnLikeTheMarkdownForms(PdfALevel level)
+    {
+        // Arrange: the same document with HTML tags and with the Pandoc forms, in a strict project with contents and a
+        // list of tables
+        const string html =
+            "# Rate 10<sup>7</sup> of H<sub>2</sub>O\n\n"
+            + "See the [H<sub>2</sub>O data](https://example.com/water), *CO<sub>2</sub> in emphasis*, and **x<sup>2</sup> strong**.\n\n"
+            + "| Quantity | Value |\n|---|---|\n| Rate | 10<sup>7</sup> s<sup>-1</sup> |\n\n"
+            + "Table: Rates in s<sup>-1</sup>\n";
+        var pandoc = Regex.Replace(
+            Regex.Replace(html, "<sup>(.*?)</sup>", "^$1^", RegexOptions.None, TimeSpan.FromSeconds(5)),
+            "<sub>(.*?)</sub>",
+            "~$1~",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(5));
+        var options = new CompileOptions { PdfA = level, AttachSources = false, CompressStreams = false, CreationDate = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero) };
+
+        // Act
+        var fromHtml = CompileScriptsProject(html, options, out var result);
+        var fromPandoc = CompileScriptsProject(pandoc, options, out _);
+        var again = CompileScriptsProject(html, options, out _);
+
+        // Assert: nothing is reported, and the output is the same on every run
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}")));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(fromHtml, again);
+        using var pdf = PdfReadback.Open(fromHtml);
+        using var reference = PdfReadback.Open(fromPandoc);
+
+        // Assert: every page, the contents and the list of tables included, has the glyphs, sizes, and rises of the Pandoc
+        // forms, and the structure is the same element for element
+        Assert.Equal(reference.PageCount, pdf.PageCount);
+        for (var page = 0; page < pdf.PageCount; page++)
+        {
+            Assert.Equal(GlyphsOf(reference, page), GlyphsOf(pdf, page));
+        }
+
+        Assert.Equal(reference.Elements.Select(e => (e.Type, e.Depth, e.Text)), pdf.Elements.Select(e => (e.Type, e.Depth, e.Text)));
+
+        // Assert: the contents and the list of tables read the plain text, and the bookmark of the heading is that text
+        Assert.Contains("Rate 107 of H2O", pdf.FoldedText(0), StringComparison.Ordinal);
+        Assert.Contains("Rates in s-1", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("Rate 107 of H2O", pdf.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.DoesNotContain("<", pdf.AllText, StringComparison.Ordinal);
+
+        // Assert: on the body page the heading script is raised and the script of the link text lowered
+        var body = pdf.PageCount - 1;
+        var letters = pdf.Letters(body);
+        var raised = Enumerable.Range(1, letters.Count - 1).First(i => letters[i].Text == "7" && letters[i - 1].Text == "0");
+        Assert.True(letters[raised].FontSize < letters[raised - 1].FontSize * 0.8);
+        Assert.True(letters[raised].Bounds.Bottom > letters[raised - 1].Bounds.Bottom + 2);
+        var lowered = Enumerable.Range(1, letters.Count - 1).First(i => letters[i].Text == "2" && letters[i - 1].Text == "H" && letters[i].FontSize < 11);
+        Assert.True(letters[lowered].Bounds.Bottom < letters[lowered - 1].Bounds.Bottom - 0.5);
+
+        // Assert: the one web link goes to its address, the heading is one H1 with the plain text, and the checks pass
+        var web = Assert.Single(Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Links), link => link.Action is PdfUriAction);
+        Assert.Equal("https://example.com/water", ((PdfUriAction)web.Action!).Uri);
+        Assert.Single(pdf.Elements, element => element.Type == "H1" && element.Text == "Rate 107 of H2O");
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(level == PdfALevel.A3a ? "A" : "U", pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+    }
+
+    /// <summary>
+    ///     Compiles a strict project of one Markdown file with a table of contents and a list of tables before the body.
+    /// </summary>
+    /// <param name="markdown">The text of the Markdown file.</param>
+    /// <param name="options">The compile options.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The PDF file.</returns>
+    private static byte[] CompileScriptsProject(string markdown, CompileOptions options, out CompileResult result)
+    {
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), markdown);
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\nstrict: true\nmetadata: {title: Scripts}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n"
+            + "  - {id: tables, kind: list-of-tables, title: Tables}\n  - {id: body, files: [a.md], start: next}\n");
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(options).Compile(project, out result);
+    }
+
+    /// <summary>
+    ///     Gets the glyphs of a page with their size and the bottom of their box, rounded, for comparing two files.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="page">The index of the page.</param>
+    /// <returns>The glyphs in the order of the content.</returns>
+    private static List<(string? Text, double Size, double Bottom)> GlyphsOf(PdfReadback pdf, int page) =>
+        [.. pdf.Letters(page).Select(l => (l.Text, Math.Round(l.FontSize, 3), Math.Round(l.Bounds.Bottom, 3)))];
+
+    /// <summary>
     ///     Proves the reproduction of #68: an interval bracket that starts no link is printed as a bracket also when a real
     ///     link follows in the paragraph, nothing is reported, and the PDF/A and accessibility checks pass.
     /// </summary>

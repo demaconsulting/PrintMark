@@ -992,6 +992,49 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that a <c>pdf-title</c> with the XML special characters (<c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>, and both quotes),
+    ///     accented and CJK letters, and a character outside the Basic Multilingual Plane is written unchanged to the PDF
+    ///     information and to the XMP metadata of a PDF/A-3 file: the XMP packet is well-formed UTF-8 XML whose
+    ///     <c>dc:title</c> is that text, the special characters are escaped in it, and the PDF/A and accessibility checks pass.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree(PdfALevel level)
+    {
+        // Arrange: a title with every XML special character, accents, CJK, and an emoji (a surrogate pair in UTF-16)
+        const string Expected = "R&D <Spec> \"Q1\" 'final' Caf\u00e9 \u00c5 \u65e5\u672c \U0001F680 Plan";
+        const string Yaml = "printmark: 1\nfiles: [a.md]\nmetadata:\n  title: Plan\n  date: 2026-11-30\n"
+            + "  pdf-title: \"R&D <Spec> \\\"Q1\\\" 'final' Caf\u00e9 \u00c5 \u65e5\u672c \U0001F680 {title}\"\n";
+        var options = new CompileOptions { CompressStreams = false, PdfA = level };
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\ntext\n", out var result, options);
+
+        // Assert: nothing above information is reported, and both titles are the text unchanged
+        Assert.True(result.Success);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(Expected, pdf.Document.Info.Title);
+        Assert.Equal(Expected, pdf.Document.GetXmpInfo()?.Title);
+
+        // Assert: the XMP packet is well-formed UTF-8 XML whose dc:title is the text, with the special characters escaped
+        var raw = pdf.Raw;
+        var start = raw.IndexOf("<x:xmpmeta", StringComparison.Ordinal);
+        var end = raw.IndexOf("</x:xmpmeta>", StringComparison.Ordinal) + "</x:xmpmeta>".Length;
+        Assert.True(start >= 0 && end > start, "The file has no uncompressed XMP packet.");
+        var packet = System.Text.Encoding.UTF8.GetString(System.Text.Encoding.Latin1.GetBytes(raw[start..end]));
+        var xmp = System.Xml.Linq.XDocument.Parse(packet);
+        System.Xml.Linq.XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        Assert.Equal(Expected, xmp.Descendants(dc + "title").Single().Value);
+        Assert.Contains("R&amp;D &lt;Spec&gt;", packet, StringComparison.Ordinal);
+
+        // Assert: the file is valid PDF/A-3 at the level and passes the accessibility check
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves the edge cases of the <c>pdf-title</c> template: a missing optional field drops its group, the title
     ///     falls back to the first heading inside the template, a template that expands to nothing leaves the title as the
     ///     PDF title (with a note), a missing field is a note that is a warning when strict, a field that exists only while

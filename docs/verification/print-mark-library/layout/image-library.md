@@ -307,6 +307,11 @@ memory, and memory over a contained scope.
   36, 96, 150.5, 192, and 1200 gives 2 times the dpi pixels across a page placed 2 inches wide, with the natural size
   of the picture without it, a `dpi` equal to the one of the style draws what none draws, the last of two wins, and a
   slide takes it and is drawn the same by two libraries.
+- `ImageLibrary_TryGetPicture_VisioDpi_SetsThePixelsAndNotTheSizeAndIsDeterministic`
+  (`PrintMark-ImageLibrary-PictureDpi`, a theory of a `.vsdx` and a `.vsdm` file): the 4 by 3 inch Visio page placed
+  4 inches wide is 384 by 288 pixels at `dpi=96` and 768 by 576 at `dpi=192` in one library (two pictures, not the
+  remembered one), has the natural size of the page without the option, reports nothing, and is drawn the same by a
+  second library.
 - `PictureOptions_Read_ReadsDpiWithinBoundsAndNeverGivesItToCanvasNet` and
   `PictureRef_TryReadDpi_AcceptsOnlyNumbersFrom36To1200`: `dpi` is read as written (a point is the decimal separator),
   35, 1201, 0, a negative value, a word, NaN, Infinity, and a comma are not accepted, it is taken out of the attributes

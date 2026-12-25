@@ -184,6 +184,7 @@ sections:
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
           - PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms
+          - PrintMarkLibrary_Scripts_HtmlSupAndSubInHeadingLinkEmphasisTableAndContents_AreDrawnLikeTheMarkdownForms
           - PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine
           - PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText
 
@@ -1494,6 +1495,7 @@ sections:
         tests:
           - PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject
           - PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic
+          - PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic
       - id: PrintMark-Lib-PictureOptionsReported
         title: >-
           The library shall report an option of a picture that does nothing (an attribute that neither PrintMark nor
