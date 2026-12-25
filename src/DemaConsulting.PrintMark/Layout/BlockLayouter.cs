@@ -506,7 +506,7 @@ internal sealed partial class BlockLayouter
         var style = _theme.List;
         var listNode = new StructureNode(StructureKind.List, parent);
         var bodyText = _theme.Body.Text;
-        var face = _fonts.Resolve(bodyText.Family, false, false);
+        var face = _fonts.Resolve(bodyText.Family, bodyText.Weight, false);
         var markerStyle = new RunStyle(face, bodyText.Size, frame.TextColor ?? bodyText.Color, false, false, null, null, TextTransform.None, bodyText.LetterSpacing);
 
         // An outermost list is set apart from its neighbors; a nested list is spaced by the item that holds it

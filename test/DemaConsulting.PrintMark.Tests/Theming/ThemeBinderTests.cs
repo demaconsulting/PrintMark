@@ -2801,7 +2801,7 @@ public class ThemeBinderTests
         var font = new List<Diagnostic>();
         var fontTheme = Bind("styles:\n  spans:\n    x: {font: Comic Nowhere}\n", font);
         var unknown = new List<Diagnostic>();
-        Bind("styles:\n  spans:\n    x:\n      weight: 3\n", unknown);
+        Bind("styles:\n  spans:\n    x:\n      wobble: 3\n", unknown);
 
         // Assert
         Assert.Equal(DiagnosticCodes.FontProblem, Assert.Single(Errors(font)).Code);

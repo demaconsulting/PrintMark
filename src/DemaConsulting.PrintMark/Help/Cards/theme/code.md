@@ -26,6 +26,7 @@ examples:
           size: 9
           color: "#1F2328"
           line-height: 1.35
+          weight: regular
           bold: false
           italic: false
           background: "#F6F8FA"
@@ -82,7 +83,7 @@ The `code` style under `styles` controls every code block; how to write a fence 
 
 ## Keys
 
-- Text keys, as in [[theme/typography]]: `font`, `size`, `color`, `line-height`, `bold`, `italic`.
+- Text keys, as in [[theme/typography]]: `font`, `size`, `color`, `line-height`, `weight`, `bold`, `italic`.
   The built-in font is Liberation Mono.
 - `background`: the panel behind the block, a color or `none`; `padding`: 0 to 100 points inside the panel.
 - `space-before` and `space-after`: 0 to 1000 points.

@@ -25,7 +25,7 @@ examples:
       typography: {kerning: true, justify: true, widows: 3, orphans: 3, script-scale: 0.7, superscript-rise: 0.35, subscript-drop: 0.15, break-tokens: false}
       styles:
         body: {size: 10.5, line-height: 1.5, space-after: 6}
-        h1: {size: 24, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
+        h1: {size: 24, weight: bold, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
         h2: {font-variant: small-caps, small-caps-size: 85%}
         callout: {italic: true, color: $accent, size: 9}
         code: {size: 9, padding: 8}
@@ -96,7 +96,7 @@ have their own switch.
 
 - Text keys, for `body`, `h1` to `h6`, `toc-title`, `toc-1` to `toc-6`, and a custom style (`code`, `table`, and
   `caption` take them too, among keys of their own): `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5),
-  `bold`, `italic`.
+  `weight`, `bold`, `italic`.
 - Block keys, for the same styles except `code`, `table`, and `caption`, add `space-before` and `space-after`
   (0 to 1000), `align` (`left`, `center`, `right`, `justify`), `keep-with-next`, `keep-space-at-top`, `start`
   (`any`, `next`, `recto`, `verso`), `letter-spacing`, `text-transform` (`none`, `uppercase`, `lowercase`),
@@ -119,7 +119,7 @@ have their own switch.
 | `definitions` | Definition lists. |
 | `rule`, `link`, `caption`, `figure` | Rules, links, the table caption, and figures. |
 | `admonitions`, `inline-code` | Boxes per kind, and the text in backticks. |
-| `spans` | Classes for `[text]{.class}`: `font`, `size`, `bold`, `italic`, `color`, `background`, and more. |
+| `spans` | Classes for `[text]{.class}`: `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, and more. |
 | any other name | A custom block style, based on `furn`, that a cell or a layer names in its `style`. |
 
 The contents styles are described in [[theme/toc]], and the table style in [[theme/tables]]. Headings are

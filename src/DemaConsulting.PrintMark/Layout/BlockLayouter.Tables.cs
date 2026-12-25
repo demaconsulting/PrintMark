@@ -347,7 +347,7 @@ internal sealed partial class BlockLayouter
             counter++;
             labelText = label.Replace("{n}", counter.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
             var labelRun = captionStyle.LabelBold
-                ? run with { Face = _fonts.Resolve(text.Family, true, text.Italic) }
+                ? run with { Face = _fonts.Resolve(text.Family, FontWeight.Strong(text.Weight), text.Italic) }
                 : run;
             AddText(labelText, labelRun, block, items);
         }

@@ -1,0 +1,304 @@
+using DemaConsulting.FileScope;
+
+namespace DemaConsulting.PrintMark.Tests;
+
+/// <summary>
+///     System tests, through the public compiler, of the font weights: a theme states <c>weight</c> for a style and the
+///     face of that weight is the one drawn (Montserrat ExtraBold for a title, Light for a subtitle), the derived text
+///     (strong, emphasis, inline code, table headers, spans) follows the weight rules, and the faces are embedded in the
+///     PDF file and in PDF/A-3 output, with a scope that confines file access and in strict mode with nothing reported,
+///     and the same bytes every time.
+/// </summary>
+public class PrintMarkLibraryFontWeightTests
+{
+    private static readonly DateTimeOffset Date = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+    /// <summary>
+    ///     A theme whose body is Montserrat Light and whose headings are Montserrat ExtraBold, with a table in Light and a
+    ///     span class of the medium weight.
+    /// </summary>
+    private const string WeightTheme = """
+        printmark-theme: 1
+        name: Weights
+        styles:
+          body: {font: Montserrat, weight: light}
+          h1: {font: Montserrat, weight: extra-bold}
+          h2: {font: Montserrat, weight: 900}
+          table: {font: Montserrat, weight: light}
+          spans:
+            soft: {weight: medium}
+
+        """;
+
+    /// <summary>
+    ///     A theme whose span class states <c>bold: true</c> with <c>weight: thin</c>, which disagree.
+    /// </summary>
+    private const string ConflictTheme = """
+        printmark-theme: 1
+        name: Conflict
+        styles:
+          body: {font: Montserrat}
+          spans:
+            both: {bold: true, weight: thin}
+
+        """;
+
+    /// <summary>
+    ///     Text with one marker word for each kind of text whose face the tests read.
+    /// </summary>
+    private const string WeightMarkdown = """
+        # Titleword with **Innerstrong**
+
+        ## Blackword
+
+        Lightword *Slantword* **Strongword** `codeword` [Mediumword]{.soft} ***Bothword***
+
+        | Headword | Other |
+        |---|---|
+        | Cellword | Plain |
+
+        """;
+
+    /// <summary>
+    ///     A cover whose title is Montserrat ExtraBold and whose subtitle is Montserrat Light, as text layers of a page
+    ///     template.
+    /// </summary>
+    private const string CoverTheme = """
+        printmark-theme: 1
+        name: Cover
+        styles:
+          cover-title: {font: Montserrat, size: 34, weight: extra-bold, color: "#FFFFFF", line-height: 1.15, align: left}
+          cover-sub: {font: Montserrat, size: 15, weight: light, color: "#E6E9EE", line-height: 1.3, align: left}
+        page-templates:
+          splash:
+            size: a4
+            margins: 0
+            header: none
+            footer: none
+            layers:
+              - {id: backdrop, kind: rect, fill: "#0B1020", box: {inset: 0}}
+              - id: title
+                kind: text
+                box: {left: 70, right: 70, top: 235}
+                text:
+                  - {style: cover-title, text: "{title}", align: left}
+                  - {style: cover-sub, text: "{subtitle}", align: left}
+
+        """;
+
+    private static string Describe(CompileResult result) => string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}"));
+
+    /// <summary>
+    ///     Opens a scope of a kind over a folder: a trusted one, or one that confines file access to the folder.
+    /// </summary>
+    private static Scope OpenScope(string kind, string folder) => kind switch
+    {
+        "within" => Scope.Contained(folder, [folder], LinkMode.Within),
+        "block" => Scope.Contained(folder, [folder], LinkMode.Block),
+        _ => Scope.Trusted(folder)
+    };
+
+    /// <summary>
+    ///     Writes a project from a theme and a Markdown text, loads it through a scope, and compiles it.
+    /// </summary>
+    private static byte[] Compile(string theme, string markdown, string parts, string kind, bool strict, PdfALevel? pdfa, out CompileResult result)
+    {
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("theme.yaml", theme);
+        folder.WriteText("a.md", markdown);
+        folder.WriteText(
+            "printmark.yaml",
+            "printmark: 1\nmetadata: {title: Northlight Gateway, subtitle: Servicing the field gateway, date: 2026-01-01}\ntheme: [theme.yaml]\nparts: " + parts + "\n");
+        using var scope = OpenScope(kind, folder.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date, PdfA = pdfa }).Compile(project, out result);
+    }
+
+    /// <summary>
+    ///     Gets the name of the font (with its subset tag) that draws the first letter of a marker word on a page.
+    /// </summary>
+    private static string FontOfWord(PdfReadback readback, int page, string word)
+    {
+        var letters = readback.Letters(page);
+        var text = string.Concat(letters.Select(letter => letter.Text ?? string.Empty));
+        var index = text.IndexOf(word, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"The word '{word}' is not on page {page + 1}: {text}");
+        return letters[index].FontName;
+    }
+
+    /// <summary>
+    ///     Proves that a theme's weights choose the face of Montserrat for body text, headings, and the character styles
+    ///     (the nearest face where Montserrat has none), and that strong, emphasis, inline code, and table headers follow
+    ///     the weight rules: strong never lightens, emphasis keeps the weight, inline code takes the weight class, and a
+    ///     bold table header is bold.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules()
+    {
+        // Act
+        var pdf = Compile(WeightTheme, WeightMarkdown, "[{id: a, files: [a.md]}]", "trusted", strict: false, pdfa: null, out var result);
+
+        // Assert: success with nothing reported
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+
+        // Assert: the body is Light and the heading ExtraBold (a strong word in it stays ExtraBold); a 900 heading has only
+        // ExtraBold to take
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Lightword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Titleword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Innerstrong"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Blackword"), StringComparison.Ordinal);
+
+        // Assert: emphasis keeps the weight (Montserrat has no light italic, so the italic face is the nearest), strong in a
+        // light paragraph is bold, and both is the bold italic
+        Assert.EndsWith("+Montserrat-Italic", FontOfWord(readback, 0, "Slantword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-Bold", FontOfWord(readback, 0, "Strongword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-BoldItalic", FontOfWord(readback, 0, "Bothword"), StringComparison.Ordinal);
+
+        // Assert: inline code is in the regular code face (the weight class of a light paragraph), not asked for light
+        var code = FontOfWord(readback, 0, "codeword");
+        Assert.Contains("LiberationMono", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bold", code, StringComparison.Ordinal);
+
+        // Assert: a span class of the medium weight is drawn with the nearest face, the regular one
+        Assert.EndsWith("+Montserrat-Regular", FontOfWord(readback, 0, "Mediumword"), StringComparison.Ordinal);
+
+        // Assert: the bold header of a light table is bold and its cells are light
+        Assert.EndsWith("+Montserrat-Bold", FontOfWord(readback, 0, "Headword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Cellword"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a style that states both <c>bold</c> and <c>weight</c> in disagreement draws the weight and reports
+    ///     one warning (PM0012), which strict mode turns into an error.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrintMarkLibrary_BoldAndWeightDisagree_WeightIsDrawnAndWarned(bool strict)
+    {
+        // Arrange: the span class 'both' states bold: true with weight: thin
+        const string markdown = "Plain [Thinword]{.both} text.\n";
+
+        // Act
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("theme.yaml", ConflictTheme);
+        folder.WriteText("a.md", markdown);
+        folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Weights, date: 2026-01-01}\ntheme: [theme.yaml]\nfiles: [a.md]\n");
+        using var scope = Scope.Trusted(folder.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
+
+        // Assert: a warning (an error in strict mode) naming the conflict
+        var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("disagree", StringComparison.Ordinal));
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, problem.Code);
+        Assert.Equal(strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, problem.Severity);
+        Assert.Equal(strict, project.HasErrors);
+        if (strict)
+        {
+            return;
+        }
+
+        var pdf = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date }).Compile(project, out var result);
+        Assert.True(result.Success, Describe(result));
+        using var readback = PdfReadback.Open(pdf);
+
+        // Thin (100) on a family with Light as the lightest face is Light; the weight, not the bold flag, decides
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Thinword"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a Montserrat ExtraBold title and a Light subtitle (text layers of a cover) are drawn with those
+    ///     faces, with a scope that confines file access and in strict mode, with nothing reported, and that only the
+    ///     faces that the text uses are embedded as subsets.
+    /// </summary>
+    /// <param name="kind">The kind of scope.</param>
+    /// <param name="strict">Whether the project is strict.</param>
+    [Theory]
+    [InlineData("within", false)]
+    [InlineData("within", true)]
+    [InlineData("block", true)]
+    [InlineData("trusted", true)]
+    public void PrintMarkLibrary_MontserratCover_ExtraBoldTitleAndLightSubtitleUnderRestrictedAccessAndStrict(string kind, bool strict)
+    {
+        // Act
+        var pdf = Compile(CoverTheme, "# Chapter\n\nText.\n", "[{id: cover, kind: cover, template: splash}, {id: a, files: [a.md], start: next}]", kind, strict, pdfa: null, out var result);
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Northlight"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Servicing"), StringComparison.Ordinal);
+        Assert.Matches("/BaseFont\\s*/[A-Z]{6}\\+Montserrat-ExtraBold\\b", readback.Raw);
+        Assert.Matches("/BaseFont\\s*/[A-Z]{6}\\+Montserrat-Light\\b", readback.Raw);
+    }
+
+    /// <summary>
+    ///     Proves that the new faces are embedded in PDF/A-3 output at every level in a strict project with nothing reported
+    ///     (Montserrat Light and ExtraBold as the faces of a cover and of the text, and the real bold and italic faces of
+    ///     Noto Sans), and that the file passes the accessibility checks.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_NewFacesInPdfA_AreEmbeddedAndPass(PdfALevel level)
+    {
+        // Arrange: a cover in Montserrat ExtraBold and Light, and body text in Noto Sans with bold and italic
+        var theme = CoverTheme.Replace("styles:\n", "styles:\n  body: {font: Noto Sans}\n", StringComparison.Ordinal);
+        const string markdown = "Plain *slanted* **strong** ***both*** text.\n";
+
+        // Act
+        var pdf = Compile(theme, markdown, "[{id: cover, kind: cover, template: splash}, {id: a, files: [a.md], start: next}]", "within", strict: true, pdfa: level, out var result);
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.Empty(readback.AccessibilityIssues);
+        foreach (var face in new[] { "Montserrat-ExtraBold", "Montserrat-Light", "NotoSans-Bold", "NotoSans-Italic", "NotoSans-BoldItalic" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", readback.Raw);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a weight that a family has no face for is drawn with the nearest face and nothing else changes: a
+    ///     light heading in Liberation Sans is drawn in the regular face and a black one in the bold face.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_WeightTheFamilyLacks_DrawsTheNearestFace()
+    {
+        // Arrange
+        const string theme = "printmark-theme: 1\nname: Lacking\nstyles: {h1: {weight: light}, h2: {weight: black}, body: {weight: 600}}\n";
+        const string markdown = "# Lightheading\n\n## Blackheading\n\nSemibodyword text.\n";
+
+        // Act
+        var pdf = Compile(theme, markdown, "[{id: a, files: [a.md]}]", "within", strict: true, pdfa: null, out var result);
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.EndsWith("+LiberationSans", FontOfWord(readback, 0, "Lightheading"), StringComparison.Ordinal);
+        Assert.EndsWith("+LiberationSans-Bold", FontOfWord(readback, 0, "Blackheading"), StringComparison.Ordinal);
+        Assert.EndsWith("+LiberationSans-Bold", FontOfWord(readback, 0, "Semibodyword"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the same input gives the same bytes every time with weights.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_WeightsTwice_IsByteIdentical()
+    {
+        // Act
+        var first = Compile(WeightTheme, WeightMarkdown, "[{id: a, files: [a.md]}]", "trusted", strict: false, pdfa: PdfALevel.A3u, out _);
+        var second = Compile(WeightTheme, WeightMarkdown, "[{id: a, files: [a.md]}]", "trusted", strict: false, pdfa: PdfALevel.A3u, out _);
+
+        // Assert
+        Assert.Equal(first, second);
+    }
+}

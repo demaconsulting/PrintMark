@@ -173,9 +173,9 @@ internal static class ThemeKeys
     private const string LayerPlace = "page-templates.*.layers[]";
 
     /// <summary>
-    ///     The keys of a text style: font, size, color, line height, bold, and italic.
+    ///     The keys of a text style: font, size, color, line height, weight, bold, and italic.
     /// </summary>
-    private static readonly ImmutableArray<string> TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
+    private static readonly ImmutableArray<string> TextKeys = ["font", "size", "color", "line-height", "weight", "bold", "italic"];
 
     /// <summary>
     ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
@@ -456,7 +456,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Span = new(
         Styles + ".spans.*",
-        ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"]);
+        ["font", "size", "weight", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"]);
 
     /// <summary>
     ///     The keys of the thematic break style.

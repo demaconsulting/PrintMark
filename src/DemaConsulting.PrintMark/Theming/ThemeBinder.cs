@@ -1799,19 +1799,58 @@ internal sealed partial class ThemeBinder
         return new TextStyle(
             family,
             map.Find("size") is { } size ? Number(size.Value, "'size'", 1, 400) ?? baseline.Size : baseline.Size,
-            ReadFontWeight(map) ?? baseline.Weight,
+            ReadFontWeight(map, $"'{place}'") ?? baseline.Weight,
             map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("line-height") is { } height ? Number(height.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
     }
 
     /// <summary>
-    ///     Reads the weight of a style from its <c>bold</c> key.
+    ///     Reads the weight of a style from its <c>weight</c> and <c>bold</c> keys.
     /// </summary>
+    /// <remarks>
+    ///     <c>weight</c> is a keyword or a whole number from 100 to 900; <c>bold: true</c> is 700 and <c>bold: false</c> is
+    ///     400. When a style states both, <c>weight</c> wins; if they disagree (<c>bold: true</c> with a weight below 600,
+    ///     <c>bold: false</c> with 600 or more) that is a PM0012 warning, so that the contradiction is seen and not guessed.
+    ///     A value that is not a weight is a PM0012 error and does not count (the other key still does).
+    /// </remarks>
     /// <param name="map">The map that holds the style.</param>
-    /// <returns>The weight; <see langword="null"/> when the key is missing or invalid (the inherited weight stays).</returns>
-    private int? ReadFontWeight(YamlMap map) =>
-        map.Find("bold") is { } bold && _binder.AsBool(bold.Value, "'bold'") is { } isBold ? FontWeight.Of(isBold) : null;
+    /// <param name="what">Names the style in messages, quoted as it reads in a sentence.</param>
+    /// <returns>The weight; <see langword="null"/> when neither key gives one (the inherited weight stays).</returns>
+    private int? ReadFontWeight(YamlMap map, string what)
+    {
+        var weight = map.Find("weight") is { } weightEntry ? ReadWeightValue(weightEntry.Value, what) : null;
+        var bold = map.Find("bold") is { } boldEntry && _binder.AsBool(boldEntry.Value, "'bold'") is { } isBold ? isBold : (bool?)null;
+        if (weight is { } stated && bold is { } flag && flag != (stated >= FontWeight.BoldThreshold))
+        {
+            _binder.Report(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.ProjectFileProblem,
+                map.Find("weight")!.Value,
+                $"'bold: {(flag ? "true" : "false")}' and 'weight: {FontWeight.NameOf(stated).ToLowerInvariant()}' of {what} disagree; 'weight' is used.");
+        }
+
+        return weight ?? (bold is { } only ? FontWeight.Of(only) : null);
+    }
+
+    /// <summary>
+    ///     Reads the value of a <c>weight</c> key.
+    /// </summary>
+    /// <param name="node">The value.</param>
+    /// <param name="what">Names the style in messages.</param>
+    /// <returns>The weight, or <see langword="null"/> after a problem was reported.</returns>
+    private int? ReadWeightValue(YamlNode node, string what)
+    {
+        if (node is YamlScalar scalar && FontWeight.TryParse(scalar.Value, scalar.IsPlain, out var weight))
+        {
+            return weight;
+        }
+
+        _binder.Error(
+            node,
+            $"'weight' of {what} must be a whole number from {FontWeight.Min} to {FontWeight.Max} or one of {string.Join(", ", FontWeight.Names.Select(name => name.Name))} (or normal).");
+        return null;
+    }
 
     /// <summary>
     ///     Checks that a font family name is a bundled family or one the theme declares.
@@ -2294,7 +2333,7 @@ internal sealed partial class ThemeBinder
         return new SpanStyle(
             family,
             map.Find("size") is { } size ? ReadSpanLength(size.Value, "size", name, false) ?? baseline.Size : baseline.Size,
-            ReadFontWeight(map) ?? baseline.Weight,
+            ReadFontWeight(map, $"the span class '{name}'") ?? baseline.Weight,
             map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             background,

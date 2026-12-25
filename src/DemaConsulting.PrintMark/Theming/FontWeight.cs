@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace DemaConsulting.PrintMark.Theming;
 
 /// <summary>
@@ -25,6 +27,82 @@ internal static class FontWeight
     ///     and a bold face is the bold one.
     /// </summary>
     public const int BoldThreshold = 600;
+
+    /// <summary>
+    ///     The lowest weight that a theme can state: 100 (thin).
+    /// </summary>
+    public const int Min = 100;
+
+    /// <summary>
+    ///     The highest weight that a theme can state: 900 (black).
+    /// </summary>
+    public const int Max = 900;
+
+    /// <summary>
+    ///     The weight keywords of a theme, with the weight of each: the names of the CSS and OpenType weight classes in
+    ///     kebab case, and <c>normal</c> as another name of <c>regular</c>.
+    /// </summary>
+    private static readonly (string Name, int Weight)[] Keywords =
+    [
+        ("thin", 100), ("extra-light", 200), ("light", 300), ("regular", 400), ("normal", 400), ("medium", 500),
+        ("semi-bold", 600), ("bold", 700), ("extra-bold", 800), ("black", 900)
+    ];
+
+    /// <summary>
+    ///     The keywords of the weights in weight order, for messages and the keys of <c>fonts</c>: one name for each of the
+    ///     nine weights (<c>regular</c> rather than <c>normal</c>).
+    /// </summary>
+    public static IReadOnlyList<(string Name, int Weight)> Names { get; } =
+        Keywords.Where(keyword => keyword.Name != "normal").ToArray();
+
+    /// <summary>
+    ///     Reads a weight as a theme states it: a keyword, or a whole number from 100 to 900.
+    /// </summary>
+    /// <param name="text">The text of the value.</param>
+    /// <param name="plain">Whether the value was written without quotes; only an unquoted value can be a number.</param>
+    /// <param name="weight">Receives the weight; 0 when the text is not a weight.</param>
+    /// <returns><see langword="true"/> when the text is a keyword or a whole number from <see cref="Min"/> to <see cref="Max"/>.</returns>
+    public static bool TryParse(string text, bool plain, out int weight)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        weight = 0;
+        foreach (var (name, value) in Keywords)
+        {
+            if (string.Equals(text, name, StringComparison.Ordinal))
+            {
+                weight = value;
+                return true;
+            }
+        }
+
+        if (plain && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= Min and <= Max)
+        {
+            weight = number;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Gets the name of a weight for messages: <c>Light</c> or <c>Extra-Bold</c> for a weight that has a keyword, else
+    ///     the number.
+    /// </summary>
+    /// <param name="weight">The weight.</param>
+    /// <returns>The capitalized keyword, or the number for any other weight.</returns>
+    public static string NameOf(int weight)
+    {
+        foreach (var (name, value) in Names)
+        {
+            if (value == weight)
+            {
+                return string.Join('-', name.Split('-').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+            }
+        }
+
+        return weight.ToString(CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     ///     Gets the weight that a switch to "bold" (strong text, a bold table header, a bold label) gives to text of a
