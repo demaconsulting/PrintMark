@@ -1007,12 +1007,14 @@ sections:
           - id: PrintMark-Compiler-LinkBaseUrl
             title: >-
               The Compiler shall, when the options give an absolute web address as the base for links, write a link to a
-              file outside the document as a link to that address followed by the path of the file.
+              file outside the document as a link to that address followed by the path of the file, resolved against
+              the base address as a relative reference (so a path above the project folder steps up from it).
             justification: |
               A document that is read as a PDF file cannot follow a path to a source file, but it can follow an
               address of the repository that holds it.
             tests:
               - PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute
+              - PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder
 
           - id: PrintMark-Compiler-LinkBaseUrlMissing
             title: >-

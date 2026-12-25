@@ -800,6 +800,53 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves issue 79 through a real project: with a link base address, links to files outside the project folder
+    ///     (one level up, a file that does not exist, and two levels up from a subfolder) become addresses that step up
+    ///     from the base address, with no diagnostic even in strict mode. It holds when the scope is the folder above the
+    ///     project (trusted) and when the scope is the project folder itself under a policy that refuses everything
+    ///     outside it (contained, no link followed), with the file outside present or absent: only the address is made,
+    ///     the file is never opened.
+    /// </summary>
+    [Theory]
+    [InlineData("trusted", true)]
+    [InlineData("trusted", false)]
+    [InlineData("contained", true)]
+    [InlineData("contained", false)]
+    public void PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder(string kind, bool targetExists)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "proj/printmark.yaml", "printmark: 1\nstrict: true\nlink-base-url: https://example.com/repo/docs/proj/\nfiles: [intro.md, chap/chapter.md]\n");
+        Write(scratch, "proj/intro.md", "# Intro\n\n[A](../other/README.md#install) [B](../missing/NOPE.md)\n");
+        Write(scratch, "proj/chap/chapter.md", "## Chapter\n\n[F](../../other/README.md)\n");
+        if (targetExists)
+        {
+            Write(scratch, "other/README.md", "# Other\n\n## Install\n");
+        }
+
+        var folder = Path.Join(scratch.Path, "proj");
+        using var scope = kind == "contained" ? Scope.Contained(folder, [folder], LinkMode.Block) : Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, kind == "contained" ? "printmark.yaml" : "proj/printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+
+        // Act
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var targets = Regex.Matches(pdf.Raw, @"/URI \(([^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value);
+        Assert.Equal(
+            [
+                "https://example.com/repo/docs/other/README.md#install",
+                "https://example.com/repo/docs/missing/NOPE.md",
+                "https://example.com/repo/docs/other/README.md"
+            ],
+            targets);
+    }
+
+    /// <summary>
     ///     Proves that the image scope of the options lets the compiler read a picture next to the Markdown file, and that
     ///     without a scope the picture is reported instead of read.
     /// </summary>

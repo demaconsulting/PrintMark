@@ -13,6 +13,11 @@ namespace DemaConsulting.PrintMark.Navigation;
 internal sealed class LinkTargets
 {
     /// <summary>
+    ///     The name of the folder above a folder in a path.
+    /// </summary>
+    private const string ParentFolder = "..";
+
+    /// <summary>
     ///     The names of the sources by the key of their path.
     /// </summary>
     private readonly Dictionary<string, string> _sourcesByKey;
@@ -147,9 +152,15 @@ internal sealed class LinkTargets
     /// <summary>
     ///     Makes the absolute address of a file that is not part of the document.
     /// </summary>
+    /// <remarks>
+    ///     The path is expressed relative to the root folder (with leading <c>..</c> steps when it leaves the root folder)
+    ///     and resolved as an RFC 3986 relative reference against the base address, taken as a folder, so <c>..</c> steps
+    ///     up from the base address and stops at the host root. Only the address is made: no file is looked at or opened,
+    ///     so the file need not exist.
+    /// </remarks>
     /// <param name="path">The path, resolved against the folder of the linking file.</param>
     /// <param name="fragment">The fragment without the number sign, or empty.</param>
-    /// <returns>The address, or <see langword="null"/> when there is no usable base address or the file is outside the root folder.</returns>
+    /// <returns>The address, or <see langword="null"/> when there is no usable base address, the path is the root folder itself, or no relative path from the root folder to the path exists.</returns>
     public string? MakeUrl(string path, string fragment)
     {
         if (BaseUrl is null || !IsValidBaseUrl(BaseUrl))
@@ -159,31 +170,53 @@ internal sealed class LinkTargets
 
         // Both paths are normalized first, so that a project written as ./printmark.yaml (root folder ".") or a
         // link with dot segments is judged by where it points, not by how it is spelled
-        var relative = NormalizedName(path) ?? path;
-        var root = NormalizedName(RootFolder) ?? RootFolder;
-        if (root.Length > 0 && root != ".")
-        {
-            var prefix = root.TrimEnd('/') + "/";
-            if (!relative.StartsWith(prefix, Comparison))
-            {
-                return null;
-            }
+        var pathSegments = Segments(NormalizedName(path) ?? path);
+        var rootSegments = Segments(NormalizedName(RootFolder) ?? RootFolder);
 
-            relative = relative[prefix.Length..];
+        // The root folder and the path share a leading run of folders; the root folder then has to be left by one ".."
+        // for each folder that remains of it, which is only known when none of those is itself a ".." (a root folder
+        // above the base folder of the scope has no name to step back from)
+        var common = 0;
+        while (common < rootSegments.Length && common < pathSegments.Length
+            && string.Equals(rootSegments[common], pathSegments[common], Comparison))
+        {
+            common++;
         }
 
-        if (relative.Length == 0 || relative == "." || relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+        if (rootSegments.Skip(common).Any(segment => segment == ParentFolder))
         {
             return null;
         }
 
-        var escaped = string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
-        var url = $"{BaseUrl.TrimEnd('/')}/{escaped}";
+        var up = rootSegments.Length - common;
+        var rest = pathSegments.Skip(common).ToArray();
+        if (up == 0 && rest.Length == 0)
+        {
+            return null;
+        }
+
+        // Each name is escaped as one URI component, so that a colon cannot make a name look like a scheme
+        var relative = string.Join('/', Enumerable.Repeat(ParentFolder, up).Concat(rest.Select(segment => segment == ParentFolder ? segment : Uri.EscapeDataString(segment))));
+        if (rest.Length == 0 || rest[^1] == ParentFolder)
+        {
+            relative += "/";
+        }
+
+        // The base address is a folder, with or without its trailing slash
+        var url = new Uri(new Uri($"{BaseUrl.TrimEnd('/')}/"), relative).AbsoluteUri;
 
         // The fragment was decoded from the Markdown link; it is encoded again as one URI component, so that a
         // space, a number sign, a non-ASCII letter, or a reserved character cannot change the meaning of the address
         return fragment.Length == 0 ? url : url + "#" + Uri.EscapeDataString(fragment);
     }
+
+    /// <summary>
+    ///     Splits a normalized path into its segments, leaving out the empty ones and the current folder.
+    /// </summary>
+    /// <param name="path">The path with forward slashes.</param>
+    /// <returns>The segments.</returns>
+    private static string[] Segments(string path) =>
+        path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(segment => segment != ".").ToArray();
 
     /// <summary>
     ///     Gets the comparison of paths: the identity rule of the operating system, which ignores case on Windows and

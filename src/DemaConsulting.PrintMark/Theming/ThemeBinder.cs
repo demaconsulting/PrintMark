@@ -823,6 +823,7 @@ internal sealed partial class ThemeBinder
             ColumnHeaders = map.Find("column-headers") is { } headers ? _binder.AsBool(headers.Value, "'column-headers'") ?? result.ColumnHeaders : result.ColumnHeaders,
             RowHeight = map.Find("row-height") is { } height ? Number(height.Value, "'row-height'", 1, 400) ?? result.RowHeight : result.RowHeight,
             GroupHeadingStyle = map.Find("group-heading-style") is { } headingStyle ? _binder.AsText(headingStyle.Value, "'group-heading-style'") ?? result.GroupHeadingStyle : result.GroupHeadingStyle,
+            GroupHeadings = map.Find("group-headings") is { } groupHeadings ? _binder.AsBool(groupHeadings.Value, "'group-headings'") ?? result.GroupHeadings : result.GroupHeadings,
             EmptyStyle = map.Find("empty-style") is { } emptyStyle ? _binder.AsText(emptyStyle.Value, "'empty-style'") ?? result.EmptyStyle : result.EmptyStyle,
             Line = map.Find("line") is { } line ? ReadSignatoryLine(line.Value, result.Line) : result.Line,
             RepeatHeadings = map.Find("repeat-headings") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-headings'") ?? result.RepeatHeadings : result.RepeatHeadings,
@@ -1073,7 +1074,8 @@ internal sealed partial class ThemeBinder
                 _pendingSpanTexts.Add((emptyNode, emptyNode.Value));
             }
             var showEmpty = entry.Find("show-empty") is not { } showEntry || (_binder.AsBool(showEntry.Value, "'show-empty'") ?? true);
-            groups.Add(new SignatoryGroup(id, key, heading, empty, showEmpty));
+            var showHeading = entry.Find("show-heading") is { } showHeadingEntry ? _binder.AsBool(showHeadingEntry.Value, "'show-heading'") : null;
+            groups.Add(new SignatoryGroup(id, key, heading, empty, showEmpty, showHeading));
         }
 
         if (groups.Count == 0 && sequence.Items.Count > 0)

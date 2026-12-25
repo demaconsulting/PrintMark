@@ -549,6 +549,97 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   strict context. (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a
   misspelled field that two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports
   nothing, and the table layout reports nothing.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GroupHeadingsOff_PrintsNoHeadingAndKeepsGroupField`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with the rows `{group}  {signature-line:100pt}` and `{name}`, one
+  author, and two approvers, the headings off give six rows (two for each signer, none for a heading) whose texts are
+  `Author`, the name, `Approver`, the name, `Approver`, and the name, with no decoration text, no artifact row, and the
+  first row of each group as its first signer row; with the headings on the same layout has the heading above each
+  group, so the label is there twice for the first signer of each.
+- `BlockLayouter_BuildSignatoryLayout_Table_GroupHeadingsOff_KeepsColumnHeaderAndDropsHeading`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): in the table layout with the headings off the first row of each
+  group is its column header and no text is a heading; the repeated header of the flow is the column header alone with
+  no space above it; with column headers off the rows are the three signers and the flow repeats nothing.
+- `BlockLayouter_BuildSignatoryLayout_PerGroupShowHeading_OverridesTheThemeBothWays`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with the theme off and `show-heading: true` on the first group,
+  and with the theme on and `show-heading: false` on the second, only the first group has its heading.
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_RepeatHeaderHasNoHeadingOrContinuedMarker`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with both groups marked as continued by the request, the stacked
+  flow repeats nothing, the table flow repeats the column header alone, and no text of either layout holds
+  "continued".
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_EmptyGroupPrintsEmptyTextWithoutHeading`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): a group without a signer prints only its empty text when the
+  headings are off, and the heading and the empty text when the group chooses `show-heading: true`.
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_GapBetweenGroupsEqualsSignerGap`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): the first row has the space that the caller gives (0 and 7
+  points), the first row of the second group of the stacked layout has the signer gap (20 points), the rows inside a
+  signer have none, and the first row of the second table is the space after the table.
+- `BlockLayouter_RestAfter_GroupHeadingsOff_ContinuesEverySignerOnce`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): for a cut after each row count from none to all, the signers shown
+  and the signers that remain add up to the three signers, with numbers that stay in order.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GroupWidth_StartsEverySigningLineAtTheSameX`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): with the rows `{group:W}{signature-line:100pt}  Date
+  {date-line:40pt}` and `{gap:W}{name}{?, {role}}`, one author and two approvers, the signing line of all three signers
+  starts at the same x (60 points for `60pt` also in the row styles of 12 and 7 points, 56.7 for `20mm`, and for `8ch`
+  a positive x that is the same in every row and in the row style of 16 points), and the name row of each signer starts
+  at that x.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_ChWidth_IsTheWidthOfZeroInTheRowFont`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): the line starts ten times as far for `10ch` as for `1ch`, one
+  character is between 3 and 9 points at 10 points, and it doubles at 20 points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LongLabelWrapsWithinWidthAndGrowsTheRow`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a label of four words in a width of 60 points wraps in several
+  lines, each within the width and at the left edge, the words in order and none missing, the row is taller by the
+  extra lines, and the line is at the same x and at the same height as that of a short label.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WordWiderThanWidth_IsBrokenAndNeverCut`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a word of fifteen letters in a width of 30 points, and in a width
+  of half a point (narrower than any letter), is broken between characters, every character is there in order, and the
+  line keeps its length.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_ShorterTextIsLeftAlignedInItsWidth`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): the name in `{name:80pt}X{signature-line:50pt}` stands at 0, the `X`
+  at exactly 80 points, and the line after the `X`.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GapOnlyRowsKeepTheLeaveOutRule`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): `{gap:30pt}{role}` shows the role at 30 points for a signer with a
+  role and is left out for one without (a gap is not a field), and `{role:40pt}{signature-line:50pt}` keeps the 40
+  points blank and the line for a signer without a role.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_Units_GiveTheWidthInPoints`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a gap of `60pt`, `60`, `25.4mm`, `2.54cm`, `1in`, `0.5pt`, `12.5pt`
+  with white space around it, and `2000pt` (in a block wide enough) is 60, 60, 72, 72, 72, 0.5, 12.5, and 2000 points,
+  with no diagnostic.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnEveryKindOfField_StartsEachCellAtItsPlace`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): `index`, `n`, a key of the signer, a default (`{note:30pt|none}`), a
+  field inside a group that stays, a group without a value (it takes no room), a metadata field, `part.`, and `theme.`
+  fields, each with its width, start at 0, 20, 40, 90, 120, 160, 220, and 240 points and the text after them at 260,
+  with no diagnostic in a strict context.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LastRunWrapsInTheRemainingWidth`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a name of sixty words after `{gap:60pt}` wraps in one row of several
+  lines that all start at 60 points and end inside the block, no word is lost, and there is no warning.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WidthWiderThanTheBlock_IsReportedAndNothingDropped`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a label of 500 points in a block of 468 is reported with `PM0032`,
+  the lines shrink away, and every row and label is there.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_AnchorsAndSignatureFieldStayOnTheFirstLine`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`, a theory of the rule and the underscore style): with a long group label
+  that wraps, the signature field and the line of every signer are at 60 points, the row of the long label is taller,
+  and its signature field is at the same height as that of the short one.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_RowsWithoutWidths_AreLaidOutAsBefore`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): the rows `{group}  {signature-line:100pt}` and `{name}` still put the
+  line after the text of the label, give rows of the same height, and the texts in order.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_NoSignerInAGroup_KeepsTheOtherGroupAligned`
+  (`PrintMark-BlockLayouter-SignatoryRowWidths`): a group without a signer is one row of empty text, and the signer of
+  the other group has its line and its name at 60 points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth`
+  (`PrintMark-BlockLayouter-SignatoryBadRowWidth`, a theory of `60xx`, `0pt`, `-5pt`, `abc`, nothing, `2em`, `10%`,
+  `3000pt`, `0ch`, `201ch`, and `1.5ch`): `{group:W}` and `{gap:W}` are each reported once with `PM0016` as a warning
+  and as an error in a strict context, with the width in the message, nothing is reported with `PM0015`, and all three
+  signers are laid out with the label as plain text before the line and the name row at the left edge.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs`
+  (`PrintMark-BlockLayouter-SignatoryBadRowWidth`): `{group:60pt}` and `{name:30pt}` report nothing, and `{bogus:60pt}`
+  is reported once with `PM0015` under the name `{bogus}`.
+- `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
+  (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
+  repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,
+  no gap above) in `RepeatTitle`, not among its `Rows`, which are those of a request without it, and the space of the
+  heading style below it in `RepeatTitleGap`; a request without it or with an empty text has none; and a page height
+  that holds the tallest block by half a point reports no overflow without the repeated title and a text overflow
+  warning (`PM0022`) with it.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group

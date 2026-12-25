@@ -1940,3 +1940,44 @@ sections:
             children:
               - PrintMark-PageLayerPainter-SignatoriesNoRoom
               - PrintMark-PageLayerPainter-ContinuationEdges
+
+          - id: PrintMark-Layout-SignatoryGroupHeadings
+            title: >-
+              The Layout subsystem shall draw no heading block for a group whose heading is hidden, in the stacked
+              layout and in the table (which keeps its column header), with or without signers, also for the group of a
+              page that continues it: no heading row, no heading repeated with the signers on a following page, and no
+              "(continued)" heading; shall leave the text of the heading to the `{group}` field of the rows; and shall
+              continue every signer once and in order after any cut.
+            justification: |
+              The label that stands in each row must not be repeated above the group, and a page that continues the
+              group must not bring the heading back.
+            children:
+              - PrintMark-BlockLayouter-SignatoryGroupHeadings
+
+          - id: PrintMark-Layout-SignatoryRowWidths
+            title: >-
+              The Layout subsystem shall lay out the text fields of a stacked signatory row that have a width, and the
+              gaps, in columns: every field takes exactly its width, shorter text stands at its left edge, longer text
+              wraps inside it and is never cut, the row grows taller by the extra lines, and the lines, the anchors, and
+              the signature fields stay on the first line of text at the place that the widths before them give; shall
+              wrap the last text of such a row in the room that is left; shall report a malformed width; and shall lay
+              out a row without a width as before.
+            justification: |
+              Rows of a controlled form must line up whatever the text, and a label must never be cut or lost.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowWidths
+              - PrintMark-BlockLayouter-SignatoryBadRowWidth
+
+          - id: PrintMark-Layout-SignatoryContinuationTitle
+            title: >-
+              The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every
+              page that continues the layer (as the first row of the page, above the repeated group heading and column
+              header when the page has them), whether the group headings are shown, repeated, or hidden, take the room
+              of the title before any row of the page is placed so that no signer is dropped, and draw it as decoration
+              after the first of those pages so that the structure has it once.
+            justification: |
+              Every page of a long approval list must say which box it continues, and a title that takes no room would
+              push a signer off the page.
+            children:
+              - PrintMark-Paginator-SignatoryContinuationTitle
+              - PrintMark-BlockLayouter-SignatoryRepeatTitle

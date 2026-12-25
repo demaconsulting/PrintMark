@@ -867,6 +867,8 @@ public class ThemeTests
             ("column headers", () => plain with { ColumnHeaders = !plain.ColumnHeaders }),
             ("row height", () => plain with { RowHeight = 50 }),
             ("group heading style", () => plain with { GroupHeadingStyle = "h2" }),
+            ("group headings", () => plain with { GroupHeadings = !plain.GroupHeadings }),
+            ("group show heading", () => plain with { Groups = [group with { ShowHeading = false }, .. plain.Groups.Skip(1)] }),
             ("empty style", () => plain with { EmptyStyle = "furn" }),
             ("line", () => plain with { Line = plain.Line with { Width = 2 } }),
             ("repeat headings", () => plain with { RepeatHeadings = !plain.RepeatHeadings }),
@@ -896,6 +898,35 @@ public class ThemeTests
         // Assert: a list of the same length with other content is another style
         Assert.False((plain with { Rows = ["{name}", "{a}", "{b}", "{c}"] }).Equals(plain with { Rows = ["{name}", "{a}", "{b}", "{d}"] }));
         Assert.False(new SignatoryEmptyText(Columns: ["name", "role"]).Equals(new SignatoryEmptyText(Columns: ["name", "date"])));
+    }
+
+    /// <summary>
+    ///     Proves that a signatory style prints the group headings unless a theme turns them off, that a group that makes no
+    ///     choice (the five-argument form of a group) follows the theme while a group with a choice wins over the theme in both
+    ///     directions, and that the two switches take part in equality and in the hash code.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_GroupHeadings_DefaultToShownAndTheChoiceOfAGroupWins()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var group = new SignatoryGroup("g", "g", "G", "N/A", true);
+        var off = plain with { GroupHeadings = false };
+
+        // Assert: the default and the choice of a group
+        Assert.True(plain.GroupHeadings);
+        Assert.Null(group.ShowHeading);
+        Assert.True(plain.ShowsHeading(group));
+        Assert.False(off.ShowsHeading(group));
+        Assert.True(off.ShowsHeading(group with { ShowHeading = true }));
+        Assert.False(plain.ShowsHeading(group with { ShowHeading = false }));
+        Assert.Throws<ArgumentNullException>(() => plain.ShowsHeading(null!));
+
+        // Assert: the switches are part of the value of the style
+        Assert.NotEqual(plain, off);
+        Assert.NotEqual(plain.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, plain with { GroupHeadings = false });
+        Assert.NotEqual(plain with { Groups = [group] }, plain with { Groups = [group with { ShowHeading = false }] });
     }
 
     /// <summary>
@@ -1755,6 +1786,100 @@ public class ThemeTests
         Assert.Null(token);
         Assert.Contains(expression[(expression.IndexOf(':', StringComparison.Ordinal) + 1)..], problem!, StringComparison.Ordinal);
         Assert.Throws<ArgumentNullException>(() => SignatoryLineToken.TryParse(null!, out _, out _));
+    }
+
+    /// <summary>
+    ///     Proves how the width of a field or a gap of a stacked row is read: points with and without the unit, millimeters,
+    ///     centimeters, inches, a whole number of characters, white space around the number, the smallest and the greatest
+    ///     width, and how a width becomes points (a character is the width of "0" of the row font).
+    /// </summary>
+    [Theory]
+    [InlineData("60pt", 60d, null)]
+    [InlineData("60", 60d, null)]
+    [InlineData(" 12.5 pt ", 12.5, null)]
+    [InlineData("25.4mm", 72d, null)]
+    [InlineData("2.54cm", 72d, null)]
+    [InlineData("1in", 72d, null)]
+    [InlineData("0.1pt", 0.1, null)]
+    [InlineData("2000pt", 2000d, null)]
+    [InlineData("12ch", null, 12)]
+    [InlineData(" 1 ch", null, 1)]
+    [InlineData("200ch", null, 200)]
+    public void Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit(string text, double? points, int? characters)
+    {
+        // Act
+        var parsed = SignatoryRowWidth.TryParse(text, out var width, out var problem);
+
+        // Assert
+        Assert.True(parsed);
+        Assert.Null(problem);
+        Assert.Equal(characters, width.Characters);
+        Assert.Equal(points is null, width.Points is null);
+        var expected = points ?? (characters * 6.5);
+        Assert.Equal(expected!.Value, width.ToPoints(6.5), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed width is not a width and has a problem to report: an unknown unit, zero, a negative number,
+    ///     a word, nothing, <c>em</c> and a percentage, more than the greatest width, and characters that are zero, too many, or
+    ///     not whole.
+    /// </summary>
+    [Theory]
+    [InlineData("60xx")]
+    [InlineData("0pt")]
+    [InlineData("0")]
+    [InlineData("-5pt")]
+    [InlineData("abc")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("pt")]
+    [InlineData("2em")]
+    [InlineData("10%")]
+    [InlineData("2000.1pt")]
+    [InlineData("0ch")]
+    [InlineData("201ch")]
+    [InlineData("1.5ch")]
+    [InlineData("-3ch")]
+    [InlineData("ch")]
+    public void Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem(string text)
+    {
+        // Act
+        var parsed = SignatoryRowWidth.TryParse(text, out var width, out var problem);
+
+        // Assert
+        Assert.False(parsed);
+        Assert.Equal(default, width);
+        Assert.Contains("must be more than 0", problem!, StringComparison.Ordinal);
+        Assert.False(SignatoryRowWidth.TryParse(null, out _, out var nullProblem));
+        Assert.NotNull(nullProblem);
+    }
+
+    /// <summary>
+    ///     Proves how the brace expressions of a row that are not fields are told apart: a gap needs the name <c>gap</c> and a
+    ///     colon (a bare <c>{gap}</c> is a field), a line token (also with a length) is not a field, and an ordinary name with
+    ///     a width is a field.
+    /// </summary>
+    [Theory]
+    [InlineData("gap:60pt", true, "60pt")]
+    [InlineData(" gap : 5mm ", true, "5mm")]
+    [InlineData("gap:", true, "")]
+    [InlineData("gap:bad", true, "bad")]
+    [InlineData("gap", false, null)]
+    [InlineData("gaps:60pt", false, null)]
+    [InlineData("name:60pt", false, null)]
+    public void Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon(string expression, bool gap, string? widthText)
+    {
+        // Act
+        var isGap = SignatoryRowToken.IsGap(expression, out var text);
+
+        // Assert
+        Assert.Equal(gap, isGap);
+        Assert.Equal(widthText, text);
+        Assert.Equal(gap || expression.StartsWith("signature", StringComparison.Ordinal), SignatoryRowToken.IsNotAField(expression));
+        Assert.True(SignatoryRowToken.IsNotAField("signature-line:200pt"));
+        Assert.True(SignatoryRowToken.IsNotAField("date-line"));
+        Assert.False(SignatoryRowToken.IsNotAField("group:60pt"));
+        Assert.Throws<ArgumentNullException>(() => SignatoryRowToken.IsGap(null!, out _));
     }
 
     /// <summary>

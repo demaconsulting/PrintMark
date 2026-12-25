@@ -587,14 +587,19 @@ internal static partial class Paginator
                 var (top, bottom) = ContentArea(continuation, context);
                 var marker = signatories.ContinuedMarker;
                 var title = layer.Title;
+                var continuationTitle = layer.ContinuationTitle ?? (title is { Length: > 0 } && marker.Length > 0 ? title + " " + marker : title);
+
+                // The first of these pages says that it continues the layer only when the layer's own page showed signers; every
+                // page after it always does, and repeats the title at its top
                 if (rollover.PlacedAny)
                 {
-                    title = layer.ContinuationTitle ?? (title is { Length: > 0 } && marker.Length > 0 ? title + " " + marker : title);
+                    title = continuationTitle;
                 }
                 var request = rollover.Rest with
                 {
                     Width = continuation.Margins.Frame(continuation.Geometry, PageSide.Recto).Width,
                     Title = title,
+                    RepeatTitle = continuationTitle,
                     PageHeight = Math.Max(bottom - top, 1)
                 };
 
@@ -602,10 +607,11 @@ internal static partial class Paginator
                 // the columns of the first page so that the signers look the same
                 var known = layouter.Diagnostics.Count;
                 layouter.UseTheme(rollover.Theme);
-                var rows = layouter.BuildSignatoryLayout(request, 0).Rows;
+                var layout = layouter.BuildSignatoryLayout(request, 0);
                 diagnostics.AddRange(layouter.Diagnostics.Skip(known));
-                var entries = rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
-                foreach (var split in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography, theme.Markdown.Footnotes))
+                var entries = layout.Rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
+                var lead = layout.RepeatTitle.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
+                foreach (var split in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography, theme.Markdown.Footnotes, lead, layout.RepeatTitleGap))
                 {
                     builds.Add(new PageBuild { Rows = split.Rows, Template = continuation, Part = part, Role = PageRole.Body, Run = build.Run });
                 }
@@ -1161,7 +1167,9 @@ internal static partial class Paginator
         IReadOnlyList<Entry> entries,
         Func<Entry, (double Top, double Bottom)> areaOf,
         Typography typography,
-        FootnoteStyle notes)
+        FootnoteStyle notes,
+        IReadOnlyList<Entry>? pageLead = null,
+        double pageLeadGap = 0)
     {
         var pages = new List<PageSplit>();
         var index = 0;
@@ -1175,13 +1183,32 @@ internal static partial class Paginator
             // a page that continues a table starts with the repeated header, which takes its room first, and the row
             // that continues the table then stands below it with its own gap (the gap is dropped only at the top of a page)
             var carry = RepeatedHeader(entries, index);
-            var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
-                + (carry.Count > 0 ? entries[index].Row.GapBefore : entries[index].Row.TopSpace)
-                + entries[index].Row.Height;
+
+            // Every page after the first starts with the lead (the repeated title of a layer), then what the page repeats; what
+            // stands under the lead keeps at least the space that the lead leaves below it, and the first row of the page is
+            // then no longer at the top of it, so it takes its own gap
+            var lead = index > 0 && pageLead is { Count: > 0 } ? pageLead : [];
+            var first = entries[index];
+            if (lead.Count > 0)
+            {
+                if (carry.Count > 0)
+                {
+                    carry[0] = carry[0] with { Row = carry[0].Row with { GapBefore = Math.Max(carry[0].Row.GapBefore, pageLeadGap) } };
+                }
+                else
+                {
+                    first = first with { Row = first.Row with { GapBefore = Math.Max(first.Row.GapBefore, pageLeadGap) } };
+                }
+            }
+
+            var used = lead.Select((entry, i) => entry.Row.Height + (i == 0 ? entry.Row.TopSpace : entry.Row.GapBefore)).Sum()
+                + carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
+                + (carry.Count > 0 || lead.Count > 0 ? first.Row.GapBefore : first.Row.TopSpace)
+                + first.Row.Height;
 
             // The notes of the first row and the notes that carried over take the room under the row, as far as the cap allows
             var cap = notes.MaxHeight * available;
-            var plan = StartNotes(carriedIn, entries[index].Row, Math.Min(cap, Math.Max(available - used, 0)), notes, typography, false);
+            var plan = StartNotes(carriedIn, first.Row, Math.Min(cap, Math.Max(available - used, 0)), notes, typography, false);
             var plans = new List<NotePlan> { plan };
             var next = index + 1;
             while (next < entries.Count && !entries[next].ForceBreak)
@@ -1203,7 +1230,7 @@ internal static partial class Paginator
 
             // The notes of the page are those of the rows it keeps
             var kept = plans[end - index - 1];
-            pages.Add(new PageSplit([.. carry, .. entries.Skip(index).Take(end - index)], kept.Pieces));
+            pages.Add(new PageSplit([.. lead, .. carry, first, .. entries.Skip(index + 1).Take(end - index - 1)], kept.Pieces));
             carriedIn = kept.Carry;
             index = end;
         }

@@ -71,7 +71,7 @@ Constructs and their treatment:
 | Image in a cell, heading, caption, or link; empty or remote address | its alt text, or `[image]` | `PM0002` |
 | Absolute web or mail link | `Link` with normalized address | none |
 | Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found (error if strict) |
-| Link to a file outside | `Link` with an address under the base | `PM0006` without a base (error if strict) |
+| Link to a file outside | `Link` with an address under the base | `PM0006` with no base or address (error if strict) |
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
@@ -187,10 +187,13 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   (`ResolveRelative`): a path is made absolute with the rules of the project paths and looked up among the sources
   (`LinkTargets.TryFindSource`); a file of the document gives its destination (the first heading when there is no
   fragment, else the heading that the fragment names, tried case-insensitively and percent-decoded); a file outside the
-  document gives `LinkTargets.MakeUrl` (null without a base address); anything else (a scheme, a rooted path, a drive
+  document gives `LinkTargets.MakeUrl`, which resolves the path against the base address as an RFC 3986 relative
+  reference, so a path that leaves the project folder steps up from the base (null without a base address, or when no
+  address exists under it; the report asks to set `link-base-url` only when none is set); anything else (a scheme, a
+  rooted path, a drive
   letter) is unsupported. A link without text shows its address. A link that cannot be followed is replaced by its
   text, or by the target as written when it has no text, so that nothing disappears. In strict mode the diagnostic of
-  every such link, an unsupported target as well as a file outside the document without a base address, has the severity
+  every such link, an unsupported target as well as a file outside the document without an address, has the severity
   Error; the severity is chosen once, from the `Strict` flag, before any target is examined.
 - Code: line endings are normalized to line feeds (CRLF and a lone CR both become LF, also for the text of a source that
   is nested too deeply to parse) and trailing blank lines at the end of the block are removed; every

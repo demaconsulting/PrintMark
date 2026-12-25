@@ -1121,6 +1121,103 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of issue 64 (--file-access within --allow-root docs --strict), that
+    ///     a theme that turns the group headings off builds strict clean with the label of each group in its rows only
+    ///     (Author once, Approver for each approver), that two runs give the same bytes, and that a heading switch that is not
+    ///     a boolean fails the build with PM0012.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce()
+    {
+        // Arrange: the project and the theme of the issue, with the headings off
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}], rows: [\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}{?, {company}}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Jane Doe, role: Lead Engineer, company: ACME}]\n"
+            + "  approver: [{name: John Smith, role: Program Manager, company: ACME}, {name: Mary Major, role: Quality Manager, company: ACME}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: sometimes, " + groups + "}\n");
+        var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
+
+        // Assert: success without a report and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the label is in the rows only
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Single(Regex.Matches(text, "Author", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Matches(text, "Approver", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
+
+        // Assert: a value that is not a boolean is an error with the code of the theme keys
+        Assert.NotEqual(0, failing);
+        Assert.Contains("PM0012", failingError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 65 (--file-access within --allow-root docs --strict), that
+    ///     the theme of the issue with a width on the group label and a gap on the name row builds strict clean (PM0015 does
+    ///     not fire for <c>{group:60pt}</c>), prints every signer once and gives the same bytes in two runs, and that a
+    ///     malformed width fails a strict build with PM0016 and only warns without --strict, printing every signer.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth()
+    {
+        // Arrange: the project of issue 64 and the theme of issue 65 with the name row under the signing line
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]";
+        const string good = "rows: [\"{group:60pt}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:60pt}{name}{?, {role}}{?, {company}}\"]";
+        const string bad = "rows: [\"{group:60xx}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:60pt}{name}{?, {role}}{?, {company}}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Jane Doe, role: Lead Engineer, company: ACME}]\n"
+            + "  approver: [{name: John Smith, role: Program Manager, company: ACME}, {name: Mary Major, role: Quality Manager, company: ACME}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, " + groups + ", " + good + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, " + groups + ", " + bad + "}\n");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "strict.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "lenient.pdf");
+
+        // Assert: success without a report, identical rebuilds, and every signer once
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("Jane Doe, Lead Engineer, ACME", text, StringComparison.Ordinal);
+        Assert.Contains("John Smith, Program Manager, ACME", text, StringComparison.Ordinal);
+        Assert.Contains("Mary Major, Quality Manager, ACME", text, StringComparison.Ordinal);
+
+        // Assert: a malformed width is an error with --strict and a warning without it, and the build still prints the signers
+        Assert.NotEqual(0, strict);
+        Assert.Contains("PM0016", strictError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0016", lenientError, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0015", lenientError, StringComparison.Ordinal);
+        using var lenientDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Contains("Mary Major", PdfFile.AllText(lenientDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
     ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
     ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that
@@ -1171,5 +1268,61 @@ public class ProjectIntegrationTests
         Assert.Contains("PM0012", circleError, StringComparison.Ordinal);
         Assert.Contains("a -> b -> a", circleError, StringComparison.Ordinal);
         Assert.Contains("cover.theme.yaml:", circleError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 66 (--file-access within --allow-root docs --strict), that
+    ///     the cover of the issue with one author and 40 approvers builds strict clean, that every page that continues the
+    ///     approvals box (the second and the third page of the issue, and any further one) starts with "Approvals: (continued)"
+    ///     while the body page does not, that every approver is printed once and in order, and that two runs give the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage()
+    {
+        // Arrange: the project and the theme of the issue
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [cover.theme.yaml]\nmetadata:\n  title: Demo Cover Title\n  author: [Jane Doe]\n  approver: ["
+            + string.Join(", ", Enumerable.Range(1, 40).Select(i => $"Approver {i:00}"))
+            + "]\nparts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(folder, "docs/body.md", "# Body\n\nText.\n");
+        Write(
+            folder,
+            "docs/cover.theme.yaml",
+            "printmark-theme: 1\nname: cover-test\npage-templates:\n  cover:\n    layers:\n"
+            + "      - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, align: center, text: [\"{title}\"]}\n"
+            + "      - {id: approvals, kind: signatories, box: {left: 1.25in, right: 1.25in, top: 230, bottom: 66, height: auto}, title: \"Approvals:\", border: {color: \"#333333\", width: 0.75}}\n"
+            + "defaults: {parts: {cover: cover}}\nsignatories: {layout: stacked, rows: [\"{name}  {signature-line:200pt}\"]}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the cover, the continuation pages that each start with the title, and the body page without it
+        using var document = PdfDocument.Open(bytes);
+        string PageText(int index) => Regex.Replace(PdfTextExtractor.Extract(document.Pages[index], null, TestContext.Current.CancellationToken).Text, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5)).Trim();
+        Assert.True(document.PageCount >= 4, $"{document.PageCount} pages");
+        for (var page = 1; page < document.PageCount - 1; page++)
+        {
+            Assert.StartsWith("Approvals: (continued)", PageText(page), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Approvals", PageText(document.PageCount - 1), StringComparison.Ordinal);
+        Assert.DoesNotContain("(continued)", PageText(0), StringComparison.Ordinal);
+
+        // Assert: every approver once and in order
+        var text = PdfFile.AllText(document);
+        var order = Enumerable.Range(1, 40).Select(i => Regex.Match(text, $@"Approver {i:00}(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(5))).ToList();
+        Assert.All(order, match => Assert.True(match.Success));
+        Assert.Equal(40, Regex.Matches(text, @"Approver \d\d", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(order.Select(match => match.Index).Order(), order.Select(match => match.Index));
     }
 }

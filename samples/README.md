@@ -164,8 +164,12 @@ text layer above it (`bottom: {above: approvals, gap: 6pt}`) follows its top. Th
 approvers that do not fit continue, whole, on the page after the cover under "Approvals (continued)"
 (`continuation-template` and `continued-marker` can name that page and its marker). The signatories part uses the
 theme's rows in the same layout, with `line: {style: underscore}` (the lines are artifacts, the anchors `\s1\` and
-`\d1\` stay on them), a `label` key on each signer for the text before the line (a signer without a role simply has no
-role row), `signer-gap` between the blocks, and an extra group that has nobody and prints its `empty` text with a
+`\d1\` stay on them). The label before each line is the heading of the signer's group, written with `{group:90pt}`: the
+field has a width, so the signing lines of "Prepared by:", "Reviewed by:", and "Approved by:" start at the same place,
+and the rows under the line are indented to it with `{gap:90pt}`. The headings above the groups are off
+(`group-headings: false`), as the label is in the rows; the group that has nobody keeps its heading with
+`show-heading: true`. A signer without a role simply has no role row, `signer-gap` separates the blocks, and the extra
+group that has nobody prints its `empty` text with a
 character style, inset by `empty-text`. The header cells use `[Document: ]{.label}{docnumber}` (character styles under
 `styles.spans`: bold labels, an italic placeholder on a tinted panel, small capitals made from `text-transform` and a
 smaller `size`, and a monospaced unit); the text uses the same classes (`[the date of the visit]{.placeholder}`,
@@ -173,6 +177,7 @@ smaller `size`, and a monospaced unit); the text uses the same classes (`[the da
 (`heading-numbers: {gap: [28, 36, 44]}`, `navigation.toc.number-gap`), code in running text keeps one size
 (`styles.inline-code: {size: 9.5}`), lists have their own line height (`styles.list`), and the body starts at the rule
 of the header (`rule: {content-gap: 0}`). Features: `signatories.layout`, `rows`, `row-style`, `signer-gap`,
+`group-headings`, `show-heading`, row widths (`{group:90pt}`) and `{gap:90pt}`,
 `line.style`, `empty-text`, a signatories layer with `layout`, `rows`, and `max-height`, a layer placed above it
 (`bottom: {above: id}`), `styles.spans`, `letter-spacing`, `heading-numbers.gap`, `navigation.toc.number-gap`,
 `styles.inline-code`, `styles.list.line-height`, and `rule.content-gap`.

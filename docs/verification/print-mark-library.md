@@ -763,6 +763,79 @@ reads the PDF file back.
   The requirement `PrintMark-Lib-SignatoryLayerNoLoss` is proved by its children: the tests of
   `PrintMark-PageLayerPainter-SignatoriesNoRoom` and `PrintMark-PageLayerPainter-ContinuationEdges` (see the
   verification of the Layout subsystem and of the PageLayerPainter unit).
+- `PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the project of issue 64 (one author and two approvers, a stacked theme with
+  the rows `{group}  {signature-line:200pt} Date {date-line:80pt}` and `{name}{?, {role}}{?, {company}}`, built with
+  strict) with `group-headings: false` has no diagnostic; the text has `Author` once and `Approver` twice (outside the
+  names), no element of the tag tree has the text of a heading, the three lines that start with a label are drawn at a
+  readable size (no invisible text), and there is no accessibility finding; with the headings on the labels are there
+  twice for the first signer of each group.
+- `PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup` (`PrintMark-Lib-SignatoryGroupHeadings`):
+  with the headings off and `show-heading: true` on the approvers, and with the headings on and `show-heading: false` on
+  the authors, the build has no diagnostic and the label is printed once for the author and twice for the approvers.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): sixty approvers with `repeat-headings: true` and hidden headings need at
+  least three pages, no page holds "continued", every approver is there once and in order with the label in its row, and
+  there is no diagnostic and no accessibility finding; the same document with the headings on does print
+  `Approver (continued)`.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryGroupHeadings`, a
+  theory of the three PDF/A levels): the hidden headings with strict and a PDF/A level give a valid file with no PDF/A
+  or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the tool run with the command of issue 64
+  (`--file-access within --allow-root docs --strict`) and `group-headings: false` exits with 0 and reports nothing,
+  writes the same bytes twice, and has `Author` once and `Approver` twice with the anchors and `Date` of the signing
+  lines after the label; a `group-headings: sometimes` exits with a non-zero code and reports `PM0012`.
+- `PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows` (`PrintMark-Lib-SignatoryRowWidths`,
+  a theory of two name rows): the project of issue 64 (one author and two approvers) with the theme of issue 65, built
+  with strict, has no diagnostic (`{group:60pt}` is no unknown field); the three signing lines (rectangles of 200
+  points) start at the same x on the page, the names (`Jane Doe, Lead Engineer, ACME` among them) start at the left
+  edge for the row `{name}{?, {role}}{?, {company}}` and at the x of the line for `{gap:60pt}{name}...`, and there is no
+  accessibility finding.
+- `PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges` (`PrintMark-Lib-SignatoryRowWidths`, a
+  theory of row styles of 8, 14, and 12 points bold, with `60pt` and `9ch`): the three lines start at the same x, the
+  names under them start there too, and with `60pt` the label starts 60 points to the left of the line.
+- `PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn` (`PrintMark-Lib-SignatoryRowWidths`):
+  a group label of four words in a column of 60 points is in the file twice (once per signer of the group) with its
+  words in order, on at least four lines that end inside the column, and the three lines start at the same x.
+- `PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict` (`PrintMark-Lib-SignatoryRowWidths`):
+  the rows `{group:60xx}...` and `{gap:-5pt}{name}` give two `PM0016` warnings and a successful build without
+  `--strict`, with every signer printed and no `PM0015`, and two errors and a failed build with it.
+- `PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryRowWidths`, a theory of
+  the three PDF/A levels): rows with widths and a gap with strict and a PDF/A level give a valid file with four signing
+  lines, no PDF/A or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped` (`PrintMark-Lib-SignatoryRowWidths`): an
+  author and forty approvers in a signatories part with the rows of issue 65 need at least three pages, every approver
+  is there once and in order, the author once, the 41 signing lines start at the same x on every page, and there is no
+  diagnostic and no accessibility finding.
+- `PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth` (`PrintMark-Lib-SignatoryRowWidths`):
+  the tool run with the command of issue 65 (`--file-access within --allow-root docs --strict`) exits with 0 and reports
+  nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
+  role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
+  exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
+- `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
+  the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
+  author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the
+  title of the cover and "Approvals: Authors", every page between the cover and the body page starts with "Approvals:
+  (continued)" once (pages 2 and 3 of the issue, and the last), followed by "Approvers (continued)" on the third page,
+  the body page has no "Approvals", the file has the continued title once in all but the cover and the body, the
+  structure has it once as a paragraph, and there is no accessibility finding.
+- `PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the same file has `Approver 01` to `Approver 40` once each and in
+  order, `Jane Doe` once, and 41 signing lines of 200 points.
+- `PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): with `group-headings: false` every page that continues the layer
+  starts with "Approvals: (continued)" followed by an approver and has no "Approvers" heading, and with a
+  `continuation-title` of "Approvals, signatures" on the layer every page starts with that text and "Approvals:
+  (continued)" is not in the file; neither build has a diagnostic.
+- `PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryContinuationTitle`, a
+  theory of the three PDF/A levels): the cover of issue 66 with strict and a PDF/A level gives a valid file with no
+  PDF/A or accessibility finding and no warning, the same bytes on a second run, and the title on the third page.
+- `PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the tool run with the command of issue 66
+  (`--file-access within --allow-root docs --strict`) exits with 0 and reports nothing, writes the same bytes twice,
+  has "Approvals: (continued)" at the start of every page between the cover and the body, none on the cover and none
+  on the body page, and has the 40 approvers once each and in order.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

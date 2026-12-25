@@ -3698,3 +3698,76 @@ sections:
           carry the rest of them, is a defect that an author cannot find in a long document.
         children:
           - PrintMark-Layout-SignatoryLayerNoLoss
+
+      - id: PrintMark-Lib-SignatoryGroupHeadings
+        title: >-
+          The library shall let a theme turn off the group heading of the signatory blocks (`signatories.group-headings:
+          false`) and a group choose for itself (`show-heading`), so that a stacked row can show the label of its group
+          (`{group}`) without the same label above the group; draw no heading of any kind for a hidden heading (no
+          heading text, no repeated heading, and no "(continued)" heading on a page that continues the group, with
+          `repeat-headings` too) and no invisible text in its place; keep the text of the heading for `{group}`; never
+          drop a signer; report a value that is not a boolean as PM0012; and give a file that stays PDF/A and accessible
+          and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document form that starts each row with its role shows that role twice when the heading above the
+          group cannot be turned off, and the only workaround, a heading nobody can see, leaves invisible text in the
+          file.
+        children:
+          - PrintMark-Layout-SignatoryGroupHeadings
+          - PrintMark-Theming-SignatoryGroupHeadings
+        tests:
+          - PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels
+          - PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup
+          - PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages
+          - PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce
+
+      - id: PrintMark-Lib-SignatoryRowWidths
+        title: >-
+          The library shall let a text field of a stacked signatory row carry a width (`{group:60pt}`, `{name:30ch}`,
+          any field of a signer, the metadata, the part, or the theme, also inside a conditional group; units pt, mm,
+          cm, in, and ch) and let a row reserve empty space (`{gap:60pt}`), so that the signing lines start at the same
+          place in every row whatever the label, the font, or the size, and a name row can start at the line; wrap a
+          text that is longer than its width inside it, never cut it, and let the row grow taller; never drop a signer;
+          not report a field with a width as an unknown field (PM0015); report a malformed width (PM0016) as a warning
+          and as an error with --strict, writing the field without a width; and give a file that stays PDF/A and
+          accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document cover that puts a label, a signing line, and a date in one row can only be set with
+          spaces that match the longest label in one font and size, and they break when the font, the size, or the
+          label changes.
+        children:
+          - PrintMark-Layout-SignatoryRowWidths
+          - PrintMark-Theming-SignatoryRowWidths
+        tests:
+          - PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows
+          - PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges
+          - PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn
+          - PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict
+          - PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA
+          - PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped
+          - PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth
+
+      - id: PrintMark-Lib-SignatoryContinuationTitle
+        title: >-
+          The library shall start every page that continues a signatories layer (the pages that carry the signers that
+          do not fit its box) with the title of the layer marked as continued (the `continuation-title` of the layer,
+          else the title and the continued marker, the plain title when the marker is empty), not only the first of
+          them, whether the group headings are shown, repeated, or hidden; draw the title of the pages after the first
+          as page decoration, so that the structure has one title and one heading; leave the body that follows without
+          it; never drop or repeat a signer; and give a file that stays PDF/A and accessible and is the same for the
+          same input.
+        tags: [system]
+        justification: |
+          A reader who opens the third page of a long approval list must see that its rows belong to the approvals box,
+          and with the group headings hidden the title is the only heading that page can carry.
+        children:
+          - PrintMark-Layout-SignatoryContinuationTitle
+        tests:
+          - PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage
+          - PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder
+          - PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage
+          - PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage

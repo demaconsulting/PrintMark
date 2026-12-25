@@ -402,6 +402,40 @@ public class SignatoryThemeTests
     }
 
     /// <summary>
+    ///     Proves the <c>group-headings</c> option of the signatories: printing the headings is the default, a boolean is read,
+    ///     a higher layer wins, and a value that is not a boolean is one error (PM0012) with its file and line after which the
+    ///     default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryGroupHeadings_BooleanDefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  group-headings: {VALUE}\n",
+            theme => theme.Signatories.GroupHeadings,
+            true,
+            [("false", false), ("true", true)],
+            ["[a]", "{a: b}", "maybe", "5"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>show-heading</c> key of a group: a group that says nothing follows the theme (no choice), a boolean is
+    ///     read, a higher layer wins, and a value that is not a boolean is one error (PM0012) with its file and line after
+    ///     which the group follows the theme again.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryGroupShowHeading_BooleanDefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  groups: [{id: g, key: g, show-heading: {VALUE}}]\n",
+            theme => theme.Signatories.Groups.FirstOrDefault(group => group.Id == "g")?.ShowHeading is { } choice ? choice : "follows the theme",
+            "follows the theme",
+            [("false", false), ("true", true)],
+            ["[a]", "{a: b}", "maybe", "5"]);
+    }
+
+    /// <summary>
     ///     Proves the <c>continuation-template</c> option of the signatories: no template is the default (the content
     ///     template of the theme applies), a name is read, a higher layer wins, and a value that is not text is one error
     ///     (PM0012) with its file and line after which the default applies.

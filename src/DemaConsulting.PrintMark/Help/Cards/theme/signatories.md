@@ -29,13 +29,14 @@ examples:
         layout: stacked
         groups:
           - {id: authors, key: author, heading: Written by, empty: None, show-empty: true}
-          - {id: approvers, heading: Approved by, empty: Pending, show-empty: true}
+          - {id: approvers, heading: Approved by, empty: Pending, show-empty: true, show-heading: true}
         group-heading-style: sig-head
+        group-headings: false
         empty-style: sig-empty
         repeat-headings: true
         continued-marker: "(cont.)"
         continuation-template: sign-more
-        rows: ["{group}  {signature-line:36ch} {date-line:100pt}", "{name}, {role}"]
+        rows: ["{group:60pt}{signature-line:36ch} {date-line:100pt}", "{gap:60pt}{name}, {role}"]
         row-style: sig-row
         signer-gap: 16
         row-gap: 4
@@ -105,9 +106,11 @@ signing line are in [[theme/signatories-details]].
   name is `PM0023`.
 - `group-heading-style` (default `h3`), `empty-style` (default `body`), and `row-style` (default `body`): names of
   styles under `styles`.
+- `group-headings`: `false` hides every group heading, also the repeated one; `{group}` still prints it.
 - `groups`: entries with `id` (required, once each), `key` (the metadata key, default the `id`), `heading` (default
-  the `id` with a capital first letter), `empty` (the text for no signer, default `N/A`), and `show-empty` (default
-  `true`). The built-in groups are `authors`, `reviewers` (`show-empty: false`), and `approvers`.
+  the `id` with a capital first letter), `empty` (the text for no signer, default `N/A`), `show-empty` (default
+  `true`), and `show-heading` (over `group-headings`). The built-in groups are `authors`, `reviewers`
+  (`show-empty: false`), and `approvers`.
 
 ## Empty groups
 
@@ -120,9 +123,10 @@ names, even an empty one, whatever the `show-empty` of the group says.
 `rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`, `{name}`;
 the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. A row may use a conditional group that
 disappears with an empty field, as in `{name}{?, {role}}` (see [[metadata/fields]]); a row that has only a group
-that is left out is not drawn. A row may also use `{group}` (the heading of the group of the signer, on every signer's
-row), `{index}` (the place in the group, from 1), and `{n}` (the number over all groups); a field that nothing
-defines is reported with `PM0015` (see [[signatures]]). Two numbers space the blocks, each an
+that is left out is not drawn. A row may also use `{group}` (the group heading), `{index}` (the place in the group, from
+1), and `{n}` (the number over all groups); a field that nothing defines is reported with `PM0015` (see
+[[signatures]]). A field takes a width (`{group:60pt}`); `{gap:60pt}` is empty space.
+Two numbers space the blocks, each an
 absolute length (a plain number is points; `%` and `em` are errors):
 
 - `signer-gap`: 0 to 200 points, default 14: the distance between signers.
@@ -136,10 +140,9 @@ lines, the empty text, the spacing, and the styles of headings and rows) comes f
 section of the theme, which a layer cannot change. It writes no signature fields.
 
 Every signer appears: the signers that do not fit the box continue, whole, on the pages that follow, see
-[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area
-(fixed at its `top` it stops at the bottom of the area, fixed at its `bottom` it grows up to the top of the area and
-ends at its `bottom`). `min-height` and `max-height` bound it, and `top` or `bottom` may be placed against another
-layer; see [[theme/layers]].
+[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area (a box
+fixed at its `bottom` grows up to the top of the area). `min-height` and `max-height` bound it, and `top` or `bottom`
+may be placed against another layer; see [[theme/layers]].
 
 - `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
   theme, with `show-empty`.
@@ -147,7 +150,7 @@ layer; see [[theme/layers]].
   alignment; any other name gets a capitalized header, weight 1, and `left`.
 - `title` and `title-style`: a text above the groups (character classes allowed) and the name of its style; the
   default style is that of the group headings.
-- `continuation-title`: the whole title of the continuation pages, default the `title` and the marker.
+- `continuation-title`: the whole title, repeated on every continuation page; default the `title` and the marker.
 - `continuation-template`: the page template of the continuation pages of this layer.
 - `anchors`: `true` or `false`; by default the `anchors` setting of the theme (on).
 - `padding`: one, two, or four lengths, each 0 to 1000 points, default 0.

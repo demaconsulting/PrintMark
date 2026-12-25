@@ -456,6 +456,7 @@ sections:
               - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
               - MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning
               - MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText
+              - MarkdownParser_Parse_TargetsWithoutAddress_WithBaseUrl_StayUnsupported
 
           - id: PrintMark-MarkdownParser-LinksStrict
             title: >-
@@ -488,16 +489,23 @@ sections:
 
           - id: PrintMark-MarkdownParser-CrossFileLinksOutside
             title: >-
-              The MarkdownParser shall turn a link to a file outside the document into an absolute link under the base
-              address when one is known, and otherwise into its text with a diagnostic (PM0006).
+              The MarkdownParser shall turn a link to a file outside the document, including one outside the project
+              folder (written with ../), into an absolute link by resolving the path against the base address as a
+              relative reference when one is known, and otherwise into its text with a diagnostic (PM0006) that asks to
+              set the base address only when none is set.
             justification: |
               A PDF file cannot follow a path to a source file, but it can follow an address of the repository that
-              holds it; without a base address the author must be told that the link is lost.
+              holds it, also for a file beside or above the project folder; without a base address the author must be
+              told that the link is lost, and with one the advice to set it would be wrong.
             tests:
               - MarkdownParser_Parse_FileOutsideDocument_WithoutBaseUrl_Warns
               - MarkdownParser_Parse_FileOutsideDocument_WithBaseUrl_BecomesAbsoluteLink
               - MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported
               - MarkdownParser_Parse_ExternalAndUnsafeSchemes_AreAsBefore
+              - MarkdownParser_Parse_ParentFolderFileOutsideProject_WithBaseUrl_ResolvesAgainstBase
+              - MarkdownParser_Parse_MissingFileOutsideProject_WithBaseUrl_ResolvesAgainstBase
+              - MarkdownParser_Parse_TwoLevelsUpFromSubfolder_WithBaseUrl_ResolvesAgainstBase
+              - MarkdownParser_Parse_OutsideProjectWithFragment_KeepsFragment
 
           - id: PrintMark-MarkdownParser-CrossFileLinksNotFound
             title: >-

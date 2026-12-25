@@ -55,7 +55,7 @@ used). See *Command-Line Reference*.
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
-| `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
+| `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
@@ -111,8 +111,9 @@ used). See *Command-Line Reference*.
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
   are not reported, see *Footnotes*.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
-  document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
-  Bookmarks*. It is an error in a strict build.
+  document. A link to a file outside the document needs `link-base-url` in the project, which is not asked for again
+  when it is already set (the target is then one that has no address: empty, rooted, a drive letter, another scheme, or
+  the project folder itself); see *Links, Contents, and Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
 - `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
@@ -180,7 +181,8 @@ used). See *Command-Line Reference*.
   holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200 or an absolute
   length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or
   out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`,
-  or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
+  or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group `show-heading` that is not
+  `true` or `false`), and a `header: inherit` or `footer: inherit` on a template
   that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
@@ -203,7 +205,9 @@ used). See *Command-Line Reference*.
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
-  metadata key is ignored there. Rename or remove one of them.
+  metadata key is ignored there. Rename or remove one of them. It is also a warning (an error in strict mode) for a
+  width of a field or a gap in a stacked signatory row that is not a width, such as `{group:60xx}` or `{gap:0pt}`: the
+  field is written without it (see *Signatories, Revisions, and Attachments*).
 - `PM0017` is reported for a key that a later release will honor, such as `content.columns`. Remove the key.
   (`text-transform`, `font-variant`, and `letter-spacing` are supported; a wrong value is a `PM0012` error, and any of
   these keys on the code,

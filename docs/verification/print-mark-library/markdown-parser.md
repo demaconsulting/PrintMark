@@ -227,11 +227,19 @@ strict mode, or a missing or extra diagnostic is a failure.
   address, an unsafe scheme, and an absolute path): the same target is `PM0006` as an Error in strict mode and as a
   Warning otherwise, with the text kept; `MarkdownParser_Parse_ResolvedLinksStrict_ReportNothing`: in strict mode a link
   that resolves (a file outside the document under a base address, and a web address) reports nothing.
-- `MarkdownParser_Parse_FileOutsideDocument_WithoutBaseUrl_Warns`,
+- `MarkdownParser_Parse_FileOutsideDocument_WithoutBaseUrl_Warns` (the message asks to set `link-base-url`),
   `MarkdownParser_Parse_FileOutsideDocument_WithBaseUrl_BecomesAbsoluteLink`,
-  `MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported`, and
+  `MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported` (a rooted and a drive-letter path), and
   `MarkdownParser_Parse_ExternalAndUnsafeSchemes_AreAsBefore`: files outside the document with and without a base
-  address, paths that leave the root, and the unchanged handling of web, mail, and unsafe targets.
+  address, paths that cannot be addressed, and the unchanged handling of web, mail, and unsafe targets.
+- `MarkdownParser_Parse_ParentFolderFileOutsideProject_WithBaseUrl_ResolvesAgainstBase`,
+  `MarkdownParser_Parse_MissingFileOutsideProject_WithBaseUrl_ResolvesAgainstBase`,
+  `MarkdownParser_Parse_TwoLevelsUpFromSubfolder_WithBaseUrl_ResolvesAgainstBase`, and
+  `MarkdownParser_Parse_OutsideProjectWithFragment_KeepsFragment` (cases A, B, and F of issue 79 and the fragment): a
+  target outside the project folder, present or not, resolves against the base address as a relative reference with
+  `..`, keeps its fragment, and reports nothing even in strict mode.
+- `MarkdownParser_Parse_TargetsWithoutAddress_WithBaseUrl_StayUnsupported` (a theory: empty, rooted, UNC, drive-letter,
+  and other-scheme targets): PM0006 with the generic message, which does not ask to set `link-base-url`.
 
 #### Pandoc Constructs
 

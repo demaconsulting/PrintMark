@@ -141,11 +141,18 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   and no gap between the row templates of one signer (`RowGap` is 0); rule lines with the length 160 and the drop 1.5
   points; an empty text that fills the width with the alignment of the empty style (`SignatoryEmptyText.Default`); the
   marker `(continued)` for a heading that continues (`ContinuedMarker`, empty turns it off); and no continuation
-  template (`ContinuationTemplate`, so the continuation pages of a layer use the content template).
+  template (`ContinuationTemplate`, so the continuation pages of a layer use the content template). The group headings
+  are printed (`GroupHeadings` is true) and no group makes a choice of its own (`SignatoryGroup.ShowHeading` is null);
+  `SignatoryStyle.ShowsHeading` gives the choice of the group, else of the theme, and is the one reader of it.
   `SignatoryLineToken.TryParse` is the one reader of a line token such as `signature-line:44ch`: the name, and an
   optional length that is a whole number of characters (1 to 200, with `ch`) or an absolute length (1 to 2000 points,
   with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line (not a token) from a wrong length (a
-  problem text and no token), so that the binder and the layout read a token the same way.
+  problem text and no token), so that the binder and the layout read a token the same way. `SignatoryRowWidth.TryParse`
+  reads the width of a field or a gap of a stacked row (`{group:60pt}`, `{gap:5mm}`) with the same units: points (more
+  than 0 and at most 2000, with `pt`, `mm`, `cm`, `in`, or no unit) or a whole number of characters (1 to 200, with
+  `ch`; `ToPoints` multiplies by the width of "0" in the font of the row), and gives a problem text for anything else
+  (`em` and `%` too). `SignatoryRowToken.IsGap` tells a gap (`gap` and a colon) from a field, and `IsNotAField` is true
+  for a gap and for a line token.
 - **Character styles**: none (`Spans` is empty), so a span names a class that is not defined unless a theme defines it.
   A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
   span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text
