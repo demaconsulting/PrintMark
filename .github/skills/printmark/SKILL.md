@@ -95,7 +95,7 @@ examples before writing a key.
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
 | Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
-| Signature page, signatories (`{group:60pt}`, `{gap:60pt}`, `group-headings`) | `signatures`, `theme/signatories` |
+| Signature page, signatories (row widths, `group-headings`, `continuation-title`) | `signatures`, `theme/signatories` |
 | Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |

@@ -399,8 +399,10 @@ public class SignatoriesLayerTests
         Assert.Contains("Approvals(continued)Approvers(continued)NameRoleCompanySignatureDate", pdf.FoldedText(1).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         for (var page = 1; page < pdf.PageCount - 1; page++)
         {
+            // Every page that continues the layer starts with its title, marked as continued, above the repeated headings
             var text = pdf.FoldedText(page).Replace(" ", string.Empty, StringComparison.Ordinal);
-            Assert.Contains("Approvers(continued)NameRoleCompanySignatureDate", text, StringComparison.Ordinal);
+            Assert.Contains("Approvals(continued)Approvers(continued)NameRoleCompanySignatureDate", text, StringComparison.Ordinal);
+            Assert.Equal(1, Count(pdf.Text(page), "Approvals (continued)"));
             Assert.Contains($"Page{page + 1}of{pdf.PageCount}", text, StringComparison.Ordinal);
         }
 

@@ -59,6 +59,13 @@ internal sealed record SignatoryRequest(
     ///     (<see cref="DiagnosticCodes.TextOverflow"/>).
     /// </summary>
     public double? PageHeight { get; init; }
+
+    /// <summary>
+    ///     Gets the text that every page after the first page of the rows repeats at its top, or <see langword="null"/> for
+    ///     none: the title of a layer whose signers go on over several pages, so that each of those pages says what it
+    ///     continues (the text of <see cref="Title"/> is only the first row of the first of them).
+    /// </summary>
+    public string? RepeatTitle { get; init; }
 }
 
 /// <summary>
@@ -75,7 +82,19 @@ internal sealed record SignatoryGroupSpan(SignerGroup Group, int FirstRow, IRead
 /// </summary>
 /// <param name="Rows">The rows in order.</param>
 /// <param name="Spans">One span for each group that is drawn, in order.</param>
-internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyList<SignatoryGroupSpan> Spans);
+internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyList<SignatoryGroupSpan> Spans)
+{
+    /// <summary>
+    ///     Gets the rows (artifact copies of the title, never tagged) that every page after the first page of
+    ///     <see cref="Rows"/> starts with; empty when the request repeats no title.
+    /// </summary>
+    public IReadOnlyList<FlowRow> RepeatTitle { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the space in points that the repeated title leaves below it, as the title of the first page does.
+    /// </summary>
+    public double RepeatTitleGap { get; init; }
+}
 
 /// <summary>
 ///     Layout of the signatory blocks: groups of signers as tables with a line to sign on and a line to date, with the
@@ -146,12 +165,25 @@ internal sealed partial class BlockLayouter
         var headingStyle = FindBlockStyle(style.GroupHeadingStyle);
         var emptyStyle = FindBlockStyle(style.EmptyStyle);
 
+        List<FlowRow> repeatTitle = [];
+        var repeatTitleGap = 0.0;
         if (request.Title is { Length: > 0 } title)
         {
             var titleStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
             var node = new StructureNode(StructureKind.Paragraph, null);
             rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null, request.Fields));
             pending = titleStyle.SpaceAfter;
+        }
+
+        if (request.RepeatTitle is { Length: > 0 } repeated)
+        {
+            // The title that every later page starts with is decoration (like the heading that a page repeats), so the one
+            // tagged title stays the one of the first page; it is laid out in the style and at the width of the first title
+            var repeatStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
+            repeatTitle = TextRows(repeated, repeatStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, repeatStyle.SpaceBefore, true, null, request.Fields)
+                .Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null })
+                .ToList();
+            repeatTitleGap = repeatStyle.SpaceAfter;
         }
 
         var visible = request.Groups
@@ -279,10 +311,12 @@ internal sealed partial class BlockLayouter
 
         if (request.PageHeight is { } pageHeight)
         {
-            ReportOversizedBlocks(rows, spans, pageHeight);
+            // Every page after the first one also holds the repeated title, which leaves that much less room for a block
+            var lead = repeatTitle.Count == 0 ? 0 : repeatTitle.Sum(row => row.Height) + repeatTitleGap;
+            ReportOversizedBlocks(rows, spans, Math.Max(pageHeight - lead, 1));
         }
 
-        return new SignatoryRowSet(rows, spans);
+        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap };
     }
 
     /// <summary>

@@ -813,6 +813,29 @@ reads the PDF file back.
   nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
   role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
   exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
+- `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
+  the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
+  author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the
+  title of the cover and "Approvals: Authors", every page between the cover and the body page starts with "Approvals:
+  (continued)" once (pages 2 and 3 of the issue, and the last), followed by "Approvers (continued)" on the third page,
+  the body page has no "Approvals", the file has the continued title once in all but the cover and the body, the
+  structure has it once as a paragraph, and there is no accessibility finding.
+- `PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the same file has `Approver 01` to `Approver 40` once each and in
+  order, `Jane Doe` once, and 41 signing lines of 200 points.
+- `PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): with `group-headings: false` every page that continues the layer
+  starts with "Approvals: (continued)" followed by an approver and has no "Approvers" heading, and with a
+  `continuation-title` of "Approvals, signatures" on the layer every page starts with that text and "Approvals:
+  (continued)" is not in the file; neither build has a diagnostic.
+- `PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryContinuationTitle`, a
+  theory of the three PDF/A levels): the cover of issue 66 with strict and a PDF/A level gives a valid file with no
+  PDF/A or accessibility finding and no warning, the same bytes on a second run, and the title on the third page.
+- `PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage`
+  (`PrintMark-Lib-SignatoryContinuationTitle`): the tool run with the command of issue 66
+  (`--file-access within --allow-root docs --strict`) exits with 0 and reports nothing, writes the same bytes twice,
+  has "Approvals: (continued)" at the start of every page between the cover and the body, none on the cover and none
+  on the body page, and has the 40 approvers once each and in order.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

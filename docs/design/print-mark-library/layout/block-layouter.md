@@ -662,6 +662,16 @@ and the first signer of a table; the heading and the rows of the first stacked s
 signer) that is taller than the page is reported once as `PM0022` (Warning) with the name of its signer (or the group),
 and still laid out: a block that no page can hold is split where it stops fitting and never dropped.
 
+When `SignatoryRequest.RepeatTitle` is set (the continuation pages of a layer, whose title every page that continues the
+layer shows), `BuildSignatoryLayout` also lays out that text in the style and at the width of the title and returns it
+as `SignatoryRowSet.RepeatTitle`: artifact rows that are not part of `Rows` (decoration with no structure element, like
+the repeated heading, so the tagged title stays the one that `Title` makes), each keeping with the next row, with the
+space the title style leaves below it as `RepeatTitleGap`. It is not a `TableFlow` header, because that is repeated only
+on a page that starts inside a group, while the title belongs on every page whatever its first row is (a new group, a
+signer of a group whose heading is hidden). The height of the rows and the gap are taken off the page height that the
+oversized-block report measures, since every page after the first holds them. The layer's first page and the part do not
+set it.
+
 ###### Stacked signatory blocks
 
 When the theme (or the layer, through `SignatoryRequest.Layout`) chooses the stacked layout, `BuildSignatoryLayout`

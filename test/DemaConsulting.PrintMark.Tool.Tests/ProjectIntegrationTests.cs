@@ -1269,4 +1269,60 @@ public class ProjectIntegrationTests
         Assert.Contains("a -> b -> a", circleError, StringComparison.Ordinal);
         Assert.Contains("cover.theme.yaml:", circleError, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 66 (--file-access within --allow-root docs --strict), that
+    ///     the cover of the issue with one author and 40 approvers builds strict clean, that every page that continues the
+    ///     approvals box (the second and the third page of the issue, and any further one) starts with "Approvals: (continued)"
+    ///     while the body page does not, that every approver is printed once and in order, and that two runs give the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage()
+    {
+        // Arrange: the project and the theme of the issue
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [cover.theme.yaml]\nmetadata:\n  title: Demo Cover Title\n  author: [Jane Doe]\n  approver: ["
+            + string.Join(", ", Enumerable.Range(1, 40).Select(i => $"Approver {i:00}"))
+            + "]\nparts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(folder, "docs/body.md", "# Body\n\nText.\n");
+        Write(
+            folder,
+            "docs/cover.theme.yaml",
+            "printmark-theme: 1\nname: cover-test\npage-templates:\n  cover:\n    layers:\n"
+            + "      - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, align: center, text: [\"{title}\"]}\n"
+            + "      - {id: approvals, kind: signatories, box: {left: 1.25in, right: 1.25in, top: 230, bottom: 66, height: auto}, title: \"Approvals:\", border: {color: \"#333333\", width: 0.75}}\n"
+            + "defaults: {parts: {cover: cover}}\nsignatories: {layout: stacked, rows: [\"{name}  {signature-line:200pt}\"]}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the cover, the continuation pages that each start with the title, and the body page without it
+        using var document = PdfDocument.Open(bytes);
+        string PageText(int index) => Regex.Replace(PdfTextExtractor.Extract(document.Pages[index], null, TestContext.Current.CancellationToken).Text, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5)).Trim();
+        Assert.True(document.PageCount >= 4, $"{document.PageCount} pages");
+        for (var page = 1; page < document.PageCount - 1; page++)
+        {
+            Assert.StartsWith("Approvals: (continued)", PageText(page), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Approvals", PageText(document.PageCount - 1), StringComparison.Ordinal);
+        Assert.DoesNotContain("(continued)", PageText(0), StringComparison.Ordinal);
+
+        // Assert: every approver once and in order
+        var text = PdfFile.AllText(document);
+        var order = Enumerable.Range(1, 40).Select(i => Regex.Match(text, $@"Approver {i:00}(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(5))).ToList();
+        Assert.All(order, match => Assert.True(match.Success));
+        Assert.Equal(40, Regex.Matches(text, @"Approver \d\d", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(order.Select(match => match.Index).Order(), order.Select(match => match.Index));
+    }
 }

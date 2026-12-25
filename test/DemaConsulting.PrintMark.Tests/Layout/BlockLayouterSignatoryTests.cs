@@ -307,6 +307,65 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
+    ///     Proves that a request with a repeated title makes artifact rows of it beside the rows (never in them, so the tagged
+    ///     title stays the one of the request), in the style of the title with the space that the style leaves below it,
+    ///     that a request without one (or with an empty text) makes none, that the title of the rows is unchanged, and that the
+    ///     height of the repeated title is taken off the page height that the oversized blocks are measured against.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var metadata = People("approver", "Ann Writer");
+
+        // Act
+        var plain = layouter.BuildSignatoryLayout(Request(theme, metadata, title: "Approvals"), 0);
+        var repeated = layouter.BuildSignatoryLayout(Request(theme, metadata, title: "Approvals (continued)") with { RepeatTitle = "Approvals (continued)" }, 0);
+        var empty = layouter.BuildSignatoryLayout(Request(theme, metadata, title: "Approvals") with { RepeatTitle = string.Empty }, 0);
+
+        // Assert: the rows are those of a request without it, and the repeat is a decoration row of the same text and style
+        Assert.Empty(plain.RepeatTitle);
+        Assert.Empty(empty.RepeatTitle);
+        Assert.Equal(TextOf(plain.Rows).Skip(1), TextOf(repeated.Rows).Skip(1));
+        var row = Assert.Single(repeated.RepeatTitle);
+        Assert.Equal(["Approvals (continued)"], TextOf(repeated.RepeatTitle));
+        Assert.True(row.Artifact);
+        Assert.Null(row.Table);
+        Assert.True(row.KeepWithNext);
+        Assert.Equal(0, row.GapBefore);
+        Assert.Equal(theme.GetHeading(3).SpaceAfter, repeated.RepeatTitleGap);
+        Assert.Equal(TextOf(repeated.Rows)[0], Assert.Single(TextOf(repeated.RepeatTitle)));
+        Assert.DoesNotContain(repeated.Rows, r => ReferenceEquals(r, row));
+
+        // Assert: a block that fits a page alone no longer fits once the repeated title takes its room
+        var chains = new List<double>();
+        var start = 0;
+        while (start < plain.Rows.Count)
+        {
+            var end = start;
+            var height = plain.Rows[start].Height;
+            while (plain.Rows[end].KeepWithNext && end + 1 < plain.Rows.Count)
+            {
+                end++;
+                height += plain.Rows[end].GapBefore + plain.Rows[end].Height;
+            }
+
+            chains.Add(height);
+            start = end + 1;
+        }
+
+        var tallest = chains.Max();
+        var fits = new BlockLayouter(theme, FontLibrary.Default);
+        _ = fits.BuildSignatoryLayout(Request(theme, metadata) with { PageHeight = tallest + 0.5 }, 0);
+        Assert.DoesNotContain(fits.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        var tight = new BlockLayouter(theme, FontLibrary.Default);
+        _ = tight.BuildSignatoryLayout(Request(theme, metadata) with { RepeatTitle = "Approvals (continued)", PageHeight = tallest + 0.5 }, 0);
+        Assert.Contains(tight.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+    }
+
+    /// <summary>
     ///     Proves that a style name that the theme does not define falls back to the body style and is reported once, however
     ///     many groups use it.
     /// </summary>

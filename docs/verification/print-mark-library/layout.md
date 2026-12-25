@@ -597,6 +597,11 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   inside the width and never cutting, the gap, the units, every kind of field, the last text, the anchors and signature
   fields, and rows without widths as before; `PrintMark-BlockLayouter-SignatoryBadRowWidth`: `PM0016` for a malformed
   width and no `PM0015` for a field with a width).
+- `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
+  `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
+  headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as
+  decoration that takes its room) and the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRepeatTitle`: the
+  artifact rows of the title and the page height of the oversized-block report).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not

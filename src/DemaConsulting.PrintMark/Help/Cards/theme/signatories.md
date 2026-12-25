@@ -150,7 +150,7 @@ may be placed against another layer; see [[theme/layers]].
   alignment; any other name gets a capitalized header, weight 1, and `left`.
 - `title` and `title-style`: a text above the groups (character classes allowed) and the name of its style; the
   default style is that of the group headings.
-- `continuation-title`: the whole title of the continuation pages, default the `title` and the marker.
+- `continuation-title`: the whole title, repeated on every continuation page; default the `title` and the marker.
 - `continuation-template`: the page template of the continuation pages of this layer.
 - `anchors`: `true` or `false`; by default the `anchors` setting of the theme (on).
 - `padding`: one, two, or four lengths, each 0 to 1000 points, default 0.

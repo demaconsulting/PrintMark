@@ -217,6 +217,33 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   page starts at 300 points when the theme names a template with that top margin, at 200 points when the layer names
   another one over it, at the top margin of the content template when neither does, and a name that the theme does not
   define is an error that names it (`PM0023`) after which the content template is used.
+- `Paginator_Paginate_SignatoriesLayerRollover_RepeatsTitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`, in `Layout/PaginatorSignatoryTitleTests.cs`): a cover whose layer
+  has a box of 120 points and sixty signers needs at least three pages that continue the layer; the cover starts with
+  "Approvals", every continuation page starts with "Approvals (continued)" once, the body page has no title, every
+  signer is on exactly one page in order, and nothing is reported.
+- `Paginator_Paginate_SignatoriesLayerRollover_HeadingsShownOrHidden_TitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): with the headings shown the first two texts of every continuation
+  page are the title and "Signers (continued)"; with `repeat-headings: false` the title is still on every page and the
+  heading only on the first; with `group-headings: false` (also with `repeat-headings: true`) every page has the title,
+  then the first signer, no group heading, and no other "continued" text.
+- `Paginator_Paginate_SignatoriesLayerRollover_ContinuationTitleMarkerAndNoTitle_DecideTheRepeatedText`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): the `continuation-title` of the layer, the `continued-marker` of
+  the theme, an empty marker (the plain title), and a layer with no title (nothing repeated, the heading first) give the
+  first text of every continuation page.
+- `Paginator_Paginate_SignatoriesLayerRollover_NothingPlacedOnLayerPage_FirstPagePlainThenContinuedTitle`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): with a box of 20 points the cover has no signer, the first
+  continuation page starts with the plain title, and every page after it with the title marked as continued.
+- `Paginator_Paginate_SignatoriesLayerRollover_OneContinuationPage_HasTheContinuedTitleOnce`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): five signers continue on one page, which has the continued title
+  as tagged content, once.
+- `Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsAnArtifactAndTakesItsRoom`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): the title of the first continuation page is content and the title
+  of each later page is decoration (one content title in all), nothing is drawn below the content area (72 points from
+  the edge), the first row under the title starts at or below its bottom, and the sixty signers are all there.
+- `Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsDeterministicAndAtTheSamePlaceOnEveryPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitle`): two layouts have the same texts and positions, and the title is
+  at the same distance from the top on every continuation page.
 
 The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
 

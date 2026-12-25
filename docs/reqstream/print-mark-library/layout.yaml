@@ -1967,3 +1967,17 @@ sections:
             children:
               - PrintMark-BlockLayouter-SignatoryRowWidths
               - PrintMark-BlockLayouter-SignatoryBadRowWidth
+
+          - id: PrintMark-Layout-SignatoryContinuationTitle
+            title: >-
+              The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every
+              page that continues the layer (as the first row of the page, above the repeated group heading and column
+              header when the page has them), whether the group headings are shown, repeated, or hidden, take the room
+              of the title before any row of the page is placed so that no signer is dropped, and draw it as decoration
+              after the first of those pages so that the structure has it once.
+            justification: |
+              Every page of a long approval list must say which box it continues, and a title that takes no room would
+              push a signer off the page.
+            children:
+              - PrintMark-Paginator-SignatoryContinuationTitle
+              - PrintMark-BlockLayouter-SignatoryRepeatTitle

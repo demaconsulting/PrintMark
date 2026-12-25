@@ -395,4 +395,152 @@ public class PrintMarkLibrarySignatoryRowTests
         Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Writes the project of issue 66 (a cover whose approvals box holds one author and many approvers, then a body part)
+    ///     and compiles it as the command of the issue does, with --strict.
+    /// </summary>
+    /// <param name="signatories">The body of the <c>signatories</c> section of the theme, after the layout and the row.</param>
+    /// <param name="approvers">The number of approvers besides the one author.</param>
+    /// <param name="result">Receives the result of the compilation.</param>
+    /// <param name="pdfa">The PDF/A level, or null for none.</param>
+    /// <param name="layerExtra">More keys of the layer, written with a leading comma, or empty.</param>
+    private static byte[] BuildIssue66(string signatories, int approvers, out CompileResult result, PdfALevel? pdfa = null, string layerExtra = "")
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "body.md", "# Body\n\nText.\n");
+        Write(
+            scratch,
+            "cover.theme.yaml",
+            "printmark-theme: 1\nname: cover-test\npage-templates:\n  cover:\n    layers:\n"
+            + "      - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, align: center, text: [\"{title}\"]}\n"
+            + "      - {id: approvals, kind: signatories, box: {left: 1.25in, right: 1.25in, top: 230, bottom: 66, height: auto}, title: \"Approvals:\", border: {color: \"#333333\", width: 0.75}" + layerExtra + "}\n"
+            + "defaults: {parts: {cover: cover}}\n"
+            + "signatories: {layout: stacked, rows: [\"{name}  {signature-line:200pt}\"]" + signatories + "}\n");
+        Write(
+            scratch,
+            "printmark.yaml",
+            "printmark: 1\ntheme: [cover.theme.yaml]\nmetadata:\n  title: Demo Cover Title\n  author: [Jane Doe]\n  approver:\n"
+            + People("Approver", approvers)
+            + "parts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [body.md], start: next}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = FixedDate, PdfA = pdfa }).Compile(project, out result);
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of issue 66 (the cover of the issue with one author and 40 approvers, strict): the build is
+    ///     clean, the cover has the plain title, every page that continues the layer (pages 2 and 3 of the issue, and the
+    ///     last of them) starts with "Approvals: (continued)" followed by the heading of the group, the body page has no
+    ///     title, and the structure has the title of the first continuation page once.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage()
+    {
+        // Arrange / Act
+        var bytes = BuildIssue66(string.Empty, 40, out var result);
+
+        // Assert: strict clean
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.True(pdf.PageCount >= 4, $"{pdf.PageCount} pages");
+
+        // Assert: the cover, then every continuation page starts with the title, then the body without it
+        var last = pdf.PageCount - 1;
+        Assert.StartsWith("Demo Cover Title Approvals: Authors", pdf.FoldedText(0), StringComparison.Ordinal);
+        for (var page = 1; page < last; page++)
+        {
+            Assert.StartsWith("Approvals: (continued)", pdf.FoldedText(page), StringComparison.Ordinal);
+            Assert.Equal(1, Count(pdf.Text(page), "Approvals: (continued)"));
+        }
+
+        Assert.DoesNotContain("Approvals", pdf.Text(last), StringComparison.Ordinal);
+        Assert.Contains("Body", pdf.FoldedText(last), StringComparison.Ordinal);
+        Assert.Equal(last - 1, Count(pdf.AllText, "Approvals: (continued)"));
+
+        // Assert: the headings repeat under the title, and the structure has the title once (the repeats are artifacts)
+        Assert.Contains("Approvals:(continued)Approvers(continued)", pdf.FoldedText(2).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Single(pdf.Elements, element => element.Type == "P" && element.Text == "Approvals: (continued)");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that no approver is dropped or repeated by the repeated title: the author and the 40 approvers of the cover
+    ///     each appear once, in order, over the cover and its continuation pages.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_Issue66Repro_Cover40Approvers_EveryApproverOnceInOrder()
+    {
+        // Arrange / Act
+        var bytes = BuildIssue66(string.Empty, 40, out var result);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var names = System.Text.RegularExpressions.Regex.Matches(pdf.AllText, @"Approver (\d\d)", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .ToList();
+        Assert.Equal(Enumerable.Range(1, 40), names);
+        Assert.Equal(1, Count(pdf.AllText, "Jane Doe"));
+        Assert.Equal(41, SigningLineLefts(pdf).Count);
+    }
+
+    /// <summary>
+    ///     Proves the variant that the issue names as its impact: with the group headings hidden, every continuation page still
+    ///     starts with the title (it was the only heading, and the later pages had none), no page has a group heading, and
+    ///     the layer's <c>continuation-title</c> is the text that every page repeats when the layer names one.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage()
+    {
+        // Arrange / Act
+        var hidden = BuildIssue66(", group-headings: false", 40, out var result);
+        var named = BuildIssue66(string.Empty, 40, out var namedResult, layerExtra: ", continuation-title: \"Approvals, signatures\"");
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(namedResult.Diagnostics);
+        using var pdf = PdfReadback.Open(hidden);
+        var last = pdf.PageCount - 1;
+        Assert.True(last >= 3, $"{pdf.PageCount} pages");
+        for (var page = 1; page < last; page++)
+        {
+            Assert.StartsWith("Approvals:(continued)Approver", pdf.FoldedText(page).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.DoesNotContain("Approvers", pdf.Text(page), StringComparison.Ordinal);
+        }
+
+        using var override66 = PdfReadback.Open(named);
+        for (var page = 1; page < override66.PageCount - 1; page++)
+        {
+            Assert.StartsWith("Approvals, signatures", override66.FoldedText(page), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Approvals: (continued)", override66.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the repeated title gives valid PDF/A-3 files at every level, an empty report of accessibility findings,
+    ///     and the same bytes for the same input.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA(PdfALevel level)
+    {
+        // Arrange / Act
+        var first = BuildIssue66(string.Empty, 40, out var result, level);
+        var second = BuildIssue66(string.Empty, 40, out _, level);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding || d.Severity >= DiagnosticSeverity.Warning);
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        Assert.StartsWith("Approvals: (continued)", pdf.FoldedText(2), StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
 }

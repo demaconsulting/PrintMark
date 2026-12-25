@@ -815,6 +815,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs"     # unit tests (diagnostics)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleTests.cs"  # unit tests (signatory title)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)

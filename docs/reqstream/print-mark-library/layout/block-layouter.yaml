@@ -1740,3 +1740,16 @@ sections:
                 tests:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth
                   - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs
+
+              - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
+                title: >-
+                  The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that
+                  are not among the rows of the request (so the tagged title stays the first row), in the style of the
+                  title and at the width of the blocks, with the space that the style leaves below it, lay out nothing
+                  for a request without one or with an empty text, and take the height of the title and the space below
+                  it off the page height that a block is measured against for the oversized-block report.
+                justification: |
+                  The pages after the first must hold the title that the first page has, and a block that only fits a
+                  page without it must still be reported.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom

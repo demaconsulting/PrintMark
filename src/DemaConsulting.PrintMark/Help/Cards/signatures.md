@@ -82,15 +82,15 @@ column header, repeat on the next page as page decoration with the continued mar
 signer is never split between pages. A hidden group heading (`group-headings: false`) is not repeated either.
 
 The signatories layer of a cover continues the same way, so every signer always appears. The `height` of its box is
-the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not
-fit continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box
-has its heading marked as continued on the next page, and so has the title (`Approvals (continued)`). A box without a
-`height` is limited by the content area (see [[theme/layers]]), and a layer that is not shown on a page adds
-no page. The continuation pages belong to the same part and page run as the page of the layer, so they count
-in `{page}`, `{pages}`, the contents, and the page labels, and later page runs are not disturbed.
-They use the page template `continuation-template` (the key of the layer, else that of the `signatories` of the
-theme, else the content template) without its signatories layers, so a continuation page never continues again. The
-anchors and tags move with their signer. Settings: [[theme/signatories]].
+the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not fit
+continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box has
+its heading marked as continued on the next page; the title (`Approvals (continued)`) stands on every one of those
+pages, also when the headings are hidden. A box without a `height` is limited by the content area (see
+[[theme/layers]]), and a layer that is not shown on a page adds no page. The continuation pages belong to the
+same part and page run as the page of the layer, so they count in `{page}`, `{pages}`, the contents, and the page
+labels, and later page runs are not disturbed. They use the page template `continuation-template` (see
+[[theme/signatories]]) without its signatories layers, so a continuation page never continues again. The anchors
+and tags move with their signer.
 
 ## Theme keys
 

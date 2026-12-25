@@ -633,6 +633,13 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs`
   (`PrintMark-BlockLayouter-SignatoryBadRowWidth`): `{group:60pt}` and `{name:30pt}` report nothing, and `{bogus:60pt}`
   is reported once with `PM0015` under the name `{bogus}`.
+- `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
+  (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
+  repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,
+  no gap above) in `RepeatTitle`, not among its `Rows`, which are those of a request without it, and the space of the
+  heading style below it in `RepeatTitleGap`; a request without it or with an empty text has none; and a page height
+  that holds the tallest block by half a point reports no overflow without the repeated title and a text overflow
+  warning (`PM0022`) with it.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group

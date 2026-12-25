@@ -187,8 +187,14 @@ Every signer of a layer always appears. The `height` of the box is the room on t
 that fit are drawn there, and the signers that do not fit continue on the pages that follow, as ordinary pages with the
 same layout, columns, and order, so a cover can keep a fixed "Approvals" frame whatever the number of signers. A signer
 is never split between the box and the next page. A group that was started in the box has its heading marked as
-continued on the next page (`Approvers (continued)`), and so has the title (`Approvals (continued)`); a group that
-continues over three or more pages repeats its heading and column header on each of them, as in a part. A box without a
+continued on the next page (`Approvers (continued)`). The title is marked as continued too (`Approvals (continued)`) and
+stands at the top of every page that continues the layer, not only the first of them, so that each of those pages says
+which box it belongs to, whether the group headings are shown, repeated, or hidden; a group that continues over three
+or more pages also repeats its heading and column header below the title, as in a part. The title of the first of these
+pages is tagged text; the title on the pages after it is page decoration, like a repeated heading, so the structure has
+the title once. The title of the box is not repeated on a page without signers of the layer, such as the body that
+follows. With `continued-marker: ""` and no `continuation-title`, the plain title stands on every continuation page.
+A box without a
 `height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
 over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
 `bottom` and no `top`, the approvals block at the foot of a cover) ends at its `bottom`, grows upward only to the top of
@@ -223,7 +229,7 @@ rather than a silent loss of signers, and so is a signatories layer on an insert
 | ----------------------- | -------------------- | ------------------------------------------ | ------------------- |
 | `continued-marker` | `signatories` | The text after a heading that continues | `(continued)` |
 | `continuation-template` | `signatories`, layer | The page template of the continuation | the content template |
-| `continuation-title` | layer | The whole title of the continuation pages | `title` and marker |
+| `continuation-title` | layer | The whole title of every continuation page | `title` and marker |
 
 The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields. Only
 when a single signer block is taller than a whole page, so that it cannot be placed without being split, is a warning
