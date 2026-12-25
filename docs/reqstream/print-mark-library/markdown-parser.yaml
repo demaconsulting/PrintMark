@@ -739,6 +739,21 @@ sections:
               - MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown
               - MarkdownParser_Parse_RemoteImageWithUnknownAttribute_IsReportedOnceAsTheLostPicture
 
+          - id: PrintMark-MarkdownParser-PictureDpi
+            title: >-
+              The MarkdownParser shall keep the dpi option of a PDF page, a slide, or a Visio page when it is a number
+              from 36 to 1200, and shall report a dpi that is not such a number or that is written on a picture of
+              another kind as PM0044, a warning that names the value and says that the dpi of the figure style is used,
+              and an error when the project is strict.
+            justification: |
+              A resolution that is silently dropped or wrongly honored changes the figure; the bounds are those of the
+              dpi of the figure style, and the message says what really happens.
+            tests:
+              - MarkdownParser_Parse_DpiOfAPagePicture_IsKeptAndReportsNothing
+              - MarkdownParser_Parse_DpiOutOfRangeOrNotANumber_IsPM0044
+              - MarkdownParser_Parse_DpiOnAPictureWithoutResolution_IsPM0044
+              - MarkdownParser_Parse_DpiWrittenTwice_ReportsTheBadOneAndKeepsTheGoodOne
+
           - id: PrintMark-MarkdownParser-PictureAttributesPandocOnly
             title: >-
               The MarkdownParser shall keep the attributes imageClass and format of a diagram fence as information

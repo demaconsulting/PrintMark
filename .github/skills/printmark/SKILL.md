@@ -169,9 +169,10 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).
 - **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build. It also fails on a picture
-  option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`), so a picture never differs silently from
-  what was asked for. A TeX equation that cannot be drawn is shown as its source and fails it too (`PM0045`); write a
-  literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a document that is full of them.
+  option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`, a `dpi` outside 36 to 1200), so a picture
+  never differs silently from what was asked for. A TeX equation that cannot be drawn is shown as its source and fails
+  it too (`PM0045`); write a literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a
+  document that is full of them.
 - **Brackets and HTML scripts.** A `[` that starts no link (`[0, 360)`) is printed as typed with no diagnostic, and
   `<sup>`/`<sub>`/`<del>` draw like `^x^`/`~x~`/`~~x~~`; `PM0004` still names a tag that is dropped.
 - **Files stay together.** Keep themes, images, and attachments next to the project or below it,

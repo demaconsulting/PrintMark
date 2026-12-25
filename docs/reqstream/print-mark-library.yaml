@@ -1433,11 +1433,11 @@ sections:
       - id: PrintMark-Lib-PictureOptions
         title: >-
           The library shall apply the options of a picture (the theme of a diagram, the parameters of a chart, a model,
-          or an equation, the scale, the size, and the background) that are written as attributes after an image or a
-          diagram fence, or as the fragment of the address of the image, to every kind of picture that uses them, so
-          that two pictures of one file that differ in an option are drawn differently and a scale or a size gives the
-          natural size that the layout uses, and shall give the same file for the same input, a valid PDF/A file, and an
-          accessible structure.
+          or an equation, the scale, the size, the background, and the resolution of a page) that are written as
+          attributes after an image or a diagram fence, or as the fragment of the address of the image, to every kind of
+          picture that uses them, so that two pictures of one file that differ in an option are drawn differently and a
+          scale or a size gives the natural size that the layout uses, and shall give the same file for the same input,
+          a valid PDF/A file, and an accessible structure.
         tags: [system]
         justification: |
           Documents that were written for another tool choose the theme of a diagram, the parameter of a chart, or the
@@ -1445,7 +1445,9 @@ sections:
           and the difference must not depend on the way the files are provided to the compiler.
         children:
           - PrintMark-MarkdownParser-PictureAttributes
+          - PrintMark-MarkdownParser-PictureDpi
           - PrintMark-ImageLibrary-PictureOptions
+          - PrintMark-ImageLibrary-PictureDpi
           - PrintMark-ImageLibrary-PictureOptionsSize
           - PrintMark-ImageLibrary-PictureOptionsFit
           - PrintMark-ImageLibrary-PictureOptionsPassThrough
@@ -1458,7 +1460,7 @@ sections:
           - PrintMark-BlockLayouter-PictureOptionsUnused
         tests:
           - PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject
-
+          - PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic
       - id: PrintMark-Lib-PictureOptionsReported
         title: >-
           The library shall report an option of a picture that does nothing (an attribute that neither PrintMark nor
@@ -1481,7 +1483,7 @@ sections:
         tests:
           - PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject
           - PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn
-
+          - PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject
       - id: PrintMark-Lib-TexMath
         title: >-
           The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a list

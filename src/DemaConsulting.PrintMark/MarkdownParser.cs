@@ -995,8 +995,9 @@ internal static partial class MarkdownParser
             }
 
             // Whatever is neither PrintMark's nor CanvasNet's is reported, so that an option that does nothing is never silent
-            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Url}'", line, fence: false);
-            var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText));
+            var extension = ExtensionOf(url);
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Url}'", line, fence: false, extension);
+            var picture = new PictureRef(url, null, extension, title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText, extension));
             output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
         }
@@ -1066,7 +1067,8 @@ internal static partial class MarkdownParser
                 attributeText,
                 extension switch { ".scad" => "an OpenSCAD model", ".mml" => "a MathML equation", _ => $"a {name} diagram" },
                 line,
-                fence: true);
+                fence: true,
+                extension);
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
@@ -1081,7 +1083,7 @@ internal static partial class MarkdownParser
             {
                 alt = altText;
             }
-            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"), null, ReadPictureOptions(attributeText));
+            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"), null, ReadPictureOptions(attributeText, extension));
             return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
 
@@ -1204,12 +1206,13 @@ internal static partial class MarkdownParser
         ///     Tells whether an attribute names a parameter of the picture that CanvasNet reads: <c>page</c> (a PDF or Visio
         ///     page), <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c> (a model), <c>theme</c>
         ///     (a Mermaid diagram), <c>display</c> (an equation), <c>define-NAME</c> (a model variable), <c>param-NAME</c> (a
-        ///     chart parameter), and <c>scale</c>, <c>size</c>, and <c>background</c> (the size and the surface of any picture).
+        ///     chart parameter), <c>scale</c>, <c>size</c>, and <c>background</c> (the size and the surface of any picture), and
+        ///     <c>dpi</c> (the resolution of the pixels of a PDF, slide, or Visio page, which PrintMark reads itself).
         /// </summary>
         /// <param name="key">The attribute name, in any case.</param>
         /// <returns><see langword="true"/> for a parameter of the picture.</returns>
         private static bool IsPictureOption(string key) =>
-            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display" or "scale" or "size" or "background"
+            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display" or "scale" or "size" or "background" or "dpi"
             || (key.Length > 7 && key.StartsWith("define-", StringComparison.OrdinalIgnoreCase))
             || (key.Length > 6 && key.StartsWith("param-", StringComparison.OrdinalIgnoreCase));
 
@@ -1229,11 +1232,12 @@ internal static partial class MarkdownParser
         /// <param name="subject">What the attributes belong to, for the message (<c>the image 'a.png'</c>, <c>a Mermaid diagram</c>).</param>
         /// <param name="line">One-based line of the picture.</param>
         /// <param name="fence">Whether the picture is a diagram fence, where <c>draw</c>, <c>imageClass</c>, and <c>format</c> are known words.</param>
-        private void ReportUnknownPictureAttributes(string attributeText, string subject, int line, bool fence)
+        /// <param name="extension">The kind of the picture as a file extension with the dot, which tells whether it takes <c>dpi</c>.</param>
+        private void ReportUnknownPictureAttributes(string attributeText, string subject, int line, bool fence, string extension)
         {
             var unknown = new List<string>();
             var pandocOnly = new List<string>();
-            foreach (var (key, _, _) in ScanAttributes(attributeText))
+            foreach (var (key, value, _) in ScanAttributes(attributeText))
             {
                 // A class (.draw) and an id (#fig:x) are PrintMark's, as are the words that it reads itself
                 if (key.Length == 0 || key[0] is '.' or '#')
@@ -1242,6 +1246,12 @@ internal static partial class MarkdownParser
                 }
 
                 var lower = key.ToLowerInvariant();
+                if (lower == "dpi")
+                {
+                    ReportBadDpi(value, subject, line, extension);
+                    continue;
+                }
+
                 if (lower is "width" or "height" or "alt" or "caption" || IsPictureOption(key) || (fence && lower == "draw"))
                 {
                     continue;
@@ -1269,10 +1279,42 @@ internal static partial class MarkdownParser
                 Report(
                     DiagnosticCodes.PictureOptionIgnored,
                     $"The attribute{(unknown.Count > 1 ? "s" : string.Empty)} {string.Join(", ", unknown.Select(key => $"'{key}'"))} of {subject} {(unknown.Count > 1 ? "are not picture options and are" : "is not a picture option and is")} ignored. "
-                    + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, define-NAME, and param-NAME.",
+                    + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, dpi (a PDF, slide, or Visio page), define-NAME, and param-NAME.",
                     line,
                     _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
             }
+        }
+
+        /// <summary>
+        ///     Reports a <c>dpi</c> that is not used: one that is not a number from 36 to 1200, or one written on a picture that
+        ///     is not a PDF, slide, or Visio page. The picture is drawn at the resolution of the figure style
+        ///     (<see cref="DiagnosticCodes.PictureOptionIgnored"/>, a warning, and an error in a strict project).
+        /// </summary>
+        /// <param name="value">The value as written.</param>
+        /// <param name="subject">What the attribute belongs to, for the message.</param>
+        /// <param name="line">One-based line of the picture.</param>
+        /// <param name="extension">The kind of the picture as a file extension with the dot.</param>
+        private void ReportBadDpi(string value, string subject, int line, string extension)
+        {
+            string reason;
+            if (!PictureRef.TakesDpi(extension))
+            {
+                reason = $"is not used by a '{extension.TrimStart('.')}' picture (only the pages of a PDF file, a PowerPoint slide, and a Visio page have a resolution)";
+            }
+            else if (!PictureRef.TryReadDpi(value, out _))
+            {
+                reason = $"is not a number from {PictureRef.MinDpi:0} to {PictureRef.MaxDpi:0}";
+            }
+            else
+            {
+                return;
+            }
+
+            Report(
+                DiagnosticCodes.PictureOptionIgnored,
+                $"The attribute 'dpi={value}' of {subject} {reason} and is ignored; the picture is drawn at the dpi of the figure style.",
+                line,
+                _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
         }
 
         /// <summary>
@@ -1280,11 +1322,13 @@ internal static partial class MarkdownParser
         ///     order written and with the names as written, which CanvasNet reads (the name of a model variable keeps its case).
         /// </summary>
         /// <param name="attributeText">The attribute text, with or without braces.</param>
+        /// <param name="extension">The kind of the picture as a file extension with the dot; a <c>dpi</c> is kept only for a PDF, slide, or Visio page and only when it is a number from 36 to 1200 (<see cref="ReportUnknownPictureAttributes"/> reports the others).</param>
         /// <returns>The parameters, or <see langword="null"/> when there are none.</returns>
-        private static List<KeyValuePair<string, string>>? ReadPictureOptions(string attributeText)
+        private static List<KeyValuePair<string, string>>? ReadPictureOptions(string attributeText, string extension)
         {
             var options = ScanAttributes(attributeText)
-                .Where(pair => pair.HasValue && IsPictureOption(pair.Key))
+                .Where(pair => pair.HasValue && IsPictureOption(pair.Key)
+                    && (!pair.Key.Equals("dpi", StringComparison.OrdinalIgnoreCase) || (PictureRef.TakesDpi(extension) && PictureRef.TryReadDpi(pair.Value, out _))))
                 .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value))
                 .ToList();
             return options.Count == 0 ? null : options;
@@ -2571,13 +2615,13 @@ internal static partial class MarkdownParser
             }
 
             // Whatever is neither PrintMark's nor CanvasNet's is reported, as it is for a figure
-            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Picture.DisplayPath ?? image.Picture.Path}'", _line, fence: false);
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Picture.DisplayPath ?? image.Picture.Path}'", _line, fence: false, image.Picture.Extension);
             var attributes = ParseAttributes(attributeText);
             var picture = image.Picture with
             {
                 Width = ReadSize(attributes, "width") ?? image.Picture.Width,
                 Height = ReadSize(attributes, "height") ?? image.Picture.Height,
-                Options = ReadPictureOptions(attributeText) ?? image.Picture.Options
+                Options = ReadPictureOptions(attributeText, image.Picture.Extension) ?? image.Picture.Options
             };
             inlines[^1] = image with
             {

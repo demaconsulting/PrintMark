@@ -250,10 +250,11 @@ used). See *Command-Line Reference*.
   note never fails a strict build.
 - `PM0044` means that an option of a picture did nothing, and the picture is drawn without it. Either an attribute
   after an image or a fence is neither PrintMark's (`width`, `height`, `alt`, `caption`, `#label`, `.class`) nor an
-  option of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`,
+  option of the picture (`theme`, `scale`, `size`, `background`, `dpi`, `param-NAME`, `define-NAME`, `display`, `page`,
   `slide`, `view`, `azimuth`, `elevation`, `projection`), or the kind of picture does not use an option or a parameter
   of the fragment (`theme=dark` on a PDF page, `part.scad#bogus=1`, a chart parameter that the chart does not declare),
-  or an option is given twice with different values. The message names the option and the picture. It is an error in a
+  or a `dpi` is not a number from 36 to 1200 or is on a picture that is not a PDF page, slide, or Visio page, or an
+  option is given twice with different values. The message names the option and the picture. It is an error in a
   strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
   Markdown*.
 - `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. The

@@ -1000,6 +1000,15 @@ reads the PDF file back.
   the build in a strict project.
 - `PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn` (`PrintMark-Lib-PictureOptionsReported`):
   A size together with a scale is the warning `PM0025`, no image is drawn, and the line that names the image is written.
+- `PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic`
+  (`PrintMark-Lib-PictureOptions`): A strict PDF/A-3u project with `![Page](spec.pdf){page=1 dpi=96 width=2in}` gives no
+  diagnostic, no PDF/A or accessibility finding, one figure, an image 192 pixels wide (384 at `dpi=192`, and the 600 of
+  the figure style without it, or with `dpi=300`, which is the same file), the same placed size for all of them, and
+  the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject`
+  (`PrintMark-Lib-PictureOptionsReported`): A `dpi` of 35, 1201, or `abc` on a PDF page, and a `dpi` on a PNG file or a
+  diagram, are one `PM0044` warning that names the value in a project that is not strict (the document is written), and
+  an error that fails the build in a strict project.
 - `PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`, in
   `PrintMarkLibraryWideFigureTests.cs`): The three figures of the issue (a 12000 by 600 SVG with a marker and a label
   filter, with no width, with a width of 600 pixels, and with the full width) are drawn as vectors with no diagnostic,

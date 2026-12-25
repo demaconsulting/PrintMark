@@ -218,17 +218,19 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   percentages, lengths, and pixels (0.75 points). The address is split at its first `#` (`SplitAddress`) into the path,
   which is percent-decoded and gives the kind (`ExtensionOf`), and the fragment (`report.pdf#page=2`), which is kept as
   written for CanvasNet; the picture parameters among the attributes after the image (`page`, `slide`, `view`,
-  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size`, `background`, `define-NAME`, `param-NAME`;
-  `IsPictureOption`) are kept in `PictureRef.Options` in the order and case written (`ScanAttributes` keeps the case
-  that `ParseAttributes` folds), for a figure, an image in a line of text, and a diagram fence.
-  `ReportUnknownPictureAttributes` reports the other attributes (the bare words included) once for the picture as
-  `PM0044`, a warning and an error when the targets are strict, naming them in the order and case written and listing
-  what a picture takes; the ones that are PrintMark's (`width`, `height`, `alt`, `caption`, `#id`, a class, and `draw`
-  on a fence) are not reported, an image that is written as text is not looked at, and the fragment of the address is
-  left to CanvasNet, which reports a parameter that the kind does not use when the picture is drawn. An address with a
-  scheme (two or more letters before the colon) is a remote image and is never fetched. A fenced block whose first word
-  is a diagram language becomes a figure whose picture is the diagram text; the rest of the info string is read as
-  attributes, and the code block (without options) is kept as the fallback.
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size`, `background`, `dpi`, `define-NAME`,
+  `param-NAME`; `IsPictureOption`) are kept in `PictureRef.Options` in the order and case written (`ScanAttributes`
+  keeps the case that `ParseAttributes` folds), for a figure, an image in a line of text, and a diagram fence; a `dpi`
+  is kept only for a PDF page, a slide, or a Visio page and only as a number from 36 to 1200, and `ReportBadDpi` reports
+  another one as `PM0044` (not a number in range, or not used by that kind of picture, and that the dpi of the figure
+  style is used). `ReportUnknownPictureAttributes` reports the other attributes (the bare words included) once for the
+  picture as `PM0044`, a warning and an error when the targets are strict, naming them in the order and case written and
+  listing what a picture takes; the ones that are PrintMark's (`width`, `height`, `alt`, `caption`, `#id`, a class, and
+  `draw` on a fence) are not reported, an image that is written as text is not looked at, and the fragment of the
+  address is left to CanvasNet, which reports a parameter that the kind does not use when the picture is drawn. An
+  address with a scheme (two or more letters before the colon) is a remote image and is never fetched. A fenced block
+  whose first word is a diagram language becomes a figure whose picture is the diagram text; the rest of the info string
+  is read as attributes, and the code block (without options) is kept as the fallback.
 - Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
   item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
   with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,

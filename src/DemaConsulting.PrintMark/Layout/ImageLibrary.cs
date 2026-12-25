@@ -222,7 +222,8 @@ internal sealed class ImageLibrary
         /// </summary>
         /// <param name="rasterScale">The scale of the embedded pixels (1 is 96 dpi).</param>
         /// <returns>The request.</returns>
-        public PictureRequest Request(double rasterScale = 1) => new(Resources, Fragment, Options, rasterScale);
+        public PictureRequest Request(double rasterScale = 1) =>
+            new(Resources, Fragment, PictureOptions.WithoutDpi(Options, System.IO.Path.GetExtension(Location.Name)), rasterScale);
     }
 
     /// <summary>
@@ -393,6 +394,14 @@ internal sealed class ImageLibrary
         // What is drawn depends on the resolution of the figure style (the pictures that a composition embeds, and the width
         // of the pixels), so the drawings are remembered per resolution
         var extension = source.Extension.ToLowerInvariant();
+
+        // The dpi written on a page picture is the resolution of its pixels, in place of the one of the figure style; it
+        // never changes the size the picture is placed at
+        if (PictureRef.TakesDpi(extension) && PictureOptions.Read(data.Options).Dpi is { } pictureDpi)
+        {
+            style = style with { Dpi = pictureDpi };
+        }
+
         var renderKey = string.Create(CultureInfo.InvariantCulture, $"{key}|{style.Dpi}");
         var rasterScale = style.Dpi / 96.0;
 

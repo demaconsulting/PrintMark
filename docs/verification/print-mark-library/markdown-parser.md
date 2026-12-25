@@ -157,6 +157,14 @@ strict mode, or a missing or extra diagnostic is a failure.
   reported once as the lost picture, not for its attributes), and
   `MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet` (the fragment of the address is not an attribute: the
   parser reports nothing for it).
+- The `dpi` of a page picture (`PrintMark-MarkdownParser-PictureDpi`, in `MarkdownParserPictureAttributesTests.cs`):
+  `MarkdownParser_Parse_DpiOfAPagePicture_IsKeptAndReportsNothing` (`{page=1 dpi=96}` of the issue, 36, 1200, a
+  fraction, capitals, a slide, a Visio page, an image in a line of text, and a fragment, kept with nothing reported even
+  in a strict project), `MarkdownParser_Parse_DpiOutOfRangeOrNotANumber_IsPM0044` (35, 35.9, 1201, 0, a negative value,
+  and a word are PM0044 that names the value, says what is wrong and that the figure style is used, with the line, a
+  warning, and an error when strict, and are not kept), `MarkdownParser_Parse_DpiOnAPictureWithoutResolution_IsPM0044`
+  (a PNG file, an SVG file, a diagram, a fence, and an equation say which kinds take it), and
+  `MarkdownParser_Parse_DpiWrittenTwice_ReportsTheBadOneAndKeepsTheGoodOne`.
 - `MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure`,
   `MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode`,
   `MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored`, and

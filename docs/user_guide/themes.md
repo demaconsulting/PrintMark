@@ -641,6 +641,9 @@ a table caption is left aligned. The `figure` style takes:
 | `dpi` | The resolution of a picture drawn as pixels (a diagram or SVG that cannot be vector), 36 to 1200 | 300 |
 | `max-pixel-width` | The most pixels across for such a picture, 64 to 8192 | 3600 |
 
+A PDF page, a slide, or a Visio page can set its own resolution with `dpi=` after the picture, see *Picture Options* in
+*Writing Markdown*; the `dpi` of the style is used for the others.
+
 The place of the caption is a key of the style of each kind, so a table and a figure can differ. The figure shows one
 table and one picture with their captions on the two sides:
 

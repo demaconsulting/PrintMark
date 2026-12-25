@@ -421,9 +421,9 @@ vector graphic yet.
 
 ### Picture Options
 
-The attributes `theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, and `display` choose how CanvasNet
-draws a picture, in addition to the `page`, `slide`, and `view` parameters above. They follow the image in braces, or
-follow the language of a diagram fence, and the same names work as parameters of the fragment of the address
+The attributes `theme`, `scale`, `size`, `background`, `dpi`, `param-NAME`, `define-NAME`, and `display` choose how
+CanvasNet draws a picture, in addition to the `page`, `slide`, and `view` parameters above. They follow the image in
+braces, or follow the language of a diagram fence, and the same names work as parameters of the fragment of the address
 (`![Dark](flow.mmd#theme=dark)`, `![One bar](bars.vl.json#param.cutoff=4)`):
 
 ```markdown
@@ -447,6 +447,13 @@ follow the language of a diagram fence, and the same names work as parameters of
 | `scale=0.5` | The natural size times a factor, from 0.001 to 8192, for every kind of picture |
 | `size=400x200` | The natural size in pixels, for every kind: the picture is fitted into that box, centered |
 | `background=#fff4d6` | A CSS color painted behind the picture (`transparent` for none) |
+| `dpi=150` | The resolution of the pixels of a PDF page, a slide, or a Visio page, from 36 to 1200 |
+
+`dpi` sets how many pixels per inch a page is drawn with, in place of the `dpi` of the figure style (300 by default); it
+never changes the size the picture is placed at (use `width=` for that), only how sharp it is. A page that is
+`![Page](report.pdf){page=1 dpi=96 width=50%}` is drawn at 96 pixels per inch, which makes a smaller file than the
+default. A `dpi` that is not a number from 36 to 1200, or that follows a picture that has no pixels of its own to set
+(an SVG file, a diagram, a PNG file), is `PM0044` and the figure style is used.
 
 `scale` and `size` change the natural size of the picture, which the layout starts from, so a figure is placed at the
 scaled size unless `width` or `height` asks for another; a picture inside a sentence, which is otherwise as high as a
