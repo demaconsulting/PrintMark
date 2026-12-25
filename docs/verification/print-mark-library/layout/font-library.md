@@ -203,7 +203,7 @@ a real CJK outline, not with a stub.
   `FontLibrary_Resolve_MontserratWeightItHas_ReturnsThatFace` (300, 400, 700, and 800 give the face of that weight and
   keep the request), `_MontserratWeightItLacks_ReturnsNearestFace` (100, 200, and 350 give Light, 500 Regular, 600 Bold,
   750 and 900 ExtraBold, the weight that was asked for is kept), `_FamilyWithRegularAndBold_ReturnsTheNearerOfTheTwo`
-  (Liberation and Noto Sans give the regular face below 600 and the bold face from 600),
+  (Liberation and Noto Sans give the regular face for 500 or less and the bold face from 501 up),
   `_MontserratItalicWeights_ReturnsItalicFaces`, `_BoldFlagAndWeight_ReturnSameInstance` (the bold flag and 700, and the
   regular flag and 400, for a family and for a list, give the same instance), `FontFace_Bold_FollowsTheRequestedWeight`
   (599 is not bold, 600 is), `FontLibrary_ResolveList_WeightInFamilyList_PicksTheFaceOfTheFirstKnownFamily`, and

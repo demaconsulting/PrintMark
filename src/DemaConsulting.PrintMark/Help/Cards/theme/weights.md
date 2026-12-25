@@ -126,10 +126,11 @@ key, so layering never makes that conflict.
 
 ## Which face is drawn
 
-A family has faces of some weights only, and the nearest face is drawn, by the matching of CSS: 400 and 500 look at
-each other first, below 400 the lighter faces come first, and from 600 up the heavier ones. Montserrat has Light (300),
+A family has faces of some weights only, and the nearest face is drawn, by the matching of CSS Fonts 4: 400 tries 500
+first and 500 tries 400 first, then both the lighter faces and then the heavier; below 400 the lighter faces come first,
+then the heavier; above 500 the heavier faces come first, then the lighter. Montserrat has Light (300),
 Regular (400), Bold (700), and ExtraBold (800), and an italic and a bold italic: 200 draws Light, 500 Regular, 600 Bold,
-and 900 ExtraBold. Liberation and Noto Sans have a regular and a bold face: below 600 is regular, from 600 is bold.
+and 900 ExtraBold. Liberation and Noto Sans have a regular and a bold face: 500 or less is regular, 501 or more is bold.
 
 ## A face that the family lacks
 

@@ -126,8 +126,10 @@ list (quoted when the name holds a character that the list syntax uses). A custo
 bundled family of the same name; of a custom family the face that was asked for is returned, and a missing face is
 chosen by the matching of CSS Fonts Level 4 that the resolver applies to every family: the slant that was asked for
 first (an upright request is never met by an italic face while the family has an upright face, and an italic request is
-never met by an upright face while the family has an italic face), then the nearest weight (400 and 500 look at each
-other first, below 400 the lighter faces come first, and from 600 up the heavier ones; Montserrat and Noto Sans
+never met by an upright face while the family has an italic face), then the nearest weight (400 tries 500 first and 500
+tries 400 first, then both try the lighter faces and then the heavier ones; below 400 the lighter faces come first and
+then the heavier ones; above 500 the heavier faces come first and then the lighter ones; so a family with a regular
+and a bold face gives the regular face for 500 or less and the bold face from 501 up; Montserrat and Noto Sans
 therefore give their real faces, and Light for 300 and ExtraBold for 800 in Montserrat). The face that the library wraps
 keeps the weight that was asked for (`FontFace.Weight`), whichever face of the family answers it, because the layout
 derives the weight of strong text from it. The cache of wrapped faces and the cache of the installed face chosen for a

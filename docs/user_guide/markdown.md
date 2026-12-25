@@ -559,7 +559,9 @@ picture has the same size and place as it would have as pixels, so the pages of 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. A style sheet (`style` element with
 type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), embedded PNG and JPEG
 images, `letter-spacing` and `word-spacing`, a `font-weight` that picks the real face of the family (a number from 1 to
-1000, `normal`, `bold`, `bolder`, or `lighter`: `300` is Montserrat Light), font sizes written as `initial`, a keyword
+1000, `normal`, `bold`, `bolder`, or `lighter`: `300` is Montserrat Light; a number from 501 to 599, which drew the
+Regular face before, now draws the bold face of a family that has a regular and a bold face only, such as Liberation
+Sans), font sizes written as `initial`, a keyword
 (`small`, `x-large`, ...), `larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind
 (`none` included, with the strokes distorted as a browser distorts them; an SVG whose root has an absolute `width` and
 `height` of other proportions than its `viewBox` is drawn at that width and height, as a browser draws it, so

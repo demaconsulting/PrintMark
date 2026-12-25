@@ -148,20 +148,21 @@ sans families that CanvasNet writes, give Liberation Sans, serif names give Libe
 Liberation Mono), else Liberation Sans, as CanvasNet itself falls back; PrintMark keeps no alias table of its own. The
 weight is the number of `font-weight` (1 through 1000), and the face is the one of the family nearest to it through the
 weight overload of `FontLibrary.ResolveList` (a relative weight, `bolder` or `lighter`, is worked out from the weight of
-the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold), and italic from the style
-`italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
-PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A character that the
-face lacks (a check mark, an arrow, or a mathematical symbol in a label) is drawn with the face of the fallback chain
-that has it: `VectorText` holds the text and the primary face, the measuring (`FontFace.MeasureUnkerned`) and the
-`VectorPainter` both use the stretches of `FontFace.Runs`, so a symbol in a diagram is text like the rest. A run is
-positioned by its start point and its text anchor, using the width that the face measures without kerning (the same
-metrics as CanvasNet measures with, since both resolve the font family through the Fonts packages), and is never kerned;
-its spacing is the one the SVG gives (see *Letter and word spacing*). The `dominant-baseline` of a run is honored with
-the ascent and descent of the face, which CanvasNet's own pixel drawing leaves out (so the text of a vector picture can
-sit a little lower than in the pixels of the same picture, at the place the author intended). If any run has a character
-that no face of the chain can show, the whole picture falls back to pixels and the reason names the first character
-(`U+XXXX`); this is what happens to a MathML equation and to Chinese, Japanese, or Korean labels, so no alternative text
-for a run is ever needed.
+the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold; a numeric weight from 501
+to 599 therefore draws the bold face of a family with a regular and a bold face only, which drew the regular face
+before), and italic from the style `italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile,
+which are embedded as subsets, so PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map
+of PdfKit. A character that the face lacks (a check mark, an arrow, or a mathematical symbol in a label) is drawn with
+the face of the fallback chain that has it: `VectorText` holds the text and the primary face, the measuring
+(`FontFace.MeasureUnkerned`) and the `VectorPainter` both use the stretches of `FontFace.Runs`, so a symbol in a diagram
+is text like the rest. A run is positioned by its start point and its text anchor, using the width that the face
+measures without kerning (the same metrics as CanvasNet measures with, since both resolve the font family through the
+Fonts packages), and is never kerned; its spacing is the one the SVG gives (see *Letter and word spacing*). The
+`dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own pixel drawing
+leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture, at the place
+the author intended). If any run has a character that no face of the chain can show, the whole picture falls back to
+pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and to Chinese,
+Japanese, or Korean labels, so no alternative text for a run is ever needed.
 
 ##### Letter and word spacing
 

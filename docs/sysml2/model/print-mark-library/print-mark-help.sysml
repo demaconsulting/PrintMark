@@ -31,6 +31,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/layers.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/backgrounds.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/typography.md",
+                "src/DemaConsulting.PrintMark/Help/Cards/theme/weights.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/headings.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/inline.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/blocks.md",

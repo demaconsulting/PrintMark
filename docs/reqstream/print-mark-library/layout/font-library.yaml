@@ -276,11 +276,12 @@ sections:
                 title: >-
                   The FontLibrary shall give the face of a family for a weight from 1 to 1000 and a slant, choosing the
                   face of the family whose weight is nearest to the weight asked for by the matching of CSS Fonts Level
-                  4 (the slant first; for 400 and 500 each other first, below 400 the lighter faces first, and from 600
-                  up the heavier faces first), so that Montserrat gives Light for 300, Regular for 400, Bold for 700,
-                  and ExtraBold for 800 and a family with a regular and a bold face gives the regular face below 600 and
-                  the bold face from 600 up, shall give for a request by the bold flag the same face instance as for the
-                  weight 700 (bold) or 400, for a family and for a list of families, shall keep the weight that was
+                  4 (the slant first; 400 tries 500 first and 500 tries 400 first, then both the lighter faces and then
+                  the heavier ones; below 400 the lighter faces first, then the heavier; above 500 the heavier faces
+                  first, then the lighter), so that Montserrat gives Light for 300, Regular for 400, Bold for 700, and
+                  ExtraBold for 800 and a family with a regular and a bold face gives the regular face for 500 or less
+                  and the bold face from 501 up, shall give for a request by the bold flag the same face instance as for
+                  the weight 700 (bold) or 400, for a family and for a list of families, shall keep the weight that was
                   asked for in the face, and shall refuse a weight outside 1 to 1000.
                 justification: |
                   Themes and SVG pictures ask for a weight such as 300 or 800, not only for bold; a design set in

@@ -18,6 +18,7 @@ package PrintMarkLibrary_ThemingSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Appendices.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.CrossReferences.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.FallbackFonts.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Weights.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs");
             designFiles = ("docs/design/print-mark-library/theming.md");
             verificationFiles = ("docs/verification/print-mark-library/theming.md");

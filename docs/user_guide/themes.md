@@ -216,17 +216,18 @@ styles:
 ```
 
 A family has faces of some weights only, and PrintMark draws the face that is nearest to the weight, by the matching of
-CSS: 400 and 500 look at each other first, below 400 the lighter faces come first, and from 600 up the heavier ones.
-Montserrat has Light (300), Regular (400), Bold (700), and ExtraBold (800), and an italic and a bold italic. The weight
-200 therefore draws Light, 500 Regular, 600 Bold, and 900 ExtraBold. Liberation Sans, Serif, and Mono and Noto Sans have
-a regular and a bold face (and the italics): a weight below 600 draws the regular face and one from 600 the bold face.
-This is how this cover sets a title in Montserrat ExtraBold and its subtitle in Montserrat Light, with no font file and
-no `fonts` entry:
+CSS Fonts Level 4: 400 looks at 500 first and then at the lighter faces, 500 looks at 400 first and then at the lighter
+faces, and both then look at the heavier ones; below 400 the lighter faces come first and then the heavier ones; above
+500 the heavier faces come first and then the lighter ones. Montserrat has Light (300), Regular (400), Bold (700), and
+ExtraBold (800), and an italic and a bold italic. The weight 200 therefore draws Light, 500 Regular, 600 Bold, and 900
+ExtraBold. Liberation Sans, Serif, and Mono and Noto Sans have a regular and a bold face (and the italics): a weight of
+500 or less draws the regular face and one from 501 up the bold face. This is how this cover sets a title in Montserrat
+ExtraBold and its subtitle in Montserrat Light, with no font file and no `fonts` entry:
 
 ```yaml
 styles:
-  cover-title: {font: Montserrat, size: 34, weight: extra-bold, color: "#FFFFFF", line-height: 1.15}
-  cover-sub: {font: Montserrat, size: 15, weight: light, color: "#E6E9EE", line-height: 1.3}
+  cover-title: {font: Montserrat, size: 30, weight: extra-bold, color: "#FFFFFF", line-height: 1.15}
+  cover-sub: {font: Montserrat, size: 14, weight: light, color: "#E6E9EE", line-height: 1.3}
 page-templates:
   cover:
     margins: 0
@@ -275,6 +276,16 @@ nearest face of the family, so a family needs files only for the weights that it
 the four basic faces. In the text of SVG pictures that PrintMark draws as vector graphics, `font-weight` (a number from
 1 to 1000, or `normal`, `bold`, `bolder`, and `lighter`) chooses the face in the same way, so a `font-weight="300"` in
 Montserrat text is drawn in Light.
+
+Changes in behavior from this version, for a document that was written before it:
+
+- A custom family that has only some of its faces now resolves a missing face by CSS Fonts Level 4: the slant that the
+  style asks for first, then the nearest weight (see above), instead of the older fallback among the four basic
+  faces, so such text can be drawn in a different face than before.
+- A numeric SVG `font-weight` from 501 to 599 now draws the bold face in a family that has a regular and a bold face
+  only (Liberation Sans, Noto Sans); it drew the Regular face before.
+- The markers of a list now follow the weight of the body, which shows only when the body is `bold: true` (the markers
+  were regular before).
 
 When a family has no face that the text asks for (Light in Liberation Sans, a Light italic in Montserrat, bold text in a
 `fonts` family that declares only a regular face, an SVG label at a weight that its family lacks), the nearest face is
