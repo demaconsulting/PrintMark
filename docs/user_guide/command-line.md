@@ -141,7 +141,8 @@ file and exits with code 1:
   was used (`PM0046`, with `--system-fonts`) is information and never fails a strict build.
 - A TeX equation that is shown as its source instead of being drawn (`PM0045`).
 - A weight or slant that a font has no face of, so that the nearest face is drawn (`PM0052`), once for each family,
-  weight, and slant.- Text that does not fit the box of a layer and is cut, and a signer block that is taller than a
+  weight, and slant.
+- Text that does not fit the box of a layer and is cut, and a signer block that is taller than a
   page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
   data file the file access mode refuses.

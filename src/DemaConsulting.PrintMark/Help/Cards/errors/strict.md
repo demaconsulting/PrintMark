@@ -76,8 +76,6 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0034`: a finding of the PDF/A check.
 - `PM0039`, `PM0040`, and `PM0041`: a cross-reference to a label that does not exist, a label that is used twice, and
   a reference to a target without a number, so a strict build cannot publish a `Figure ??`.
-- `PM0052`: a weight or slant that the family has no face of, so that the nearest face is drawn, once for each family,
-  weight, and slant. The text is not as designed, so a strict build must not publish it; see [[theme/weights]].
 
 ## What changes level without becoming an error
 
