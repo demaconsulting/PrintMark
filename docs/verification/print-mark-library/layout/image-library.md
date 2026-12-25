@@ -137,11 +137,11 @@ with another is a failure.
   size of a picture one unit across and 10000, 1 million, or 8 million high is one pixel by 8192, of one 10000, 1
   million, or 8 million across and one high is the width of the style by one, one 2 across and 10000 high is one pixel
   by 5000, and the area never passes 16 million pixels.
-- `ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox`: the SVG
-  of the review (a blur filter, which the translator refuses, one unit across and 10000 high), the same on its side, and
+- `ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox`: the SVG of
+  the review (a pattern fill, which the translator refuses, one unit across and 10000 high), the same on its side, and
   the same at 1 million units, in a trusted scope, a contained scope with each link mode, memory alone, and memory over
-  a scope: pixels with each side from 1 to 8192 (one by 8192 for a tall picture, one high for a wide one), the
-  natural size kept, the reason given, and no problem.
+  a scope: pixels with each side from 1 to 8192 (one by 8192 for a tall picture, one high for a wide one), the natural
+  size kept, the reason given, and no problem.
 - `ImageLibrary_TryGetPicture_ExtremeProportions_NoResolver_PixelsInABoundedBox`: the same four shapes written in the
   Markdown, in a library without a resolver.
 - `ImageLibrary_TryGetPicture_ExtremeTallSvg_RefusedByTheTranslator_ReportsTheLoweredResolution`: a one unit wide,
@@ -161,6 +161,18 @@ with another is a failure.
   message of the renderer.
 - `ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels`: an SVG file is a drawing with the natural
   size of its pixel drawing, the same for the natural size and for the placed size, with real text.
+- `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightOfOtherProportions_NaturalSizeIsTheDeclaredOne`: the SVG file of the
+  issue (a width and height of 300 by 100 over a 100 by 100 view box with `preserveAspectRatio="none"`) is a drawing of
+  300 by 100 with the fill stretched to 30..270 and the two strokes under the scale `3 0 0 1 0 0`;
+  `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightInAUnit_NaturalSizeIsInPixels` reads `px`, `pt`, `in`, `mm`, `cm`,
+  `pc`, and a fraction at 96 to the inch;
+  `ImageLibrary_TryGetPicture_SvgWithoutBothAbsoluteSizesOfOtherProportions_NaturalSizeIsWhatCanvasNetGives` keeps the
+  size of CanvasNet for a width alone, a height alone, a percentage, a relative unit, no view box, the same proportions
+  as the view box, a width of 0, a negative width, `auto`, and no width and height at all;
+  `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightAndASizingOption_TheOptionDecidesTheSize` keeps the size of the
+  `size` and `scale` options; `ImageLibrary_TryGetPicture_SvgWithDeclaredSizeDrawnAsPixels_KeepsTheDeclaredNaturalSize`
+  shows that a picture with a pattern, drawn as pixels, has the declared natural size and pixels of its proportions (3
+  to 1).
 - `ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing`: an SVG file read through a contained scope is a
   drawing (its bytes come through the scope, and nothing else is touched).
 - `ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing`: an SVG in the style of the
@@ -431,6 +443,18 @@ memory, and memory over a contained scope.
   never opened (the sentinel color is not in the file, a recording resolver sees only refused accesses) and are reported
   as `PM0024`, while a trusted scope reads and draws them; and an image that names a file that is not embedded is the
   one thing that still gives `PM0038`, with the missing file reported as well.
+- `ImageLibrary_TryGetPicture_FilterOnAShape_DrawingWithTheElementAsAnImage`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_RestOfThePictureStaysVector`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_ImageHasAnAlphaChannel`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_ReadsNoFileBeyondThePicture`, and
+  `ImageLibrary_TryGetPicture_FilterThatCannotBeDrawn_WholePictureIsPixelsAndNoNoteOfTheElementsBefore`
+  (`PrintMark-ImageLibrary-ElementRaster`, in `Layout/ImageLibraryElementRasterTests.cs`, with the real CanvasNet): the
+  file of the issue with a drop shadow on a rounded rectangle is a drawing of one image (768 by 240 pixels, over the
+  region of 192 by 60 units at (4, 5)) with no fallback reason and one note that names the element and says it is the
+  element only; the shapes and text around the element stay paths and text; the image has an alpha channel (a
+  transparent background); the resolver sees no access but the one to the SVG file itself; and a picture that has a good
+  filtered element and one whose filter is not defined is pixels as a whole with the reason and no note about the
+  element that would have been an image.
 - `ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined` and
   `ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined`: an SVG that links a page, a slide, or a
   Visio page outside the roots (by an absolute path, a `file:` reference, or through `..`), and a model that includes a

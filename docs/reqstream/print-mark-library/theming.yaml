@@ -215,6 +215,21 @@ sections:
             children:
               - PrintMark-ThemeBinder-Fonts
 
+          - id: PrintMark-Theming-FallbackFonts
+            title: >-
+              The Theming subsystem shall let a theme name, under `typography.fallback-fonts`, the fonts it defines that
+              draw the characters no bundled font has (a list of names, a single name, or `none`), check each name
+              against the fonts of the theme and report one that is not defined, and let a layer replace the list of
+              a lower layer.
+            justification: |
+              The fallback fonts are part of the look that a theme owns, and a name that does not match a font of the
+              theme would silently leave the characters missing; layering lets a project theme choose the fonts that a
+              shared theme defines.
+            tests:
+              - ThemingSubsystem_Binder_FallbackFonts_AreBoundCheckedAndLayered
+            children:
+              - PrintMark-ThemeBinder-FallbackFonts
+
           - id: PrintMark-Theming-Variants
             title: >-
               The Theming subsystem shall allow a variant of a theme, for an option such as justified text or numbered

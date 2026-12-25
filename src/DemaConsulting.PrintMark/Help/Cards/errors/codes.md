@@ -58,7 +58,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
-| PM0035 | Warning, Error in strict | No font has the character, so `?` is drawn. CJK, Thai: see `UseSystemFonts`. |
+| PM0035 | Warning, Error in strict | No font has the character, so `?` is drawn. CJK: `typography.fallback-fonts`. |
 | PM0036 | Warning | A span class is not in `styles.spans`; the text is drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors; see the message. |
 | PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |

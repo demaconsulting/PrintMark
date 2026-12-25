@@ -260,7 +260,7 @@ src/DemaConsulting.PrintMark/
 │   ├── PictureOptions.cs       — The scale, size, and background of a picture, and the placement of an SVG drawing (ImageLibrary unit)
 │   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
 │   ├── MathRenderer.cs         — TeX math drawn by CanvasNet as a vector drawing with its baseline (MathRenderer unit)
-│   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
+│   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs, .Raster.cs — Parts of the translator (SvgTranslator unit)
 │   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)
 │   ├── SignatoryModel.cs       — Signers, groups, and signature fields (SignatoryModel unit)
 │   ├── Paginator.cs            — Rows to pages, header and footer, positions (Paginator unit)

@@ -39,6 +39,18 @@ examples:
       # Fonts
 
       Body text in Noto Sans.
+  - name: fallback
+    kind: snippet
+    language: yaml
+    save-as: fallback.theme.yaml
+    description: A theme that ships a CJK font and uses it only for the characters that no bundled font has; the font file is not part of the card.
+    content: |
+      printmark-theme: 1
+      fonts:
+        Cjk:
+          regular: fonts/NotoSansJP-Regular.ttf
+      typography:
+        fallback-fonts: [Cjk]
 ---
 The text of a document is drawn with the font of its style. The theme [[#theme]] sets the body font
 for the project [[#project]] and its file [[#sheet]]. A character that this font lacks is drawn
@@ -51,15 +63,39 @@ output.
 
 CJK ideographs, kana, Hangul, Thai, and most Indic scripts are in none of these fonts. Such a character is drawn as `?`
 and reported as `PM0035` (a warning, an error in strict mode), once for each distinct code point. For a script that
-installed fonts commonly cover, the message suggests the option below.
+fonts commonly cover, the message suggests the two ways below, the first one first.
+
+## Fallback fonts of the theme
+
+`fallback-fonts` of `typography` names fonts that the theme defines under `fonts` and puts them at the end of the
+fallback chain, after the bundled fonts, as in [[#fallback]]: a list of family names, one name, or `none`
+(which clears a list from a lower theme). The fonts are read from files beside the theme, like any font of the
+theme, so the PDF file is the same on every machine and strict mode passes. This is the way to draw CJK text in a
+build that cannot rely on installed fonts.
+
+- Only the characters that nothing else has are drawn with them. The Latin text keeps the font of its style, and a
+  character that a bundled font has (a check mark, an accented letter) never moves to a fallback font. A fallback font
+  is embedded as a subset of the characters that the document draws.
+- The first font of the list that has a character draws it. A bold or italic request uses the bold or italic face of
+  the family when the theme defines one, else the regular face.
+- It works in body text, headings, tables, headers and footers, mathematics, and the text of SVG pictures and diagrams
+  that PrintMark draws as vector graphics (a picture drawn as pixels, `PM0038`, is drawn by the diagram tool with its
+  own fonts).
+- A name that the theme does not define under `fonts` is an error that names the key and the name. A font file that
+  cannot be read or used is reported once as `PM0018`, and that font draws nothing.
+- Installed fonts come after these fonts, so `UseSystemFonts` draws only what the theme fonts lack too.
+
+A font that you ship must have a license that allows embedding in a PDF file. Noto Sans JP (SIL Open Font License) is
+large; a subset of the characters of your documents keeps the project small.
 
 ## Installed fonts, on request
 
 Installed fonts are never used unless the host sets `CompileOptions.UseSystemFonts` (the command-line tool has an option
 for it). Then:
 
-- They are the last resort. The bundled fonts and the fonts of the theme decide everything they have, so text that they
-  cover is the same with and without the option. An installed font draws only a character that no other font has.
+- They are the last resort. The bundled fonts and the fonts of the theme (also its fallback fonts) decide everything
+  they have, so text that they cover is the same with and without the option. An installed font draws only a
+  character that no other font has.
 - Only a font whose license flag allows embedding is used, and it is embedded as a subset, so PDF/A stays valid. A font
   that forbids embedding, or that cannot be loaded, is skipped.
 - Of several installed fonts, the first family in alphabetical order that has the character wins, and in it the face

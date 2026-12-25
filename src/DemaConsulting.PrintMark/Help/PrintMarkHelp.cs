@@ -121,6 +121,8 @@ public static class PrintMarkHelp
         ["maxRasterPixels"] = Format(ImageLibrary.MaxDecodedPixels),
         ["maxVectorPixels"] = Format(ImageLibrary.MaxVectorPixels),
         ["maxVectorOperations"] = Format(ImageLibrary.MaxVectorOperations),
+        ["maxFilteredElements"] = Format(SvgTranslator.MaxRasterElements),
+        ["maxElementPixels"] = Format(SvgTranslator.MaxRasterPixelsPerElement),
         ["maxRoman"] = Format(PageNumbering.MaximumRoman),
         ["maxSignatoryRows"] = Format(ThemeBinder.MaxSignatoryRows),
         ["maxTocPasses"] = Format(LayoutOptions.Default.MaxTocPasses)

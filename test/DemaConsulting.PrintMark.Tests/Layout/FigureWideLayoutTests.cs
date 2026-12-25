@@ -141,7 +141,7 @@ public class FigureWideLayoutTests
     }
 
     /// <summary>
-    ///     Proves that a figure with an extreme shape (one unit across and 10000 high, and the same on its side, with a filter
+    ///     Proves that a figure with an extreme shape (one unit across and 10000 high, and the same on its side, with a pattern
     ///     that the translator refuses) is placed as pixels within what a surface holds and is never dropped: no PM0025, an
     ///     image for each figure, and a PM0038 warning for each at its own line.
     /// </summary>

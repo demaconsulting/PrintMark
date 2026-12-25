@@ -78,6 +78,26 @@ sections:
                   - PictureRenderer_Vector_Diagram_SvgWithTextAndPathsAndTheNaturalSize
                   - PictureRenderer_Vector_SameSourceTwiceAndInParallel_SameText
 
+              - id: PrintMark-ImageLibrary-DeclaredSvgSize
+                title: >-
+                  The ImageLibrary shall give an SVG picture that has a view box and an absolute width and height (a
+                  number, or a number in px, pt, pc, mm, cm, or in) of other proportions than the view box, and no size
+                  or scale option, the size that the width and height declare, in pixels at 96 to the inch, as the
+                  natural size of the picture, of its vector drawing, and of its pixels, and shall give every other SVG
+                  (a width alone, a percentage or relative unit, no view box, the same proportions as the view box) the
+                  natural size that CanvasNet gives.
+                justification: |
+                  CanvasNet reports the size of the view box, but a browser draws such a picture at its width and
+                  height, which is what makes preserveAspectRatio none stretch it (a picture of 300 by 100 over a
+                  square view box is a rectangle with distorted strokes). Using the declared size makes the figure the
+                  one the author sees elsewhere, while every picture that is not stretched keeps the size and the
+                  layout that it had.
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightOfOtherProportions_NaturalSizeIsTheDeclaredOne
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightInAUnit_NaturalSizeIsInPixels
+                  - ImageLibrary_TryGetPicture_SvgWithoutBothAbsoluteSizesOfOtherProportions_NaturalSizeIsWhatCanvasNetGives
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightAndASizingOption_TheOptionDecidesTheSize
+                  - ImageLibrary_TryGetPicture_SvgWithDeclaredSizeDrawnAsPixels_KeepsTheDeclaredNaturalSize
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
                   The ImageLibrary shall draw a diagram as a vector drawing under every file access of the compilation
@@ -119,7 +139,7 @@ sections:
                 title: >-
                   The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
                   vector drawing exactly (it uses a feature that a vector drawing cannot show, such as a pattern, a
-                  mask, a filter other than the background of a label, or an image that is not embedded in the SVG, a
+                  mask, a filter that cannot be drawn for its element, or an image that is not embedded in the SVG, a
                   character that no font face can show, or too many drawing operations), and shall never give a partly
                   drawn vector picture and never fail a picture for that reason alone.
                 justification: |
@@ -132,6 +152,27 @@ sections:
                   - ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
                   - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
+
+              - id: PrintMark-ImageLibrary-ElementRaster
+                title: >-
+                  The ImageLibrary shall, for an SVG with a filter on an element, supply the translator with a
+                  rasterizer that draws that element alone with CanvasNet at the size asked for with a transparent
+                  background (so the picture is a vector drawing that holds the element as one image, with no
+                  PM0038), reading no file and using no file scope (the SVG of the element holds only data), shall
+                  note for each such element that it is pixels and the rest of the picture is vector (an information
+                  note, never PM0038), keep no note for the elements of a picture that is pixels as a whole, and
+                  draw the whole picture as pixels with the reason when the translator refuses the filter or the
+                  renderer cannot draw the element.
+                justification: |
+                  The pixels of one element cost little, while the whole picture as pixels loses its text and its
+                  sharpness; the element belongs to the picture, so it must read nothing that the picture could not,
+                  and the author is told what was drawn as pixels without a warning that a strict build would fail.
+                tests:
+                  - ImageLibrary_TryGetPicture_FilterOnAShape_DrawingWithTheElementAsAnImage
+                  - ImageLibrary_TryGetPicture_FilterOnAShape_RestOfThePictureStaysVector
+                  - ImageLibrary_TryGetPicture_FilterOnAShape_ImageHasAnAlphaChannel
+                  - ImageLibrary_TryGetPicture_FilterOnAShape_ReadsNoFileBeyondThePicture
+                  - ImageLibrary_TryGetPicture_FilterThatCannotBeDrawn_WholePictureIsPixelsAndNoNoteOfTheElementsBefore
 
               - id: PrintMark-ImageLibrary-SvgFeatures
                 title: >-

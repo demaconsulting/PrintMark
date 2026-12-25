@@ -445,7 +445,7 @@ public sealed class PrintMarkCompiler
         var themeResolver = themeAssets.In(assets);
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
-        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts());
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts(), theme.Typography.FallbackFonts);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
         var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);

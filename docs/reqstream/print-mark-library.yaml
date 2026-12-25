@@ -712,6 +712,34 @@ sections:
           - PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion
           - PrintMarkLibrary_SystemFonts_On_BundledTextUnchangedAndInstalledFontReportedOrStillMissing
 
+      - id: PrintMark-Lib-ThemeFallbackFonts
+        title: >-
+          The library shall let a theme name fonts that it defines (the key `typography.fallback-fonts`) as the fallback
+          for the characters that none of the bundled fonts has, drawing a character with them only when the font of the
+          text and the bundled fonts lack it (so the Latin text keeps the font of its style), in the order bundled
+          fonts, theme fallback fonts, installed fonts (when the caller chose them), and a question mark, everywhere the
+          document draws text (body text, tables, headings, headers and footers, mathematics, and the text of SVG
+          pictures and diagrams), reading the fonts through the resolver of the theme so that the output is the same on
+          every machine, byte for byte on every build, with PDF/A and the accessibility checker still satisfied, and
+          reporting an unknown name or a font that cannot be used.
+        tags: [system]
+        justification: |
+          A build on a machine without a CJK font (a CI runner, a release build) cannot rely on installed fonts, and
+          setting the body font to a CJK font would restyle the whole document. A font that the project ships beside its
+          theme, used only for the characters nothing else has, closes the gap with output that depends on nothing but
+          the project; a name that does not resolve is the author's mistake and must be reported, never hidden.
+        children:
+          - PrintMark-Theming-FallbackFonts
+          - PrintMark-Layout-ThemeFallbackFonts
+          - PrintMark-Compiler-ThemeFallbackFonts
+          - PrintMark-Compiler-ThemeFallbackFontsOrder
+          - PrintMark-Compiler-ThemeFallbackFontsDiagnostics
+        tests:
+          - PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont
+          - PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont
+          - PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont
+          - PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey
+
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
@@ -1817,8 +1845,8 @@ sections:
       - id: PrintMark-Lib-VectorFallback
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
-          feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations) as pixels instead, with
+          feature that a vector drawing cannot show, a filter that cannot be drawn for its element, a character that no
+          font face can show, or too many drawing operations) as pixels instead, with
           a warning, PM0038, that states the reason and that a strict project makes an error, so that no
           picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
@@ -1835,6 +1863,40 @@ sections:
           - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
           - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
           - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
+
+      - id: PrintMark-Lib-VectorSvgCoverage
+        title: >-
+          The library shall draw an SVG picture whose text has letter or word spacing or a font size given as a keyword,
+          initial, or relative to its parent, whose view box is placed with preserveAspectRatio none (or is under a
+          transform that scales unevenly or skews, which distorts the strokes as SVG renderers do), or whose shape,
+          group, text, or image has a filter as a vector drawing (no PM0038 and no image object for the first three, and
+          no image of the whole picture for the filter), at the size that the width and height of its root declare when
+          they are absolute and of other proportions than the view box (so that a picture of 300 by 100 over a square
+          view box with preserveAspectRatio none is a stretched figure of 225 by 75 points, as in a browser), and shall
+          draw only the element that has a filter as pixels
+          (one image of the element clipped to its filter region, reported by an information note and never PM0038),
+          with the output the same on every run and PDF/A and the accessibility checker satisfied.
+        tags: [system]
+        justification: |
+          After the basic features these are what still made real documents pixels (a larger file, text that cannot
+          be searched, blur when zoomed); a drawing that covers them keeps such figures as the vector graphics they
+          are, and the only part that cannot be paths, the result of a filter, stays small and local.
+        children:
+          - PrintMark-Layout-VectorSvgCoverage
+        tests:
+          - PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature
+          - PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points
+          - PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize
+          - PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote
+          - PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels
 
       - id: PrintMark-Lib-WideFigures
         title: >-

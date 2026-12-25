@@ -114,8 +114,9 @@ picture that does nothing: an attribute that nothing reads, from the parser, or 
 kind of picture does not use, from the block layouter; a warning, an error in strict mode), `PM0038` (a diagram or an
 SVG picture drawn as pixels instead of as vector graphics, with the reason; a warning, an error in strict mode),
 `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments),
-`PM0035` (a character that no font face can show, replaced by a question mark; a warning, an error in strict mode; with
-installed fonts off, the message for a character of a script that installed fonts commonly cover suggests the option),
+`PM0035` (a character that no font face can show, replaced by a question mark; a warning, an error in strict mode; the
+message for a character of a script that fonts commonly cover suggests first a font of the theme in
+`typography.fallback-fonts`, and then, with installed fonts off, the option),
 `PM0046` (an installed font drew characters, a note that never fails a strict build; from the font library, added by the
 compiler after rendering), `PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix
 marker that has no effect, a warning that stays a warning in strict mode; it comes from the parser and the block
@@ -159,20 +160,21 @@ The private core that every `Compile` overload calls, for sources with or withou
    theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the content resolver and the
    resolvers of the theme sources, with the size limit of the resource limits; and, only when
    `CompileOptions.UseSystemFonts` is on, the installed fonts: `SystemFonts.Installed`, or the face source of the test
-   seam), the metadata (the project metadata, or
-   without a project the metadata of the front matter, with the title added), and the images (`ImageLibrary` of the
-   content resolver and the limits, or none); split the document into the parts the paginator lays out (`CreateParts`:
-   one part without a project, else one per part of the project with the blocks of its sources, the fields of its front
-   matter, the generated documents, and the flag of the part that says whether its headings are in the contents
-   (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics through
-   `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`, `PM0024`,
-   `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, or `PM0045` becomes an error, so a
-   missing figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost
-   its vector drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter that the chart does
-   not declare), an equation that is shown as its TeX source, or a cross-reference to a label that does not exist (a
-   duplicate label, a target without a number) cannot pass a strict build, while the placeholder text, the pixels, the
-   TeX source, or the question mark is still laid out; every other layout warning, and every diagnostic without a
-   project, is added as it is.
+   seam; and the names of the fallback fonts of the theme, `theme.Typography.FallbackFonts`, which extend the fallback
+   chain of the library after the bundled fonts and before the installed fonts, see *FontLibrary Design*), the metadata
+   (the project metadata, or without a project the metadata of the front matter, with the title added), and the images
+   (`ImageLibrary` of the content resolver and the limits, or none); split the document into the parts the paginator
+   lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
+   the fields of its front matter, the generated documents, and the flag of the part that says whether its headings are
+   in the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics
+   through `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`,
+   `PM0024`, `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, or `PM0045` becomes an
+   error, so a missing figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture
+   that lost its vector drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter that the
+   chart does not declare), an equation that is shown as its TeX source, or a cross-reference to a label that does not
+   exist (a duplicate label, a target without a number) cannot pass a strict build, while the placeholder text, the
+   pixels, the TeX source, or the question mark is still laid out; every other layout warning, and every diagnostic
+   without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics, then the notes of the installed fonts that were used (`FontLibrary.SystemFontReport`, one

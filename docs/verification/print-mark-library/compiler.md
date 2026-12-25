@@ -512,6 +512,26 @@ others, or a diagnostic out of the order of the stages is a failure.
   `_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff`: the message names the script, the option, and the
   dependence on the machine only with the option off and only for such a script; the code, the severity, and the success
   of the result do not change.
+- `PrintMarkCompiler_ThemeFallbackFonts_*` (`PrintMark-Compiler-ThemeFallbackFonts`, `-ThemeFallbackFontsOrder`, and
+  `-ThemeFallbackFontsDiagnostics`, in `PrintMarkCompilerThemeFallbackFontTests.cs`): the fallback fonts of the theme,
+  with the CJK fixture font (a subset of Noto Sans JP) read from memory or from a scratch project beside the theme.
+  `_KeyWithoutSystemFonts_NeverConsultsTheInstalledFonts`: with the key and the option off, a face source that fails
+  when asked is never asked, for text that the theme font covers and for a Hangul syllable that nothing covers (which is
+  one `PM0035` naming the theme fallback fonts and advising to add a font to the list). `_OutputIsDeterministicAndValid`
+  (a theory over no PDF/A and the levels A, B, and U): a heading, body, bold text, a list, and a table with ideographs
+  give the same bytes twice, no warning or error, the characters in the text, no accessibility issue, and every embedded
+  font holds the glyphs that the pages draw, with the bundled and the theme font both embedded.
+  `_LayeredThemes_ListInOneAndFontInAnother`: the font in one theme source and the list in another work together and a
+  later source with `none` brings the five `PM0035` back.
+  `_WithSystemFonts_ThemeFontDrawsWhatItHasAndInstalledFontTheRest`: with the key and the option, the ideograph that
+  both have is in the theme font, the Hangul syllable in the installed fixture, nothing is `PM0035`, and the one
+  `PM0046` note names only the Hangul syllable. `_WithoutTheKey_ReportsPM0035WithTheThemeSuggestionFirst`: the same text
+  with the font defined but not named gives five `PM0035` warnings whose message names `typography.fallback-fonts`
+  before `--system-fonts`, the question marks in the text, and a failing strict project.
+  `_UnknownName_IsAnErrorAndTheCharactersAreReported`: a name that the theme does not define is one error that names the
+  key and the name, and the five characters are still reported.
+  `_MissingFontFile_IsReportedOnceAndCharactersAreMissing`: a font file that is not there is one `PM0018` error and the
+  characters are `PM0035` warnings.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
 - `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level

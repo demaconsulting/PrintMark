@@ -83,12 +83,18 @@ Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoj
 arrows, mathematical symbols, and emoji therefore render, and each face that is used is embedded once as a subset. A
 character that no font of the chain has becomes a question mark and is reported (`PM0035`), see *Writing Markdown*.
 
-The chain has no CJK ideographs, kana, Hangul, Thai, and some other scripts. For an occasional example in such a script,
+The chain has no CJK ideographs, kana, Hangul, Thai, and some other scripts. The way to draw such text so that the file
+is the same on every machine is a font of your own: define it under `fonts` in the theme, next to the project, and name
+it in `typography.fallback-fonts`. It goes after the bundled fonts in the chain, so it draws only the characters that no
+bundled font has, and the Latin text keeps the font of its style; it works in body text, tables, headers and footers,
+mathematics, and the text of diagrams and SVG pictures, and the file stays reproducible, PDF/A, and PDF/UA valid, see
+*Fallback Fonts* in *Themes*. For an occasional example when you have no font to ship,
 `--system-fonts` (`CompileOptions.UseSystemFonts` in the library) lets a font that is installed on the machine draw the
-character, as the last resort: the bundled and theme fonts still decide everything they have, only a font whose license
+character, as the very last resort: the bundled and theme fonts (also the fallback fonts) still decide everything they
+have, only a font whose license
 allows embedding is used, and it is embedded as a subset, so PDF/A and PDF/UA stay valid. Each installed font that was
 used is reported once as information (`PM0046`), because the file then depends on the machine that built it. The
-Fonts package issue for a bundled CJK font package (demaconsulting/Fonts#5) is superseded by this opt-in route. See
+Fonts package issue for a bundled CJK font package (demaconsulting/Fonts#5) is superseded by these routes. See
 *Option That Uses Installed Fonts* in *Command-Line Reference*.
 
 The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto fonts (SIL Open

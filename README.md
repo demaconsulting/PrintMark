@@ -50,7 +50,9 @@ PrintMark provides:
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
   MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be
-  vector, such as one with a pattern, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error);
+  vector, such as one with a pattern, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error;
+  letter and word spacing, font size keywords, and stretched view boxes stay vector, and a filter on a shape draws only
+  that element as pixels, with a note);
   every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
   Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link
   to them; the options `theme`, `scale`, `size`, `background`, and `param-NAME` (`{scale=0.5}`, `flow.mmd#theme=dark`)
@@ -65,8 +67,10 @@ PrintMark provides:
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on
-  installed fonts unless you ask for them: `--system-fonts` lets an installed font that may be embedded draw a
-  character that no bundled font has (CJK, Hangul, Thai), as the last resort, with a note for each font used; the
+  installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,
+  Hangul) with `typography.fallback-fonts`, drawn only for those characters and the same on every machine, and
+  `--system-fonts` lets an installed font that may be embedded draw what is still missing, as the last resort, with a
+  note for each font used; the
   sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample

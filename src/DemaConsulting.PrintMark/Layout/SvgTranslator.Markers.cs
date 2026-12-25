@@ -22,8 +22,9 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         Markers make a picture fall back when they are used in a way that cannot be drawn exactly: a reference to something
 ///         that is not defined, a marker that uses a marker (which also rules out a marker that refers to itself), a
 ///         <c>preserveAspectRatio</c> other than the default, an unknown <c>orient</c>, <c>markerUnits</c>, or
-///         <c>overflow</c>, a stroked marker under a transform that scales unevenly, and an opacity on a shape that has
-///         markers (markers are part of the shape's group).
+///         <c>overflow</c>, and an opacity on a shape that has markers (markers are part of the shape's group). A stroked
+///         marker under a transform that scales unevenly or skews is drawn with its strokes under that transform (see
+///         <c>EmitPath</c>), and a marker under a transform that has no inverse is not drawn.
 ///     </para>
 /// </remarks>
 internal sealed partial class SvgTranslator
@@ -579,9 +580,12 @@ internal sealed partial class SvgTranslator
             .Then(new Matrix(scale, 0, 0, scale, 0, 0))
             .Then(new Matrix(1, 0, 0, 1, -marker.RefX, -marker.RefY));
         var content = box.Then(marker.ViewBox);
-        if (marker.HasStroke && !content.IsSimilarity())
+
+        // Under a transform that scales unevenly or skews, the stroke of the marker is drawn under that transform (see
+        // EmitPath), and under one that squashes the marker to a line nothing is drawn
+        if (marker.HasStroke && content.IsSingular)
         {
-            throw new SvgUnsupportedException("the SVG scales a stroked marker unevenly or skews it");
+            return;
         }
 
         Spend(marker.Ops.Count + 1);
@@ -593,7 +597,9 @@ internal sealed partial class SvgTranslator
 
         foreach (var op in marker.Ops)
         {
-            _ops.Add(Transform(op, content));
+            var placed = Transform(op, content);
+            Spend(placed.Count - 1);
+            _ops.AddRange(placed);
         }
 
         if (marker.Clip)
@@ -626,34 +632,72 @@ internal sealed partial class SvgTranslator
     ///     Moves an operation of a marker from the coordinates of the marker into the drawing.
     /// </summary>
     /// <param name="op">The operation.</param>
-    /// <param name="matrix">The transform; it scales evenly when the operation has a stroke (the caller checks).</param>
-    /// <returns>The operation in the coordinates of the drawing.</returns>
-    private static IVectorOp Transform(IVectorOp op, Matrix matrix)
+    /// <param name="matrix">The transform from the coordinates of the marker into the drawing.</param>
+    /// <returns>
+    ///     The operation in the coordinates of the drawing; two operations (the fill, then the stroke under the transform) for a
+    ///     path with a fill and a stroke where the transform scales unevenly or skews, which a stroke can follow only under the
+    ///     transform itself.
+    /// </returns>
+    private static List<IVectorOp> Transform(IVectorOp op, Matrix matrix)
     {
         switch (op)
         {
+            case VectorPath { Transform: { } own } path:
+                // A stroke that is already under a transform of its own (inside the marker) goes under both
+                var both = matrix.Then(new Matrix(own.A, own.B, own.C, own.D, own.E, own.F));
+                return [path with { Transform = new VectorTransform(CheckCoordinate(both.A), CheckCoordinate(both.B), CheckCoordinate(both.C), CheckCoordinate(both.D), CheckCoordinate(both.E), CheckCoordinate(both.F)) }];
+            case VectorPath { Stroke: not null } path when !matrix.IsSimilarity():
+                var items = new List<IVectorOp>(2);
+                if (path.Fill is not null || path.FillGradient is not null)
+                {
+                    items.Add(path with
+                    {
+                        Coordinates = TransformCoordinates(path.Coordinates, matrix),
+                        Stroke = null,
+                        StrokeAlpha = 1,
+                        StrokeWidth = 0,
+                        Dash = [],
+                        DashPhase = 0
+                    });
+                }
+
+                items.Add(path with
+                {
+                    Fill = null,
+                    FillAlpha = 1,
+                    FillGradient = null,
+                    Coordinates = path.Coordinates.Select(CheckCoordinate).ToArray(),
+                    Transform = new VectorTransform(CheckCoordinate(matrix.A), CheckCoordinate(matrix.B), CheckCoordinate(matrix.C), CheckCoordinate(matrix.D), CheckCoordinate(matrix.E), CheckCoordinate(matrix.F))
+                });
+                return items;
             case VectorPath path:
                 var scale = matrix.LengthScale;
-                return path with
-                {
-                    Coordinates = TransformCoordinates(path.Coordinates, matrix),
-                    StrokeWidth = path.Stroke is null ? 0 : CheckCoordinate(path.StrokeWidth * scale),
-                    Dash = ScaleLengths(path.Dash, scale),
-                    DashPhase = CheckCoordinate(path.DashPhase * scale)
-                };
+                return
+                [
+                    path with
+                    {
+                        Coordinates = TransformCoordinates(path.Coordinates, matrix),
+                        StrokeWidth = path.Stroke is null ? 0 : CheckCoordinate(path.StrokeWidth * scale),
+                        Dash = ScaleLengths(path.Dash, scale),
+                        DashPhase = CheckCoordinate(path.DashPhase * scale)
+                    }
+                ];
             case VectorText text:
                 var combined = matrix.Then(new Matrix(text.A, text.B, text.C, text.D, text.E, text.F));
-                return text with
-                {
-                    A = CheckCoordinate(combined.A),
-                    B = CheckCoordinate(combined.B),
-                    C = CheckCoordinate(combined.C),
-                    D = CheckCoordinate(combined.D),
-                    E = CheckCoordinate(combined.E),
-                    F = CheckCoordinate(combined.F)
-                };
+                return
+                [
+                    text with
+                    {
+                        A = CheckCoordinate(combined.A),
+                        B = CheckCoordinate(combined.B),
+                        C = CheckCoordinate(combined.C),
+                        D = CheckCoordinate(combined.D),
+                        E = CheckCoordinate(combined.E),
+                        F = CheckCoordinate(combined.F)
+                    }
+                ];
             default:
-                return op;
+                return [op];
         }
     }
 

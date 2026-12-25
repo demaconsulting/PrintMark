@@ -186,8 +186,14 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   `help errors/strict` lists what strict mode changes and what it leaves alone.
 - *A `?` appears in the PDF*: no bundled font has that character (`PM0035`). Symbols such as check marks, arrows, and
   emoji do render through the font fallback chain, so replace the character (for example a private-use code point),
-  give the theme a font that has it (`help theme/typography`), or, for CJK, Hangul, Thai, and the like, add
-  `--system-fonts` so that an installed font draws it (`help theme/fonts`; the output then depends on the machine).
+  or, for CJK, Hangul, and the like, ship a font that has it in the theme (`fonts`) and name it in
+  `typography.fallback-fonts` (`help theme/fonts`; the PDF stays the same on every machine and strict mode passes).
+  As a last resort add `--system-fonts` so that an installed font draws it (the output then depends on the machine).
+- *A figure is pixels (`PM0038`)*: the message names the feature that the vector drawing cannot show (a pattern, a mask,
+  a filter that is not defined or is inside a `use`, an image that is a file, a character that no font has). Letter and
+  word spacing, font size keywords, `preserveAspectRatio="none"`, and a filter on a shape or group are not reasons: the
+  filter draws that element as pixels for itself only, with an Info note (`PM0026`) that never fails `--strict`; see
+  `help markdown/figures`.
 - *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`, also for the data file of
   a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`. The `--theme`,
   `--project`, `-o`, `--log`, and `--results` files are not confined, but a font or image that a `--theme` file names

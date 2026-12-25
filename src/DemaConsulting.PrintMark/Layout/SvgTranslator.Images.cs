@@ -155,18 +155,19 @@ internal sealed partial class SvgTranslator
     };
 
     /// <summary>
-    ///     Reads the <c>preserveAspectRatio</c> of an image.
+    ///     Reads the <c>preserveAspectRatio</c> of an image or of the root element.
     /// </summary>
     /// <param name="value">The value, or <see langword="null"/> for the default (<c>xMidYMid meet</c>).</param>
+    /// <param name="owner">The start of the reason for a value that is not understood, which the words <c>the preserveAspectRatio</c> and the value follow.</param>
     /// <returns>Where the picture sits in the box (0, 0.5, or 1 along x and along y), whether it covers the box (<c>slice</c>), and whether it is stretched to the box (<c>none</c>).</returns>
-    /// <exception cref="SvgUnsupportedException">Thrown for a value that is not an alignment with <c>meet</c> or <c>slice</c>, or <c>defer</c>.</exception>
-    private static (double AlignX, double AlignY, bool Slice, bool Stretch) ParseAspectRatio(string? value)
+    /// <exception cref="SvgUnsupportedException">Thrown for a value that is not an alignment with <c>meet</c> or <c>slice</c>, or <c>none</c>.</exception>
+    private static (double AlignX, double AlignY, bool Slice, bool Stretch) ParseAspectRatio(string? value, string owner = "the SVG has an image with")
     {
         var parts = (value ?? string.Empty).Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         var align = parts.Length > 0 ? parts[0] : "xMidYMid";
         if (parts.Length > 2 || (parts.Length == 2 && parts[1] is not ("meet" or "slice")))
         {
-            throw new SvgUnsupportedException($"the SVG has an image with the preserveAspectRatio '{Shorten(value ?? string.Empty)}'");
+            throw new SvgUnsupportedException($"{owner} the preserveAspectRatio '{Shorten(value ?? string.Empty)}'");
         }
 
         var slice = parts.Length == 2 && parts[1] == "slice";
@@ -177,7 +178,7 @@ internal sealed partial class SvgTranslator
 
         if (!Alignments.TryGetValue(align, out var place))
         {
-            throw new SvgUnsupportedException($"the SVG has an image with the preserveAspectRatio '{Shorten(value ?? string.Empty)}'");
+            throw new SvgUnsupportedException($"{owner} the preserveAspectRatio '{Shorten(value ?? string.Empty)}'");
         }
 
         return (place.X, place.Y, slice, false);

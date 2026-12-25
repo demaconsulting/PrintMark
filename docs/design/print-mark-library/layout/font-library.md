@@ -56,11 +56,12 @@ itself, with the `PdfEmbeddedFont` loaded from the same bytes. A family exists o
 family that the theme defines but of which no regular face could be loaded is remembered as *unusable* (`IsUnusable`),
 so that the library can tell it from a name that nothing defines. `CustomFonts.None` is the empty set. The loaded faces
 of the usable families (`CustomFonts.Faces`) are the `AdditionalFaces` of the resolver: they win over a bundled family
-of the same name and over a common name, are found by family name only, and are never used as a fallback face, so the
-standard chain draws the characters that a custom face lacks. The faces that the library wraps for a request are keyed
-by the face and the weight and slant that were asked for, so that one font file used for two requests is wrapped twice
-and each face reports the request it answers. `FontLibrary.BundledFamilies` is a read-only view of the family names of
-the standard chain (a `ReadOnlyCollection` over the shared array), so a caller cannot change the names.
+of the same name and over a common name, are found by family name only, and are not part of the fallback chain unless
+the theme names the family as a fallback font (see below), so otherwise the standard chain draws the characters that a
+custom face lacks. The faces that the library wraps for a request are keyed by the face and the weight and slant that
+were asked for, so that one font file used for two requests is wrapped twice and each face reports the request it
+answers. `FontLibrary.BundledFamilies` is a read-only view of the family names of the standard chain (a
+`ReadOnlyCollection` over the shared array), so a caller cannot change the names.
 
 `SystemFonts` (file `Layout/SystemFonts.cs`) is the opt-in source of installed faces. A `FontLibrary` made without one
 (`null`, the default) never looks at an installed font: no field, cache, or scan exists for it. `SystemFonts.Installed`
@@ -76,14 +77,36 @@ small table of the scripts that installed fonts commonly cover and the bundled f
 Devanagari, Arabic, Hebrew, the other scripts of India, and a few more) by code point range, for the message about a
 missing character.
 
+*Theme fallback fonts* (`typography.fallback-fonts`) extend the chain of one library. The constructor takes the names of
+the families (`fallbackFamilies`, optional and trailing, so every existing caller is unchanged); `CustomFonts.FacesOf`
+returns the loaded faces of the named usable families in the order given (a repeated name counts once, and for a family
+the regular, bold, italic, and bold italic face that it has), and a family that is not defined or whose fonts failed to
+load (`IsUnusable`, already reported as `PM0018`) contributes nothing. When faces result, the library builds its own
+chain as `StandardChain.Append(faces)` and uses it in place of the static chain in `Split`, `MakeShowable`, and the
+white-space lookup (`SpaceFace`); the resolver and `BundledFamilies` keep the standard chain, because a family is still
+found by name only. `FontFallbackChain.Append` makes each family of the added faces one stage after the standard stages,
+and the chain is immutable, so the order is: the face of the text, the bundled stages, the theme fonts in the order of
+the list, and then (unchanged, in `ChooseSystemFace`) an installed face when the caller chose installed fonts, and
+finally the question mark. A character that a bundled face has is never drawn with a theme font (the bundled stages come
+first), so Latin text keeps the font of its style, and a bold or italic request with a family that has only a regular
+face draws with the regular face (the chain gives the face of the family that fits the request best). The faces are the
+ones `CustomFonts` loaded from the theme through the resolver of the theme, and `PdfFontOf` already maps them to their
+`PdfEmbeddedFont`, so a font is read and embedded once however it is used. `HasThemeFallbackFonts` tells the compiler's
+layout whether any fallback face exists, for the wording of the message about a missing character. One `FontLibrary`
+serves the body, tables, headings, the running header and footer, mathematics, and the text of pictures (the same
+instance goes to the paginator and to the image library), so this one chain covers every place that draws text. The
+result is deterministic: the chain depends only on the theme, and no installed font is consulted unless the caller chose
+them (and then only for what the theme fonts also lack).
+
 The design does not append the installed faces to the fallback chain (`FontFallbackChain.Append`, which the Fonts
-documentation names as the route for glyph fallback from installed fonts) and does not set the resolver options
-`UseSystemFonts` and `EmbeddableOnly`: the options only make the resolver find a family by name among installed fonts
-(and stay off, so that a theme family never resolves to a font of the machine), and an appended chain would make one
-stage of the chain for every installed family (hundreds), could offer a face that PdfKit then refuses to load (an
-outline format or an embedding license that it rejects, which cannot be known without loading the font), and would blur
-the rule that the bundled chain decides everything it covers. The library asks the bundled chain first, exactly as
-without installed fonts, and consults the installed faces only for a character that the chain leaves uncovered.
+documentation names as the route for glyph fallback from installed fonts, and which the theme fonts above do use) and
+does not set the resolver options `UseSystemFonts` and `EmbeddableOnly`: the options only make the resolver find a
+family by name among installed fonts (and stay off, so that a theme family never resolves to a font of the machine), and
+an appended chain would make one stage of the chain for every installed family (hundreds), could offer a face that
+PdfKit then refuses to load (an outline format or an embedding license that it rejects, which cannot be known without
+loading the font), and would blur the rule that the bundled chain decides everything it covers. The library asks the
+bundled chain first, exactly as without installed fonts, and consults the installed faces only for a character that the
+chain leaves uncovered.
 
 #### Key Methods
 
@@ -229,5 +252,6 @@ is tolerant of unreadable files and gives an empty list on a machine without fon
 `PM0035`), `SvgTranslator` (`ResolveList`, measuring, and the stretches of a text), `Paginator` and `PageLayerPainter`
 (header, footer, and layer faces and measuring), `PageLayout` (the type of a run's face), and the renderer and the
 `VectorPainter` (drawing the stretches of a text, each with `FaceRun.Face.Font`). The compiler creates the library of a
-compilation from the kerning switch, the custom fonts of the theme, and, only for `CompileOptions.UseSystemFonts`, the
+compilation from the kerning switch, the custom fonts of the theme, the names of the theme's fallback fonts
+(`theme.Typography.FallbackFonts`) and, only for `CompileOptions.UseSystemFonts`, the
 installed fonts, and asks the library for the report of the installed fonts that were used.

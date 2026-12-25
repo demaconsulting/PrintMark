@@ -270,21 +270,36 @@ sections:
 
               - id: PrintMark-BlockLayouter-MissingGlyphHint
                 title: >-
-                  The BlockLayouter shall, when it reports a character that no font has (PM0035) and installed fonts are
-                  off, suggest the installed fonts (`--system-fonts`, `CompileOptions.UseSystemFonts`) in the message
-                  and say that the output then depends on the fonts of the machine, for a character of a script that
-                  installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and the like) and not for
-                  another character, shall not suggest them when installed fonts are on, and shall keep the code, the
+                  The BlockLayouter shall, when it reports a character that no font has (PM0035), for a character of a
+                  script that fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and the like) and not for
+                  another character, suggest first a font of the theme (`typography.fallback-fonts`, whose output is the
+                  same on every machine) and then, when installed fonts are off, the installed fonts (`--system-fonts`,
+                  `CompileOptions.UseSystemFonts`) with the note that the output then depends on the fonts of the
+                  machine, shall not suggest the installed fonts when they are on, and shall keep the code, the
                   severity, and the replacement unchanged.
                 justification: |
-                  A reader who finds a question mark in place of a CJK character should be told how to get it drawn, and
-                  that doing so makes the build depend on the machine; a suggestion that cannot help (a private-use
-                  character, or a character that the installed fonts lack too) would only mislead.
+                  A reader who finds a question mark in place of a CJK character should be told how to get it drawn, in
+                  the order that keeps the build repeatable (a font of the project) before the one that makes it depend
+                  on
+                  the machine; a suggestion that cannot help (a private-use character, or a character that the installed
+                  fonts lack too) would only mislead.
                 tests:
                   - BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff
                   - SystemFonts_ScriptOf_Character_NamesTheScriptOrNothing
                   - PrintMarkCompiler_SystemFonts_Off_MissingCharacterOfACommonScript_SuggestsTheOption
                   - PrintMarkCompiler_SystemFonts_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff
+
+              - id: PrintMark-BlockLayouter-MissingGlyphThemeFallback
+                title: >-
+                  The BlockLayouter shall, when the theme has fallback fonts, name them as searched in the message about
+                  a character that no font has (PM0035), advise adding a font to `typography.fallback-fonts` before the
+                  installed fonts, and not report a character that a fallback font of the theme has.
+                justification: |
+                  A message that says only that the bundled fonts lack a character would mislead an author who already
+                  named a font; the author needs to know that the font of the theme was tried and what to change.
+                tests:
+                  - BlockLayouter_MakeShowable_ThemeFallbackFonts_AreSearchedAndSuggestedBeforeInstalledFonts
+                  - BlockLayouter_MakeShowable_ThemeFallbackFontsAndInstalledFonts_NamesAllThatWereSearched
 
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-

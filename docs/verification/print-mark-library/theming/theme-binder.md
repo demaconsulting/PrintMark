@@ -100,6 +100,18 @@ baseline check that does not report a doctored set, is a failure too.
   color and an undefined name are two errors, and the color that was named wrongly keeps its value.
 - `ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes`: a defined family has its faces and is used by a style, a
   family without a regular face and an unknown family are two errors, and the style keeps its family.
+- `ThemeBinder_FallbackFonts_*` (`PrintMark-ThemeBinder-FallbackFonts`, in `ThemeBinderFallbackFontsTests.cs`): the key
+  `typography.fallback-fonts` over a `fonts` section of two families. `_Default_IsEmpty`: the built-in look and themes
+  without the key have none. `_ListAndSingleName_BindInOrder`: a list keeps its order, one name is a list of one, and
+  the case of a name does not matter. `_UnknownName_IsReportedAndDropped`: a name that is not defined is one error that
+  names the key and the name at a line and is left out (and with no fonts at all every name is an error).
+  `_DuplicateName_IsDropped`: a repeated name, also in another case, keeps its first place.
+  `_NoneAndEmptyList_ClearTheList`: `none` and `[]` give an empty list and clear the list of a lower layer, while a
+  layer that does not mention the key keeps it. `_Layers_ChildNamesTheFontOfTheParentAndListsReplace`: the list in one
+  layer and the font in another work, and a higher list replaces a lower one.
+  `_WrongShape_IsReportedAndKeepsTheInheritedValue`: a map, a nested list, and an empty name are each one error and no
+  fallback fonts. `_Typography_IsASnapshot`: changing the list that was supplied does not change the typography, and no
+  list is an empty list.
 - `ThemeBinder_Bind_TypographyAndHeadingNumbers_AreBound`: the four switches, the numbering format and depth are bound,
   and justified typography justifies the body.
 - `ThemeBinder_Bind_BadTypographyValues_AreErrorsAndDefaultsKept`: counts out of range, a switch that is not true or

@@ -72,11 +72,13 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
 PrintMark uses the installed fonts only when the caller asks (`CompileOptions.UseSystemFonts`), and then through
 `SystemFontCatalog.Faces`, `IsEmbeddable`, and `Covers`, not through `FontResolverOptions.UseSystemFonts` or
 `EmbeddableOnly` (the resolver options only find a family by name, and stay off: the resolver never consults the
-machine) and not through `FontFallbackChain.Append` (see *FontLibrary Design* for why the last resort is a step after
-the bundled chain). The scanning of further font directories (`AdditionalDirectories`) is not used. The font API of
-CanvasNet is not used either: CanvasNet depends on the same Fonts packages and resolves the font family of a diagram
-with them, so the text that it measures and the text that PrintMark draws use the same fonts, and CanvasNet no longer
-bundles fonts of its own.
+machine) and not through `FontFallbackChain.Append` for installed fonts (see *FontLibrary Design* for why the last
+resort is a step after the bundled chain; `Append` is used for the fallback fonts that the theme names,
+`typography.fallback-fonts`, a handful of families that PrintMark has loaded itself, appended after the standard
+stages). The scanning of further font directories (`AdditionalDirectories`) is not used. The font API of CanvasNet is
+not used either: CanvasNet depends on the same Fonts packages and resolves the font family of a diagram with them, so
+the text that it measures and the text that PrintMark draws use the same fonts, and CanvasNet no longer bundles fonts of
+its own.
 
 ### Integration Pattern
 

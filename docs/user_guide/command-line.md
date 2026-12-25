@@ -175,12 +175,13 @@ nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, R
 | `--system-fonts` | Draws a character that no bundled or theme font has with a font installed on this machine |
 
 The bundled fonts have no CJK ideographs, kana, Hangul, Thai, and some other scripts, so such a character is written as
-a question mark and reported as `PM0035`; the message names the script and suggests `--system-fonts`. The option is off
-by default, so a default build gives the same file on every machine. With it:
+a question mark and reported as `PM0035`; the message suggests naming a font in `typography.fallback-fonts` of the theme
+(the file then is the same on every machine, see *Fallback Fonts* in *Themes*) and then `--system-fonts`. The option is
+off by default, so a default build gives the same file on every machine. With it:
 
-- Installed fonts are only the last resort. The bundled fonts and the fonts of the theme decide everything they have,
-  so text that they cover is the same file with and without the option. An installed font draws only a character that
-  nothing else has.
+- Installed fonts are only the last resort. The bundled fonts and the fonts of the theme (also its fallback fonts)
+  decide everything they have, so text that they cover is the same file with and without the option. An installed font
+  draws only a character that nothing else has.
 - Only a font whose license allows embedding in a PDF file is used, and the file embeds the characters it uses as a
   subset, so PDF/A stays valid. A font that forbids embedding, or that cannot be loaded, is skipped.
 - Each installed font that was used is reported once as information (`PM0046`), with the family, the file name, and the

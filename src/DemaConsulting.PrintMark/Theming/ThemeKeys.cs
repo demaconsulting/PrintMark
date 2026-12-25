@@ -205,7 +205,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Typography = new(
         "typography",
-        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop", "break-tokens"]);
+        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop", "break-tokens", "fallback-fonts"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.

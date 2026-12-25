@@ -177,10 +177,12 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySvgVectorTests.cs"       # unit tests (SVG vector coverage)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs"           # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs"     # unit tests (TeX math places)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -451,6 +453,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Tokens.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Appendices.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.CrossReferences.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.FallbackFonts.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
@@ -532,6 +535,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderFallbackFontsTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs"     # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs"               # unit tests
@@ -588,6 +592,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Appendices.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.CrossReferences.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.FallbackFonts.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
@@ -612,6 +617,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/SystemFonts.cs"                          # unit source (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
 
   # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)
@@ -674,6 +680,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs"        # unit tests
@@ -720,6 +727,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryWidePictureTests.cs"  # unit tests (wide pictures)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryElementRasterTests.cs"  # unit tests (filtered elements)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs"     # unit tests (resolver)
@@ -763,6 +771,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs"                   # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Raster.cs"                 # unit source (filtered elements)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Styles.cs"                 # unit source (style sheets)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Paint.cs"                  # unit source (gradients)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Clip.cs"                   # unit source (clip paths)
@@ -774,6 +783,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs"   # unit tests (size and background)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorSpacingTests.cs"     # unit tests (spacing, sizes)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorScaleTests.cs"       # unit tests (uneven scales)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterRasterTests.cs"  # unit tests (filtered elements)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorStyleTests.cs"       # unit tests (style sheets)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorClipTests.cs"        # unit tests (clip paths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorUseTests.cs"         # unit tests (use)
@@ -941,6 +953,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs"                     # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterShadingTests.cs"  # unit tests (shadings, images)
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterSpacingTests.cs"  # unit tests (spacing)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)

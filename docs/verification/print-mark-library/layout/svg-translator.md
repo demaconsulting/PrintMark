@@ -8,6 +8,9 @@ The unit is verified by unit tests that call `SvgTranslator.TryTranslate` with S
 that every scenario is about one feature of the SVG and its exact result: `Layout/SvgTranslatorTests.cs` (shapes, paths,
 transforms, paint, text, unsupported features, limits, robustness, and determinism),
 `Layout/SvgTranslatorMarkerTests.cs` (markers), `Layout/SvgTranslatorFilterTests.cs` (the label background),
+`Layout/SvgTranslatorSpacingTests.cs` (letter and word spacing and the font sizes), `Layout/SvgTranslatorScaleTests.cs`
+(the uneven scales and skews, and the alignments of the root), `Layout/SvgTranslatorFilterRasterTests.cs` (a filter on
+an element, with a recording rasterizer that stands for the one of the image library),
 `Layout/SvgTranslatorPlacementTests.cs` (the size and the background that an SVG file is placed with),
 `Layout/SvgTranslatorStyleTests.cs` (style sheets, which are a partial file of the translator class and not a unit of
 their own, see the *Unit boundary* of the design), `Layout/SvgTranslatorClipTests.cs` (clip paths),
@@ -85,7 +88,82 @@ the refusal at and beyond each limit; they do not measure time or memory, and no
 - `SvgTranslator_TryTranslate_ViewBox_ScaledAndCentered` and
   `SvgTranslator_TryTranslate_NoViewBox_PixelsWhenTheSizeAgrees`: the view box is scaled and centered into the natural
   size, and a picture with no view box and the size of the pixels is drawn one to one.
-- `SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform`: the line width follows the transform.
+- `SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform`: the line width follows an even transform, and a stroke
+  under an uneven scale keeps its width, its dashes, and its points in the coordinates of the shape and carries the
+  transform.
+- `SvgTranslator_TryTranslate_Transform_Similarity_OneOperationAsBefore`: every transform that keeps the shape
+  (translation, rotation, an even scale, a mirror, and their products) gives the one operation, with the lengths scaled
+  by the one factor, that the code gave before uneven scales were drawn.
+- `SvgTranslator_TryTranslate_Root_DefaultAndSameProportions_NoClipAndTheOldDrawing`: the default alignment, `meet`, and
+  a `slice` of a view box that has the proportions of the picture give the same drawing as before, with no clip.
+
+**Letter spacing** (`PrintMark-SvgTranslator-LetterSpacing`):
+
+- `SvgTranslator_TryTranslate_IssueLetterSpacingFile_FrameAndOneSpacedRun`: the file of the issue is a frame and one run
+  of text with the spacing 3.
+- `SvgTranslator_TryTranslate_LetterSpacing_Value_IsTheSpacingInUserUnits`: a number, `px`, `pt`, an `em` of the size of
+  the element, negative values, `normal`, `0`, and `initial`; `SvgTranslator_TryTranslate_NoSpacing_RunHasNone`: a run
+  with none carries none.
+- `SvgTranslator_TryTranslate_LetterSpacing_Anchor_WidthIncludesTheSpacing`,
+  `SvgTranslator_TryTranslate_LetterSpacing_FollowingRun_StartsAfterTheSpacing`, and
+  `SvgTranslator_TryTranslate_LetterSpacing_RunWithFallbackFace_CountsEveryCharacter`: the width counts the spacing
+  after every character, the last included, for every anchor, for the next run, and for a run of several faces.
+- `SvgTranslator_TryTranslate_LetterSpacing_Inheritance_GroupTextAndTspan`,
+  `SvgTranslator_TryTranslate_LetterSpacing_Em_IsComputedWhereItIsWritten`,
+  `SvgTranslator_TryTranslate_LetterSpacing_StyleAttributeAndSheet_Win`, and
+  `SvgTranslator_TryTranslate_LetterSpacing_UnderATransform_StaysInTextUnits`: inheritance, `inherit`, `initial`,
+  `unset`, and `normal`; an `em` is computed where it is written; a style attribute and a style sheet win as for any
+  property; the spacing is in the units of the text under a transform.
+- `SvgTranslator_TryTranslate_LetterSpacing_JoiningCharacter_RefusedOnlyWhenSpaced`,
+  `SvgTranslator_TryTranslate_Spacing_EmptyText_DrawsNothing`, and
+  `SvgTranslator_TryTranslate_LetterSpacing_OutOfRange_Refused`: a combining mark, a joiner, and a variation selector
+  make spaced text a reason (the same text not spaced is drawn), empty text draws nothing, and a spacing out of range is
+  refused; a percentage and a unit that is not worked out are rows of
+  `SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing`.
+
+**Word spacing** (`PrintMark-SvgTranslator-WordSpacing`): `SvgTranslator_TryTranslate_WordSpacing_WidthCountsEverySpace`
+(every space and no-break space counts, text without a space is unchanged),
+`SvgTranslator_TryTranslate_LetterAndWordSpacing_AddUp`, and `SvgTranslator_TryTranslate_WordSpacing_InheritanceAndEm`.
+
+**Font sizes** (`PrintMark-SvgTranslator-FontSizeKeywords`):
+
+- `SvgTranslator_TryTranslate_IssueInitialFontSizeFile_TextOfTheInitialSize`: the file of the issue has the size 16.
+- `SvgTranslator_TryTranslate_FontSize_Keyword_IsTheSizeOfCss`: every keyword and `initial`, in any case, as an
+  attribute and in a style, whatever the size of the parent;
+  `SvgTranslator_TryTranslate_FontSize_RelativeValue_IsOfTheParent`: `larger`, `smaller`, `em`, percentages, `inherit`,
+  `unset`, `pt`, `px`, and a number; `SvgTranslator_TryTranslate_FontSize_NestedTspan_FollowTheNesting` and
+  `SvgTranslator_TryTranslate_FontSize_StyleSheetKeyword`.
+- `SvgTranslator_TryTranslate_TextProperties_InitialAndUnset`: `initial` and `unset` of the weight, style, family, and
+  anchor.
+- `SvgTranslator_TryTranslate_FontSize_NotUsable_Refused`: a keyword that does not exist, `rem`, `ex`, `mm`, zero, a
+  negative size, a size beyond 10,000, and a function are reasons that name the property.
+
+**Uneven scales** (`PrintMark-SvgTranslator-NonUniformScale`), in `Layout/SvgTranslatorScaleTests.cs`:
+
+- `SvgTranslator_TryTranslate_IssueUnevenScaleFile_FillsInTheDrawingAndStrokesUnderTheScale`: the file of the issue is a
+  fill in the drawing and a stroke under the scale (3, 1) with the widths 4 and 3.
+- `SvgTranslator_TryTranslate_RootNone_EachAxisHasItsOwnScaleAndTheViewBoxOriginMoves`,
+  `SvgTranslator_TryTranslate_RootMeet_Alignment_PlacesTheViewBox`, and
+  `SvgTranslator_TryTranslate_RootSlice_CoversThePictureAndAligns`: `none` and the nine alignments with `meet` and
+  `slice`, along both axes; `SvgTranslator_TryTranslate_RootSlice_WithPlacement_IsClippedAtThePicture`: a slice in a
+  larger drawing is cut by a clip; `SvgTranslator_TryTranslate_RootAspectRatio_NotUnderstood_Refused`.
+- `SvgTranslator_TryTranslate_Transform_UnevenOrSkewed_StrokeUnderTheWholeChain`,
+  `SvgTranslator_TryTranslate_Transform_RootNoneAndGroup_Multiply`, and
+  `SvgTranslator_TryTranslate_Transform_Uneven_DashesStayInTheShapeUnits`: groups, nested groups, a skew, a rotation
+  with an uneven scale, a matrix, and the root scale multiply into the one transform of the stroke; dashes, cap, join,
+  and miter limit stay in the shape.
+- `SvgTranslator_TryTranslate_Transform_Uneven_FillThenStroke`, `..._GradientFillAndStroke`,
+  `..._UnevenFillOnly_OneOperationInTheDrawing`, `..._UnevenText_KeepsItsMatrix`,
+  `..._UnevenFillAndStroke_CountsTwoOperations`, and `..._UnevenOutOfRange_Refused`: the fill comes first (a gradient
+  keeps its matrix), a fill alone and text need nothing, two operations are counted, and numbers out of range are
+  refused.
+- `SvgTranslator_TryTranslate_Transform_Singular_DrawsNothingForThatShape` and
+  `SvgTranslator_TryTranslate_Transform_OpacityOnFillAndStroke_StillRefused`: a matrix with no inverse draws nothing,
+  and the refusal of an opacity on a shape with a fill and a stroke stays.
+- `SvgTranslator_TryTranslate_Marker_UnderRootNone_StrokesUnderTheScale`,
+  `SvgTranslator_TryTranslate_Marker_UnderSingularTransform_DrawsNothing`, and
+  `SvgTranslator_TryTranslate_Marker_InnerUnevenTransform_StrokeGoesUnderBoth`: the strokes of a marker follow the same
+  rule.
 
 **Paint** (`PrintMark-SvgTranslator-Paint`):
 
@@ -200,11 +278,59 @@ its text in the color and opacity of the flood
 `SvgTranslator_TryTranslate_Filter_FloodColorAndOpacity_InTheBox`,
 `SvgTranslator_TryTranslate_Filter_DefinedLaterPercentRegionNamedResultAndStyleProperty_Works`,
 `SvgTranslator_TryTranslate_Filter_ScaledRootTransformAndTwoChunks_BoxIsTheUnionInTheDrawing`,
-`SvgTranslator_TryTranslate_Filter_TextThatDrawsNothing_NoBox`,
-`SvgTranslator_TryTranslate_Filter_NoneAndUnused_NoBox`, and
-`SvgTranslator_TryTranslate_Filter_SeveralTexts_EachHasItsOwnBox`), and every other filter gives a reason
+`SvgTranslator_TryTranslate_Filter_TextThatDrawsNothing_NoBox`, `SvgTranslator_TryTranslate_Filter_NoneAndUnused_NoBox`,
+and `SvgTranslator_TryTranslate_Filter_SeveralTexts_EachHasItsOwnBox`), and every other filter gives a reason
 (`SvgTranslator_TryTranslate_Filter_NotTheFlatBackground_ReasonNoDrawing` and
-`SvgTranslator_TryTranslate_Filter_UseThatCannotBeDrawn_ReasonNoDrawing`).
+`SvgTranslator_TryTranslate_Filter_UseThatCannotBeDrawn_ReasonNoDrawing`) when the caller gives no rasterizer;
+`SvgTranslator_TryTranslate_Filter_FlatBackground_StaysVectorUnlessTurnedOrFaded` shows that, with a rasterizer, the
+flat background stays vector with no request, and is drawn as pixels (instead of a reason) when the text is turned or
+faded.
+
+**Filtered elements** (`PrintMark-SvgTranslator-ElementFilters`), in `Layout/SvgTranslatorFilterRasterTests.cs`, with a
+fake rasterizer that records the requests and answers with a one pixel image or a refusal:
+
+- `SvgTranslator_TryTranslate_IssueFilterFile_OneImageOverTheFilterRegion`: the file of the issue is one image over the
+  region (192 by 60 units at (4, 5)), asked for at 768 by 240 pixels, and
+  `SvgTranslator_TryTranslate_IssueFilterFile_StandAloneSvgHasTheRegionTheDefinitionsAndTheElement` reads the SVG that
+  the rasterizer got (the region as view box, the filter, the element with its filter and no transform, clip, or
+  opacity); `SvgTranslator_TryTranslate_Filter_RestOfThePictureStaysVectorAroundTheImage` keeps the shapes and text
+  around it vector.
+- `SvgTranslator_TryTranslate_Filter_Region_IsTheBoxWithTheFractionsOrTheUnitsOfThePicture`: the default region,
+  fractions, percentages, and the units of the picture;
+  `SvgTranslator_TryTranslate_Filter_NothingToDraw_NoImageAndNoRequest`: a region or box without size, an empty group,
+  and a matrix with no inverse draw nothing.
+- `SvgTranslator_TryTranslate_Filter_Group_BoundingBoxIsTheUnionOfWhatItDraws`,
+  `SvgTranslator_TryTranslate_Filter_TextWithBlur_BoxOfTheText`,
+  `SvgTranslator_TryTranslate_Filter_EveryShape_IsOneImageNamedForTheElement`, and
+  `SvgTranslator_TryTranslate_Filter_ImageElement_BoxOfTheImage`: the box of a group (shapes with their own transforms,
+  and text), text, an image, and every shape.
+- `SvgTranslator_TryTranslate_Filter_Transform_ImageIsPlacedByTheMatrixAndTheResolutionFollowsTheScale`,
+  `SvgTranslator_TryTranslate_Filter_UnevenScale_ResolutionOfTheLongerSide`,
+  `SvgTranslator_TryTranslate_Filter_Opacity_IsTheOpacityOfTheImage`,
+  `SvgTranslator_TryTranslate_Filter_ZeroOpacity_NothingAndNoRequest`,
+  `SvgTranslator_TryTranslate_Filter_ClipPath_IsAVectorClipAroundTheImage`, and
+  `SvgTranslator_TryTranslate_Filter_EmptyClipPath_NothingPlaced`: rotation, scale, skew, opacity after the filter, and
+  the clip as a vector clip.
+- `SvgTranslator_TryTranslate_Filter_StyleSheetAndDefinitions_WrittenOnTheElementsAndDefinitionsCopied`,
+  `SvgTranslator_TryTranslate_Filter_InheritedProperties_OnAGroupAroundTheElement`,
+  `SvgTranslator_TryTranslate_Filter_StyleAttributeAndTwoElements_TwoImages`,
+  `SvgTranslator_TryTranslate_Filter_SameInput_SameStandAloneSvg`, and
+  `SvgTranslator_TryTranslate_Filter_FilterInsideAFilteredGroup_OneRequest`: what travels with the element, and that the
+  same input gives the same SVG.
+- `SvgTranslator_TryTranslate_Filter_SixteenElements_Drawn_SeventeenRefused`,
+  `SvgTranslator_TryTranslate_Filter_LargeRegion_ResolutionIsLowered`,
+  `SvgTranslator_TryTranslate_Filter_HugeRegionRefused_ExtremeProportionLimitedOnItsSide`,
+  `SvgTranslator_TryTranslate_Filter_PixelsInAll_FifthLargeElementRefused`, and
+  `SvgTranslator_TryTranslate_Filter_ImageCountsAsAnOperation`: the limits at and beyond the number of elements, the
+  pixels of an element, its side, and all the pixels.
+- `SvgTranslator_TryTranslate_Filter_RasterizerRefuses_ReasonWithTheProblem`,
+  `SvgTranslator_TryTranslate_Filter_CannotBeDrawnForTheElement_ReasonNoDrawing` (an undefined filter, CSS functions, a
+  list, another file, inside a `use` or a marker, an element that uses another element, a filter that takes a region
+  from another filter, other units, and `foreignObject`, and a mask),
+  `SvgTranslator_TryTranslate_Filter_OnTheRoot_StillRefused`,
+  `SvgTranslator_TryTranslate_Filter_HostileSubtree_ReasonNeverAnException`, and
+  `SvgTranslator_TryTranslate_Filter_NoRasterizer_TheOldReason`: every case that is still pixels as a whole has a
+  reason.
 
 **Style sheets** (`PrintMark-SvgTranslator-StyleSheets`, `-StyleSheetsUnsupported`, and `-StyleSheetsLimits`), in
 `Layout/SvgTranslatorStyleTests.cs`:

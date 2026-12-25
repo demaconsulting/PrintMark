@@ -313,6 +313,25 @@ with an independent reader.
   warning without the suggestion; the result is successful either way; and a PDF/A-3u file with the option has no PDF/A
   and no accessibility finding. The behavior with known fonts (which face, in what order, which is skipped) is verified
   with the fixture fonts by the tests of the FontLibrary and Compiler units.
+- `PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont`
+  (`PrintMark-Lib-ThemeFallbackFonts`): A strict project whose theme defines the fixture CJK font (a subset of Noto Sans
+  JP) next to the theme and names it in `typography.fallback-fonts` compiles a sentence of Latin words and five
+  ideographs (Japanese U+65E5 U+672C U+8A9E and Chinese U+4E2D U+6587, which the bundled fonts do not have) with no
+  diagnostic above information, on a machine where the installed fonts must not be asked (the face source of the
+  options fails when called); the text of the PDF file has the sentence, the Latin letters are drawn with Liberation
+  Sans, the five ideographs with one other font (the theme font), every embedded subset holds the glyphs that are
+  drawn, and the accessibility checker finds nothing. This is the acceptance case of the issue.
+- `PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  heading, body text, a table header and cell, a list item, a quotation, an admonition, inline code, a figure caption,
+  and a header and a footer written from a constant and a field draw their ideographs with the theme font, with no
+  diagnostic above information and no question mark in the text.
+- `PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  diagram-like SVG file whose label has Latin and Japanese words is drawn as vector text (no `PM0038`, no image object
+  in the file), the ideographs with the theme font and the Latin letters with Liberation Sans, and the text of the file
+  has the label.
+- `PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey` (`PrintMark-Lib-ThemeFallbackFonts`):
+  A document of Latin text, a check mark, an arrow, and an accented letter gives the same bytes whether or not the theme
+  names the fallback font, so the key acts only on characters that no bundled font has.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
   language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit
@@ -1088,7 +1107,7 @@ reads the PDF file back.
   (`PrintMark-Lib-WideFiguresBound`): A picture that declares 30 million units is the one `PM0025` of its line that
   names the file and the bound of 8000000 and does not advise a smaller width, and the document is still written.
 - `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped` (`PrintMark-Lib-ExtremeFigures`):
-  The repro of the review (an SVG one unit across and 10000 high with a blur filter, which the translator refuses), the
+  The repro of the review (an SVG one unit across and 10000 high with a pattern fill, which the translator refuses), the
   same on its side, and the same at 1 million units are each one image of at most 8192 pixels on each side (one pixel
   across for a tall one, one high for a wide one) with the one warning `PM0038` and no `PM0025`, `PM0024`, or `PM0026`,
   with files from a trusted scope, a scope that confines file access (within and block), memory, memory over a scope,
@@ -1156,6 +1175,34 @@ reads the PDF file back.
   SVG with a pattern is one image, with one `PM0038` of severity warning that names the pattern and the line, a figure
   with its alternative text, and a successful compile when the project is not strict; the same project with
   `strict: true` has the `PM0038` as an error and the compile is not successful.
+- `PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject` (`PrintMark-Lib-VectorSvgCoverage`, a theory of
+  the three files, in `PrintMarkLibrarySvgVectorTests.cs`): Each of the SVG files of the issue that reported the
+  features (letter spacing, the font size `initial`, and `preserveAspectRatio="none"`) compiles in a strict project with
+  no diagnostic of severity warning or worse, no `PM0038`, and no image object;
+  `PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject` has all three in one document at their
+  natural size (the uneven one 225 by 75 points) with their labels as extractable text,
+  `PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature` shows the character spacing operator in the spaced
+  figure and none in the other, and, for the uneven one at its natural size (no size or scale), a transform for each of
+  its two strokes, `PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points` compiles the
+  exact file of the issue as `![](un.svg)` and finds a figure of 225 by 75 points, the stretch `3 0 0 1 0 0 cm` under
+  each of the two strokes, no image object, and no diagnostic of severity warning or worse, and
+  `PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize` gives the sizes of the same file with the width and
+  height in points (225 by 75), with `width=3in` (216 by 72), with `size=100x100` (75 by 75), with a width only, and
+  with a percentage (75 by 75, the view box).
+- `PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun` and
+  `PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass` (`PrintMark-Lib-VectorSvgCoverage`): the three files give
+  the same bytes on every run, and the PDF/A-3a, -3b, and -3u files have no PDF/A and no accessibility finding.
+- `PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels` (`PrintMark-Lib-VectorSvgCoverage`): A
+  figure with a pattern between figures with the new features is the one `PM0038` and the one image object.
+- `PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote`
+  (`PrintMark-Lib-VectorSvgCoverage`): The file of the issue with a drop shadow on a shape compiles in a strict project
+  with no warning and no `PM0038`, has one image (one `Do`; two image objects, the image and its soft mask) and one
+  information note that names the element; `PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector`
+  keeps the label text extractable and the frame a path; `PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun`
+  gives the same bytes; `PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass` has no PDF/A or accessibility
+  finding at the three levels (the soft mask is allowed); and
+  `PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels` shows that 16 filtered elements are a
+  drawing and 17 are pixels as a whole with `PM0038` and the reason.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
 - `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`,

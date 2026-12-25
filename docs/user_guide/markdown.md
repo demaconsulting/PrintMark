@@ -341,7 +341,9 @@ caption below it ("Figure 1: ..."):
 
 A pixel is 0.75 point, so a bare number or a number with `px` is read at 96 pixels per inch. A picture is placed at its
 natural size, or at the size that the attributes ask for, never wider than the content and never taller than the
-`max-height` of the figure style (80% of the content height by default), and its proportions are kept. An image with
+`max-height` of the figure style (80% of the content height by default), and its proportions are kept. The natural size
+of an SVG is its `width` and `height` when the root declares both in absolute units (a number, `px`, `pt`, `pc`, `mm`,
+`cm`, or `in`) with other proportions than its `viewBox`, and otherwise the size of its `viewBox`. An image with
 neither alternative text nor a title is decoration: it is drawn but not tagged. Images are looked for next to the
 Markdown file that holds them, then in the `resource-path` folders, then as written, see *Paths and File Access*.
 
@@ -515,14 +517,23 @@ labels are real text that a reader can select and search and that assistive tech
 picture has the same size and place as it would have as pixels, so the pages of the document do not change.
 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. A style sheet (`style` element with
-type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), and embedded PNG and JPEG
-images are drawn exactly, and an SVG file that links to other files (a page of a PDF file, a PNG) is one drawing that
-holds them as images. Otherwise the whole picture is drawn as pixels, at the resolution that fits the size it is placed
-at on the page (300 pixels per inch by default, at most 3600 pixels wide; see `dpi` and `max-pixel-width` of the figure
-style, which apply to these pictures only), and a warning (`PM0038`) says why. The picture is complete, but a vector
-drawing was lost, so a strict build fails on it. What is drawn as pixels:
+type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), embedded PNG and JPEG
+images, `letter-spacing` and `word-spacing`, font sizes written as `initial`, a keyword (`small`, `x-large`, ...),
+`larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind (`none` included, with the
+strokes distorted as a browser distorts them; an SVG whose root has an absolute `width` and `height` of other
+proportions than its `viewBox` is drawn at that width and height, as a browser draws it, so
+`width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` is a 225 by 75 point figure with the square
+stretched, unless a `size` or `scale` is given) are drawn exactly, and an SVG file that links to other files (a page of
+a PDF file, a PNG) is one drawing that holds them as images. A filter on a shape, a group, text, or an image (a drop
+shadow, a blur) is drawn as pixels for that element alone, clipped to its filter region, while the rest of the picture
+stays vector: the file has one image for that element, and a note (`PM0026`, information, which never fails a strict
+build) says so. Otherwise the whole picture is drawn as pixels, at the resolution that fits the size it is placed at on
+the page (300 pixels per inch by default, at most 3600 pixels wide; see `dpi` and `max-pixel-width` of the figure style,
+which apply to these pictures only), and a warning (`PM0038`) says why. The picture is complete, but a vector drawing
+was lost, so a strict build fails on it. What is drawn as pixels:
 
-- an SVG that uses a pattern, a mask, or a filter other than a plain background behind a label;
+- an SVG that uses a pattern, a mask, a filter that is not defined, a CSS filter function such as `blur(2px)`, a filter
+  inside a `use` or a marker, or more than 16 elements with a filter;
 - an SVG with an image that is a file or a web address (an image embedded as a PNG or JPEG data address is fine, and so
   is a link that CanvasNet reads for you: a composition of pictures stays one drawing), a gradient on an outline or on
   text, a repeating gradient (`spreadMethod="reflect"` or `"repeat"`), a style sheet with a combinator, a pseudo-class,
@@ -781,13 +792,15 @@ The text is set in Liberation Sans at 11 points, and code in Liberation Mono, un
 fonts come from the DemaConsulting.Fonts packages, and PrintMark embeds the characters it uses as subsets in every PDF
 file, so the output does not depend on the fonts that are installed on the machine that compiles it; fonts on the
 machine are used only when you ask for them (`--system-fonts`, see *Command-Line Reference*), and then only for a
-character that no bundled or theme font has. A theme can use other TrueType or CFF fonts, see *Themes*.
+character that no bundled or theme font has. A theme can use other TrueType or CFF fonts, see *Themes*, and can name a
+font for the characters that the bundled fonts lack (`typography.fallback-fonts`, see *Fallback Fonts* in *Themes*).
 
 Every character that the font of the text lacks is drawn with the first face of a fixed fallback chain that has it:
 Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
 Sans Symbols 2, and Noto Emoji. So the status symbols that tools write in reports (✓ ✔ ✅ ☑ ❌ ✗ ⚠), arrows such as
 →, mathematical symbols, and emoji are drawn as written. The emoji are monochrome. Only a character that no font of
-the chain has, such as a private-use code point or Japanese text, is replaced by a question mark and reported once
+the chain has, such as a private-use code point or Japanese text (unless the theme names a font for it in
+`typography.fallback-fonts`), is replaced by a question mark and reported once
 (`PM0035`, a warning, and an error in a strict build).
 
 The zero-width space (U+200B), `<wbr>`, and the soft hyphen (`&shy;`) tell a long word where it may break, see *Break

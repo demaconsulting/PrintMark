@@ -268,6 +268,8 @@ package PrintMarkLibrary_PageTemplate {
         // The fewest lines of a paragraph that may move to the top of the next page, and that may stay at the bottom
         attribute widows : Integer;
         attribute orphans : Integer;
+        // The names of the theme fonts (families of the fonts section) that draw the characters that no bundled font has, in order
+        attribute fallbackFonts : String [0..*];
     }
 
     attribute def HeadingNumbering {

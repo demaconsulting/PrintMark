@@ -64,7 +64,7 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0038`: a diagram or SVG picture that is drawn as pixels instead of vector graphics (a pattern, a mask, an image
   that is a file, or another feature the vector drawing cannot show exactly, too many operations, or a diagram that
   cannot be drawn as vectors). The picture is complete, but a vector drawing was lost, and a strict build must not hide
-  that.
+  that. A filter on one element is only a note (`PM0026`, information).
 - `PM0044`: an option of a picture that does nothing (an attribute that nothing reads, or one that the kind of picture
   does not use, such as `theme=dark` on a PDF page). The picture is drawn without it, so a strict build must not publish
   a picture that differs from what was asked for.

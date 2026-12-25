@@ -141,12 +141,14 @@ used). See *Command-Line Reference*.
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it, see *Themes*. For a character of a script that installed fonts
-  commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts of India) the
-  message names the script and suggests `--system-fonts` (`CompileOptions.UseSystemFonts` in the library), and warns
-  that the output then depends on the fonts installed on the machine that builds the document; a character of no such
-  script (a private-use character, a symbol) gets no suggestion. It is a warning, and an error in a strict build, like
-  `PM0019`, `PM0024`, and `PM0025`.
+  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes*. For a character of a
+  script that fonts commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts
+  of India) the message names the script and suggests, first, naming a font that has it in `typography.fallback-fonts`
+  of the theme (the output stays the same on every machine) and then `--system-fonts` (`CompileOptions.UseSystemFonts`
+  in the library), and warns that the output then depends on the fonts installed on the machine that builds the
+  document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
+  fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
+  `PM0024`, and `PM0025`.
 - `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
   that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
   (the first eight, then a count), once for each installed font that was used, and says that the document now depends on
@@ -268,7 +270,9 @@ used). See *Command-Line Reference*.
   See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
+  pattern, a mask, a filter that cannot be drawn for its element (one that is not defined, a CSS function such as
+  `blur()`, or one inside a `use` or a marker; a filter on a shape, group, text, or image is drawn as pixels for that
+  element alone and reported only as a note, `PM0026`, information), an image that is a file or a web address (not
   embedded in the SVG, also when it is a link that cannot be read), a gradient on an outline or on text, a repeating
   gradient, a style sheet with a combinator, a pseudo-class, an attribute selector, or an at-rule, a `use` of another
   file, a clip path with several shapes, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text in a character

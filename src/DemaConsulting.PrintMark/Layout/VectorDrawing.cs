@@ -114,8 +114,21 @@ internal interface IVectorOp
 }
 
 /// <summary>
+///     A transform that a stroke is drawn under: the six numbers of an SVG <c>matrix(a b c d e f)</c> from the coordinates of a
+///     path into the drawing.
+/// </summary>
+/// <param name="A">The first element of the transform.</param>
+/// <param name="B">The second element of the transform.</param>
+/// <param name="C">The third element of the transform.</param>
+/// <param name="D">The fourth element of the transform.</param>
+/// <param name="E">The fifth element of the transform (the x translation).</param>
+/// <param name="F">The sixth element of the transform (the y translation).</param>
+internal sealed record VectorTransform(double A, double B, double C, double D, double E, double F);
+
+/// <summary>
 ///     A filled and/or stroked path, in the coordinates of the drawing (y grows downward), with every transform of the
-///     source already applied.
+///     source already applied, except for a stroke under a transform that scales unevenly or skews (see
+///     <paramref name="Transform"/>).
 /// </summary>
 /// <param name="Verbs">The segments of the path in order.</param>
 /// <param name="Coordinates">The coordinate pairs of the segments in order (x then y): two numbers for a move or a line, six for a curve, none for a close.</param>
@@ -131,6 +144,14 @@ internal interface IVectorOp
 /// <param name="Dash">The dash pattern of the stroke (lengths of dashes and gaps alternating), or an empty list for a solid line.</param>
 /// <param name="DashPhase">The distance into the dash pattern where the stroke starts.</param>
 /// <param name="FillGradient">A gradient that fills the path instead of a color, or <see langword="null"/>; when it is set <paramref name="Fill"/> is <see langword="null"/>, and the gradient carries its own opacity in its stops.</param>
+/// <param name="Transform">
+///     The transform that the path is drawn under, or <see langword="null"/> (the usual case) when the coordinates are already in the
+///     drawing. It is set only for a path that has a stroke and no fill, under a transform that scales the two axes unevenly or
+///     skews (a stroke is as wide as the transform makes it in each direction, which is how SVG renderers draw it): the
+///     <paramref name="Verbs"/> and <paramref name="Coordinates"/> then stay in the coordinates of the element, and so do the
+///     <paramref name="StrokeWidth"/>, the <paramref name="Dash"/>, and the <paramref name="DashPhase"/>; the painter draws the
+///     whole path under the transform, so that the stroke is distorted with it.
+/// </param>
 internal sealed record VectorPath(
     IReadOnlyList<PathVerb> Verbs,
     IReadOnlyList<double> Coordinates,
@@ -145,7 +166,8 @@ internal sealed record VectorPath(
     double MiterLimit,
     IReadOnlyList<double> Dash,
     double DashPhase,
-    VectorGradient? FillGradient = null) : IVectorOp;
+    VectorGradient? FillGradient = null,
+    VectorTransform? Transform = null) : IVectorOp;
 
 /// <summary>
 ///     One run of text that is drawn with a bundled face: real text, not outlines.
@@ -161,6 +183,8 @@ internal sealed record VectorPath(
 /// <param name="F">The sixth element of the matrix: the y position of the start of the baseline in the drawing.</param>
 /// <param name="Color">The color of the text.</param>
 /// <param name="Alpha">The opacity of the text, 0 through 1.</param>
+/// <param name="CharSpacing">The space added after every character (the <c>letter-spacing</c> of SVG) in the units of the text, which the matrix scales with it; 0 for none, negative to draw the characters closer.</param>
+/// <param name="WordSpacing">The space added after every space character (the <c>word-spacing</c> of SVG) in the units of the text; 0 for none.</param>
 internal sealed record VectorText(
     string Text,
     FontFace Face,
@@ -172,7 +196,9 @@ internal sealed record VectorText(
     double E,
     double F,
     Rgb Color,
-    double Alpha) : IVectorOp;
+    double Alpha,
+    double CharSpacing = 0,
+    double WordSpacing = 0) : IVectorOp;
 
 /// <summary>
 ///     Starts a clip: everything drawn until the matching <see cref="VectorClipEnd"/> is limited to the inside of a path (the

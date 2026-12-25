@@ -51,7 +51,9 @@ Consumed: the YAML node trees of the Project subsystem (see *Project Design*), t
 Package for reading theme files and finding fonts and images, the diagnostic types and codes of the Compiler unit, and
 the metadata values of the document. The family names in a theme (`Liberation Sans`, `Liberation Serif`,
 `Liberation Mono`, and the families a theme defines, or any other family of the font packages such as `Noto Sans`) refer
-to fonts; resolving a name to a font face is the job of the layout stage, not of this subsystem.
+to fonts; resolving a name to a font face is the job of the layout stage, not of this subsystem. The theme also names,
+under `typography.fallback-fonts`, the fonts it defines that draw the characters that no bundled font has; the binder
+checks the names against the fonts of the theme, and the layout stage puts those fonts at the end of the fallback chain.
 
 Test-only dependency on the Layout subsystem: `Theming/ThemeFileTests.cs` (a test file of this subsystem, see *Theming
 Verification*) reads theme text through `ThemeLayers` and `ThemeBinder` and then lays out a small document with the

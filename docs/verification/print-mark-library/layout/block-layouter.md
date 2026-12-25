@@ -154,11 +154,22 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   warnings (none for the symbol and none for the break character), each once, at the first place, over two calls.
 - `BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff`
   (`PrintMark-BlockLayouter-MissingGlyphHint`): with installed fonts off, a CJK ideograph, a Thai letter, and a Hangul
-  syllable are reported with the script and the suggestion `--system-fonts` (`CompileOptions.UseSystemFonts`) and the
+  syllable are reported with the script and the suggestions, first to name a font in `typography.fallback-fonts` of the
+  theme and then `--system-fonts` (`CompileOptions.UseSystemFonts`), and the
   warning that the output depends on the installed fonts, a private-use character is reported without the suggestion,
   and all four keep the code `PM0035` and the severity Warning; with installed fonts on (the fixture fonts), the
   ideograph that an installed font has is not reported, and the character that only the face that forbids embedding has
   and the private-use character are reported without the suggestion.
+- `BlockLayouter_MakeShowable_ThemeFallbackFonts_AreSearchedAndSuggestedBeforeInstalledFonts`
+  (`PrintMark-BlockLayouter-MissingGlyphThemeFallback`, `PrintMark-BlockLayouter-MissingGlyphHint`): with the fixture
+  CJK font as a theme fallback font, an ideograph that it has is not replaced or reported, and a Hangul syllable that
+  nothing has is replaced and reported once with the text "not in any of the bundled fonts or the fallback fonts of the
+  theme", the advice to add a font to `typography.fallback-fonts`, and then `--system-fonts` with the note that the
+  output depends on the installed fonts, in that order.
+- `BlockLayouter_MakeShowable_ThemeFallbackFontsAndInstalledFonts_NamesAllThatWereSearched`
+  (`PrintMark-BlockLayouter-MissingGlyphThemeFallback`): with installed (fixture) fonts on as well, the Hangul syllable
+  is drawn with the installed font, and the one character that nothing has is reported with the text "or the fallback
+  fonts of the theme or of the installed fonts that may be embedded" and without `--system-fonts`.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.

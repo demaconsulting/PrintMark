@@ -4,7 +4,8 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
-///     The one filter of <see cref="SvgTranslator"/>: a flat color box behind a <c>text</c> element.
+///     The filter of <see cref="SvgTranslator"/> that is drawn as vectors: a flat color box behind a <c>text</c> element; every other
+///     filter is drawn for its element as pixels (see <c>SvgTranslator.Raster.cs</c>) or refused.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -13,8 +14,8 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         together paint the filter region, which is the bounding box of the element enlarged or reduced by fractions, in one
 ///         color and then the text on top of it, which is what a rectangle filled before the text is. Nothing else about a
 ///         filter can be reproduced with paths, so every other filter (another primitive, another order, a subregion,
-///         <c>userSpaceOnUse</c> units, a filter on anything but text, a rotated or skewed text) returns a reason and the
-///         whole picture falls back to pixels.
+///         <c>userSpaceOnUse</c> units, a filter on anything but text, a rotated or faded text) is drawn for its element as pixels
+///         when the caller supplies a rasterizer, and otherwise returns a reason and the whole picture falls back to pixels.
 ///     </para>
 ///     <para>
 ///         The bounding box of text is the one that SVG defines and that browsers use: from the start of the text to the end of
@@ -59,37 +60,72 @@ internal sealed partial class SvgTranslator
     /// <summary>
     ///     Reads the <c>filter</c> property of an element and takes it out of the properties.
     /// </summary>
+    /// <remarks>
+    ///     Without a rasterizer, or for text whose filter is the flat background, the filter is drawn as vectors or the picture is
+    ///     refused. With a rasterizer, any other filter on a group, a shape, text, or an image that is a reference to a filter of
+    ///     the SVG (<paramref name="rasterId"/>) is drawn for that element as pixels (see <c>RasterizeElement</c>); a filter that
+    ///     is not defined or not a reference (a CSS filter function), and a filter inside a <c>use</c> or a marker, still refuse
+    ///     the picture.
+    /// </remarks>
     /// <param name="name">The local name of the element.</param>
-    /// <param name="props">The properties of the element; the <c>filter</c> property of a <c>text</c> element is removed.</param>
-    /// <returns>The flat background to draw behind the text, or <see langword="null"/> when the element has no filter.</returns>
-    /// <exception cref="SvgUnsupportedException">Thrown for a filter on anything but text, an unknown reference, or a filter that is not the flat background.</exception>
-    private FloodFilter? TakeFilter(string name, Dictionary<string, string> props)
+    /// <param name="props">The properties of the element; its <c>filter</c> property is removed.</param>
+    /// <param name="rasterId">Receives the id of the filter when the element is to be drawn as pixels (for text, also when the filter is the flat background and could be vectors: whether it is depends on the transform and the opacity of the element), or <see langword="null"/>.</param>
+    /// <returns>The flat background to draw behind the text, or <see langword="null"/> when the element has no filter or is drawn as pixels.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for a filter that cannot be drawn.</exception>
+    private FloodFilter? TakeFilter(string name, Dictionary<string, string> props, out string? rasterId)
     {
+        rasterId = null;
         if (!props.TryGetValue("filter", out var value) || NeutralValues.Contains(value.Trim()))
         {
             return null;
         }
 
-        if (name != "text")
+        // The filter has no effect on the shape of what a bounding box is taken of: it is left out while that is measured
+        if (_measureDepth > 0)
+        {
+            props.Remove("filter");
+            return null;
+        }
+
+        if (_rasterizer is null && name != "text")
         {
             throw new SvgUnsupportedException($"the SVG uses a filter on the element '{name}', not on text");
         }
 
         props.Remove("filter");
         var id = ParseUrlReference(value, "filter");
-        if (_filters.TryGetValue(id, out var known))
-        {
-            return known;
-        }
-
         if (!_filterDefinitions.TryGetValue(id, out var definition))
         {
             throw new SvgUnsupportedException($"the SVG refers to the filter '{Shorten(id)}', which it does not define");
         }
 
-        var filter = ReadFilter(id, definition.Element);
-        _filters[id] = filter;
-        return filter;
+        // An element is drawn as pixels only where the translator reads it itself, not inside a use or a marker
+        var canRaster = _rasterizer is not null && _useStack.Count == 0 && _markerDepth == 0;
+        if (name != "text")
+        {
+            rasterId = canRaster ? id : throw new SvgUnsupportedException($"the SVG uses a filter on the element '{name}' inside a use or a marker, which cannot be drawn as vectors");
+            return null;
+        }
+
+        if (_filters.TryGetValue(id, out var known))
+        {
+            rasterId = canRaster ? id : null;
+            return known;
+        }
+
+        try
+        {
+            var filter = ReadFilter(id, definition.Element);
+            _filters[id] = filter;
+            rasterId = canRaster ? id : null;
+            return filter;
+        }
+        catch (SvgUnsupportedException) when (canRaster)
+        {
+            // Not the flat background: the text is drawn as pixels
+            rasterId = id;
+            return null;
+        }
     }
 
     /// <summary>
@@ -250,6 +286,17 @@ internal sealed partial class SvgTranslator
         using var reader = element.CreateReader();
         reader.MoveToContent();
         return ReadProperties(reader);
+    }
+
+    /// <summary>
+    ///     Tells whether a transform keeps the horizontal and vertical directions (no turn and no skew, so a box stays a box).
+    /// </summary>
+    /// <param name="matrix">The transform.</param>
+    /// <returns><see langword="true"/> when the transform only scales and moves.</returns>
+    private static bool IsAxisAligned(Matrix matrix)
+    {
+        var tolerance = 1e-9 * Math.Max(Math.Abs(matrix.A) + Math.Abs(matrix.D), 1e-300);
+        return Math.Abs(matrix.B) <= tolerance && Math.Abs(matrix.C) <= tolerance;
     }
 
     /// <summary>

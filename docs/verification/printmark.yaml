@@ -42,6 +42,8 @@ parts:
       - print-mark-library/layout/block-layouter.md
       - print-mark-library/layout/table-layouter.md
       - print-mark-library/layout/image-library.md
+      - print-mark-library/layout/math-renderer.md
+      - print-mark-library/layout/svg-translator.md
       - print-mark-library/layout/signatory-model.md
       - print-mark-library/layout/paginator.md
       - print-mark-library/layout/page-numbering.md
@@ -51,6 +53,7 @@ parts:
       - print-mark-library/rendering.md
       - print-mark-library/rendering/pdf-renderer.md
       - print-mark-library/rendering/structure-tagger.md
+      - print-mark-library/rendering/vector-painter.md
       - print-mark-tool.md
       - print-mark-tool/program.md
       - print-mark-tool/cli.md
