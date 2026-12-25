@@ -565,6 +565,27 @@ sections:
         tests:
           - PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets
 
+      - id: PrintMark-Lib-BundledMontserrat
+        title: >-
+          The library shall bundle the Montserrat family in its regular, bold, italic, and bold italic faces, so that a
+          theme that names `Montserrat` for a style (with no `fonts` entry and no font file) gets those faces, with a
+          file scope that confines file access and in strict mode with nothing reported, embedded as subsets in the PDF
+          file and in PDF/A-3 output, and with the same bytes every time.
+        tags: [system]
+        justification: |
+          Organizations that set their documents in a geometric sans-serif face such as Montserrat should not have to
+          ship a font file and a `fonts` entry for it. A bundled family needs no file read, so it works where file
+          access is restricted and in strict builds, and it is embedded like the other bundled faces, so the output is
+          the same on every machine and valid PDF/A.
+        children:
+          - PrintMark-Layout-Fonts
+          - PrintMark-ThemeBinder-Fonts
+        tests:
+          - PrintMarkLibrary_MontserratWithoutFontsEntry_DrawsAllFourStyles
+          - PrintMarkLibrary_MontserratUnderRestrictedAccessAndStrict_ReportsNothing
+          - PrintMarkLibrary_MontserratInPdfA_EmbedsTheFacesAndPasses
+          - PrintMarkLibrary_MontserratTwice_IsByteIdentical
+
       - id: PrintMark-Lib-TextWrapping
         title: >-
           The library shall wrap running text at spaces (and after hyphens inside words) so that every line fits

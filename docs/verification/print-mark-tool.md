@@ -536,6 +536,13 @@ characters" and "text is scaled"; a second build writes the same bytes; and the 
 the row of the hash table. This scenario is tested by
 `PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly`.
 
+**PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly**: A project of one part whose theme
+names `Montserrat` for the body and the headings (no `fonts` entry and no font file) and sets `pdfa: a3u`, built with
+`--file-access within --allow-root docs --strict`, gives exit code 0 and no warning or error on the standard error; a
+second build writes the same bytes; and the file embeds the four faces `Montserrat-Regular`, `Montserrat-Bold`,
+`Montserrat-Italic`, and `Montserrat-BoldItalic` as subsets. This scenario is tested by
+`PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly`.
+
 **PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
 `<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
 with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the

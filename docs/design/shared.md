@@ -15,7 +15,7 @@ PrintMark has four Shared Packages so far:
 | Shared Package | Used By | Purpose |
 | --- | --- | --- |
 | PdfKit | PrintMarkLibrary | Writes the tagged PDF: fonts, vectors, navigation, PDF/A-3, signatures (*pdf-kit.md*) |
-| Fonts | PrintMarkLibrary | Liberation and Noto fonts, licenses, family resolution, glyph fallback (*fonts.md*) |
+| Fonts | PrintMarkLibrary | Liberation, Noto, Montserrat fonts, licenses, family resolution, fallback (*fonts.md*) |
 | FileScope | PrintMarkLibrary, PrintMarkTool | Safe file access with a caller-chosen link policy (*file-scope.md*) |
 | CanvasNet | PrintMarkLibrary | Draws pictures to pixels, writes diagrams as SVG, decodes rasters (*canvas-net.md*) |
 

@@ -17,15 +17,19 @@ sections:
             requirements:
               - id: PrintMark-FontLibrary-BundledFaces
                 title: >-
-                  The FontLibrary shall provide a face for each bundled family (Liberation Sans, Serif, and Mono in
-                  regular, bold, italic, and bold italic, and the Noto families of the font packages), matching the
+                  The FontLibrary shall provide a face for each bundled family (Liberation Sans, Serif, and Mono, Noto
+                  Sans, and Montserrat in regular, bold, italic, and bold italic, each as the real face of the family
+                  and not the regular face drawn for every style, and the other Noto families of the font packages), so
+                  that a theme can name Montserrat without defining a font, matching the
                   family name without regard to case, resolving the common names of the families (such as Arial, Segoe
                   UI, Times New Roman, and Courier New) to the bundled family of their design, giving the same face for
                   the same request every time, and shall reject a family that is not bundled.
                 justification: |
                   Layout selects fonts by family, weight, and slant and must always get a bundled face, never one of the
                   machine; sharing one face per request keeps results the same, and refusing an unknown family surfaces
-                  a theme error instead of drawing with a wrong font.
+                  a theme error instead of drawing with a wrong font. Bold and italic text in a family that has those
+                  faces must be drawn with them, as a font with a face missing would give text that does not look like
+                  the family.
                 tests:
                   - FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace
                   - FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance
@@ -33,11 +37,15 @@ sections:
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
                   - FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain
                   - FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList
+                  - FontLibrary_Resolve_Montserrat_FourStylesAreTheRealFaces
+                  - FontLibrary_Resolve_NotoSans_FourStylesAreTheRealFaces
+                  - FontLibrary_Measure_Montserrat_IsMeasuredWithItsOwnWidths
                 children:
                   - PrintMark-Shared-Fonts-DataPackages
                   - PrintMark-Shared-Fonts-LicenseProvenance
                   - PrintMark-Shared-Fonts-FaceStyles
                   - PrintMark-Shared-Fonts-FamilyResolution
+                  - PrintMark-Shared-Fonts-WeightResolution
                   - PrintMark-Shared-PdfKit-EmbeddedFonts
                   - PrintMark-Shared-PdfKit-FontSubsets
                   - PrintMark-Shared-PdfKit-TextExtraction
@@ -76,7 +84,8 @@ sections:
                 title: >-
                   The FontLibrary shall split a text into the stretches that are each measured and drawn with one face:
                   the face that was asked for where it has the glyphs, and the first face of the fallback chain
-                  (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji) that
+                  (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, and
+                  Montserrat, the last stage, which has no character that an earlier stage lacks) that
                   has the glyph for each character that it lacks (check marks, crosses, warning signs, arrows,
                   mathematical symbols, and monochrome emoji), so that the width of a text is the sum of the widths of
                   its stretches, the line breaker sees one word of one style for a word with a symbol, and the white
@@ -98,6 +107,7 @@ sections:
                   - PrintMark-Shared-Fonts-GlyphFallback
                   - PrintMark-Shared-Fonts-FallbackWhitespace
                   - PrintMark-Shared-Fonts-Deterministic
+                  - PrintMark-Shared-Fonts-MontserratChain
 
               - id: PrintMark-FontLibrary-Substitution
                 title: >-
@@ -138,13 +148,15 @@ sections:
                   family, weight, and slant, let a defined family take the place of a bundled family of the same name
                   (without ever using it as a fallback face for another family, so that the bundled chain fills the
                   characters that the face of the theme lacks), and give, when a family lacks the face that was asked
-                  for, the nearest defined face in this order: the
-                  upright face of the same weight (when an italic face was asked for), the regular weight of the same
-                  slant, and the regular face; an upright face is never replaced by an italic one.
+                  for, the nearest defined face by the matching of CSS Fonts Level 4: the slant that was asked for first
+                  (an upright face is never replaced by an italic one while the family has an upright face, and an
+                  italic face is never replaced by an upright one while the family has an italic face), then the
+                  nearest weight.
                 justification: |
                   Organizations set their documents in their own typefaces; a family that lacks a bold or italic face
                   must still produce text rather than fail, a theme must be able to replace a bundled family by name,
-                  and a fixed order keeps the text of the same family in the same face from one document to the next.
+                  and a fixed order, the same as the one that the Fonts package applies to every family, keeps the text
+                  of the same family in the same face from one document to the next.
                 children:
                   - PrintMark-Shared-PdfKit-CffFontSubsets
                   - PrintMark-Shared-FileScope-TryRead

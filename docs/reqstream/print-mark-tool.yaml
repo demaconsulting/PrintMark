@@ -374,6 +374,20 @@ sections:
           - PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly
           - PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly
 
+      - id: PrintMark-Tool-BundledMontserrat
+        title: >-
+          The tool shall compile a project whose theme names the bundled family Montserrat (and defines no font) with
+          `--file-access within --allow-root docs --strict` and PDF/A-3 and exit with code 0 and no diagnostic, writing
+          a PDF file in which the regular, bold, italic, and bold italic text is drawn with the four Montserrat faces,
+          each embedded as a subset, and the same bytes for the same input.
+        tags: [system]
+        justification: |
+          A documentation build runs with confined file access and `--strict`; a bundled family needs no font file and
+          no `fonts` entry, so it must neither be refused by the file policy nor be reported as missing, and the output
+          must stay reproducible.
+        tests:
+          - PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly
+
       - id: PrintMark-Tool-BreakHints
         title: >-
           The tool shall compile a project whose paragraph, table cell, and inline code hold long words with `<wbr>`,

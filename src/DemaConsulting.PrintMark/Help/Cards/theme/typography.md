@@ -128,8 +128,8 @@ and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [
 
 ## Fonts
 
-A `font` can name a built-in family (from the Fonts packages): Liberation Sans, Liberation Serif,
-Liberation Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
+A `font` can name a built-in family: Liberation Sans, Liberation Serif,
+Liberation Mono, Noto Sans, Montserrat, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
 `fonts` maps a family name to the files of its `regular`, `bold`, `italic`, and `bold-italic` faces, as in
 [[#fonts]]; `regular` is required, and paths are relative to the theme file, then to
 `resource-path`. A family that the theme defines wins over a built-in

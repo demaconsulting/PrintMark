@@ -39,7 +39,14 @@ reported or that stops the other faces from loading is a failure.
   canonical face.
 - `FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException`: an unknown family and a null family are rejected.
 - `FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain`: the families of the bundled chain are listed, with
-  the three Liberation families first.
+  the three Liberation families first and Montserrat last.
+- `FontLibrary_Resolve_Montserrat_FourStylesAreTheRealFaces` and
+  `FontLibrary_Resolve_NotoSans_FourStylesAreTheRealFaces`: the regular, bold, italic, and bold italic requests of
+  Montserrat (also in other case) and of Noto Sans each give the face of the family with the weight 400 or 700 and the
+  slant that was asked for (the face of the font package, not the regular face for every style), and the same instance
+  again.
+- `FontLibrary_Measure_Montserrat_IsMeasuredWithItsOwnWidths`: a sentence in Montserrat is wider than in Liberation
+  Sans, so the faces are measured with their own advance widths.
 - `FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList`: the list is a read-only view, not the backing array: an
   attempt to assign an element fails and the names and the resolution of families are unchanged.
 - `FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable`: width doubles with the size, equals the sum of
@@ -80,10 +87,11 @@ reported or that stops the other faces from loading is a failure.
   standard chain, and a request for another bundled family is unaffected.
 - `FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder` (eleven cases): families with a regular face
   and some of bold, italic, and bold italic (each face is a separate font, so the identity of the font tells them
-  apart) give, for a face that is missing, the upright face of the same weight when an italic face was asked for (bold
-  italic with regular and bold gives bold), the regular weight of the same slant (bold italic with regular and italic
-  gives italic), and otherwise the regular face; an upright request never gives an italic face (bold with regular and
-  bold italic gives regular); a face that the family has is returned as asked.
+  apart) give, for a face that is missing, the face by the matching of CSS Fonts Level 4: the slant that was asked for
+  first, then the nearest weight (bold italic with regular, bold, and italic gives italic; italic with regular and bold
+  italic gives bold italic; bold italic with regular and bold gives bold, because the family has no italic face); an
+  upright request never gives an italic face while the family has an upright face (bold with regular and bold italic
+  gives regular); a face that the family has is returned as asked.
 - `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads`: a file that is not a font, a file that does
   not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
   regular face keeps it and the families without one are not defined.

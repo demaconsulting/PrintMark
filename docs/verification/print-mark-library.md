@@ -43,10 +43,11 @@ page templates of parts, heading numbers, kerning, and custom fonts) are in `Pri
 scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
 compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
 (fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
-`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
-tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
-Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
-unit.
+`PrintMarkLibraryPandocParityTests.cs`. The scenarios of the bundled Montserrat family (no `fonts` entry, restricted
+file access, strict mode, PDF/A-3 output, and identical bytes) are in `PrintMarkLibraryMontserratTests.cs`. A system
+requirement cites only tests with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the
+page-flow and the PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they
+are named in the verification documents of the subsystem and the unit.
 
 ## Test Environment
 
@@ -282,6 +283,18 @@ with an independent reader.
   document compiled without configuration is styled.
 - `PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets` (`PrintMark-Lib-EmbeddedFonts`): The output
   embeds the Liberation fonts of the font packages as subsets.
+- `PrintMarkLibrary_MontserratWithoutFontsEntry_DrawsAllFourStyles` (`PrintMark-Lib-BundledMontserrat`, in
+  `PrintMarkLibraryMontserratTests.cs`): A theme that sets `font: Montserrat` for the body and the headings and defines
+  no font compiles with no diagnostic, the heading and the text in the four styles (regular, bold, italic, and bold
+  italic) are drawn with the four Montserrat faces, each embedded as a subset.
+- `PrintMarkLibrary_MontserratUnderRestrictedAccessAndStrict_ReportsNothing` (same requirement): The same
+  project loaded through a scope that confines file access (within and block) or a trusted one, with or without strict
+  mode, compiles with no diagnostic at all (no `PM0018`, no `PM0035`) and draws the text in Montserrat.
+- `PrintMarkLibrary_MontserratInPdfA_EmbedsTheFacesAndPasses` (same requirement, one case for each of the PDF/A
+  levels `A3a`, `A3b`, and `A3u`): The strict project compiles with no diagnostic, the accessibility checks find
+  nothing, the four faces are embedded as subsets with their own names, and the file is far smaller than the fonts.
+- `PrintMarkLibrary_MontserratTwice_IsByteIdentical` (same requirement): The same project compiled twice
+  gives the same bytes.
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`

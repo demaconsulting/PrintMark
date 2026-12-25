@@ -104,6 +104,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFenceAndLinkParityTests.cs"  # integration
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMontserratTests.cs"  # integration (bundled Montserrat)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)

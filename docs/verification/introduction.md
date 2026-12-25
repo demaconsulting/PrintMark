@@ -61,7 +61,8 @@ dependencies and ships the license files of the font packages):
 - **PdfKit** (Shared Package) — PDF writing, font embedding, vector content, navigation, attachments, PDF/A-3, and
   signature fields
   (library)
-- **Fonts** (Shared Package) — the Liberation and Noto font files with their license texts, the resolution of font
+- **Fonts** (Shared Package) — the Liberation, Noto, and Montserrat font files with their license texts, the resolution
+  of font
   families, and the fallback from one face to another for each character (library)
 - **FileScope** (Shared Package) — file and path access with a caller-chosen link policy (library and tool)
 - **CanvasNet** (Shared Package) — drawing of SVG pictures and diagrams, and SVG output of diagrams (library)

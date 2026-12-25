@@ -52,6 +52,37 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a project whose theme names the bundled family Montserrat (and defines no
+    ///     font) compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported and the
+    ///     text of the four styles drawn with the four Montserrat faces, and that a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly()
+    {
+        // Arrange: a theme that names Montserrat with no fonts entry, and a document with every style
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\npdfa: a3u\nmetadata: {title: Demo, date: 2026-01-01}\ntheme: [m.theme.yaml]\nfiles: [body.md]\n");
+        Write(folder, "docs/m.theme.yaml", "printmark-theme: 1\nstyles: {body: {font: Montserrat}, h1: {font: Montserrat}}\n");
+        Write(folder, "docs/body.md", "# Montserrat\n\nPlain *italic* **bold** ***both*** text.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, the same bytes, and the four faces embedded as subsets
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        foreach (var face in new[] { "Montserrat-Regular", "Montserrat-Bold", "Montserrat-Italic", "Montserrat-BoldItalic" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", raw);
+        }
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of the issue (--file-access within --allow-root docs --strict),
     ///     that the IDs of a table with a narrow ID column stay whole: the exit code is 0, nothing is reported on standard
     ///     error, the extracted text has <c>REQ-001</c> and <c>REQ-002</c> and no <c>REQ-</c> that is cut off, both rows are

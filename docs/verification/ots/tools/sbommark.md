@@ -26,7 +26,7 @@ status and never fails the job.
 Third, the CI build job runs `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`,
 which asserts that each package contains exactly one CycloneDX 1.6 and one SPDX 2.3 SBOM at their standard paths, and
 that the CycloneDX SBOM of the tool names the packages behind the assemblies that the tool ships (Markdig, YamlDotNet,
-PdfKit Core and Signing, FileScope, CanvasNet Viewer, Fonts Liberation, and TestResults).
+PdfKit Core and Signing, FileScope, CanvasNet Viewer, Fonts Liberation and Montserrat, and TestResults).
 
 ### Test Scenarios
 

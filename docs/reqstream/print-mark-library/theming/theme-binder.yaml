@@ -57,6 +57,7 @@ sections:
                   than replaced without notice.
                 tests:
                   - ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes
+                  - ThemeBinder_Bind_Styles_NameMontserratWithoutAFontsEntry_AreBoundAndNotReported
                   - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
 
               - id: PrintMark-ThemeBinder-FallbackFonts

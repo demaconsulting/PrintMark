@@ -1,14 +1,14 @@
 ---
 # Fonts Shared Package Requirements
 #
-# Requirements for the DemaConsulting.Fonts package (family resolution and glyph fallback) and its five data packages
-# (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, and .NotoEmoji), which carry the font files with
-# their license texts and provenance. PrintMark bundles no font file of its own; it draws with the faces of these
-# packages. Fonts is produced by another repository of the same program, so these requirements name only the advertised
-# features that PrintMark relies on, never the internal design of the packages. Each one is a child of the
-# PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that use the real
-# packages: directly by the tests in test/OtsSoftwareTests (FontsTests.cs), and additionally by the tests of the
-# FontLibrary unit and of the system, which measure, break, draw, and embed text with the faces.
+# Requirements for the DemaConsulting.Fonts package (family resolution and glyph fallback) and its six data packages
+# (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, .NotoEmoji, and .Montserrat), which carry the
+# font files with their license texts and provenance. PrintMark bundles no font file of its own; it draws with the
+# faces of these packages. Fonts is produced by another repository of the same program, so these requirements name
+# only the advertised features that PrintMark relies on, never the internal design of the packages. Each one is a
+# child of the PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that
+# use the real packages: directly by the tests in test/OtsSoftwareTests (FontsTests.cs), and additionally by the tests
+# of the FontLibrary unit and of the system, which measure, break, draw, and embed text with the faces.
 
 sections:
   - title: Shared Package Requirements
@@ -18,12 +18,16 @@ sections:
           - id: PrintMark-Shared-Fonts-DataPackages
             title: >-
               The Fonts data packages shall provide the faces that PrintMark draws with, each as a face of a collection:
-              Liberation Sans, Serif, and Mono in regular, bold, italic, and bold italic (twelve faces), Noto Sans, Noto
-              Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji (monochrome).
+              Liberation Sans, Serif, and Mono in regular, bold, italic, and bold italic (twelve faces), Noto Sans in
+              regular, bold, italic, and bold italic, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji
+              (monochrome), and Montserrat in six faces (Light 300, Regular 400, Bold 700, ExtraBold 800, Italic, and
+              Bold Italic).
             justification: |
               Layout selects a face by family, weight, and slant, and falls back to the faces of the other packages for
               the characters that the primary face lacks; a missing face would silently draw with the wrong one or leave
-              the characters out. PrintMark bundles no font file, so the packages are the only source.
+              the characters out. A family that has a bold or italic face must give it, or bold and italic text in the
+              family would be drawn in the regular face. PrintMark bundles no font file, so the packages are the only
+              source.
             tags: [shared]
             tests:
               - Fonts_DataPackages_EachCollection_ExposesItsFaces
@@ -32,8 +36,8 @@ sections:
             title: >-
               Each Fonts data package shall carry the text of the license of its fonts (the SIL Open Font License 1.1:
               the variant with a Reserved Font Name, OFL-1.1-RFN, for the Liberation fonts and the variant without one,
-              OFL-1.1-no-RFN, for the Noto fonts) and a provenance document with the fonts, and every face shall report
-              that its license permits embedding.
+              OFL-1.1-no-RFN, for the Noto and Montserrat fonts) and a provenance document with the fonts, and every
+              face shall report that its license permits embedding.
             justification: |
               The SIL Open Font License allows embedding and redistributing the fonts, and subsets of them in a PDF
               file, provided that the license text and the copyright notice accompany the fonts. The packages carry the
@@ -47,7 +51,9 @@ sections:
           - id: PrintMark-Shared-Fonts-FaceStyles
             title: >-
               Each Liberation face shall report the weight and slant of its style (bold for the bold and bold italic
-              faces, regular for the others) and whether it is fixed-pitch, which only the Mono faces are.
+              faces, regular for the others) and whether it is fixed-pitch, which only the Mono faces are, and the Noto
+              Sans and Montserrat faces shall report their weights (400 and 700 for Noto Sans; 300, 400, 700, and 800
+              for Montserrat) and slants.
             justification: |
               Layout and PDF readers choose faces by the reported weight and slant, and code is set in the fixed-pitch
               family so that its columns line up; a mislabeled face would draw bold text in a regular face, or space
@@ -55,6 +61,35 @@ sections:
             tags: [shared]
             tests:
               - Fonts_Liberation_EachFace_ReportsWeightSlantAndPitchOfItsStyle
+              - Fonts_DataPackages_EachCollection_ExposesItsFaces
+
+          - id: PrintMark-Shared-Fonts-WeightResolution
+            title: >-
+              The Fonts package shall find a face of a collection by family, weight, and slant exactly, and shall
+              resolve a family name with a weight and a slant to the face of that weight or the nearest weight (the
+              Montserrat weight 600 gives Bold, 500 gives Regular, 900 gives ExtraBold, and 200 gives Light; a family
+              with the weights 400 and 700 only gives Regular for 300 and Bold for 600), the bold and regular flags
+              being the weights 700 and 400.
+            justification: |
+              A document asks for a weight (a style of a theme, the font weight of a picture) and a family has the
+              weights that its designer made; the nearest face keeps the text in the family instead of failing, and the
+              flag and the weight must find the same face, so that the two ways to ask cannot give different text.
+            tags: [shared]
+            tests:
+              - Fonts_Collection_FindByWeight_FindsTheExactFaceOnly
+              - Fonts_Resolver_Weight_ChoosesTheNearestFace
+
+          - id: PrintMark-Shared-Fonts-MontserratChain
+            title: >-
+              The Montserrat faces shall map no character that the other bundled fonts lack, so that Montserrat as the
+              last stage of the standard fallback chain never changes which face draws a character.
+            justification: |
+              Montserrat is a bundled family that a theme can name, and it must not become a source of glyphs for text
+              in another family: if it had characters of its own, the same text would be drawn in a different face (and
+              be measured with different widths) than before the family was added.
+            tags: [shared]
+            tests:
+              - Fonts_Montserrat_NoCodePointsBeyondTheOtherBundledFonts
 
           - id: PrintMark-Shared-Fonts-LiberationCoverage
             title: >-
@@ -89,9 +124,9 @@ sections:
             title: >-
               The Fonts package shall split a text into runs that are each covered by one face, giving the primary face
               where it has the glyphs and the face of the standard fallback chain (Liberation, Noto Sans, Noto Sans
-              Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji) for the characters that it lacks (check
-              marks, crosses, warning signs, arrows, mathematical symbols, and monochrome emoji), and shall mark the run
-              of a character that no face covers as not covered.
+              Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, and Montserrat, which has no character of its
+              own) for the characters that it lacks (check marks, crosses, warning signs, arrows, mathematical symbols,
+              and monochrome emoji), and shall mark the run of a character that no face covers as not covered.
             justification: |
               Text with symbols must be measured and drawn with the face that has the glyph, and a character that no
               face has must be found so that it is replaced and reported; this is Fonts functionality that PrintMark
@@ -176,6 +211,7 @@ sections:
             tags: [shared]
             tests:
               - Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping
+              - Fonts_Montserrat_Embed_EachFaceIsSavedAsSubsetOfTheFace
 
           - id: PrintMark-Shared-Fonts-Deterministic
             title: >-

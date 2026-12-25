@@ -100,6 +100,9 @@ baseline check that does not report a doctored set, is a failure too.
   color and an undefined name are two errors, and the color that was named wrongly keeps its value.
 - `ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes`: a defined family has its faces and is used by a style, a
   family without a regular face and an unknown family are two errors, and the style keeps its family.
+- `ThemeBinder_Bind_Styles_NameMontserratWithoutAFontsEntry_AreBoundAndNotReported`: a style that names the bundled
+  family Montserrat (in two spellings) with no `fonts` section is bound under the canonical name of the family, no font
+  is defined, and nothing is reported.
 - `ThemeBinder_FallbackFonts_*` (`PrintMark-ThemeBinder-FallbackFonts`, in `ThemeBinderFallbackFontsTests.cs`): the key
   `typography.fallback-fonts` over a `fonts` section of two families. `_Default_IsEmpty`: the built-in look and themes
   without the key have none. `_ListAndSingleName_BindInOrder`: a list keeps its order, one name is a list of one, and

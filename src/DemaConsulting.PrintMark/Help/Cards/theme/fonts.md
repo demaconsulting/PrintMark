@@ -18,7 +18,7 @@ examples:
     content: |
       printmark-theme: 1
       styles:
-        body: {font: Noto Sans}
+        body: {font: Montserrat}
   - name: project
     kind: source
     language: yaml
@@ -38,7 +38,7 @@ examples:
     content: |
       # Fonts
 
-      Body text in Noto Sans.
+      Body text in Montserrat.
   - name: fallback
     kind: snippet
     language: yaml
@@ -53,7 +53,9 @@ examples:
         fallback-fonts: [Cjk]
 ---
 The text of a document is drawn with the font of its style. The theme [[#theme]] sets the body font
-for the project [[#project]] and its file [[#sheet]]. A character that this font lacks is drawn
+for the project [[#project]] and its file [[#sheet]]. Montserrat is built in: it needs no `fonts`
+entry and no file, and it works with confined file access and in strict mode. A character that this
+font lacks is drawn
 with the first face of a fixed chain that has it: Liberation (Sans, Serif, or Mono, as the font asks), Noto Sans, Noto
 Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji (monochrome), so check marks, arrows, mathematical
 symbols, and emoji render even when a theme font lacks them. Each face is embedded once as a subset, whatever the

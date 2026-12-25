@@ -14,7 +14,7 @@ package SharedPackages {
     }
 
     part def Fonts {
-        doc /* Shared Package: DemaConsulting.Fonts and its five data packages (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, and .NotoEmoji), which carry the Liberation Sans, Serif, and Mono fonts and the Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and monochrome Noto Emoji fonts with their license texts and provenance, resolve font family names (also the common names such as Arial) to faces without the fonts of the machine, split text into runs that each use the face that has the glyphs, and, only when asked, make faces from font files and list the fonts installed on the machine with their embedding flag and coverage. */
+        doc /* Shared Package: DemaConsulting.Fonts and its six data packages (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, .NotoEmoji, and .Montserrat), which carry the Liberation Sans, Serif, and Mono fonts, the Noto Sans fonts in four styles, the Noto Sans Math, Noto Sans Symbols and Symbols 2, and monochrome Noto Emoji fonts, and the Montserrat fonts in six faces, with their license texts and provenance, resolve font family names (also the common names such as Arial) to faces without the fonts of the machine, split text into runs that each use the face that has the glyphs, and, only when asked, make faces from font files and list the fonts installed on the machine with their embedding flag and coverage. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/fonts.md");

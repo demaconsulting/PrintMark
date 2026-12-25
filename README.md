@@ -66,7 +66,8 @@ PrintMark provides:
 - 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
   file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
-- 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
+- 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation, Noto, and Montserrat, a bundled family
+  that a theme names with no font file, with a fallback chain that
   draws symbols and emoji), so the output does not depend on
   installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,
   Hangul) with `typography.fallback-fonts`, drawn only for those characters and the same on every machine, and
@@ -349,8 +350,8 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
 PrintMark gets its fonts from the DemaConsulting.Fonts packages: the [Liberation Fonts][link-liberation] (SIL Open Font
-License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the [Noto fonts][link-noto] (SIL Open Font License 1.1 without
-one, `OFL-1.1-no-RFN`). Their license texts travel in
+License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`), the [Noto fonts][link-noto], and [Montserrat][link-montserrat]
+(SIL Open Font License 1.1 without one, `OFL-1.1-no-RFN`). Their license texts travel in
 those packages and in the `printmark` tool package under `licenses/thirdparty/`, and the PDF files embed only subsets
 of the fonts.
 
@@ -387,6 +388,7 @@ of the fonts.
 [link-markdig]: https://github.com/xoofx/markdig
 [link-liberation]: https://github.com/liberationfonts/liberation-fonts
 [link-noto]: https://github.com/notofonts
+[link-montserrat]: https://github.com/JulietaUla/Montserrat
 [link-contributing]: https://github.com/demaconsulting/PrintMark/blob/main/CONTRIBUTING.md
 [link-guide]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md
 [link-guide-cli]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/command-line.md

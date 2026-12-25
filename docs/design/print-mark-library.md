@@ -120,7 +120,7 @@ of FileScope, and the other public types make no further promise.
 ## Dependencies
 
 PrintMarkLibrary has seven runtime package dependencies (Markdig, HelpCards, YamlDotNet, PdfKit, Fonts, FileScope, and
-CanvasNet), each described in its own document (Fonts is the `DemaConsulting.Fonts` package with its five data
+CanvasNet), each described in its own document (Fonts is the `DemaConsulting.Fonts` package with its six data
 packages, and the library ships no font file of its own):
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
@@ -130,10 +130,10 @@ packages, and the library ships no font file of its own):
   (`docs/design/ots/help-cards.md`).
 - **YamlDotNet** (runtime OTS): parses the YAML of project files, Pandoc defaults, and themes into events that the
   project reader turns into a tree; see *YamlDotNet Integration Design* (`docs/design/ots/yaml-dot-net.md`).
-- **Fonts** (Shared Package): the Liberation and Noto font files with their license texts, the resolution of font
-  family names (the families that the default theme names, and common names such as Arial), and the fallback from one
-  face to another for each character (check marks, arrows, mathematical symbols, and monochrome emoji); see *Fonts
-  Integration Design* (`docs/design/shared/fonts.md`).
+- **Fonts** (Shared Package): the Liberation, Noto, and Montserrat font files with their license texts, the resolution
+  of font family names (the families that the default theme names, and common names such as Arial), and the fallback
+  from one face to another for each character (check marks, arrows, mathematical symbols, and monochrome emoji); see
+  *Fonts Integration Design* (`docs/design/shared/fonts.md`).
 - **PdfKit** (Shared Package): writes the PDF output, loads and subsets the fonts, and provides outlines, named
   destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
   Integration Design* (`docs/design/shared/pdf-kit.md`).

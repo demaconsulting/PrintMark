@@ -80,8 +80,8 @@ agent uses them.
 
 - [REF-1] Continuous Compliance Methodology (<https://github.com/demaconsulting/ContinuousCompliance>)
 - [REF-2] CommonMark Specification (<https://spec.commonmark.org>)
-- [REF-3] Liberation Fonts (<https://github.com/liberationfonts/liberation-fonts>) and Noto Fonts
-  (<https://github.com/notofonts>)
+- [REF-3] Liberation Fonts (<https://github.com/liberationfonts/liberation-fonts>), Noto Fonts
+  (<https://github.com/notofonts>), and Montserrat (<https://github.com/JulietaUla/Montserrat>)
 - [REF-4] ISO 19005-3, Document management, Electronic document file format for long-term preservation, Part 3
 - [REF-5] ISO 14289-1, Document management applications, PDF/UA-1
 

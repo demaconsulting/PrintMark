@@ -35,6 +35,7 @@ package PrintMarkLibrary {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMontserratTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs");

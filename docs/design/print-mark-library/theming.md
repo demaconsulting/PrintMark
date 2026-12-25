@@ -50,7 +50,8 @@ Exposed (internal to the assembly): `Theme` and its parts, `BuiltInTheme.Create(
 Consumed: the YAML node trees of the Project subsystem (see *Project Design*), the file scope of the FileScope Shared
 Package for reading theme files and finding fonts and images, the diagnostic types and codes of the Compiler unit, and
 the metadata values of the document. The family names in a theme (`Liberation Sans`, `Liberation Serif`,
-`Liberation Mono`, and the families a theme defines, or any other family of the font packages such as `Noto Sans`) refer
+`Liberation Mono`, and the families a theme defines, or any other family of the font packages such as `Noto Sans` or
+`Montserrat`) refer
 to fonts; resolving a name to a font face is the job of the layout stage, not of this subsystem. The theme also names,
 under `typography.fallback-fonts`, the fonts it defines that draw the characters that no bundled font has; the binder
 checks the names against the fonts of the theme, and the layout stage puts those fonts at the end of the fallback chain.

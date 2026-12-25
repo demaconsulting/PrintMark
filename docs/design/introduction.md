@@ -66,9 +66,9 @@ bundles the library and its dependencies and ships the license files of the font
   tool)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and empty signature
   fields (the `PdfKit.Core` and `PdfKit.Signing` packages, consumed by the library)
-- **Fonts** (Shared Package) — the Liberation and Noto font files with their license texts, the resolution of font
-  families, and the fallback from one face to another for each character (the `DemaConsulting.Fonts` package and its
-  five data packages, consumed by the library)
+- **Fonts** (Shared Package) — the Liberation, Noto, and Montserrat font files with their license texts, the resolution
+  of font families, and the fallback from one face to another for each character (the `DemaConsulting.Fonts` package
+  and its six data packages, consumed by the library)
 - **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
   dependency consumed by the library and the tool)
 - **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources, and writes the SVG of diagrams (the
