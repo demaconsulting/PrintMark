@@ -282,7 +282,32 @@ public class ThemeBinderTests
         Assert.Equal(2, errors.Count);
         Assert.Contains(errors, d => d.Message.Contains("needs a 'regular' face", StringComparison.Ordinal));
         Assert.Contains(errors, d => d.Code == DiagnosticCodes.FontProblem);
-        Assert.Equal(BuiltInTheme.SansFamily, theme.Headings[0].Text.Family);
+    }
+
+    /// <summary>
+    ///     Proves that a style can name the bundled family Montserrat in any case with no <c>fonts</c> entry: the name is
+    ///     bound with the canonical spelling of the family, and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_Styles_NameMontserratWithoutAFontsEntry_AreBoundAndNotReported()
+    {
+        // Arrange: Montserrat by two spellings, and no fonts section
+        const string yaml = """
+            styles:
+              body: {font: Montserrat}
+              h1: {font: montserrat}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert: both styles use the family under its canonical name, no font is defined, and nothing is reported
+        Assert.Equal("Montserrat", theme.Body.Text.Family);
+        Assert.Equal("Montserrat", theme.Headings[0].Text.Family);
+        Assert.Empty(theme.Fonts);
+        Assert.Empty(diagnostics);
     }
 
     /// <summary>

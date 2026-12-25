@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
 using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSans;
@@ -12,15 +13,16 @@ namespace OtsSoftwareTests;
 
 /// <summary>
 ///     Integration tests that prove the features of the Fonts Shared Package (the <c>DemaConsulting.Fonts</c> package
-///     and its five data packages) that PrintMark relies on: the faces and license texts of the data packages, the
-///     fallback from one face to another for each character, the resolution of family names, faces made from font
+///     and its six data packages) that PrintMark relies on: the faces and license texts of the data packages, the
+///     fallback from one face to another for each character, the resolution of family names and weights, faces made from font
 ///     bytes, and the use of the faces through PdfKit (loading, coverage, measuring, embedding, and text extraction).
 ///     The tests call the real packages directly, not through the PrintMark library.
 /// </summary>
 public class FontsTests
 {
     /// <summary>
-    ///     The collections of the five data packages, in the order of the standard fallback chain.
+    ///     The collections of the six data packages, in the order of the standard fallback chain (Montserrat is not a
+    ///     standard stage, so the chain puts it last).
     /// </summary>
     private static readonly FontCollection[] Collections =
     [
@@ -28,7 +30,17 @@ public class FontsTests
         NotoSansFonts.Collection,
         NotoMathFonts.Collection,
         NotoSymbolsFonts.Collection,
-        NotoEmojiFonts.Collection
+        NotoEmojiFonts.Collection,
+        MontserratFonts.Collection
+    ];
+
+    /// <summary>
+    ///     The six Montserrat faces in a fixed order: Light, Regular, Bold, ExtraBold, Italic, and Bold Italic.
+    /// </summary>
+    private static readonly FontsFace[] MontserratFaces =
+    [
+        MontserratFonts.Light, MontserratFonts.Regular, MontserratFonts.Bold, MontserratFonts.ExtraBold,
+        MontserratFonts.Italic, MontserratFonts.BoldItalic
     ];
 
     /// <summary>
@@ -43,9 +55,9 @@ public class FontsTests
     ];
 
     /// <summary>
-    ///     Makes the standard fallback chain over the five data packages.
+    ///     Makes the standard fallback chain over the six data packages.
     /// </summary>
-    /// <returns>The chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji.</returns>
+    /// <returns>The chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, Montserrat.</returns>
     private static FontFallbackChain StandardChain() => FontFallbackChain.CreateStandard(Collections);
 
     /// <summary>
@@ -99,9 +111,9 @@ public class FontsTests
     }
 
     /// <summary>
-    ///     Proves that the five data packages expose the faces that PrintMark relies on: Liberation Sans, Serif, and
-    ///     Mono in regular, bold, italic, and bold italic, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and
-    ///     Noto Emoji, each as a face of a collection.
+    ///     Proves that the six data packages expose the faces that PrintMark relies on: Liberation Sans, Serif, and
+    ///     Mono in regular, bold, italic, and bold italic, Noto Sans in four styles, Noto Sans Math, Noto Sans Symbols
+    ///     and Symbols 2, Noto Emoji, and Montserrat in six styles, each as a face of a collection.
     /// </summary>
     [Fact]
     public void Fonts_DataPackages_EachCollection_ExposesItsFaces()
@@ -116,16 +128,28 @@ public class FontsTests
             Assert.Equal(4, styles);
         }
 
-        // Assert: one face for each Noto collection, and the two symbol faces
+        // Assert: Noto Sans has the four styles of the family (regular, bold, italic, and bold italic)
+        Assert.Equal(4, NotoSansFonts.Collection.Faces.Count);
+        Assert.Equal(
+            [(400, false), (700, false), (400, true), (700, true)],
+            new[] { NotoSansFonts.Regular, NotoSansFonts.Bold, NotoSansFonts.Italic, NotoSansFonts.BoldItalic }.Select(face => (face.Weight, face.IsItalic)));
+
+        // Assert: one face for each other Noto collection, and the two symbol faces
         Assert.Equal("Noto Sans", NotoSansFonts.Regular.Family);
         Assert.Equal("Noto Sans Math", NotoMathFonts.Math.Family);
         Assert.Equal("Noto Sans Symbols", NotoSymbolsFonts.Symbols.Family);
         Assert.Equal("Noto Sans Symbols 2", NotoSymbolsFonts.Symbols2.Family);
         Assert.Equal("Noto Emoji", NotoEmojiFonts.Regular.Family);
         Assert.Equal(2, NotoSymbolsFonts.Collection.Faces.Count);
-        Assert.Single(NotoSansFonts.Collection.Faces);
         Assert.Single(NotoMathFonts.Collection.Faces);
         Assert.Single(NotoEmojiFonts.Collection.Faces);
+
+        // Assert: Montserrat has six faces of one family: Light 300, Regular 400, Bold 700, ExtraBold 800, and two italics
+        Assert.Equal(6, MontserratFonts.Collection.Faces.Count);
+        Assert.All(MontserratFaces, face => Assert.Equal("Montserrat", face.Family));
+        Assert.Equal(
+            [(300, false), (400, false), (700, false), (800, false), (400, true), (700, true)],
+            MontserratFaces.Select(face => (face.Weight, face.IsItalic)));
 
         // Assert: every collection is found through its own faces and the faces of the collections are all readable
         foreach (var collection in Collections)
@@ -134,6 +158,81 @@ public class FontsTests
             foreach (var face in collection.Faces)
             {
                 Assert.True(face.Length > 10_000, $"{face.Family} is a real font file");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a collection finds a face by family, weight, and slant, exactly: Montserrat has the weights 300,
+    ///     400, 700, and 800 and the two italics, and a weight that the family lacks finds no face.
+    /// </summary>
+    [Fact]
+    public void Fonts_Collection_FindByWeight_FindsTheExactFaceOnly()
+    {
+        // Act / Assert: each weight of Montserrat is found, the two bold weights stay apart
+        Assert.Equal(MontserratFonts.Light, MontserratFonts.Collection.Find("Montserrat", 300, false));
+        Assert.Equal(MontserratFonts.Regular, MontserratFonts.Collection.Find("Montserrat", 400, false));
+        Assert.Equal(MontserratFonts.Bold, MontserratFonts.Collection.Find("Montserrat", 700, false));
+        Assert.Equal(MontserratFonts.ExtraBold, MontserratFonts.Collection.Find("Montserrat", 800, false));
+        Assert.Equal(MontserratFonts.Italic, MontserratFonts.Collection.Find("Montserrat", 400, true));
+        Assert.Equal(MontserratFonts.BoldItalic, MontserratFonts.Collection.Find("Montserrat", 700, true));
+
+        // Assert: the flags find the regular and the bold face, and a weight without a face finds nothing
+        Assert.Equal(MontserratFonts.Regular, MontserratFonts.Collection.Find("Montserrat", false, false));
+        Assert.Equal(MontserratFonts.Bold, MontserratFonts.Collection.Find("Montserrat", true, false));
+        Assert.Null(MontserratFonts.Collection.Find("Montserrat", 600, false));
+        Assert.Null(MontserratFonts.Collection.Find("Montserrat", 300, true));
+        Assert.Equal(NotoSansFonts.Bold, NotoSansFonts.Collection.Find("Noto Sans", 700, false));
+    }
+
+    /// <summary>
+    ///     Proves that the resolver chooses the face of the weight that was asked for, or the nearest one (600 gives
+    ///     Bold, 500 gives Regular, 900 gives ExtraBold, 200 gives Light), that the flags are the weights 700 and 400,
+    ///     and that a family with the two weights only gives the nearest of them.
+    /// </summary>
+    [Fact]
+    public void Fonts_Resolver_Weight_ChoosesTheNearestFace()
+    {
+        // Arrange
+        var resolver = new FontResolver(StandardChain(), new FontResolverOptions { MapCommonAliasesToBundled = true, UseSystemFonts = false });
+
+        // Act / Assert: the exact weights and the nearest ones of Montserrat
+        Assert.Equal(MontserratFonts.Light, resolver.Resolve("Montserrat", 300, false, out _).Face);
+        Assert.Equal(MontserratFonts.ExtraBold, resolver.Resolve("Montserrat", 800, false, out _).Face);
+        Assert.Equal(MontserratFonts.Bold, resolver.Resolve("Montserrat", 600, false, out _).Face);
+        Assert.Equal(MontserratFonts.Regular, resolver.Resolve("Montserrat", 500, false, out _).Face);
+        Assert.Equal(MontserratFonts.ExtraBold, resolver.Resolve("Montserrat", 900, false, out _).Face);
+        Assert.Equal(MontserratFonts.Light, resolver.Resolve("Montserrat", 200, false, out _).Face);
+
+        // Assert: the flags are the weights 700 and 400, so a request by flag and by weight find the same face
+        Assert.Equal(resolver.Resolve("Montserrat", true, true, out _).Face, resolver.Resolve("Montserrat", 700, true, out _).Face);
+        Assert.Equal(resolver.Resolve("Montserrat", false, false, out _).Face, resolver.Resolve("Montserrat", 400, false, out _).Face);
+
+        // Assert: Noto Sans has the weights 400 and 700, so 300 gives Regular and 600 gives Bold
+        Assert.Equal(NotoSansFonts.Regular, resolver.Resolve("Noto Sans", 300, false, out _).Face);
+        Assert.Equal(NotoSansFonts.Bold, resolver.Resolve("Noto Sans", 600, false, out _).Face);
+        Assert.Equal(NotoSansFonts.BoldItalic, resolver.Resolve("Noto Sans", true, true, out _).Face);
+    }
+
+    /// <summary>
+    ///     Proves that Montserrat adds no character that the other bundled fonts lack, so that appending it to the
+    ///     fallback chain can never change which face draws a character.
+    /// </summary>
+    [Fact]
+    public void Fonts_Montserrat_NoCodePointsBeyondTheOtherBundledFonts()
+    {
+        // Arrange: the faces of every other data package
+        var others = Collections.Where(collection => collection != MontserratFonts.Collection).SelectMany(collection => collection.Faces).ToList();
+
+        foreach (var face in MontserratFaces)
+        {
+            for (var codePoint = 0; codePoint <= 0x10FFFF; codePoint++)
+            {
+                // Act / Assert: a character of Montserrat is also in another bundled face
+                if (face.Covers(codePoint))
+                {
+                    Assert.True(others.Any(other => other.Covers(codePoint)), $"{face.SubfamilyName} U+{codePoint:X4} is only in Montserrat");
+                }
             }
         }
     }
@@ -610,6 +709,10 @@ public class FontsTests
         foreach (var (face, symbol) in new[]
         {
             (NotoSansFonts.Regular, "\u1EBF"),
+            (NotoSansFonts.BoldItalic, "\u00E9"),
+            (MontserratFonts.ExtraBold, "\u00E9"),
+            (MontserratFonts.Light, "\u00E9"),
+            (MontserratFonts.BoldItalic, "\u00E9"),
             (NotoMathFonts.Math, "\u2211"),
             (NotoSymbolsFonts.Symbols2, "\u2713"),
             (NotoEmojiFonts.Regular, "\U0001F600")
@@ -633,6 +736,42 @@ public class FontsTests
         foreach (var line in expected)
         {
             Assert.Contains(line, text, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a document that uses all six Montserrat faces embeds six different subsets of them (each far
+    ///     smaller than its font file), and that the text of each is extractable again.
+    /// </summary>
+    [Fact]
+    public void Fonts_Montserrat_Embed_EachFaceIsSavedAsSubsetOfTheFace()
+    {
+        // Arrange: a one-page document that shows a line in each of the six faces
+        using var document = PdfDocument.Create();
+        var content = document.AddPage(PdfPageSize.Letter).BeginContent();
+        var y = 740.0;
+        foreach (var face in MontserratFaces)
+        {
+            content.BeginText().SetFont(LoadInPdfKit(face), 12).MoveText(72, y).ShowText($"{face.SubfamilyName} Caf\u00E9").EndText();
+            y -= 20;
+        }
+
+        content.Finish();
+
+        // Act: save the document and read it back
+        var bytes = document.ToArray();
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        using var reopened = PdfDocument.Open(bytes);
+        var text = PdfTextExtractor.Extract(reopened.Pages[0], null, TestContext.Current.CancellationToken).Text;
+
+        // Assert: six font programs, all subsets of Montserrat faces, and every line extractable
+        Assert.Equal(6, CountOccurrences(raw, "/FontFile2"));
+        var names = System.Text.RegularExpressions.Regex.Matches(raw, "/BaseFont\\s*/[A-Z]{6}\\+(Montserrat[A-Za-z-]*)").Select(match => match.Groups[1].Value).Distinct().Order().ToArray();
+        Assert.Equal(["Montserrat-Bold", "Montserrat-BoldItalic", "Montserrat-ExtraBold", "Montserrat-Italic", "Montserrat-Light", "Montserrat-Regular"], names);
+        Assert.True(bytes.Length < MontserratFaces.Sum(face => face.Length) / 2);
+        foreach (var face in MontserratFaces)
+        {
+            Assert.Contains($"{face.SubfamilyName} Caf\u00E9", text, StringComparison.Ordinal);
         }
     }
 

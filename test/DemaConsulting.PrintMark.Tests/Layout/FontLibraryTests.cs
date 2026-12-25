@@ -105,10 +105,84 @@ public class FontLibraryTests
     [Fact]
     public void FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain()
     {
-        // Act / Assert: Liberation first, then the Noto families in the order of the chain
+        // Act / Assert: Liberation first, then the Noto families in the order of the chain, and Montserrat last
         Assert.Equal(
-            [.. Families, "Noto Sans", "Noto Sans Math", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Emoji"],
+            [.. Families, "Noto Sans", "Noto Sans Math", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Emoji", "Montserrat"],
             FontLibrary.BundledFamilies);
+    }
+
+    /// <summary>
+    ///     Proves that Montserrat is a bundled family whose regular, bold, italic, and bold italic faces resolve to the
+    ///     real faces of the family (not to a face of another family and not to the regular face), with no custom font
+    ///     of the theme.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_Montserrat_FourStylesAreTheRealFaces()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        foreach (var bold in new[] { false, true })
+        {
+            foreach (var italic in new[] { false, true })
+            {
+                // Act
+                var face = library.Resolve("Montserrat", bold, italic);
+
+                // Assert: the face of the family in the weight and slant asked for, with the weight in the font
+                Assert.Equal("Montserrat", face.Family);
+                Assert.Equal("Montserrat", face.Source!.Family);
+                Assert.Equal(bold ? 700 : 400, face.Source.Weight);
+                Assert.Equal(italic, face.Source.IsItalic);
+                Assert.Equal(bold, face.Bold);
+                Assert.Equal(italic, face.Italic);
+                Assert.Same(face, library.Resolve("montserrat", bold, italic));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that Montserrat is wider than Liberation Sans, so that its faces are measured with their own advance
+    ///     widths and not those of another family.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Measure_Montserrat_IsMeasuredWithItsOwnWidths()
+    {
+        // Arrange
+        var library = new FontLibrary();
+        const string text = "Montserrat headings are wide";
+
+        // Act
+        var montserrat = library.Resolve("Montserrat", false, false).Measure(text, 12);
+        var liberation = library.Resolve("Liberation Sans", false, false).Measure(text, 12);
+
+        // Assert
+        Assert.True(montserrat > liberation);
+    }
+
+    /// <summary>
+    ///     Proves that the bold, italic, and bold italic faces of Noto Sans are the real faces of the family and not the
+    ///     regular face drawn for every style.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_NotoSans_FourStylesAreTheRealFaces()
+    {
+        // Arrange
+        var library = new FontLibrary();
+
+        foreach (var bold in new[] { false, true })
+        {
+            foreach (var italic in new[] { false, true })
+            {
+                // Act
+                var face = library.Resolve("Noto Sans", bold, italic);
+
+                // Assert: the face of the family in the weight and slant asked for
+                Assert.Equal("Noto Sans", face.Source!.Family);
+                Assert.Equal(bold ? 700 : 400, face.Source.Weight);
+                Assert.Equal(italic, face.Source.IsItalic);
+            }
+        }
     }
 
     /// <summary>
@@ -390,9 +464,11 @@ public class FontLibraryTests
     }
 
     /// <summary>
-    ///     Proves the order in which a custom family that has only some of its faces gives the nearest face: an italic face
-    ///     that is missing gives the upright face of the same weight, then the regular weight of the same slant, then the
-    ///     regular face, and an upright face is never replaced by an italic one.
+    ///     Proves the order in which a custom family that has only some of its faces gives the nearest face, which is the
+    ///     matching of CSS Fonts Level 4 that the Fonts package applies: the slant that was asked for first (an italic
+    ///     face is never replaced by an upright one when the family has an italic face, and an upright face is never
+    ///     replaced by an italic one when the family has an upright face), then the nearest weight; a family without a
+    ///     face of the slant gives its upright (or italic) faces by the nearest weight.
     /// </summary>
     /// <param name="supplied">The faces that the family has: R (regular), B (bold), I (italic), BI (bold italic).</param>
     /// <param name="bold">Whether the bold face is asked for.</param>
@@ -404,11 +480,11 @@ public class FontLibraryTests
     [InlineData("R,B", false, true, "R")]
     [InlineData("R,B", true, true, "B")]
     [InlineData("R,BI", true, false, "R")]
-    [InlineData("R,BI", false, true, "R")]
+    [InlineData("R,BI", false, true, "BI")]
     [InlineData("R,BI", true, true, "BI")]
-    [InlineData("R,B,I", true, true, "B")]
+    [InlineData("R,B,I", true, true, "I")]
     [InlineData("R,I,BI", true, false, "R")]
-    [InlineData("R,B,BI", false, true, "R")]
+    [InlineData("R,B,BI", false, true, "BI")]
     [InlineData("R", true, true, "R")]
     public void FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder(string supplied, bool bold, bool italic, string expected)
     {

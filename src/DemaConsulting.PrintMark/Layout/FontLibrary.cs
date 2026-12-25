@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using DemaConsulting.Fonts;
 using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.Montserrat;
 using DemaConsulting.Fonts.NotoEmoji;
 using DemaConsulting.Fonts.NotoMath;
 using DemaConsulting.Fonts.NotoSans;
@@ -394,7 +395,7 @@ internal sealed class FontFace
 
 /// <summary>
 ///     The fonts PrintMark draws with: the faces of the font packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans
-///     Symbols and Symbols 2, and Noto Emoji) and the custom faces of the theme, loaded for the PDF writer. It hands out
+///     Symbols and Symbols 2, Noto Emoji, and Montserrat) and the custom faces of the theme, loaded for the PDF writer. It hands out
 ///     the face for a family and style, finds the face for each character a face lacks, and makes text safe to draw
 ///     with a face.
 /// </summary>
@@ -443,14 +444,18 @@ internal sealed class FontLibrary
 {
     /// <summary>
     ///     The standard fallback chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and
-    ///     Noto Emoji, in the fixed order that the font package defines.
+    ///     Noto Emoji, in the fixed order that the font package defines, and Montserrat as the last stage (it is not a
+    ///     standard stage, so the chain appends it after the standard ones; it has no character that an earlier stage
+    ///     lacks, so it never changes which face draws a character, and it makes <c>font: Montserrat</c> a bundled
+    ///     family).
     /// </summary>
     private static readonly FontFallbackChain StandardChain = FontFallbackChain.CreateStandard(
         LiberationFonts.Collection,
         NotoSansFonts.Collection,
         NotoMathFonts.Collection,
         NotoSymbolsFonts.Collection,
-        NotoEmojiFonts.Collection);
+        NotoEmojiFonts.Collection,
+        MontserratFonts.Collection);
 
     /// <summary>
     ///     The resolver of a library without custom faces; it is shared because its requests are cached and it is
@@ -588,7 +593,7 @@ internal sealed class FontLibrary
     ///     Gets the face of a family in a weight and slant.
     /// </summary>
     /// <param name="family">
-    ///     The family name: a bundled family (Liberation Sans, Serif, or Mono, Noto Sans, and so on), a custom family of
+    ///     The family name: a bundled family (Liberation Sans, Serif, or Mono, Noto Sans, Montserrat, and so on), a custom family of
     ///     the theme, or a common name for a bundled family such as <c>Arial</c>; the comparison ignores case.
     /// </param>
     /// <param name="bold"><see langword="true"/> for the bold face.</param>
