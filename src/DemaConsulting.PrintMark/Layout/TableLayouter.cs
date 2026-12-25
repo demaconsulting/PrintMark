@@ -14,7 +14,10 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         fits at the widest widths uses them. Otherwise the table takes the first rung whose narrow widths fit and shares
 ///         the width between the widths of the rung before and the rung itself, so each column gives up width only in
 ///         proportion to what it can give at that rung: a column of short IDs gives last, and a column of long test names
-///         gives first. When even the floors do not fit, the result says that the text of the table has to be scaled down.
+///         gives first. The one exception is the last step, below the hyphen rung and down to one character per line
+///         (rung 5): it takes the room from the widest columns first, not in proportion, so that a column whose words fit
+///         at the hyphen rung is not cut because another column holds a word far wider than the page. When even the floors
+///         do not fit, the result says that the text of the table has to be scaled down.
 ///     </para>
 ///     <para>
 ///         All members are pure functions of their arguments and safe for concurrent use.

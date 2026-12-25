@@ -79,7 +79,7 @@ the floors fit, or an exception for any of the inputs listed is a failure.
   breaks characters, and keeps every column between its floor and its hyphen width; a table exactly as wide as the
   floors (20) gets them; a narrower one (10) is rung 6 with the scale 0.5 and the floors scaled to 5 and 5; one column
   fits at the natural rung; no columns give no widths.
-- `TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrProportional`
+- `TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrWaterFilled`
   (`PrintMark-TableLayouter-WholeTokenMinimum`): a table that fits with whole tokens is the same as the legacy
   allocation, and a table of short tokens only, with nothing to give at the middle rungs, that does not fit gets 75 and
   75 at rung 5.
