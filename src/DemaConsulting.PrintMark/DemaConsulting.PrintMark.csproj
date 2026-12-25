@@ -133,13 +133,13 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
        Noto Sans in four styles; Noto Sans Math; Noto Sans Symbols and Symbols 2; Noto Emoji, monochrome; Montserrat in
        six styles), with their license texts and provenance. PrintMark bundles no font file of its own, and never reads a font of the machine. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.Fonts" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.2.0-local.1" />
-    <PackageReference Include="DemaConsulting.Fonts.Montserrat" Version="0.2.0-local.1" />
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Montserrat" Version="0.2.0" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
