@@ -256,9 +256,12 @@ The nine alignments of `preserveAspectRatio` with `meet` or `slice` are read by 
 elements, on the root as well. `slice` covers the picture with the larger scale and is cut at the picture: the painter
 clips to the box of the drawing, which is the picture, and when the drawing is larger than the picture (a placement) the
 translator adds a clip of the picture so the cut is at its edge. A `preserveAspectRatio` that is not understood (a
-keyword that does not exist, `defer`) is refused. The size that CanvasNet gives as the natural size of the picture is
-what the root matrix maps into; a picture whose `viewBox` has other proportions than its natural size is not uneven
-unless CanvasNet gives it such a size (an attribute `{size=300x100}` does).
+keyword that does not exist, `defer`) is refused. The size that `ImageLibrary` gives as the natural size of the picture
+is what the root matrix maps into. CanvasNet reports the size of the `viewBox`, so a picture whose root has an absolute
+`width` and `height` of other proportions (`width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"`)
+would never be uneven; `ImageLibrary` therefore gives the declared `width` and `height` as the natural size (see
+*Natural size* in its design), and the picture is stretched as a browser draws it. A `size` or `scale` option
+(`{size=300x100}`) still decides the size when it is given.
 
 ##### Filtered elements
 

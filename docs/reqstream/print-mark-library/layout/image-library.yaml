@@ -78,6 +78,26 @@ sections:
                   - PictureRenderer_Vector_Diagram_SvgWithTextAndPathsAndTheNaturalSize
                   - PictureRenderer_Vector_SameSourceTwiceAndInParallel_SameText
 
+              - id: PrintMark-ImageLibrary-DeclaredSvgSize
+                title: >-
+                  The ImageLibrary shall give an SVG picture that has a view box and an absolute width and height (a
+                  number, or a number in px, pt, pc, mm, cm, or in) of other proportions than the view box, and no size
+                  or scale option, the size that the width and height declare, in pixels at 96 to the inch, as the
+                  natural size of the picture, of its vector drawing, and of its pixels, and shall give every other SVG
+                  (a width alone, a percentage or relative unit, no view box, the same proportions as the view box) the
+                  natural size that CanvasNet gives.
+                justification: |
+                  CanvasNet reports the size of the view box, but a browser draws such a picture at its width and
+                  height, which is what makes preserveAspectRatio none stretch it (a picture of 300 by 100 over a
+                  square view box is a rectangle with distorted strokes). Using the declared size makes the figure the
+                  one the author sees elsewhere, while every picture that is not stretched keeps the size and the
+                  layout that it had.
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightOfOtherProportions_NaturalSizeIsTheDeclaredOne
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightInAUnit_NaturalSizeIsInPixels
+                  - ImageLibrary_TryGetPicture_SvgWithoutBothAbsoluteSizesOfOtherProportions_NaturalSizeIsWhatCanvasNetGives
+                  - ImageLibrary_TryGetPicture_SvgWithWidthAndHeightAndASizingOption_TheOptionDecidesTheSize
+                  - ImageLibrary_TryGetPicture_SvgWithDeclaredSizeDrawnAsPixels_KeepsTheDeclaredNaturalSize
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
                   The ImageLibrary shall draw a diagram as a vector drawing under every file access of the compilation

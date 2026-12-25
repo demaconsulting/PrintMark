@@ -845,8 +845,8 @@ public class FigureVectorRenderingTests
     // ----- text spacing, font sizes, uneven scales, and filters on an element -----
 
     /// <summary>
-    ///     Proves that figures whose SVG has letter spacing, the font size <c>initial</c>, and an uneven scale (a picture asked
-    ///     for at 300 by 100 over a square view box with <c>preserveAspectRatio="none"</c>) are placed as drawings of paths and text
+    ///     Proves that figures whose SVG has letter spacing, the font size <c>initial</c>, and an uneven scale (a picture of 300 by
+    ///     100 over a square view box with <c>preserveAspectRatio="none"</c>, at its natural size) are placed as drawings of paths and text
     ///     with no pixels and no PM0038, at the size that the picture has, and that the document is otherwise as it was.
     /// </summary>
     [Fact]
@@ -859,7 +859,7 @@ public class FigureVectorRenderingTests
         workspace.WriteText("un.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"100\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\"><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" fill=\"#eef\" stroke=\"#336\" stroke-width=\"4\"/><circle cx=\"50\" cy=\"50\" r=\"25\" fill=\"none\" stroke=\"#933\" stroke-width=\"3\"/></svg>");
 
         // Act
-        var layout = workspace.Layout("![One](ls.svg)\n\n![Two](fi.svg)\n\n![Three](un.svg){size=300x100}\n");
+        var layout = workspace.Layout("![One](ls.svg)\n\n![Two](fi.svg)\n\n![Three](un.svg)\n");
 
         // Assert
         var images = FigureWorkspace.Images(layout);
@@ -869,6 +869,8 @@ public class FigureVectorRenderingTests
         Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
         var uneven = images[2].Image.Drawing!.Ops.OfType<VectorPath>().ToList();
+        Assert.Equal(225, images[2].Image.Bounds.Width, 6);
+        Assert.Equal(75, images[2].Image.Bounds.Height, 6);
         Assert.Equal(3, uneven.Count);
         Assert.Equal(2, uneven.Count(path => path.Transform is not null));
         Assert.Contains(images[0].Image.Drawing!.Ops, op => op is VectorText { CharSpacing: 3 });

@@ -1132,7 +1132,7 @@ sections:
               - PrintMark-SvgTranslator-NonUniformScale
               - PrintMark-SvgTranslator-ElementFilters
               - PrintMark-ImageLibrary-ElementRaster
-
+              - PrintMark-ImageLibrary-DeclaredSvgSize
           - id: PrintMark-Layout-WideFigures
             title: >-
               The Layout subsystem shall place a figure whose picture is far wider or taller than a surface of pixels

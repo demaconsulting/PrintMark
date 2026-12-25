@@ -341,7 +341,9 @@ caption below it ("Figure 1: ..."):
 
 A pixel is 0.75 point, so a bare number or a number with `px` is read at 96 pixels per inch. A picture is placed at its
 natural size, or at the size that the attributes ask for, never wider than the content and never taller than the
-`max-height` of the figure style (80% of the content height by default), and its proportions are kept. An image with
+`max-height` of the figure style (80% of the content height by default), and its proportions are kept. The natural size
+of an SVG is its `width` and `height` when the root declares both in absolute units (a number, `px`, `pt`, `pc`, `mm`,
+`cm`, or `in`) with other proportions than its `viewBox`, and otherwise the size of its `viewBox`. An image with
 neither alternative text nor a title is decoration: it is drawn but not tagged. Images are looked for next to the
 Markdown file that holds them, then in the `resource-path` folders, then as written, see *Paths and File Access*.
 
@@ -518,8 +520,11 @@ A picture is drawn as a vector graphic only when all of it can be drawn exactly.
 type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), embedded PNG and JPEG
 images, `letter-spacing` and `word-spacing`, font sizes written as `initial`, a keyword (`small`, `x-large`, ...),
 `larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind (`none` included, with the
-strokes distorted as a browser distorts them) are drawn exactly, and an SVG file that links to other files (a page of a
-PDF file, a PNG) is one drawing that holds them as images. A filter on a shape, a group, text, or an image (a drop
+strokes distorted as a browser distorts them; an SVG whose root has an absolute `width` and `height` of other
+proportions than its `viewBox` is drawn at that width and height, as a browser draws it, so
+`width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` is a 225 by 75 point figure with the square
+stretched, unless a `size` or `scale` is given) are drawn exactly, and an SVG file that links to other files (a page of
+a PDF file, a PNG) is one drawing that holds them as images. A filter on a shape, a group, text, or an image (a drop
 shadow, a blur) is drawn as pixels for that element alone, clipped to its filter region, while the rest of the picture
 stays vector: the file has one image for that element, and a note (`PM0026`, information, which never fails a strict
 build) says so. Otherwise the whole picture is drawn as pixels, at the resolution that fits the size it is placed at on

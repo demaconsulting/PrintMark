@@ -296,19 +296,19 @@ destination inside the document.
 - **Vector pictures**: diagrams (Mermaid, PlantUML, and Vega-Lite) and SVG pictures are written into the PDF file as
   vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
-  done exactly (including letter and word spacing, the font size keywords, a view box that is stretched
-  by `preserveAspectRatio="none"` or an uneven transform, whose strokes are distorted as SVG renderers do, and a filter
-  on an element, which is drawn as one image of that element alone, with an information note, while the rest of the
-  picture stays vector). What cannot (patterns, masks, a filter that is not defined, a CSS filter function, or a filter
-  inside a use or a marker, an image that is not embedded, a
-  gradient on an outline, a character that no font has, or too many drawing operations) is drawn as pixels, so no
-  picture is lost, and the warning `PM0038` (an error in a strict project) says why. A diagram is drawn in memory
-  (CanvasNet gives its SVG text, with no file and no folder of the tool), so the library makes no file access of its own
-  and a diagram is a vector drawing under every file access (no resolver, a file scope that confines file access, a
-  trusted one, or files held in memory). The files that a picture names (the data of a chart, an include, the images of
-  an SVG) are read through the content resolver of the compilation, relative to the picture, and are judged by it alone.
-  An SVG file is a vector drawing with any resolver. See *SvgTranslator Design* for the investigation, the options, and
-  the decisions.
+  done exactly (including letter and word spacing, the font size keywords, a view box that is stretched by
+  `preserveAspectRatio="none"` (at the width and height that the SVG declares when they differ in proportion from its
+  view box) or an uneven transform, whose strokes are distorted as SVG renderers do, and a filter on an element, which
+  is drawn as one image of that element alone, with an information note, while the rest of the picture stays vector).
+  What cannot (patterns, masks, a filter that is not defined, a CSS filter function, or a filter inside a use or a
+  marker, an image that is not embedded, a gradient on an outline, a character that no font has, or too many drawing
+  operations) is drawn as pixels, so no picture is lost, and the warning `PM0038` (an error in a strict project) says
+  why. A diagram is drawn in memory (CanvasNet gives its SVG text, with no file and no folder of the tool), so the
+  library makes no file access of its own and a diagram is a vector drawing under every file access (no resolver, a file
+  scope that confines file access, a trusted one, or files held in memory). The files that a picture names (the data of
+  a chart, an include, the images of an SVG) are read through the content resolver of the compilation, relative to the
+  picture, and are judged by it alone. An SVG file is a vector drawing with any resolver. See *SvgTranslator Design* for
+  the investigation, the options, and the decisions.
 - **Picture options**: the attributes after an image or a diagram fence, and the fragment of its address, carry the
   options of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, and the page,
   slide, or view). The parser keeps them, the `ImageLibrary` gives them to CanvasNet, which applies them to the kinds

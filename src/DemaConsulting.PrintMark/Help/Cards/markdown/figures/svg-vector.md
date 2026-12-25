@@ -47,6 +47,11 @@ with `PM0038` (warning; error in strict mode), see [[markdown/figures]].
   as `initial`, a keyword (`small`, `x-large`), `larger`, `smaller`, an `em`, or a percentage.
 - Any `preserveAspectRatio`: `none`, and every alignment with `meet` or `slice`. A transform that scales the axes
   unevenly or skews stretches the strokes too, as a browser draws them.
+- The natural size of the picture is the `width` and `height` of the root element when both are absolute (a number,
+  `px`, `pt`, `pc`, `mm`, `cm`, or `in`) and have other proportions than the `viewBox`, as in a browser: `width="300"
+  height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` is 225 by 75 points with the square stretched. A
+  percentage, a width alone, or the same proportions as the `viewBox` give the size of the `viewBox`; `size=` and
+  `scale=` decide the size when given.
 
 ## A filter on an element
 

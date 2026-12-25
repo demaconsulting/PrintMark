@@ -161,6 +161,18 @@ with another is a failure.
   message of the renderer.
 - `ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels`: an SVG file is a drawing with the natural
   size of its pixel drawing, the same for the natural size and for the placed size, with real text.
+- `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightOfOtherProportions_NaturalSizeIsTheDeclaredOne`: the SVG file of the
+  issue (a width and height of 300 by 100 over a 100 by 100 view box with `preserveAspectRatio="none"`) is a drawing of
+  300 by 100 with the fill stretched to 30..270 and the two strokes under the scale `3 0 0 1 0 0`;
+  `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightInAUnit_NaturalSizeIsInPixels` reads `px`, `pt`, `in`, `mm`, `cm`,
+  `pc`, and a fraction at 96 to the inch;
+  `ImageLibrary_TryGetPicture_SvgWithoutBothAbsoluteSizesOfOtherProportions_NaturalSizeIsWhatCanvasNetGives` keeps the
+  size of CanvasNet for a width alone, a height alone, a percentage, a relative unit, no view box, the same proportions
+  as the view box, a width of 0, a negative width, `auto`, and no width and height at all;
+  `ImageLibrary_TryGetPicture_SvgWithWidthAndHeightAndASizingOption_TheOptionDecidesTheSize` keeps the size of the
+  `size` and `scale` options; `ImageLibrary_TryGetPicture_SvgWithDeclaredSizeDrawnAsPixels_KeepsTheDeclaredNaturalSize`
+  shows that a picture with a pattern, drawn as pixels, has the declared natural size and pixels of its proportions (3
+  to 1).
 - `ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing`: an SVG file read through a contained scope is a
   drawing (its bytes come through the scope, and nothing else is touched).
 - `ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing`: an SVG in the style of the

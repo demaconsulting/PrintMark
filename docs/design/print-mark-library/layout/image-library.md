@@ -298,6 +298,34 @@ the natural size here. If no divisor is enough, or the natural size is beyond `M
 (`PM0025`). The seam of the renderer (`PictureRenderer.VectorRenderer`) is called for each ask, so a test can give it
 any size.
 
+##### Natural size that the width and height declare (`DeclaredNaturalSize`)
+
+CanvasNet reports the size of the `viewBox` as the natural size of an SVG that has one, even when the root element
+declares a `width` and `height` of other proportions, which is the size that a browser draws it at. Taking the size from
+CanvasNet would map the `viewBox` uniformly into a box of its own proportions, so `preserveAspectRatio="none"` would
+never stretch the picture (the file `width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` would
+be a 75 by 75 point square instead of 225 by 75 points with distorted strokes). `RenderVector` therefore reads the root
+element of the SVG that CanvasNet gave (the attributes are kept as written) and, when all of these hold, the natural
+size is the declared one, rounded to whole pixels, instead of the size of CanvasNet:
+
+- the picture has a valid `viewBox`;
+- the root has an absolute `width` and an absolute `height`, each a positive number, unitless or with `px`, `pt`, `pc`,
+  `mm`, `cm`, or `in` (96 pixels to the inch, as CSS does); a percentage, `em`, `ex`, `auto`, or a missing side
+  keeps the size of CanvasNet, and so does a picture with no `viewBox`, for which CanvasNet already gives the
+  declared size;
+- the proportions of the declared size differ from those of the `viewBox` (to within one part in a thousand): the same
+  proportions are the size that CanvasNet gives, so that every picture that is not stretched is laid out as it was;
+- the picture has no `size` or `scale` option: CanvasNet applies them to the width and height of the SVG it gives, so
+  they decide the size, as they did;
+- CanvasNet gives the picture at its natural size: a picture that is larger than a surface holds is asked again at a
+  fraction of its size (*Natural size beyond a surface*), and the width and height of that SVG are the reduced ones, so
+  such a picture keeps the size from that route.
+
+The picture, the drawing the translator makes, and the placement of a `background` all have that size, and so does the
+picture that is drawn as pixels when the translator cannot draw it (`TryGetPixelFallback` places the proportions of the
+natural size, and CanvasNet draws the pixels of the SVG into that box with the same `preserveAspectRatio`), so the
+figure is the same size on both routes.
+
 ##### PictureRenderer
 
 The one place that knows how CanvasNet is called: `Options(request, width, height)` (the `PictureRequest` of the

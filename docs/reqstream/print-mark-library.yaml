@@ -1870,7 +1870,10 @@ sections:
           initial, or relative to its parent, whose view box is placed with preserveAspectRatio none (or is under a
           transform that scales unevenly or skews, which distorts the strokes as SVG renderers do), or whose shape,
           group, text, or image has a filter as a vector drawing (no PM0038 and no image object for the first three, and
-          no image of the whole picture for the filter), and shall draw only the element that has a filter as pixels
+          no image of the whole picture for the filter), at the size that the width and height of its root declare when
+          they are absolute and of other proportions than the view box (so that a picture of 300 by 100 over a square
+          view box with preserveAspectRatio none is a stretched figure of 225 by 75 points, as in a browser), and shall
+          draw only the element that has a filter as pixels
           (one image of the element clipped to its filter region, reported by an information note and never PM0038),
           with the output the same on every run and PDF/A and the accessibility checker satisfied.
         tags: [system]
@@ -1884,6 +1887,8 @@ sections:
           - PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject
           - PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject
           - PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature
+          - PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points
+          - PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize
           - PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun
           - PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass
           - PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels

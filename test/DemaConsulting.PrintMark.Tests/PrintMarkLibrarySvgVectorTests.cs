@@ -102,6 +102,67 @@ public class PrintMarkLibrarySvgVectorTests
         Assert.Equal(0, FigureWorkspace.ImageObjectCount(readback));
         Assert.Contains("SPACED LABEL", readback.FoldedAllText, StringComparison.Ordinal);
         Assert.Contains("INITIAL SIZE", readback.FoldedAllText, StringComparison.Ordinal);
+
+        // The third figure is drawn at its natural size, 300 by 100 pixels (225 by 75 points), as a browser draws it
+        Assert.Contains(readback.Rectangles(0), r => Math.Abs(r.Width - 225) < 0.01 && Math.Abs(r.Height - 75) < 0.01);
+        Assert.Contains("3 0 0 1 0 0 cm", Operations(readback, "cm"));
+    }
+
+    private static IReadOnlyList<string> Operations(PdfReadback readback, string @operator) =>
+        [.. readback.Document.Pages[0].GetContentOperations().Where(operation => operation.Operator == @operator).Select(operation => operation.ToString().Trim())];
+
+    /// <summary>
+    ///     Proves that the file of the issue compiled as <c>![](un.svg)</c>, with no size or scale, is a figure of 225 by 75
+    ///     points (300 by 100 pixels, the width and height of the file) in a strict project: the square of the view box is
+    ///     stretched to 3 to 1 (a scale of 3 and 1, with the strokes under it), there is no image object, and no diagnostic
+    ///     (not PM0038).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points()
+    {
+        // Act
+        var (pdf, result) = CompileStrict(new Dictionary<string, string> { ["un.svg"] = Uneven }, "![](un.svg)\n");
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.Equal(0, FigureWorkspace.ImageObjectCount(readback));
+        Assert.Contains(readback.Rectangles(0), r => Math.Abs(r.Width - 225) < 0.01 && Math.Abs(r.Height - 75) < 0.01);
+        Assert.Equal(2, Operations(readback, "cm").Count(text => text == "3 0 0 1 0 0 cm"));
+        Assert.Equal(2, readback.Operators(0).Count(@operator => @operator == "S"));
+    }
+
+    /// <summary>
+    ///     Proves the figure size for the files that declare their size in other ways: a width and height of another unit
+    ///     (in points: 225 by 75), a width only or a percentage (the 75 by 75 of the view box, as before), and a size or a width
+    ///     that the author gives (which decide the size).
+    /// </summary>
+    /// <param name="attributes">The attributes of the root element.</param>
+    /// <param name="markdown">The Markdown of the figure.</param>
+    /// <param name="width">The width of the figure in points.</param>
+    /// <param name="height">The height of the figure in points.</param>
+    [Theory]
+    [InlineData("width=\"225pt\" height=\"75pt\"", "![](u.svg)", 225, 75)]
+    [InlineData("width=\"300\" height=\"100\"", "![](u.svg){width=3in}", 216, 72)]
+    [InlineData("width=\"300\" height=\"100\"", "![](u.svg){size=100x100}", 75, 75)]
+    [InlineData("width=\"300\"", "![](u.svg)", 75, 75)]
+    [InlineData("width=\"50%\" height=\"100\"", "![](u.svg)", 75, 75)]
+    public void PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize(string attributes, string markdown, double width, double height)
+    {
+        // Arrange
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" {attributes} viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\"><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" fill=\"#eef\" stroke=\"#336\" stroke-width=\"4\"/></svg>";
+
+        // Act
+        var (pdf, result) = CompileStrict(new Dictionary<string, string> { ["u.svg"] = svg }, markdown + "\n");
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.Equal(0, FigureWorkspace.ImageObjectCount(readback));
+        Assert.Contains(readback.Rectangles(0), r => Math.Abs(r.Width - width) < 0.01 && Math.Abs(r.Height - height) < 0.01);
     }
 
     /// <summary>
@@ -112,10 +173,10 @@ public class PrintMarkLibrarySvgVectorTests
     [Fact]
     public void PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature()
     {
-        // Act: the picture is asked for at 300 by 100, which is what makes its view box of 100 by 100 uneven
+        // Act: the picture is 300 by 100 over a square view box, which is what makes it uneven
         var (spaced, _) = CompileStrict(new Dictionary<string, string> { ["a.svg"] = Letter }, "![A](a.svg)\n");
         var (initial, _) = CompileStrict(new Dictionary<string, string> { ["a.svg"] = Initial }, "![A](a.svg)\n");
-        var (uneven, result) = CompileStrict(new Dictionary<string, string> { ["a.svg"] = Uneven }, "![A](a.svg){size=300x100}\n");
+        var (uneven, result) = CompileStrict(new Dictionary<string, string> { ["a.svg"] = Uneven }, "![A](a.svg)\n");
 
         // Assert: the page transform and one for each stroke (the rectangle's and the circle's), each followed by its stroke
         Assert.True(result.Success, Describe(result));

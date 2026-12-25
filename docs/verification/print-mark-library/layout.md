@@ -221,9 +221,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   the three images as drawing operations, and has no diagnostic.
 - `LayoutSubsystem_FigureVector_SpacingFontSizeAndUnevenScale_PlacedAsDrawingsWithNoNote`
   (`PrintMark-Layout-VectorSvgCoverage`, in `Layout/FigureVectorRenderingTests.cs`): the SVG files of the issue that
-  reported them (letter spacing, the font size `initial`, and a view box of 100 by 100 asked for at 300 by 100 with
-  `preserveAspectRatio="none"`) are placed as drawings (no image of the picture), have no diagnostic, and the uneven one
-  is three paths of which two are strokes under a transform; the spaced label is a run with the character spacing 3.
+  reported them (letter spacing, the font size `initial`, and a view box of 100 by 100 with a width and height of 300 by
+  100 and `preserveAspectRatio="none"`, with no size option) are placed as drawings (no image of the picture), have no
+  diagnostic, the uneven one is 225 by 75 points and three paths of which two are strokes under a transform; the spaced
+  label is a run with the character spacing 3.
 - `LayoutSubsystem_FigureVector_FilterOnAShape_DrawingWithTheElementAsOneImageAndANote`
   (`PrintMark-Layout-VectorSvgCoverage`, in the same file): an SVG with a drop shadow on a rounded rectangle between a
   frame and a label is a drawing of a path, one image, and a text run (not an image of the picture), with no `PM0038`

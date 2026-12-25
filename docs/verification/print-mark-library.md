@@ -1105,10 +1105,16 @@ reads the PDF file back.
   the three files, in `PrintMarkLibrarySvgVectorTests.cs`): Each of the SVG files of the issue that reported the
   features (letter spacing, the font size `initial`, and `preserveAspectRatio="none"`) compiles in a strict project with
   no diagnostic of severity warning or worse, no `PM0038`, and no image object;
-  `PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject` has all three in one document with their
-  labels as extractable text, and `PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature` shows the character
-  spacing operator in the spaced figure and none in the other, and, for the uneven one asked for at 300 by 100, a
-  transform for each of its two strokes.
+  `PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject` has all three in one document at their
+  natural size (the uneven one 225 by 75 points) with their labels as extractable text,
+  `PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature` shows the character spacing operator in the spaced
+  figure and none in the other, and, for the uneven one at its natural size (no size or scale), a transform for each of
+  its two strokes, `PrintMarkLibrary_SvgVectors_UnevenFileAtItsNaturalSize_StretchedFigureOf225By75Points` compiles the
+  exact file of the issue as `![](un.svg)` and finds a figure of 225 by 75 points, the stretch `3 0 0 1 0 0 cm` under
+  each of the two strokes, no image object, and no diagnostic of severity warning or worse, and
+  `PrintMarkLibrary_SvgVectors_DeclaredSizeEdgeCases_FigureSize` gives the sizes of the same file with the width and
+  height in points (225 by 75), with `width=3in` (216 by 72), with `size=100x100` (75 by 75), with a width only, and
+  with a percentage (75 by 75, the view box).
 - `PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun` and
   `PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass` (`PrintMark-Lib-VectorSvgCoverage`): the three files give
   the same bytes on every run, and the PDF/A-3a, -3b, and -3u files have no PDF/A and no accessibility finding.

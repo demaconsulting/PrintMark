@@ -69,11 +69,12 @@ same diagram, also with `.plantuml`, `.puml`, and `.vega-lite`. The attributes t
 
 ## Vector or pixels
 
-Diagrams, equations, and SVG pictures are written as vector graphics (paths and real text, sharp at any zoom),
-at the size and place that pixels would take. A picture is a vector drawing only when all of it can be drawn exactly,
+Diagrams, equations, and SVG pictures are written as vector graphics, at the size and place that pixels would take (an
+SVG: its absolute `width` and `height` when they differ in proportion from its `viewBox`). A picture is a vector
+drawing only when all of it can be drawn exactly,
 else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. A filter on an
 element is drawn as pixels for that element alone (a note, not `PM0038`); what stays vector and what falls back is in
-[[markdown/figures/svg-vector]]. A PNG or JPEG is used as made. A page, slide, model, or raster file is pixels by
+[[markdown/figures/svg-vector]]. A page, slide, model, or raster file is pixels by
 nature and never `PM0038`.
 
 A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and

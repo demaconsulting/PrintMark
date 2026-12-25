@@ -299,6 +299,145 @@ public class ImageLibraryVectorTests
         }
     }
 
+    // ----- the natural size that the width and height of an SVG declare -----
+
+    private const string UnevenSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"100\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\"><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" fill=\"#eef\" stroke=\"#336\" stroke-width=\"4\"/><circle cx=\"50\" cy=\"50\" r=\"25\" fill=\"none\" stroke=\"#933\" stroke-width=\"3\"/></svg>";
+
+    private static string Root(string attributes) =>
+        $"<svg xmlns=\"http://www.w3.org/2000/svg\" {attributes}><rect width=\"50\" height=\"50\" fill=\"#336\" stroke=\"#933\" stroke-width=\"2\"/></svg>";
+
+    private static Picture Draw(string svg, IReadOnlyList<KeyValuePair<string, string>>? options = null)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, []);
+        var found = library.TryGetPicture(new PictureRef(null, svg, ".svg", null, null, null, null, options), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
+        Assert.True(found, problem?.Message);
+        return picture;
+    }
+
+    /// <summary>
+    ///     Proves that the file of the issue (300 by 100 over a 100 by 100 view box with <c>preserveAspectRatio="none"</c>) is
+    ///     a drawing of 300 by 100 at its natural size, with the square stretched to a rectangle and the strokes under the scale of
+    ///     (3, 1), as a browser draws it, although CanvasNet reports the size of the view box.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgWithWidthAndHeightOfOtherProportions_NaturalSizeIsTheDeclaredOne()
+    {
+        // Act
+        var picture = Draw(UnevenSvg);
+
+        // Assert
+        Assert.Equal((300, 100), (picture.PixelWidth, picture.PixelHeight));
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
+        Assert.Equal((300.0, 100.0), (picture.Drawing.Width, picture.Drawing.Height));
+        var paths = picture.Drawing.Ops.OfType<VectorPath>().ToList();
+        Assert.Equal(3, paths.Count);
+        Assert.Equal([30.0, 10, 270, 10, 270, 90, 30, 90], paths[0].Coordinates);
+        Assert.Equal(2, paths.Count(path => path.Transform is { A: 3, B: 0, C: 0, D: 1, E: 0, F: 0 }));
+    }
+
+    /// <summary>
+    ///     Proves that the units of the width and height count: <c>pt</c>, <c>mm</c>, and <c>in</c> are worked out at 96 per
+    ///     inch, and an unusual one that gives another proportion is what makes the size.
+    /// </summary>
+    /// <param name="attributes">The attributes of the root element.</param>
+    /// <param name="width">The expected width.</param>
+    /// <param name="height">The expected height.</param>
+    [Theory]
+    [InlineData("width=\"300px\" height=\"100px\" viewBox=\"0 0 100 100\"", 300, 100)]
+    [InlineData("width=\"225pt\" height=\"75pt\" viewBox=\"0 0 100 100\"", 300, 100)]
+    [InlineData("width=\"3in\" height=\"1in\" viewBox=\"0 0 100 100\"", 288, 96)]
+    [InlineData("width=\"30mm\" height=\"10mm\" viewBox=\"0 0 100 100\"", 113, 38)]
+    [InlineData("width=\"3cm\" height=\"1cm\" viewBox=\"0 0 100 100\"", 113, 38)]
+    [InlineData("width=\"18pc\" height=\"6pc\" viewBox=\"0 0 100 100\"", 288, 96)]
+    [InlineData("width=\"2.6\" height=\"1\" viewBox=\"0 0 100 100\"", 3, 1)]
+    public void ImageLibrary_TryGetPicture_SvgWithWidthAndHeightInAUnit_NaturalSizeIsInPixels(string attributes, int width, int height)
+    {
+        // Act
+        var picture = Draw(Root(attributes));
+
+        // Assert
+        Assert.Equal((width, height), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal((double)width, picture.Drawing!.Width);
+    }
+
+    /// <summary>
+    ///     Proves that every other SVG keeps the size that CanvasNet gives: a width alone, a percentage, a relative unit, a
+    ///     missing viewBox, the same proportions as the viewBox (whatever the size), and a width or height that is not a
+    ///     positive number.
+    /// </summary>
+    /// <param name="attributes">The attributes of the root element.</param>
+    /// <param name="width">The expected width.</param>
+    /// <param name="height">The expected height.</param>
+    [Theory]
+    [InlineData("width=\"300\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("height=\"300\" viewBox=\"0 0 100 50\"", 100, 50)]
+    [InlineData("width=\"50%\" height=\"100\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("width=\"300\" height=\"10em\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("width=\"300\" height=\"100\"", 300, 100)]
+    [InlineData("width=\"200\" height=\"100\" viewBox=\"0 0 100 50\"", 100, 50)]
+    [InlineData("width=\"0\" height=\"100\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("width=\"-5\" height=\"100\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("width=\"auto\" height=\"100\" viewBox=\"0 0 100 100\"", 100, 100)]
+    [InlineData("viewBox=\"0 0 100 40\"", 100, 40)]
+    public void ImageLibrary_TryGetPicture_SvgWithoutBothAbsoluteSizesOfOtherProportions_NaturalSizeIsWhatCanvasNetGives(string attributes, int width, int height)
+    {
+        // Act
+        var picture = Draw(Root(attributes));
+
+        // Assert
+        Assert.Equal((width, height), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal(((double)width, (double)height), (picture.Drawing!.Width, picture.Drawing.Height));
+    }
+
+    /// <summary>
+    ///     Proves that a <c>size</c> or <c>scale</c> option decides the size, as it did: the picture is not the size that its
+    ///     width and height declare.
+    /// </summary>
+    /// <param name="name">The option.</param>
+    /// <param name="value">The value of the option.</param>
+    /// <param name="width">The expected width.</param>
+    /// <param name="height">The expected height.</param>
+    [Theory]
+    [InlineData("size", "300x100", 300, 100)]
+    [InlineData("size", "50x50", 50, 50)]
+    [InlineData("scale", "2", 200, 200)]
+    public void ImageLibrary_TryGetPicture_SvgWithWidthAndHeightAndASizingOption_TheOptionDecidesTheSize(string name, string value, int width, int height)
+    {
+        // Act
+        var picture = Draw(UnevenSvg, [new KeyValuePair<string, string>(name, value)]);
+
+        // Assert
+        Assert.Equal((width, height), (picture.PixelWidth, picture.PixelHeight));
+        Assert.NotNull(picture.Drawing);
+        Assert.Equal((double)width, picture.Drawing.Width);
+    }
+
+    /// <summary>
+    ///     Proves that the size that is declared is the size of the picture that is drawn as pixels too: a picture that the
+    ///     translator cannot draw (a pattern) has the declared natural size, and its pixels have the proportions of it.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgWithDeclaredSizeDrawnAsPixels_KeepsTheDeclaredNaturalSize()
+    {
+        // Arrange
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"100\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\"><defs><pattern id=\"p\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/></svg>";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(new PictureRef(null, svg, ".svg", null, null, null), "doc.md", 150, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.FallbackReason);
+        Assert.Equal((300, 100), (picture.PixelWidth, picture.PixelHeight));
+        Assert.NotNull(picture.Image);
+        Assert.Equal(3.0, (double)picture.Image.Width / picture.Image.Height, 1);
+    }
+
     // ----- diagrams through the export -----
 
     /// <summary>
