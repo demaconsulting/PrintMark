@@ -258,6 +258,11 @@ strict mode, or a missing or extra diagnostic is a failure.
   `..`, keeps its fragment, and reports nothing even in strict mode.
 - `MarkdownParser_Parse_TargetsWithoutAddress_WithBaseUrl_StayUnsupported` (a theory: empty, rooted, UNC, drive-letter,
   and other-scheme targets): PM0006 with the generic message, which does not ask to set `link-base-url`.
+- `MarkdownParser_Parse_PercentEncodedTargetsWithoutAddress_StayUnsupported` (a theory: encoded rooted, UNC,
+  backslash, drive-letter, `ftp:`, and `javascript:` targets, one with a malformed escape and one with an encoded
+  leading space): with a base address each is PM0006 as an Error in strict mode and a Warning otherwise, and never a
+  link; `MarkdownParser_Parse_PercentEscapesInsideRelativePath_ResolveAgainstBase`: an encoded slash and space inside
+  a relative path still resolve against the base address.
 
 #### Pandoc Constructs
 

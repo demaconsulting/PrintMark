@@ -48,7 +48,8 @@ against it as a relative reference and `../` steps up from it, whether or not th
 `link-base-url: https://example.com/repo/docs/proj/`, `[Samples](../other/README.md#install)` links to
 `https://example.com/repo/docs/other/README.md#install`. A step above the top of the web address stops at the top. The
 link text is still written without a link, with `PM0006`, for an empty target, a target that starts with `/` or `\`, a
-drive letter, another scheme, and the project folder itself.
+drive letter, another scheme, and the project folder itself, also when the target is written with percent escapes
+(`%2F`, `%5C`, `%3A`).
 
 ### Anchors
 

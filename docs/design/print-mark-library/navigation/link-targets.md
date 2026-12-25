@@ -66,8 +66,10 @@ is appended to it.
 
 Null sources or a null scope raise `ArgumentNullException`. A path that the scope cannot resolve (a path exception, no
 access, a disposed scope) is not an error: the lexical name is used as the key. What to do with a link that cannot be
-followed is not decided here: the unit only carries the `Strict` setting, and the parser reports the diagnostic (PM0028
-as a warning or, when strict, an error).
+followed is not decided here: the unit only carries the `Strict` setting, and the parser reports the diagnostic
+(PM0006 for a target that cannot be linked, such as an unsupported scheme or path or a file outside the document with
+no address, and PM0028 for a heading or file of the document that is not found; each a warning or, when strict, an
+error).
 
 #### Dependencies
 

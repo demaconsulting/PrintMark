@@ -69,7 +69,8 @@ no failed check, and with no file that failed to parse.
 #### VeraPdf_Samples_PdfA3u_Compliant
 
 **Scenario**: veraPDF validates the three samples compiled as PDF/A-3u, one of them with its sources embedded as
-attachments, against the PDF/A-3u profile.
+attachments and with an SVG figure whose filtered element is an RGB image with a soft mask, against the PDF/A-3u
+profile.
 
 **Expected**: Three reports exist, each for the profile `PDF/A-3u validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.

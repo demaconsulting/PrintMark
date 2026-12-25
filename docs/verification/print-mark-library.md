@@ -258,6 +258,13 @@ with an independent reader.
   and paragraph of #67 with `<sup>` and `<sub>` give no diagnostic, extract as `107 s-1`, `H2O`, and `mm/s2, CO2` with
   the same glyph sizes and baseline shifts as the `^..^` and `~..~` forms, are identical in a second build, and pass the
   PDF/A (`A3a`, `A3u`) and accessibility checks.
+- `PrintMarkLibrary_Scripts_HtmlSupAndSubInHeadingLinkEmphasisTableAndContents_AreDrawnLikeTheMarkdownForms`
+  (`PrintMark-Lib-InlineFormatting`): A strict project with a contents part and a list of tables, whose `<sup>` and
+  `<sub>` stand in a heading, link text, emphasis, strong emphasis, a table cell, and a table caption, reports nothing,
+  has on every page (the contents and the list of tables included) the glyphs, sizes, and rises of the Pandoc forms and
+  the same structure element for element, reads `Rate 107 of H2O` in the contents, the H1, and the bookmark, raises the
+  heading script and lowers the script of the link text, has the one web link to its address, is identical in a second
+  build, and passes the PDF/A (`A3a`, `A3u`) and accessibility checks.
 - `PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine` (`PrintMark-Lib-InlineFormatting`): `<del>`,
   `<s>`, and `<strike>` each add the painted line of a strikethrough and report nothing.
 - `PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText` (`PrintMark-Lib-InlineFormatting`): The two
@@ -1105,6 +1112,11 @@ reads the PDF file back.
   diagnostic, no PDF/A or accessibility finding, one figure, an image 192 pixels wide (384 at `dpi=192`, and the 600 of
   the figure style without it, or with `dpi=300`, which is the same file), the same placed size for all of them, and
   the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_DpiWithWidthOnAVisioPage_SetsThePixelsNotTheSizeAndIsDeterministic`
+  (`PrintMark-Lib-PictureOptions`, a theory of a `.vsdx` and a `.vsdm` file): a strict PDF/A-3u project with
+  `{page=1 dpi=96 width=2in}` on a Visio page gives no warning, no `PM0044` or `PM0025`, and no PDF/A or accessibility
+  finding, an image 192 pixels wide (384 at `dpi=192`), the same placed size of 144 points with either value and
+  without the option, a different file for the other value, and the same bytes when compiled again.
 - `PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject`
   (`PrintMark-Lib-PictureOptionsReported`): A `dpi` of 35, 1201, or `abc` on a PDF page, and a `dpi` on a PNG file or a
   diagram, are one `PM0044` warning that names the value in a project that is not strict (the document is written), and
@@ -1231,7 +1243,10 @@ reads the PDF file back.
   information note that names the element; `PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector`
   keeps the label text extractable and the frame a path; `PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun`
   gives the same bytes; `PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass` has no PDF/A or accessibility
-  finding at the three levels (the soft mask is allowed); and
+  finding at the three levels (the soft mask is allowed), and its image and soft mask follow the PDF/A-3 image and
+  transparency rules (an 8-bit `DeviceGray` soft mask of the size of the image with no mask of its own, no
+  interpolation or alternates, no soft mask in a graphics state, only standard blend modes, and the PDF/A output
+  intent), with the label beside the shadow still text; and
   `PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels` shows that 16 filtered elements are a
   drawing and 17 are pixels as a whole with `PM0038` and the reason.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two

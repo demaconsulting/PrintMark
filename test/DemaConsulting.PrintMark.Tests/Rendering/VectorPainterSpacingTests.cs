@@ -311,18 +311,37 @@ public class VectorPainterSpacingTests
     }
 
     /// <summary>
-    ///     Proves that the same drawing gives the same bytes on every run, spacing and transformed strokes included.
+    ///     Proves that the same drawing gives the same bytes on every run, spacing and transformed strokes included: the
+    ///     drawing is built twice from scratch, each is painted into its own PDF file, and the two complete files (and the
+    ///     operators of their pages) are compared.
     /// </summary>
     [Fact]
     public void VectorPainter_Draw_SpacingAndTransformedStrokes_AreDeterministic()
     {
-        // Arrange
-        var drawing = Drawing(Line(Black, 2, new VectorTransform(3, 0, 0, 1, 0, 0), [3, 1]), Text("Same text here", 1.5, 4));
+        // Arrange: a drawing with a transformed dashed stroke and spaced text, made anew for each run
+        static VectorDrawing Build() => Drawing(Line(Black, 2, new VectorTransform(3, 0, 0, 1, 0, 0), [3, 1]), Text("Same text here", 1.5, 4));
 
-        // Act
-        string Dump() => string.Join('\n', Paint(drawing).Select(operation => operation.Operator + " " + string.Join(' ', operation.Operands.Select(operand => operand is PdfNumber number ? number.ToDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture) : operand.ToString()))));
+        static byte[] Render(VectorDrawing drawing)
+        {
+            using var document = PdfDocument.Create();
+            var page = document.AddPage(new PdfRectangle(0, 0, 612, PageHeight));
+            var content = page.BeginContent();
+            VectorPainter.Draw(content, drawing, 72, 100, 100, 50, PageHeight);
+            content.Finish();
+            return document.ToArray(new PdfSaveOptions { CompressStreams = false });
+        }
 
-        // Assert
-        Assert.Equal(Dump(), Dump());
+        // Act: two independent runs, each with its own drawing and its own document
+        var first = Render(Build());
+        var second = Render(Build());
+
+        // Assert: the files are byte for byte the same, and they hold the spacing and the transformed stroke
+        Assert.NotEmpty(first);
+        Assert.Equal(first, second);
+        using var readback = PdfReadback.Open(first);
+        var operators = readback.Operators(0);
+        Assert.Contains("Tc", operators);
+        Assert.Contains("cm", operators);
+        Assert.Contains("Same", readback.AllText, StringComparison.Ordinal);
     }
 }

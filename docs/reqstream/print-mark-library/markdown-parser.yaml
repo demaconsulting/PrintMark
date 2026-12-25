@@ -465,16 +465,20 @@ sections:
           - id: PrintMark-MarkdownParser-LinksUnsupported
             title: >-
               The MarkdownParser shall turn every other link whose target cannot be followed (a scheme that is not
-              http, https, or mailto, an absolute path, a path that is not valid) into its plain text with a diagnostic
-              (PM0006), showing the target as the text when the link has none.
+              http, https, or mailto, an absolute path, a path that is not valid, also when any of these is written
+              with percent escapes) into its plain text with a diagnostic (PM0006), showing the target as the text when
+              the link has none.
             justification: |
               Other schemes (such as script or file addresses) must never become active links, but their text, or the
-              target when there is no text, must not be lost.
+              target when there is no text, must not be lost. Percent escapes must not turn such a target into a link
+              under the base address.
             tests:
               - MarkdownParser_Parse_RelativeAndAnchorLinks_BecomeTextWithWarnings
               - MarkdownParser_Parse_UnsafeScheme_BecomesTextWithWarning
               - MarkdownParser_Parse_UnsupportedLinkWithoutText_ShowsTargetAsText
               - MarkdownParser_Parse_TargetsWithoutAddress_WithBaseUrl_StayUnsupported
+              - MarkdownParser_Parse_PercentEncodedTargetsWithoutAddress_StayUnsupported
+              - MarkdownParser_Parse_PercentEscapesInsideRelativePath_ResolveAgainstBase
 
           - id: PrintMark-MarkdownParser-LinksStrict
             title: >-

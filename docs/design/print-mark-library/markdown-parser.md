@@ -204,11 +204,12 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   document gives `LinkTargets.MakeUrl`, which resolves the path against the base address as an RFC 3986 relative
   reference, so a path that leaves the project folder steps up from the base (null without a base address, or when no
   address exists under it; the report asks to set `link-base-url` only when none is set); anything else (a scheme, a
-  rooted path, a drive
-  letter) is unsupported. A link without text shows its address. A link that cannot be followed is replaced by its
-  text, or by the target as written when it has no text, so that nothing disappears. In strict mode the diagnostic of
-  every such link, an unsupported target as well as a file outside the document without an address, has the severity
-  Error; the severity is chosen once, from the `Strict` flag, before any target is examined.
+  rooted path, a drive letter, tested on the target as written and again on its percent-decoded path so that an escape
+  such as `%2F` or `%3A` cannot hide one) is unsupported. A link without text shows its address. A link that cannot be
+  followed is replaced by its text, or by the target as written when it has no text, so that nothing disappears. In
+  strict mode the diagnostic of every such link, an unsupported target as well as a file outside the document without
+  an address, has the severity Error; the severity is chosen once, from the `Strict` flag, before any target is
+  examined.
 - Code: line endings are normalized to line feeds (CRLF and a lone CR both become LF, also for the text of a source that
   is nested too deeply to parse) and trailing blank lines at the end of the block are removed; every
   other character, space, and blank line is kept as written. The language is the first word of the info string, or the

@@ -771,6 +771,7 @@ sections:
                   - ImageLibrary_TryGetPicture_PdfPageDpi_SetsThePixelsAndNotThePlacedSize
                   - ImageLibrary_TryGetPicture_PdfPageDpi_SameAsStyleChangesNothingAndLastWins
                   - ImageLibrary_TryGetPicture_SlideDpi_SetsThePixelsAndIsDeterministic
+                  - ImageLibrary_TryGetPicture_VisioDpi_SetsThePixelsAndNotTheSizeAndIsDeterministic
                   - PictureOptions_Read_ReadsDpiWithinBoundsAndNeverGivesItToCanvasNet
                   - PictureRef_TryReadDpi_AcceptsOnlyNumbersFrom36To1200
               - id: PrintMark-ImageLibrary-PixelKinds

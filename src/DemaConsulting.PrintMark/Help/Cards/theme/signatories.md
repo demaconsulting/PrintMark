@@ -125,9 +125,9 @@ the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. A row
 disappears with an empty field, as in `{name}{?, {role}}` (see [[metadata/fields]]); a row that has only a group
 that is left out is not drawn. A row may also use `{group}` (the group heading), `{index}` (the place in the group, from
 1), and `{n}` (the number over all groups); a field that nothing defines is reported with `PM0015` (see
-[[signatures]]). A field takes a width (`{group:60pt}`); `{gap:60pt}` is empty space.
-Two numbers space the blocks, each an
-absolute length (a plain number is points; `%` and `em` are errors):
+[[signatures]]). A field takes a width (`{group:60pt}`) and `{gap:60pt}` is empty space; see
+[[theme/signatories-details]]. Two numbers space the blocks, each an absolute length (a plain
+number is points; `%` and `em` are errors):
 
 - `signer-gap`: 0 to 200 points, default 14: the distance between signers.
 - `row-gap`: 0 to 200 points, default 0: the distance between rows of one signer.
@@ -135,12 +135,12 @@ absolute length (a plain number is points; `%` and `em` are errors):
 ## Signatories layer
 
 A layer of the kind `signatories` (see [[theme/layers]]) draws the signers in a box. Besides the keys
-that every layer has, it takes the settings below; everything else (the columns, the row height, the
-lines, the empty text, the spacing, and the styles of headings and rows) comes from the `signatories`
-section of the theme, which a layer cannot change. It writes no signature fields.
+that every layer has, it takes the settings below; everything else (columns, row height, lines, empty text,
+spacing, and styles) comes from the `signatories` section of the theme, which a layer cannot change. It writes no
+signature fields.
 
-Every signer appears: the signers that do not fit the box continue, whole, on the pages that follow, see
-[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area (a box
+Signers that do not fit the box continue, whole, on the pages that follow (see
+[[signatures]]). A box without a `height` takes the height of its signers and stays in the content area (a box
 fixed at its `bottom` grows up to the top of the area). `min-height` and `max-height` bound it, and `top` or `bottom`
 may be placed against another layer; see [[theme/layers]].
 

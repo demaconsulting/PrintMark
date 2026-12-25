@@ -295,6 +295,53 @@ public class MarkdownParserLinkTests
     }
 
     /// <summary>
+    ///     Proves that a percent-encoded rooted, UNC, drive-letter, or other-scheme target (also with a malformed escape
+    ///     or a leading encoded space) is PM0006 with a base address exactly as its decoded form is: an error in strict
+    ///     mode, a warning otherwise, and never a link under the base address.
+    /// </summary>
+    [Theory]
+    [InlineData("%2Fx/y.md")]
+    [InlineData("%2F%2Fab/x")]
+    [InlineData("%5C%5Cab%5Cx")]
+    [InlineData("%43%3A/x.md")]
+    [InlineData("C%3A%5Cx.md")]
+    [InlineData("ftp%3A%2F%2Fab.cd/x")]
+    [InlineData("javascript%3A1")]
+    [InlineData("%2F%ZZ/x.md")]
+    [InlineData("%20%2Fx/y.md")]
+    public void MarkdownParser_Parse_PercentEncodedTargetsWithoutAddress_StayUnsupported(string target)
+    {
+        // Act: the encoded target with a base address, in strict and in lax mode
+        var strict = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", $"# Intro\n\n[x]({target})"));
+        var lax = ParseAllUnder("https://example.com/repo/docs/proj/", false, ("proj/intro.md", $"# Intro\n\n[x]({target})"));
+
+        // Assert: no link in either mode, and PM0006 with the severity of the mode and the generic message
+        Assert.Empty(LinksOf(strict));
+        Assert.Empty(LinksOf(lax));
+        var error = Assert.Single(strict.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Error), (error.Code, error.Severity));
+        Assert.DoesNotContain("link-base-url", error.Message, StringComparison.Ordinal);
+        var warning = Assert.Single(lax.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Warning), (warning.Code, warning.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that a percent-encoded slash or space inside a relative path does not make the target unsupported: only
+    ///     a decoded path that starts rooted, with a drive letter, or with a scheme is refused, and this one is still
+    ///     resolved against the base address.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_PercentEscapesInsideRelativePath_ResolveAgainstBase()
+    {
+        // Act
+        var result = ParseAllUnder("https://example.com/repo/docs/proj/", true, ("proj/intro.md", "# Intro\n\n[x](../other%2Fa%20b.md)"));
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/other/a%20b.md", Assert.Single(LinksOf(result)).Uri);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
     ///     Proves that a rooted or drive-letter path is not turned into an address with a base address.
     /// </summary>
     [Theory]

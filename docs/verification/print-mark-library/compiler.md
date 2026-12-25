@@ -238,6 +238,10 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle`: a project with a `pdf-title` template (a document
   number, the title, and an optional subtitle group) gives the expanded text as the Info title and as the XMP
   `dc:title`, the file is valid PDF/A-3 and PDF/UA, and a second compilation gives the same title.
+- `PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree` (a theory of `A3a` and
+  `A3u`): a `pdf-title` with `&`, `<`, `>`, both quotes, accented and CJK letters, and an emoji is the Info title and
+  the XMP `dc:title` unchanged, the XMP packet is well-formed UTF-8 XML with the metacharacters escaped, and the PDF/A
+  and accessibility checks pass.
 - `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
   the title of the project overrides win over the template, the template wins over `title`, and the front matter of
   plain sources works the same way.

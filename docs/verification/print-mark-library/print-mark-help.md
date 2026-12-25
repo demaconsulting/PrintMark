@@ -190,6 +190,11 @@ control of the key check or of the fact check that does not fail are failures.
   (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the card says that `break-tokens: true` lets a word wider than a line break
   and that `false` is the default (and not the reverse), the built-in theme has it off, and a theme sets it both ways
   without a report.
+- `PrintMarkHelpThemeFacts_SignatoryRowWidths_ValidWidthsCompileAndBadOnesArePM0016`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the signatory details card names the units, the limits of the width
+  parser, the wrapping, and `PM0016`, and the signatories card points to it; a strict stacked signatory part with every
+  width that the card shows as valid compiles without a report, and each width that it shows as not valid is one
+  `PM0016`, a warning in a lax build and an error in a strict one, with the signer still printed.
 
 #### System tests through the public API
 
