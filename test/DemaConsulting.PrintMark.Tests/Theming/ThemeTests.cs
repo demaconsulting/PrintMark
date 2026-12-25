@@ -17,15 +17,15 @@ public class ThemeTests
     /// <returns>A new list of six heading styles that the caller owns and may change.</returns>
     private static List<BlockStyle> MakeHeadings()
     {
-        var text = new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2);
+        var text = new TextStyle("Family", 10, FontWeight.Regular, false, new Rgb(0, 0, 0), 1.2);
         return
         [
-            new(text with { Size = 30, Bold = true }, 6, 1, TextAlignment.Left),
-            new(text with { Size = 25, Bold = true }, 5, 2, TextAlignment.Left),
-            new(text with { Size = 20, Bold = true }, 4, 3, TextAlignment.Left),
-            new(text with { Size = 15, Bold = true }, 3, 4, TextAlignment.Left),
-            new(text with { Size = 12, Bold = true }, 2, 5, TextAlignment.Left),
-            new(text with { Size = 11, Bold = true }, 1, 6, TextAlignment.Left)
+            new(text with { Size = 30, Weight = FontWeight.Bold }, 6, 1, TextAlignment.Left),
+            new(text with { Size = 25, Weight = FontWeight.Bold }, 5, 2, TextAlignment.Left),
+            new(text with { Size = 20, Weight = FontWeight.Bold }, 4, 3, TextAlignment.Left),
+            new(text with { Size = 15, Weight = FontWeight.Bold }, 3, 4, TextAlignment.Left),
+            new(text with { Size = 12, Weight = FontWeight.Bold }, 2, 5, TextAlignment.Left),
+            new(text with { Size = 11, Weight = FontWeight.Bold }, 1, 6, TextAlignment.Left)
         ];
     }
 
@@ -38,7 +38,7 @@ public class ThemeTests
     private static Theme MakeTheme(IReadOnlyList<BlockStyle>? headings = null, IReadOnlyList<string>? bullets = null)
     {
         var black = new Rgb(0, 0, 0);
-        var text = new TextStyle("Family", 10, false, false, black, 1.2);
+        var text = new TextStyle("Family", 10, FontWeight.Regular, false, black, 1.2);
 
         return new Theme(
             Page: new PageSetup(600, 800, new Insets(50, 40, 60, 30)),
@@ -621,7 +621,7 @@ public class ThemeTests
     public void Theme_TableStyle_NewOptions_DefaultToCurrentBehavior()
     {
         // Arrange
-        var style = TableStyle.For(new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.3));
+        var style = TableStyle.For(new TextStyle("Family", 10, FontWeight.Regular, false, new Rgb(0, 0, 0), 1.3));
 
         // Assert: nothing is set, so the old members decide
         Assert.Null(style.OuterBorderColor);
@@ -809,8 +809,8 @@ public class ThemeTests
             new("late", new PageGeometry(width, 1), new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
         (string Name, Func<Theme> Make, Theme Other)[] cases =
         [
-            ("spans", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: false) } }),
-            ("spans key", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["other"] = new(Bold: true) } }),
+            ("spans", () => theme with { Spans = new Dictionary<string, SpanStyle> {             ["label"] = new(Weight: 700) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 400) } }),
+            ("spans key", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 700) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["other"] = new(Weight: 700) } }),
             ("spans clear", () => theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(ClearBackground: true) } }, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new() } }),
             ("styles", () => theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = body } }, theme with { Styles = new Dictionary<string, BlockStyle> { ["note"] = changed } }),
             ("constants", () => theme with { Constants = new Dictionary<string, string> { ["pn"] = "X" } }, theme with { Constants = new Dictionary<string, string> { ["pn"] = "Y" } }),
@@ -976,7 +976,7 @@ public class ThemeTests
         var surrounding = new RunStyle(fonts.Resolve("Liberation Sans", false, false), 10, new Rgb(0, 0, 0), false, false, panel, null);
         var colored = new SpanStyle(Background: new Rgb(9, 9, 9));
         var cleared = new SpanStyle(ClearBackground: true);
-        var absent = new SpanStyle(Bold: true);
+        var absent = new SpanStyle(Weight: 700);
 
         // Act
         var replaced = BlockLayouter.ApplySpan(fonts, surrounding, colored);
@@ -1379,7 +1379,7 @@ public class ThemeTests
 
         // Act / Assert: nothing is added unless the style says so
         Assert.Equal(0, theme.Body.Text.LetterSpacing);
-        Assert.Equal(0, new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).LetterSpacing);
+        Assert.Equal(0, new TextStyle("Family", 10, FontWeight.Regular, false, new Rgb(0, 0, 0), 1.2).LetterSpacing);
         Assert.NotEqual(theme.Body.Text, spaced.Body.Text);
         Assert.Equal(0, theme.EffectiveTable.Text.LetterSpacing);
         Assert.Equal(0, theme.EffectiveCaption.Block.Text.LetterSpacing);
@@ -1514,7 +1514,7 @@ public class ThemeTests
         // Act / Assert: nothing is added unless the style says so
         Assert.Equal((false, 0.8), (theme.Body.Text.SmallCaps, theme.Body.Text.SmallCapsSize));
         Assert.Equal(0.8, TextStyle.DefaultSmallCapsSize);
-        Assert.Equal((false, 0.8), (new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).SmallCaps, new TextStyle("Family", 10, false, false, new Rgb(0, 0, 0), 1.2).SmallCapsSize));
+        Assert.Equal((false, 0.8), (new TextStyle("Family", 10, FontWeight.Regular, false, new Rgb(0, 0, 0), 1.2).SmallCaps, new TextStyle("Family", 10, FontWeight.Regular, false, new Rgb(0, 0, 0), 1.2).SmallCapsSize));
         Assert.All(theme.Headings, heading => Assert.False(heading.Text.SmallCaps));
         Assert.False(theme.EffectiveTable.Text.SmallCaps);
         Assert.False(theme.EffectiveCaption.Block.Text.SmallCaps);
@@ -1892,7 +1892,7 @@ public class ThemeTests
     {
         // Arrange
         var theme = MakeTheme();
-        var source = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) };
+        var source = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 700) };
 
         // Act
         var withSpans = theme with { Spans = source };
@@ -1901,22 +1901,22 @@ public class ThemeTests
         // Assert: the default is empty and the supplied dictionary was copied
         Assert.Empty(theme.Spans);
         Assert.Single(withSpans.Spans);
-        Assert.True(withSpans.Spans["label"].Bold);
+        Assert.Equal(700, withSpans.Spans["label"].Weight);
 
         // Assert: equality and hash follow the classes and their values
         Assert.NotEqual(theme, withSpans);
-        Assert.Equal(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } });
-        Assert.NotEqual(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: false) } });
+        Assert.Equal(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 700) } });
+        Assert.NotEqual(withSpans, theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 400) } });
         Assert.Equal(
             withSpans.GetHashCode(),
-            (theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Bold: true) } }).GetHashCode());
+            (theme with { Spans = new Dictionary<string, SpanStyle> { ["label"] = new(Weight: 700) } }).GetHashCode());
         Assert.Throws<ArgumentNullException>(() => theme with { Spans = null! });
 
         // Assert: a style states nothing unless it is told to
         var empty = new SpanStyle();
         Assert.Null(empty.Family);
         Assert.Null(empty.Size);
-        Assert.Null(empty.Bold);
+        Assert.Null(empty.Weight);
         Assert.Null(empty.Italic);
         Assert.Null(empty.Color);
         Assert.Null(empty.Background);

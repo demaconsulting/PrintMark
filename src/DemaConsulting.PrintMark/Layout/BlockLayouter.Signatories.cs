@@ -1435,7 +1435,7 @@ internal sealed partial class BlockLayouter
         out bool squeezed)
     {
         var padSides = style.PadLeft + style.PadRight;
-        var headerRun = CreateRunStyle(style.Text with { Bold = style.HeaderBold || style.Text.Bold, Size = style.HeaderSize ?? style.Text.Size }, null);
+        var headerRun = CreateRunStyle(style.Text with { Weight = style.HeaderBold ? FontWeight.Strong(style.Text.Weight) : style.Text.Weight, Size = style.HeaderSize ?? style.Text.Size }, null);
         var bodyRun = CreateRunStyle(style.Text, null);
         var measures = new List<TableLayouter.CellMeasure>();
         for (var c = 0; c < columns.Count; c++)
@@ -1483,7 +1483,7 @@ internal sealed partial class BlockLayouter
     {
         var headerText = style.Text with
         {
-            Bold = style.HeaderBold || style.Text.Bold,
+            Weight = style.HeaderBold ? FontWeight.Strong(style.Text.Weight) : style.Text.Weight,
             Color = style.HeaderColor,
             Size = style.HeaderSize ?? style.Text.Size
         };

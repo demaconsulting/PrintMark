@@ -2471,7 +2471,7 @@ public class ThemeBinderTests
         Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.75), theme.Spans["caps"]);
         Assert.Equal(new SpanStyle(SmallCaps: false), theme.Spans["plain"]);
         Assert.Equal(new SpanStyle(SmallCapsSize: 0.9), theme.Spans["bigger"]);
-        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["other"]);
+        Assert.Equal(new SpanStyle(Weight: 700), theme.Spans["other"]);
         Assert.Null(theme.Spans["other"].SmallCaps);
         Assert.Null(theme.Spans["other"].SmallCapsSize);
 
@@ -2483,7 +2483,7 @@ public class ThemeBinderTests
             var broken = Bind($"styles:\n  spans:\n    x:\n      bold: true\n      {value}\n", problems);
             var error = Assert.Single(problems);
             Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 6), (error.Severity, error.Code, error.Line ?? 0));
-            Assert.Equal(new SpanStyle(Bold: true), broken.Spans["x"]);
+            Assert.Equal(new SpanStyle(Weight: 700), broken.Spans["x"]);
         }
     }
 
@@ -2748,11 +2748,11 @@ public class ThemeBinderTests
         // Assert
         Assert.Empty(diagnostics);
         Assert.Equal(6, theme.Spans.Count);
-        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["label"]);
+        Assert.Equal(new SpanStyle(Weight: 700), theme.Spans["label"]);
         Assert.Equal(new SpanStyle(Color: Rgb.FromHex("#1F5FBF"), Italic: true, Background: Rgb.FromHex("#EEF3FB")), theme.Spans["placeholder"]);
         Assert.Equal(new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), Transform: TextTransform.Uppercase, LetterSpacing: new SizeSpec(0.08, true)), theme.Spans["caps"]);
         Assert.Equal(new SpanStyle(Size: new SizeSpec(9, false), LetterSpacing: new SizeSpec(-0.5, false)), theme.Spans["tight"]);
-        Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true), Bold: false, LetterSpacing: new SizeSpec(0.2 * 72 / 25.4, false)), theme.Spans["big"]);
+        Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true), Weight: 400, LetterSpacing: new SizeSpec(0.2 * 72 / 25.4, false)), theme.Spans["big"]);
         Assert.Equal(new SpanStyle(Transform: TextTransform.None, ClearBackground: true), theme.Spans["off"]);
         Assert.DoesNotContain("spans", theme.Styles.Keys);
         Assert.Empty(Baseline.Spans);
@@ -2784,7 +2784,7 @@ public class ThemeBinderTests
             Assert.Null(theme.Spans["x"].Size);
             Assert.Null(theme.Spans["x"].LetterSpacing);
             Assert.Null(theme.Spans["x"].Transform);
-            Assert.Null(theme.Spans["x"].Bold);
+            Assert.Null(theme.Spans["x"].Weight);
             Assert.Null(theme.Spans["x"].Color);
         }
 
@@ -2843,7 +2843,7 @@ public class ThemeBinderTests
         Assert.Null(theme.Templates["default"].ScopedTheme);
         var scoped = Assert.IsType<Theme>(theme.Templates["wide"].ScopedTheme);
         Assert.Equal(["label", "local"], scoped.Spans.Keys.Order());
-        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#102030")), scoped.Spans["label"]);
+        Assert.Equal(new SpanStyle(Weight: 700, Color: Rgb.FromHex("#102030")), scoped.Spans["label"]);
         Assert.Equal(new SpanStyle(Size: new SizeSpec(1.2, true)), scoped.Spans["local"]);
     }
 
@@ -3193,7 +3193,7 @@ public class ThemeBinderTests
         Assert.Equal((Source, 7), (size.Source, size.Line ?? 0));
         Assert.Equal(2, diagnostics.Count);
         Assert.Null(theme.Spans["x"].Family);
-        Assert.True(theme.Spans["x"].Bold);
+        Assert.Equal(700, theme.Spans["x"].Weight);
     }
 
     /// <summary>
@@ -3243,9 +3243,9 @@ public class ThemeBinderTests
         Assert.Equal((false, (Rgb?)null), (theme.Spans["silent"].ClearBackground, theme.Spans["silent"].Background));
 
         // Assert: a template that restates a class keeps a clear that it does not mention, clears a panel, and ends a clear with a color
-        Assert.Equal((true, (Rgb?)null, true), (scoped.Spans["clear"].ClearBackground, scoped.Spans["clear"].Background, scoped.Spans["clear"].Bold));
+        Assert.Equal((true, (Rgb?)null, 700), (scoped.Spans["clear"].ClearBackground, scoped.Spans["clear"].Background, scoped.Spans["clear"].Weight));
         Assert.Equal((true, (Rgb?)null), (scoped.Spans["panel"].ClearBackground, scoped.Spans["panel"].Background));
-        Assert.Equal((false, (Rgb?)Rgb.FromHex("#405060"), true), (scoped.Spans["silent"].ClearBackground, scoped.Spans["silent"].Background, scoped.Spans["silent"].Bold));
+        Assert.Equal((false, (Rgb?)Rgb.FromHex("#405060"), 700), (scoped.Spans["silent"].ClearBackground, scoped.Spans["silent"].Background, scoped.Spans["silent"].Weight));
 
         // Assert: in the layers of a theme the upper layer wins, and a layer that says nothing keeps the clear
         Assert.Empty(layerProblems);

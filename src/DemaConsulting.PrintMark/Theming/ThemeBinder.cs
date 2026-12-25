@@ -1799,11 +1799,19 @@ internal sealed partial class ThemeBinder
         return new TextStyle(
             family,
             map.Find("size") is { } size ? Number(size.Value, "'size'", 1, 400) ?? baseline.Size : baseline.Size,
-            map.Find("bold") is { } bold ? _binder.AsBool(bold.Value, "'bold'") ?? baseline.Bold : baseline.Bold,
+            ReadFontWeight(map) ?? baseline.Weight,
             map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("line-height") is { } height ? Number(height.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
     }
+
+    /// <summary>
+    ///     Reads the weight of a style from its <c>bold</c> key.
+    /// </summary>
+    /// <param name="map">The map that holds the style.</param>
+    /// <returns>The weight; <see langword="null"/> when the key is missing or invalid (the inherited weight stays).</returns>
+    private int? ReadFontWeight(YamlMap map) =>
+        map.Find("bold") is { } bold && _binder.AsBool(bold.Value, "'bold'") is { } isBold ? FontWeight.Of(isBold) : null;
 
     /// <summary>
     ///     Checks that a font family name is a bundled family or one the theme declares.
@@ -2286,7 +2294,7 @@ internal sealed partial class ThemeBinder
         return new SpanStyle(
             family,
             map.Find("size") is { } size ? ReadSpanLength(size.Value, "size", name, false) ?? baseline.Size : baseline.Size,
-            map.Find("bold") is { } bold ? _binder.AsBool(bold.Value, "'bold'") ?? baseline.Bold : baseline.Bold,
+            ReadFontWeight(map) ?? baseline.Weight,
             map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             background,

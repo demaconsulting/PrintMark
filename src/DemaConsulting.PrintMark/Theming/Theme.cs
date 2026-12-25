@@ -165,11 +165,14 @@ internal static class TextTransforms
 ///     How a run of text looks: typeface, size, weight, slant, color, and line spacing.
 /// </summary>
 /// <param name="Family">
-///     Name of the font family, for example <c>Liberation Sans</c>. Layout resolves it (with <paramref name="Bold"/>
+///     Name of the font family, for example <c>Liberation Sans</c>. Layout resolves it (with <paramref name="Weight"/>
 ///     and <paramref name="Italic"/>) to one of the available font faces.
 /// </param>
 /// <param name="Size">Font size in points.</param>
-/// <param name="Bold"><see langword="true"/> for the bold face of the family.</param>
+/// <param name="Weight">
+///     The weight on the scale of the CSS <c>font-weight</c> property (400 regular, 700 bold); layout draws the face of
+///     the family whose weight is nearest to it.
+/// </param>
 /// <param name="Italic"><see langword="true"/> for the italic face of the family.</param>
 /// <param name="Color">Text color.</param>
 /// <param name="LineHeight">Distance between baselines as a multiple of <paramref name="Size"/>.</param>
@@ -183,8 +186,13 @@ internal static class TextTransforms
 ///     times the size (<c>font-variant: small-caps</c>); <see langword="false"/> by default.
 /// </param>
 /// <param name="SmallCapsSize">The size of the capitals that stand for lower case letters, as a multiple of <paramref name="Size"/>; 0.8 by default.</param>
-internal sealed record TextStyle(string Family, double Size, bool Bold, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None, double LetterSpacing = 0, bool SmallCaps = false, double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
+internal sealed record TextStyle(string Family, double Size, int Weight, bool Italic, Rgb Color, double LineHeight, TextTransform Transform = TextTransform.None, double LetterSpacing = 0, bool SmallCaps = false, double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
 {
+    /// <summary>
+    ///     Gets a value indicating whether the text counts as bold: its weight is at least semi-bold (600).
+    /// </summary>
+    public bool Bold => Weight >= FontWeight.BoldThreshold;
+
     /// <summary>
     ///     The size of the capitals that stand for lower case letters when the theme gives none: 80 percent.
     /// </summary>
@@ -407,7 +415,7 @@ internal readonly record struct SizeSpec(double Value, bool Relative)
 /// </summary>
 /// <param name="Family">Name of the font family, or <see langword="null"/> for the family of the surrounding text.</param>
 /// <param name="Size">The font size, absolute or a multiple of the surrounding size, or <see langword="null"/> for the surrounding size.</param>
-/// <param name="Bold"><see langword="true"/> or <see langword="false"/> to force the weight; <see langword="null"/> keeps it.</param>
+/// <param name="Weight">The weight (100 to 900) that replaces the weight of the surrounding text; <see langword="null"/> keeps it.</param>
 /// <param name="Italic"><see langword="true"/> or <see langword="false"/> to force the slant; <see langword="null"/> keeps it.</param>
 /// <param name="Color">Text color, or <see langword="null"/> to keep it.</param>
 /// <param name="Background">Color of a panel behind the text, or <see langword="null"/> to keep the panel of the surrounding text.</param>
@@ -423,7 +431,7 @@ internal readonly record struct SizeSpec(double Value, bool Relative)
 internal sealed record SpanStyle(
     string? Family = null,
     SizeSpec? Size = null,
-    bool? Bold = null,
+    int? Weight = null,
     bool? Italic = null,
     Rgb? Color = null,
     Rgb? Background = null,
@@ -854,7 +862,7 @@ internal sealed record Theme(
     ///     Gets the text style of the terms of a definition list: the one the theme sets, or the body text in bold.
     /// </summary>
     /// <returns>The text style of the terms.</returns>
-    public TextStyle GetDefinitionTerm() => Markdown.Definitions.Term ?? Body.Text with { Bold = true };
+    public TextStyle GetDefinitionTerm() => Markdown.Definitions.Term ?? Body.Text with { Weight = FontWeight.Strong(Body.Text.Weight) };
 
     /// <summary>
     ///     Gets the text style of the notes at the bottom of a page: the one the theme sets, or the body text smaller.
@@ -965,7 +973,7 @@ internal sealed record Theme(
     /// <param name="level">The level of the heading, 1 through 6.</param>
     /// <returns>The block style.</returns>
     private BlockStyle DefaultTocEntry(int level) =>
-        new(Body.Text with { Bold = level == 1 || Body.Text.Bold }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
+        new(Body.Text with { Weight = level == 1 ? FontWeight.Strong(Body.Text.Weight) : Body.Text.Weight }, level == 1 ? 6 : 0, 0, TextAlignment.Left);
 
     /// <summary>
     ///     The heading field; assigned from the constructor parameter and from <c>with</c> expressions, always as a

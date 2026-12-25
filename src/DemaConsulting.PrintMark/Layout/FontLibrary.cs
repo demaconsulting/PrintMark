@@ -62,7 +62,7 @@ internal sealed class FontFace
     /// <summary>
     ///     Initializes a new instance of the <see cref="FontFace"/> class.
     /// </summary>
-    /// <param name="family">The family name, for example <c>Liberation Sans</c>. Must not be null.</param>
+    /// <param name="family">The family name. Must not be null.</param>
     /// <param name="bold">Whether this is the bold face of the family.</param>
     /// <param name="italic">Whether this is the italic face of the family.</param>
     /// <param name="font">The loaded font. Must not be null.</param>
@@ -74,12 +74,31 @@ internal sealed class FontFace
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
     public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font, bool kerning = false, SourceFace? source = null, FontLibrary? library = null)
+        : this(family, FontWeight.Of(bold), italic, font, kerning, source, library)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FontFace"/> class for a weight on the CSS scale.
+    /// </summary>
+    /// <param name="family">The family name, for example <c>Liberation Sans</c>. Must not be null.</param>
+    /// <param name="weight">The weight that was asked for, on the scale of the CSS <c>font-weight</c> property (400 regular, 700 bold).</param>
+    /// <param name="italic">Whether this is the italic face of the family.</param>
+    /// <param name="font">The loaded font. Must not be null.</param>
+    /// <param name="kerning">Whether the pair adjustments of the font are applied when measuring and drawing.</param>
+    /// <param name="source">The face of the font package that the font was loaded from; <see langword="null"/> for a face without fallback.</param>
+    /// <param name="library">
+    ///     The library that finds the faces for the characters this face lacks; <see langword="null"/> for a face without
+    ///     fallback (text in it is measured and drawn with this face alone).
+    /// </param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
+    public FontFace(string family, int weight, bool italic, PdfEmbeddedFont font, bool kerning = false, SourceFace? source = null, FontLibrary? library = null)
     {
         ArgumentNullException.ThrowIfNull(family);
         ArgumentNullException.ThrowIfNull(font);
 
         Family = family;
-        Bold = bold;
+        Weight = weight;
         Italic = italic;
         Font = font;
         Kerning = kerning;
@@ -149,9 +168,15 @@ internal sealed class FontFace
     public string Family { get; }
 
     /// <summary>
-    ///     Gets a value indicating whether this is the bold face of the family.
+    ///     Gets the weight that was asked for, on the scale of the CSS <c>font-weight</c> property (400 regular, 700 bold);
+    ///     the face of the family that is drawn is the one nearest to it.
     /// </summary>
-    public bool Bold { get; }
+    public int Weight { get; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the weight that was asked for counts as bold (600 or more).
+    /// </summary>
+    public bool Bold => Weight >= FontWeight.BoldThreshold;
 
     /// <summary>
     ///     Gets a value indicating whether this is the italic face of the family.
@@ -478,7 +503,7 @@ internal sealed class FontLibrary
     /// <summary>
     ///     The primary faces already wrapped, by font face, requested family, bold, and italic.
     /// </summary>
-    private readonly ConcurrentDictionary<(SourceFace Face, string Family, bool Bold, bool Italic), FontFace> _primary = new();
+    private readonly ConcurrentDictionary<(SourceFace Face, string Family, int Weight, bool Italic), FontFace> _primary = new();
 
     /// <summary>
     ///     The faces that draw the characters another face lacks, already wrapped, by font face.
@@ -517,7 +542,7 @@ internal sealed class FontLibrary
     ///     The installed face chosen for a character, by the weight and slant of the text and the character; the value is
     ///     <see langword="null"/> when no usable installed face has the character.
     /// </summary>
-    private readonly ConcurrentDictionary<(bool Bold, bool Italic, int CodePoint), SourceFace?> _systemChoices = new();
+    private readonly ConcurrentDictionary<(int Weight, bool Italic, int CodePoint), SourceFace?> _systemChoices = new();
 
     /// <summary>
     ///     The installed faces that PdfKit could not load (a format or a license that it refuses); they are skipped.
@@ -601,20 +626,40 @@ internal sealed class FontLibrary
     /// <returns>The shared face; the same instance for the same arguments. A family of the theme that could not be loaded gives the bundled sans-serif face of the same weight and slant.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is neither a bundled family, a custom family, nor a family whose fonts failed to load.</exception>
-    public FontFace Resolve(string family, bool bold, bool italic)
+    public FontFace Resolve(string family, bool bold, bool italic) => Resolve(family, FontWeight.Of(bold), italic);
+
+    /// <summary>
+    ///     Gets the face of a family in a weight and slant.
+    /// </summary>
+    /// <param name="family">
+    ///     The family name: a bundled family, a custom family of the theme, or a common name for a bundled family such as
+    ///     <c>Arial</c>; the comparison ignores case.
+    /// </param>
+    /// <param name="weight">The weight on the scale of the CSS <c>font-weight</c> property, 1 to 1000 (400 regular, 700 bold).</param>
+    /// <param name="italic"><see langword="true"/> for the italic face.</param>
+    /// <returns>
+    ///     The shared face; the same instance for the same arguments, and for the bool overload with 700 or 400. The face
+    ///     of the family is the one nearest to the weight by the matching of CSS Fonts Level 4 (the slant first, then the
+    ///     weight), so a family that has no face of the weight gives the nearest one. A family of the theme that could not
+    ///     be loaded gives the bundled sans-serif face.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="weight"/> is less than 1 or more than 1000.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is neither a bundled family, a custom family, nor a family whose fonts failed to load.</exception>
+    public FontFace Resolve(string family, int weight, bool italic)
     {
         ArgumentNullException.ThrowIfNull(family);
 
         // A family of the theme whose fonts could not be used (already reported when they were loaded) is drawn with
         // the bundled sans-serif face, so that one bad font file does not stop the document
         var request = _customFonts.IsUnusable(family) ? BuiltInTheme.SansFamily : family;
-        var resolved = _resolver.Resolve(Quote(request), bold, italic, out var failure);
+        var resolved = _resolver.Resolve(Quote(request), weight, italic, out var failure);
         if (failure is not null)
         {
             throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
         }
 
-        return Wrap(resolved, bold, italic);
+        return Wrap(resolved, weight, italic);
     }
 
     /// <summary>
@@ -628,11 +673,26 @@ internal sealed class FontLibrary
     ///     common name mapped to one), or the bundled sans-serif face when none is.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="familyList"/> is null.</exception>
-    public FontFace ResolveList(string familyList, bool bold, bool italic)
+    public FontFace ResolveList(string familyList, bool bold, bool italic) => ResolveList(familyList, FontWeight.Of(bold), italic);
+
+    /// <summary>
+    ///     Gets the face for a CSS <c>font-family</c> list in a weight and slant, as the text of a picture asks for it.
+    /// </summary>
+    /// <param name="familyList">The list as written, for example <c>"Segoe UI", Arial, sans-serif</c>; may be empty.</param>
+    /// <param name="weight">The weight on the scale of the CSS <c>font-weight</c> property, 1 to 1000 (400 regular, 700 bold).</param>
+    /// <param name="italic"><see langword="true"/> for the italic face.</param>
+    /// <returns>
+    ///     The face of the first family of the list that is found (a custom family of the theme, a bundled family, or a
+    ///     common name mapped to one), or the bundled sans-serif face when none is; within the family the face nearest to
+    ///     the weight.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="familyList"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="weight"/> is less than 1 or more than 1000.</exception>
+    public FontFace ResolveList(string familyList, int weight, bool italic)
     {
         ArgumentNullException.ThrowIfNull(familyList);
 
-        return Wrap(_resolver.Resolve(familyList, bold, italic, out _), bold, italic);
+        return Wrap(_resolver.Resolve(familyList, weight, italic, out _), weight, italic);
     }
 
     /// <summary>
@@ -714,7 +774,7 @@ internal sealed class FontLibrary
             return null;
         }
 
-        return _systemChoices.GetOrAdd((primary.Bold, primary.Italic, codePoint), key =>
+        return _systemChoices.GetOrAdd((primary.Weight, primary.Italic, codePoint), key =>
             _systemFonts.Faces
 
                 // GroupBy keeps the families in the order of their first face, and the faces of a family in order; the
@@ -724,7 +784,7 @@ internal sealed class FontLibrary
                 // OrderBy is stable, so of two faces that match equally well the earlier one in the stable order wins
                 .SelectMany(family => family
                     .Where(face => !_unusableSystemFaces.ContainsKey(face) && face.Covers(key.CodePoint))
-                    .OrderBy(face => (face.IsBold == key.Bold ? 0 : 2) + (face.IsItalic == key.Italic ? 0 : 1)))
+                    .OrderBy(face => (face.IsBold == key.Weight >= FontWeight.BoldThreshold ? 0 : 2) + (face.IsItalic == key.Italic ? 0 : 1)))
                 .FirstOrDefault(face => CanLoadSystemFace(face, key.CodePoint)));
     }
 
@@ -922,14 +982,14 @@ internal sealed class FontLibrary
     ///     Wraps the face that a request resolved to, once for each request of the same family, weight, and slant.
     /// </summary>
     /// <param name="resolved">The resolved font.</param>
-    /// <param name="bold">The weight that was asked for.</param>
+    /// <param name="weight">The weight that was asked for.</param>
     /// <param name="italic">The slant that was asked for.</param>
     /// <returns>The shared primary face.</returns>
-    private FontFace Wrap(ResolvedFont resolved, bool bold, bool italic) =>
+    private FontFace Wrap(ResolvedFont resolved, int weight, bool italic) =>
         // The weight and slant that were asked for are kept in the key, so one font used for two requests is wrapped twice
         _primary.GetOrAdd(
-            (resolved.Face, resolved.Family, bold, italic),
-            key => new FontFace(key.Family, key.Bold, key.Italic, PdfFontOf(key.Face), _kerning, key.Face, this));
+            (resolved.Face, resolved.Family, weight, italic),
+            key => new FontFace(key.Family, key.Weight, key.Italic, PdfFontOf(key.Face), _kerning, key.Face, this));
 
     /// <summary>
     ///     Gets the face that draws the characters of a primary face that it lacks.
@@ -937,7 +997,7 @@ internal sealed class FontLibrary
     /// <param name="source">The face of the chain that has the glyphs.</param>
     /// <returns>The shared face; it has no fallback of its own.</returns>
     private FontFace FallbackFace(SourceFace source) =>
-        _fallback.GetOrAdd(source, face => new FontFace(face.Family, face.IsBold, face.IsItalic, PdfFontOf(face), _kerning));
+        _fallback.GetOrAdd(source, face => new FontFace(face.Family, face.Weight, face.IsItalic, PdfFontOf(face), _kerning));
 
     /// <summary>
     ///     Gets the PDF font of a face, loading it on first use: one font for each distinct face, so that a face is

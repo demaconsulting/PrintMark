@@ -647,7 +647,7 @@ internal static class LayerPainters
             if (cell is not null)
             {
                 var style = StyleText(cell.Style ?? layer.Style, context);
-                var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
+                var face = context.Fonts.Resolve(style.Family, style.Weight, style.Italic);
                 var lines = new List<CellLine>();
                 foreach (var line in cell.Lines)
                 {

@@ -104,7 +104,7 @@ internal sealed partial class BlockLayouter
             link = new StructureNode(StructureKind.Link, holder, dest: destination);
         }
 
-        var face = reference.Bold ? _fonts.Resolve(style.Face.Family, true, style.Face.Italic) : style.Face;
+        var face = reference.Bold ? _fonts.Resolve(style.Face.Family, FontWeight.Strong(style.Face.Weight), style.Face.Italic) : style.Face;
         var run = style with
         {
             Face = face,

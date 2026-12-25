@@ -1589,7 +1589,7 @@ public class BlockLayouterTests
         // Act
         var same = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle());
         var sized = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(1.5, true), LetterSpacing: new SizeSpec(0.2, true)));
-        var absolute = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(8, false), LetterSpacing: new SizeSpec(100, true), Transform: TextTransform.Uppercase, Color: new Rgb(9, 9, 9), Background: new Rgb(8, 8, 8), Bold: true, Italic: true));
+        var absolute = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(Size: new SizeSpec(8, false), LetterSpacing: new SizeSpec(100, true), Transform: TextTransform.Uppercase, Color: new Rgb(9, 9, 9), Background: new Rgb(8, 8, 8), Weight: 700, Italic: true));
         var tight = BlockLayouter.ApplySpan(fonts, surrounding, new SpanStyle(LetterSpacing: new SizeSpec(-9, false)));
 
         // Assert

@@ -56,7 +56,7 @@ internal sealed partial class BlockLayouter
         // Text styles of body and header cells
         var headerText = style.Text with
         {
-            Bold = style.HeaderBold || style.Text.Bold,
+            Weight = style.HeaderBold ? FontWeight.Strong(style.Text.Weight) : style.Text.Weight,
             Color = style.HeaderColor,
             Size = style.HeaderSize ?? style.Text.Size
         };
@@ -115,7 +115,7 @@ internal sealed partial class BlockLayouter
             style = scaledStyle;
             headerText = style.Text with
             {
-                Bold = style.HeaderBold || style.Text.Bold,
+                Weight = style.HeaderBold ? FontWeight.Strong(style.Text.Weight) : style.Text.Weight,
                 Color = style.HeaderColor,
                 Size = style.HeaderSize ?? style.Text.Size
             };
@@ -437,7 +437,7 @@ internal sealed partial class BlockLayouter
         var tableX = columnX[0];
         var tableWidth = columnX[^1] - tableX;
         var lineHeight = text.LineHeight * text.Size;
-        var baseline = _fonts.Resolve(text.Family, text.Bold, text.Italic).BaselineOffset(text.Size, lineHeight);
+        var baseline = _fonts.Resolve(text.Family, text.Weight, text.Italic).BaselineOffset(text.Size, lineHeight);
 
         // Wrap every cell to its width; the row is as tall as its tallest cell
         var wrapped = new List<IReadOnlyList<TextLine>>(plan.Cells.Count);
