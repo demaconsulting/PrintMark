@@ -58,7 +58,8 @@ text. The project [[#project]] shows each kind with the files [[#alpha]] and [[#
 - A heading of the same file: `#setup-steps`. When the file has no such heading and exactly one heading of another file
   of the document has the anchor, the link goes to that heading (Pandoc ids are document-wide); the project key
   `document-wide-links: false` turns this off. If several other files have the anchor, the link text stays without a
-  link and `PM0043` names the files; write `file.md#anchor` to choose one.
+  link and `PM0043` names the files and the first one (the one Pandoc picks); write `file.md#anchor` to choose one.
+  A Pandoc project takes the first with `x-printmark: {anchors: first}`, see [[project/pandoc]].
 - A file of the document, optionally with a heading: `beta.markdown#storage`. A file without a heading name links
   to its first heading. The path is relative to the file that holds the link, and a `?query` is dropped.
 - A file outside the document: the project key `link-base-url` plus the relative path and the heading, which makes a web

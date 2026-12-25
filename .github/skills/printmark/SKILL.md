@@ -160,7 +160,8 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
   is a warning, an error in strict mode (`help project/pandoc`). Pandoc diagram fences in the brace form
   (`{.mermaid caption="..."}`) are drawn like the plain form, and `[x](#id)` may name a heading of another input file
-  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor). The relative paths
+  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor, and
+  `x-printmark: {anchors: first}` links to the first of them, as Pandoc does). The relative paths
   of an imported definition start at the working
   folder; a definition with bare names beside itself needs `--pandoc-base defaults-file` or
   `x-printmark: {base: defaults-file}` (the missing-file error says so), and `x-printmark` can carry a theme, a cover,

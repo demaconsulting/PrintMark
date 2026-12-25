@@ -75,6 +75,11 @@ failure.
   `PandocFrame_TocFlagWithoutFramePart_AddsBefore`, `PandocFrame_UnknownFrameKey_PM0013`: the merge rules (metadata
   levels, Pandoc entries before frame entries, heading numbers, the table of contents) and the unknown-key report with
   its hint and the line of the defaults file.
+- `PandocFrame_AnchorsKey_IsReadAlone_WithNativeKeysAndWithProjectPointer` and
+  `PandocFrame_AnchorsKey_BadValueIsPM0012_AndNativeProjectsHaveNoSuchKey`: `anchors: first` is read alone (which is
+  not a frame), with native keys and `base`, and with a `project` pointer, `report` and no key leave it off, and none
+  of it is reported; any other value is a `PM0012` error at the value, and a native project file reports the key as
+  unknown and has it off.
 
 The title file of a documentation set, which is read as front matter metadata through the file scope, is not a scenario
 of this unit: it is verified by `ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata` in

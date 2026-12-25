@@ -3651,9 +3651,10 @@ sections:
           The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another
           input file that has the anchor (the Pandoc rule that the identifiers of all the files are one set), also for a
           Pandoc defaults file, as a link in the PDF file to the page of that heading, report an anchor that several
-          other files have as PM0043 (an error in a strict project) with the files named and keep the link text without
-          a link, turn the rule off with the project key `document-wide-links: false`, and give the same file for the
-          same input, which stays PDF/A and accessible.
+          other files have as PM0043 (an error in a strict project) with the files and the first of them in document
+          order (the one Pandoc would pick) named and keep the link text without a link, link to that first file with no
+          report when the Pandoc defaults file sets `x-printmark: {anchors: first}`, turn the rule off with the project
+          key `document-wide-links: false`, and give the same file for the same input, which stays PDF/A and accessible.
         tags: [system]
         justification: |
           In Pandoc, all input files form one document, so chapters of a multi-file document link to each other by the
@@ -3662,11 +3663,14 @@ sections:
           - PrintMark-MarkdownParser-DocumentWideLinks
           - PrintMark-ProjectFile-DocumentWideLinks
           - PrintMark-LinkTargets-DocumentWide
+          - PrintMark-LinkTargets-FirstAnchor
+          - PrintMark-PandocImport-FrameAnchors
         tests:
           - PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading
           - PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028
           - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
           - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
+          - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor
           - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant
 
       - id: PrintMark-Lib-SignatoryRowFields

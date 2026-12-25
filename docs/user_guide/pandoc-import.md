@@ -136,7 +136,10 @@ strict build. The options of `canvasnet.lua` (`theme`, `scale`, `size`, `backgro
 Pandoc makes one document of all the input files, so the identifier of a heading in one file may be the target of a link
 `[text](#id)` in another. PrintMark follows that rule for a defaults file (and for every other document, unless a native
 project sets `document-wide-links: false`): there is no key to import, because Pandoc has no way to turn it off. An
-anchor that several files have is reported (`PM0043`), see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+anchor that several files have is reported (`PM0043`, naming the file that Pandoc would pick, the first in document
+order); write `x-printmark: {anchors: first}` in the defaults file to link to that file with no report, see *Anchors in
+Other Files* in *Links, Contents, and Bookmarks*. The values are `report` (the default) and `first`; any other value is
+a `PM0012` error. Native projects do not have the key.
 
 ## Metadata Precedence Differs from Pandoc
 
@@ -161,10 +164,10 @@ front matter.
 ## One Defaults File for a Full Document
 
 A defaults file has no cover, signatories, revision history, theme, or `output`. The key `x-printmark` (the `x-` prefix
-is free-form, so Pandoc ignores it) carries them, so one file can drive the whole document. Every key of the frame
-other than `base` and `project` is a key of a native project file (see *Project Files*), read with the same checks and
-the same messages; its paths are relative to the folder of the defaults file. The text `${input-files}` as an entry of
-`files` stands for the `input-files` of the defaults file, in the order written:
+is free-form, so Pandoc ignores it) carries them, so one file can drive the whole document. Every key of the frame other
+than `base`, `anchors`, and `project` is a key of a native project file (see *Project Files*), read with the same checks
+and the same messages; its paths are relative to the folder of the defaults file. The text `${input-files}` as an entry
+of `files` stands for the `input-files` of the defaults file, in the order written:
 
 ```yaml
 input-files: [title.txt, introduction.md]

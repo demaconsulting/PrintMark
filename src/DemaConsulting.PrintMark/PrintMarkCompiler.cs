@@ -384,9 +384,10 @@ public sealed class PrintMarkCompiler
         var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
         var strictLinks = project?.Spec.Strict ?? false;
         var documentWide = project?.Model?.DocumentWideLinks ?? true;
+        var firstAnchor = project?.Model?.AnchorsFirst ?? false;
         var links = linkScope is null
-            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide)
-            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide);
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor);
         var parsed = MarkdownParser.Parse(sources, links);
 
         // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a

@@ -417,11 +417,16 @@ layouter names the figure "The equation (.mml)" in its messages (`BlockLayouter.
 #### Anchors of other files (`ResolveRelative`)
 
 Every source is registered before any is converted, so the anchors of all files are known when a link is
-converted. A link that has no path (`#anchor`) and is not found in the table of its own file is looked up in the tables
-of the other files (in the order of the document) when `LinkTargets.DocumentWide` is set: one table that has the anchor
+converted. The parser keeps the names of the sources in document order (`_anchorOrder`, filled as the sources are
+registered), so the order never depends on a dictionary. A link that has no path (`#anchor`) and is not found in the
+table of its own file is looked up in the tables of the other files, in that order, when `LinkTargets.DocumentWide` is
+set: one table that has the anchor
 (`AnchorTable.TryFind`, so by exact anchor, the automatic anchor of a heading with a custom identifier, then ignoring
-case) gives its destination (the destination names carry the position of the file, so they are unique in the document),
-two or more tables give no destination, `PM0043` with the names of the files, and the `PM0028` that was always reported.
+case) gives its destination (the destination names carry the position of the file, so they are unique in the document).
+Two or more tables give, when `LinkTargets.FirstAnchorWins` is set, the destination in the first of them (what Pandoc
+does) with no diagnostic; otherwise no destination, `PM0043` with the names of the files and the sentence "Pandoc would
+link to the one in" the first of them (with the two remedies, `file.md#anchor` and `x-printmark: {anchors: first}`), and
+the `PM0028` that was always reported.
 A link that names a file is never looked up in other files.
 
 #### Pandoc constructs

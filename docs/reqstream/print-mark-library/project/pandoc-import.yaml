@@ -143,6 +143,19 @@ sections:
                   - PandocFrame_InlineFrame_ThemeCoverSignatoriesRevisions
                   - PandocFrame_UnknownFrameKey_PM0013
 
+              - id: PrintMark-PandocImport-FrameAnchors
+                title: >-
+                  The PandocImport shall read the key anchors of x-printmark (first or report, report being the
+                  default), keep it out of the keys of the native project and out of the test whether the defaults carry
+                  a frame, hand it to the project model, and refuse any other value as an error at the value.
+                justification: |
+                  A document built with Pandoc links to the first heading when several files share an identifier; the
+                  author must be able to say so in the defaults file, and a mistyped value must not silently keep or
+                  drop the links.
+                tests:
+                  - PandocFrame_AnchorsKey_IsReadAlone_WithNativeKeysAndWithProjectPointer
+                  - PandocFrame_AnchorsKey_BadValueIsPM0012_AndNativeProjectsHaveNoSuchKey
+
               - id: PrintMark-PandocImport-FrameProject
                 title: >-
                   The PandocImport shall read the project file that the key project names instead of inline keys, and

@@ -1190,15 +1190,21 @@ sections:
               The MarkdownParser shall resolve a link `#anchor` that is not a heading of its own file to the one heading
               of another file of the document that has the anchor (by exact anchor, custom identifier, or the automatic
               anchor of a heading with one), prefer a heading of its own file, report an anchor that several other files
-              have as PM0043 naming the files, besides PM0028 and with no link, never look in other files for a link
+              have as PM0043 naming the files and the first of them in document order (the file Pandoc would pick),
+              besides PM0028 and with no link, resolve such an anchor to that first file with no report when the
+              first-anchor setting is on, never look in other files for a link
               that names a file, and leave the behavior as it was when the setting is off.
             justification: |
-              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed.
+              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed unless the
+              author asked for Pandoc's choice.
             tests:
               - MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading
               - MarkdownParser_Parse_CustomIdOfOtherFile_Resolves
               - MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles
               - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_NamesTheFirstInDocumentOrder
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_FirstAnchorSetting_ResolvesToTheFirst
+              - MarkdownParser_Parse_FirstAnchorSetting_LeavesTheOtherRulesAlone
               - MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028
               - MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028
               - MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide

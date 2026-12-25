@@ -1530,6 +1530,10 @@ The brace form of diagram fences and the links to headings of other files are in
   `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile`: with the key off the same links are
   PM0028 errors; an anchor of two other files is PM0043 and PM0028, with the files named; a Pandoc defaults file gets
   the links.
+- `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor`: a Pandoc defaults
+  file with three files that share an anchor is a PM0043 error in a strict build, whose message names the first file in
+  document order; with `x-printmark: {anchors: first}` the strict build succeeds with no PM0043 or PM0028, the link
+  annotation goes to the heading of that first file, and two compiles give the same bytes.
 - `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant` and
   `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
   bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or

@@ -62,8 +62,7 @@ examples:
 ---
 A YAML file without the top-level key `printmark: 1` is read as a Pandoc defaults file, so that a document built with
 Pandoc can move to PrintMark without a new project file. The example [[#defaults]] shows the keys that
-matter, with the input files [[#title]] and [[#intro]]. The example file is named `definition.yaml`,
-the name that Pandoc documents conventionally use.
+matter, with the input files [[#title]] and [[#intro]].
 
 ## Keys that are read
 
@@ -97,8 +96,8 @@ message names where it was found and how to choose the base; nothing is guessed.
 ## The x-printmark frame
 
 The key `x-printmark` (free-form to Pandoc) turns a defaults file into a full project, as the example
-[[#defaults]] with the theme [[#brand]] does. Its keys other than `base` and `project` are the
-keys of a native project (see [[project/schema]]), checked with the same messages (an unknown key
+[[#defaults]] with the theme [[#brand]] does. Its keys other than `base`, `anchors`, and `project`
+are the keys of a native project (see [[project/schema]]), checked with the same messages (an unknown key
 is `PM0013`); their paths are relative to the folder of the defaults file.
 
 - **Input.** `${input-files}` as an entry of the `files` of one content part stands for the `input-files`, in order. A
@@ -129,8 +128,9 @@ There is no `migrate` command; move a definition by hand, with the keys at the t
 ## Links between files and diagrams
 
 As in Pandoc, a link `[text](#id)` may name a heading in another input file when exactly one other file has the anchor;
-several files with it is `PM0043`, see [[markdown/links]]. A diagram fence in the Pandoc brace form
-(`{.mermaid caption="x"}`) is drawn like the plain form, see [[markdown/figures]].
+several files with it is `PM0043`, see [[markdown/links]]; `x-printmark: {anchors: first}` links to the first
+one, as Pandoc does. A diagram fence in the Pandoc brace form (`{.mermaid caption="x"}`) is drawn like the plain
+form, see [[markdown/figures]].
 
 ## Diagnostics
 

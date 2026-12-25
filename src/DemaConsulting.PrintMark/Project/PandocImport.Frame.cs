@@ -25,7 +25,9 @@ internal sealed record PandocInputs(
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Keys.</b> <c>base</c> (<c>working</c> or <c>defaults-file</c>) and <c>project</c> (the path of a native
+///         <b>Keys.</b> <c>base</c> (<c>working</c> or <c>defaults-file</c>), <c>anchors</c> (<c>report</c>, the default, or
+///         <c>first</c>: a link to an anchor that several files have goes to the first of them in document order, as in
+///         Pandoc, instead of being reported as ambiguous) and <c>project</c> (the path of a native
 ///         project file, relative to the defaults file) are reserved. Every other key is a key of a native project file
 ///         (<c>theme</c>, <c>overrides</c>, <c>parts</c>, <c>page-runs</c>, <c>metadata</c>, <c>output</c>, ...), read by
 ///         <see cref="ProjectFile.Parse"/> from a synthetic root so that schema, errors, and line numbers are those of a
@@ -51,14 +53,40 @@ internal static partial class PandocImport
     /// <summary>
     ///     The keys of the frame that are not keys of a native project file.
     /// </summary>
-    private static readonly string[] ReservedFrameKeys = ["base", "project"];
+    private static readonly string[] ReservedFrameKeys = ["base", "project", "anchors"];
 
     /// <summary>
-    ///     Tests whether the <c>x-printmark</c> map holds more than a <c>base</c>: a <c>project</c> or native keys.
+    ///     Tests whether the <c>x-printmark</c> map holds more than the settings (<c>base</c>, <c>anchors</c>): a
+    ///     <c>project</c> or native keys.
     /// </summary>
     /// <param name="frame">The map.</param>
     /// <returns><see langword="true"/> for a frame.</returns>
-    private static bool IsFrame(YamlMap frame) => frame.Entries.Any(entry => entry.Key != "base");
+    private static bool IsFrame(YamlMap frame) => frame.Entries.Any(entry => entry.Key is not ("base" or "anchors"));
+
+    /// <summary>
+    ///     Reads the <c>anchors</c> key of the frame.
+    /// </summary>
+    /// <param name="frame">The <c>x-printmark</c> map, or <see langword="null"/> when the file has none.</param>
+    /// <param name="binder">The binder that reports.</param>
+    /// <returns><see langword="true"/> for <c>first</c>; <see langword="false"/> for <c>report</c>, for no key, and for a bad value.</returns>
+    private static bool ReadAnchors(YamlMap? frame, YamlBinder binder)
+    {
+        if (frame?.Find("anchors") is not { } entry || binder.AsText(entry.Value, $"'{FrameKey}.anchors'") is not { } text)
+        {
+            return false;
+        }
+
+        switch (text)
+        {
+            case "first":
+                return true;
+            case "report":
+                return false;
+            default:
+                binder.Error(entry.Value, $"'{FrameKey}.anchors' must be first or report, not '{text}'.");
+                return false;
+        }
+    }
 
     /// <summary>
     ///     Reads the <c>base</c> key of the frame.
@@ -149,8 +177,9 @@ internal static partial class PandocImport
     /// <param name="hintFolder">The folder of the defaults file for the hint of a missing input file, or <see langword="null"/>.</param>
     /// <param name="binder">The binder that reports.</param>
     /// <param name="node">The node that problems are reported at.</param>
+    /// <param name="anchorsFirst">Whether the <c>anchors</c> key of the frame asked for the first file that has an ambiguous anchor.</param>
     /// <returns>The project, or <see langword="null"/> after an error.</returns>
-    private static ProjectFile? Merge(ProjectFile frame, PandocInputs pandoc, string? hintFolder, YamlBinder binder, YamlNode node)
+    private static ProjectFile? Merge(ProjectFile frame, PandocInputs pandoc, string? hintFolder, YamlBinder binder, YamlNode node, bool anchorsFirst = false)
     {
         var token = ProjectFile.InputFilesToken;
         var receivers = frame.Parts.Where(part => part.Kind == PartKind.Content && part.Sources.Contains(token)).ToList();
@@ -205,7 +234,8 @@ internal static partial class PandocImport
             NumberHeadings = frame.NumberHeadings || pandoc.NumberHeadings,
             Parts = parts,
             PandocInputFiles = pandoc.InputFiles,
-            PandocHintFolder = hintFolder
+            PandocHintFolder = hintFolder,
+            AnchorsFirst = anchorsFirst
         };
     }
 }

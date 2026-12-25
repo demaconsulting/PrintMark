@@ -334,6 +334,7 @@ sections:
         tests:
           - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
           - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
+          - PrintMarkTool_Strict_PandocDefaultsAmbiguousAnchor_NamesTheWinnerAndAnchorsFirstBuilds
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
       - id: PrintMark-Tool-RevisionsShowEmpty

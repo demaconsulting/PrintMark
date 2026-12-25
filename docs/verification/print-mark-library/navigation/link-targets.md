@@ -54,4 +54,7 @@ lost is a failure.
   targets without file knowledge have none of them.
 - `LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff` (`PrintMark-LinkTargets-DocumentWide`): the
   document-wide anchor rule is on unless the factory is told otherwise, and on for the targets without file knowledge.
+- `LinkTargets_ForNames_FirstAnchorWins_DefaultsOffAndIsKept` (`PrintMark-LinkTargets-FirstAnchor`): the first-anchor
+  setting is off unless the factory is told otherwise, is read back when set, and is off for the targets without file
+  knowledge.
 - `LinkTargets_ForNames_NullSources_ThrowsArgumentNullException`: a missing list of inputs is rejected.

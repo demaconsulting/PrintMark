@@ -205,6 +205,12 @@ internal static partial class MarkdownParser
         private readonly Dictionary<string, AnchorTable> _anchors = new(StringComparer.Ordinal);
 
         /// <summary>
+        ///     The names of the sources in document order, the order in which their anchors were registered, so that "the
+        ///     first file that has an anchor" does not depend on the order of a dictionary.
+        /// </summary>
+        private readonly List<string> _anchorOrder = [];
+
+        /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
         private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasAttributes, HeadingAttributes? Attributes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
@@ -333,7 +339,14 @@ internal static partial class MarkdownParser
         public void RegisterHeadings(string source, int index, Md.MarkdownDocument? syntax)
         {
             var table = new AnchorTable("s" + (index + 1).ToString(CultureInfo.InvariantCulture));
-            _anchors[source] = table;
+            if (_anchors.TryAdd(source, table))
+            {
+                _anchorOrder.Add(source);
+            }
+            else
+            {
+                _anchors[source] = table;
+            }
             if (syntax is null)
             {
                 return;
@@ -2769,19 +2782,20 @@ internal static partial class MarkdownParser
             }
 
             // Pandoc makes one document of all the input files, so the identifiers of their headings are one set: a link
-            // that names no heading of its own file may name the one heading of another file that has the anchor
+            // that names no heading of its own file may name the one heading of another file that has the anchor. The
+            // candidates are in document order, the order in which Pandoc would pick the first
             if (path.Length == 0 && _links.DocumentWide)
             {
                 var candidates = new List<(string Source, string Destination)>();
-                foreach (var (name, other) in _anchors)
+                foreach (var name in _anchorOrder)
                 {
-                    if (!string.Equals(name, _source, StringComparison.Ordinal) && other.TryFind(fragment, out var elsewhere))
+                    if (!string.Equals(name, _source, StringComparison.Ordinal) && _anchors[name].TryFind(fragment, out var elsewhere))
                     {
                         candidates.Add((name, elsewhere));
                     }
                 }
 
-                if (candidates.Count == 1)
+                if (candidates.Count == 1 || candidates.Count > 1 && _links.FirstAnchorWins)
                 {
                     destination = candidates[0].Destination;
                     return null;
@@ -2791,7 +2805,7 @@ internal static partial class MarkdownParser
                 {
                     Report(
                         DiagnosticCodes.AmbiguousLinkTarget,
-                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; write the link as '<file>{address}' to choose one.",
+                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; Pandoc would link to the one in {candidates[0].Source}. Write the link as '<file>{address}' to choose one or, for an imported Pandoc definition, set 'x-printmark: {{anchors: first}}'.",
                         _line,
                         severity);
                 }

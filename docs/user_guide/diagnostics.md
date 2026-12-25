@@ -280,10 +280,11 @@ used). See *Command-Line Reference*.
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
   numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
 - `PM0043` means that a link `#anchor` names no heading of its own file and that the headings of two or more other files
-  have the anchor, so PrintMark cannot tell which one is meant; the message names the files. The link text is written
-  without a link (with `PM0028` too). It is an error in a strict build. Write the link with the file
-  (`b.md#anchor`) to choose, or rename a heading. A link that exactly one other file can answer needs no report, see
-  *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+  have the anchor, so PrintMark cannot tell which one is meant; the message names the files and the first one in
+  document order, the file that Pandoc would link to. The link text is written without a link (with `PM0028` too). It is
+  an error in a strict build. Write the link with the file (`b.md#anchor`) to choose, rename a heading, or, in an
+  imported Pandoc definition, set `x-printmark: {anchors: first}` to link to the first file with no report. A link that
+  exactly one other file can answer needs no report, see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
 - `PM0014` is also reported, as information, for an attribute of a diagram fence that only a Pandoc filter reads
   (`imageClass` and `format` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
 - `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:

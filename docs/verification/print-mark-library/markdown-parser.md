@@ -513,6 +513,15 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
   other files with the anchor give no link, PM0028 and PM0043 (a warning, an error when strict) with the file and line
   and the names of the files; no file with the anchor gives only PM0028; with the setting off an anchor of another file
   is PM0028 only.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_NamesTheFirstInDocumentOrder`
+  (`PrintMark-MarkdownParser-DocumentWideLinks`): with three other files that have the anchor, in an order that differs
+  from the order of their names, the PM0043 message names all three and says that Pandoc would link to the first in
+  document order.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_FirstAnchorSetting_ResolvesToTheFirst` and
+  `MarkdownParser_Parse_FirstAnchorSetting_LeavesTheOtherRulesAlone` (`PrintMark-MarkdownParser-DocumentWideLinks`):
+  with the setting the link goes to the first file in document order with no diagnostic, also in strict mode; a heading
+  of the file itself still wins, one other file resolves as before, no file is PM0028, and the document-wide rule turned
+  off wins over the setting.
 
 #### TeX Math
 

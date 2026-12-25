@@ -393,6 +393,47 @@ public class PrintMarkLibraryFenceAndLinkParityTests
     }
 
     /// <summary>
+    ///     Proves that a Pandoc defaults file with three files that share an anchor reports it as PM0043 with the file that
+    ///     Pandoc would link to (the first in document order), and that <c>x-printmark: {anchors: first}</c> makes the link go
+    ///     to that file with no report at all, also in a strict build, and the same on every run.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor()
+    {
+        // Arrange: the link is in a.md; z.md comes before b.md in the document, and both have the anchor
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), "# Alpha\n\nSee [the setup chapter](#setup-steps).\n");
+        File.WriteAllText(Path.Join(scratch.Path, "z.md"), "# Setup steps\n\nText.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "b.md"), "# Setup steps\n\nMore text.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "plain.yaml"), "input-files:\n  - a.md\n  - z.md\n  - b.md\n");
+        File.WriteAllText(Path.Join(scratch.Path, "first.yaml"), "input-files:\n  - a.md\n  - z.md\n  - b.md\nx-printmark:\n  anchors: first\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var strict = new ProjectOverrides { Strict = true };
+        var options = new CompileOptions { CreationDate = Date };
+
+        // Act
+        var plain = PrintMarkProject.Load(scope, "plain.yaml", strict);
+        var plainBytes = new PrintMarkCompiler(options).Compile(plain, out var plainResult);
+        var first = PrintMarkProject.Load(scope, "first.yaml", strict);
+        var firstBytes = new PrintMarkCompiler(options).Compile(first, out var firstResult);
+        var again = new PrintMarkCompiler(options).Compile(first, out _);
+        using var plainPdf = PdfReadback.Open(plainBytes);
+        using var pdf = PdfReadback.Open(firstBytes);
+
+        // Assert: the default names the winner; the setting resolves with no report
+        Assert.False(plainResult.Success);
+        var ambiguous = Assert.Single(plainResult.Diagnostics, d => d.Code == DiagnosticCodes.AmbiguousLinkTarget);
+        Assert.Contains("Pandoc would link to the one in z.md.", ambiguous.Message, StringComparison.Ordinal);
+        Assert.Empty(plainPdf.Links(0));
+        Assert.True(firstResult.Success, string.Join("; ", firstResult.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(firstResult.Diagnostics, d => d.Code is DiagnosticCodes.LinkTargetNotFound or DiagnosticCodes.AmbiguousLinkTarget);
+        var target = Assert.IsType<PdfGoToAction>(Assert.Single(pdf.Links(0)).Action).Destination!;
+        Assert.True(target.IsResolved);
+        Assert.Equal("s2#setup-steps", target.Name);
+        Assert.Equal(firstBytes, again);
+    }
+
+    /// <summary>
     ///     Proves that the output with the links between files is identical for identical input and is PDF/A and accessible at every level.
     /// </summary>
     [Theory]

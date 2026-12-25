@@ -69,8 +69,15 @@ when the link names no heading of its own file and exactly one heading of the ot
 (the automatic anchor, a custom identifier, or the automatic anchor of a heading with a custom identifier), the link
 jumps to that heading, with no message. A heading of the file itself always wins. When two or more other files have the
 anchor, the link is not resolved: its text is written without a link (`PM0028`, as before), and a second report
-(`PM0043`, a warning, and an error with `--strict`) names the files, so write `b.md#setup-steps` to choose one. A link
+(`PM0043`, a warning, and an error with `--strict`) names the files and the first one in document order, the file that
+Pandoc would link to, so write `b.md#setup-steps` to choose one. A link
 that names a file (`b.md#anchor`) never looks in other files.
+
+A document that Pandoc builds this way, and that has the same heading in several files, can keep its links as they are:
+set `x-printmark: {anchors: first}` in the Pandoc defaults file (see *Importing Pandoc Defaults*), and a link to an
+anchor that several other files have goes to the first of them in document order, with no report. The heading of the
+link's own file still wins, and `document-wide-links: false` turns the whole rule off. The key is for imported Pandoc
+definitions; a native `printmark.yaml` has no such key and writes `file.md#anchor`.
 
 The rule is on by default, also for Pandoc defaults files and for plain files. Set `document-wide-links: false` in a
 native project to turn it off, so that `#anchor` names only the headings of its own file, as in a repository viewer.
