@@ -3,12 +3,12 @@
 The SvgTranslator unit turns the text of an SVG picture into a drawing of paths, real text, gradients, clips, and
 embedded images that the PDF file can hold as vector graphics, or says why it cannot. Its source files are
 `Layout/SvgTranslator.cs` and its parts `SvgTranslator.Values.cs`, `SvgTranslator.Paths.cs`, `SvgTranslator.Text.cs`,
-`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`, `SvgTranslator.Styles.cs` (style sheets),
-`SvgTranslator.Paint.cs` (gradients), `SvgTranslator.Clip.cs` (clip paths), `SvgTranslator.Use.cs` (the `use` element),
-and `SvgTranslator.Images.cs` (embedded images); the drawing it builds is described in `Layout/VectorDrawing.cs`, and
-the placement that an SVG file is drawn in (its size and background) in `Layout/PictureOptions.cs`. The unit was added
-with the vector figures; the investigation and the decisions that led to it are recorded in this document, in
-*Investigation and Decisions*.
+`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`, `SvgTranslator.Raster.cs` (a filtered element as pixels),
+`SvgTranslator.Styles.cs` (style sheets), `SvgTranslator.Paint.cs` (gradients), `SvgTranslator.Clip.cs` (clip paths),
+`SvgTranslator.Use.cs` (the `use` element), and `SvgTranslator.Images.cs` (embedded images); the drawing it builds is
+described in `Layout/VectorDrawing.cs`, and the placement that an SVG file is drawn in (its size and background) in
+`Layout/PictureOptions.cs`. The unit was added with the vector figures; the investigation and the decisions that led to
+it are recorded in this document, in *Investigation and Decisions*.
 
 **Unit boundary.** The files named `SvgTranslator.*.cs` are partial class files of one class, so the style sheet reader
 and resolver of `SvgTranslator.Styles.cs` is an inseparable part of this unit, not a unit of its own, unlike
@@ -25,13 +25,17 @@ it is blurred when it is enlarged, prints at the resolution of its pixels, makes
 text. The unit translates an SVG into the display list `VectorDrawing` (paths, text runs, gradients, images, and
 clips, with every transform applied), which `VectorPainter` of the Rendering subsystem writes as the paths, text,
 shadings, and images of the page. It is the only code that reads SVG, and it knows nothing about CanvasNet or files: it
-reads a string and returns a drawing or a reason. The one thing it takes from outside is the decoding of the PNG and
+reads a string and returns a drawing or a reason. It takes two things from outside: the decoding of the PNG and
 JPEG images that an SVG embeds, which it asks of `ImageLibrary` (the same code that decodes the pictures of a figure,
-see *Embedded images*), and the only PDF type in its output is the `PdfImage` of such an image.
+see *Embedded images*), and, optionally, a *rasterizer* (a delegate, `SvgElementRasterizer`) that draws one element that
+has a filter into pixels (see *Filtered elements*); the translator draws no pixels itself, and the only PDF type in its
+output is the `PdfImage` of an embedded image or of such an element.
 
 The rule that governs the unit is *translate or fall back*: what the unit cannot draw exactly it does not draw at all.
 It returns no drawing and a reason, and the caller (`ImageLibrary`) draws the whole picture as pixels instead and
-reports the reason. A picture is never drawn in part, with a feature replaced by a guess, or wrongly.
+reports the reason. A picture is never drawn in part, with a feature replaced by a guess, or wrongly. The one thing that
+is pixels inside a vector drawing is the result of a filter, which is a computation on pixels: that element, and only
+that element, is drawn by the rasterizer exactly as the SVG defines the filter, and never guessed at with paths.
 
 #### Investigation and Decisions
 
@@ -150,30 +154,67 @@ face lacks (a check mark, an arrow, or a mathematical symbol in a label) is draw
 that has it: `VectorText` holds the text and the primary face, the measuring (`FontFace.MeasureUnkerned`) and the
 `VectorPainter` both use the stretches of `FontFace.Runs`, so a symbol in a diagram is text like the rest. A run is
 positioned by its start point and its text anchor, using the width that the face measures without kerning (the same
-metrics as CanvasNet measures with, since both resolve the font family through the Fonts packages), and is never kerned
-or spaced. The `dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own
-pixel drawing leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture,
-at the place the author intended). If any run has a character that no face of the chain can show, the whole picture
-falls back to pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and
-to Chinese, Japanese, or Korean labels, so no alternative text for a run is ever needed.
+metrics as CanvasNet measures with, since both resolve the font family through the Fonts packages), and is never kerned;
+its spacing is the one the SVG gives (see *Letter and word spacing*). The `dominant-baseline` of a run is honored with
+the ascent and descent of the face, which CanvasNet's own pixel drawing leaves out (so the text of a vector picture can
+sit a little lower than in the pixels of the same picture, at the place the author intended). If any run has a character
+that no face of the chain can show, the whole picture falls back to pixels and the reason names the first character
+(`U+XXXX`); this is what happens to a MathML equation and to Chinese, Japanese, or Korean labels, so no alternative text
+for a run is ever needed.
+
+##### Letter and word spacing
+
+`letter-spacing` and `word-spacing` are inherited properties of the style (`Style.LetterSpacing` and `WordSpacing`, in
+user units, 0 for `normal` and `initial`, the value of the parent for `unset`). A value is a number, `px`, `pt`, or an
+`em` of the font size of the element itself (CSS computes it once, where it is written, and a child inherits the length,
+so a child with another size keeps it); a percentage or another unit is refused with the name of the property. The font
+size of the element is applied before the spacing, so an `em` is of the right size. A run is measured as its advance
+plus the letter spacing for every code point (every glyph, the last one included, which is what browsers do, so that a
+`middle` or `end` anchor works with the width that is drawn) plus the word spacing for every space and no-break space.
+Browsers do not put the space inside a cluster, and a drawing that spaces glyph by glyph would, so a spaced run with a
+combining mark, an enclosing mark, a joiner, or a variation selector is refused with a reason (the same text without
+spacing is drawn). The run carries the spacing (`VectorText.CharSpacing` and `WordSpacing`), and `VectorPainter` writes
+the character spacing operator `Tc` around the text and a position adjustment after each space.
+
+*Tc and not Tw.* The word spacing operator of PDF (`Tw`) applies only to the single-byte code 32; every font of the
+library is embedded with two-byte codes, so `Tw` does nothing (the PdfKit documentation of `SetWordSpacing` says so).
+`Tc` applies to every glyph and is what the text of the document already uses for the letter spacing of a style. The
+word spacing is therefore written as an adjustment in the text-showing array after the space (in thousandths of the font
+size, negative for extra width, which is how justification already widens a space), so the word gap stays in the text
+for extraction.
+
+##### Font sizes
+
+The font size is read once for an element, before the other properties, from the size of the parent: a number, `px`,
+`pt` (4/3 unit), an `em` or a percentage of the size of the parent, a keyword (`xx-small` through `xxx-large`, 9, 10,
+13, 16, 18, 24, 32, and 48 units, which are the sizes of browsers at the medium size of 16 units, and `medium`),
+`larger` and `smaller` (a step of 1.2 from the size of the parent), `initial` (the medium size), `unset` and `inherit`
+(the size of the parent). The keywords are matched without regard to case; a unit that is not worked out (`rem`, `ex`,
+`mm`), zero, a negative size, and a size beyond 10,000 units are refused. `initial` and `unset` also work for
+`font-weight`, `font-style`, `font-family`, and `text-anchor` (the initial values are those of the root style).
 
 ##### Fallbacks
 
-The translator returns a reason and no drawing for: patterns, masks, any filter other than the label background, a
-gradient used as a stroke, as the fill of text, or inside a marker, a spread method other than `pad`, a radial gradient
-whose focal circle is not inside its circle, an image that is not a data address of a PNG or a JPEG (a file or a web
-address), a clip path with more than one shape or with text or `use` in it, the units of the bounding box on a clip path
-of a group, text, `use`, or image, a `use` of another file or of an element that is being drawn, a `symbol` or nested
-`svg` that has a transform or another alignment, nested `svg` outside `use`, a style sheet that has a combinator, a
-pseudo-class or pseudo-element, an attribute selector, a namespace, an at-rule, another type or medium, or text that is
-not a rule, a reference to a style sheet file (the processing instruction), `foreignObject`, `textPath`, letter and word
-spacing, text length adjustment, the writing mode, text decoration, group opacity over several children, opacity that
-cannot equal the SVG result, an alignment of the `viewBox` other than the default, the line joins `miter-clip` and
-`arcs` of SVG 2 (the drawing has the miter, round, and bevel joins, and these two differ from the miter), a declaration
-of a `style` attribute with an exclamation mark other than a trailing `!important`, a font weight outside 1 through
-1000, a marker used in a way that cannot be drawn exactly, a character that no font face can show, a dash list of more
-than 128 entries, numbers that are out of range (see *Error Handling*), and the limits. The reason is worded to complete
-"is drawn as pixels, not as vectors: ..." and is reported by the warning `PM0038`.
+The translator returns a reason and no drawing for: patterns, masks, a filter that cannot be drawn for its element (a
+filter that is not defined, a CSS filter function such as `blur()`, a filter inside a `use` or a marker, a filtered
+element that uses another element, a filter on the root, a region at less than one pixel for four units, more than 16
+filtered elements or more pixels than the budget, an element that the rasterizer cannot draw, and, when the caller gives
+no rasterizer, every filter other than the label background), a gradient used as a stroke, as the fill of text, or
+inside a marker, a spread method other than `pad`, a radial gradient whose focal circle is not inside its circle, an
+image that is not a data address of a PNG or a JPEG (a file or a web address), a clip path with more than one shape or
+with text or `use` in it, the units of the bounding box on a clip path of a group, text, `use`, or image, a `use` of
+another file or of an element that is being drawn, a `symbol` or nested `svg` that has a transform or another alignment,
+nested `svg` outside `use`, a style sheet that has a combinator, a pseudo-class or pseudo-element, an attribute
+selector, a namespace, an at-rule, another type or medium, or text that is not a rule, a reference to a style sheet file
+(the processing instruction), `foreignObject`, `textPath`, letter or word spacing in a percentage or a unit that is not
+worked out and spaced text with a combining character, text length adjustment, the writing mode, text decoration, group
+opacity over several children, opacity that cannot equal the SVG result, a `preserveAspectRatio` that is not understood,
+the line joins `miter-clip` and `arcs` of SVG 2 (the drawing has the miter, round, and bevel joins, and these two differ
+from the miter), a declaration of a `style` attribute with an exclamation mark other than a trailing `!important`, a
+font weight outside 1 through 1000, a font size that is not usable, a marker used in a way that cannot be drawn exactly,
+a character that no font face can show, a dash list of more than 128 entries, numbers that are out of range (see *Error
+Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and is reported
+by the warning `PM0038`.
 
 ##### The cascade that is read
 
@@ -195,6 +236,74 @@ of its keywords is invalid and ignored, as CSS says, so the element keeps the va
 (`<g fill-rule="evenodd"><path fill-rule="invalid"/></g>` is filled with the even-odd rule); keywords are matched
 without regard to case. Properties whose invalid value would change the drawing in a way that cannot be kept (a line cap
 or join, a color, a length, a font size or weight) are not ignored: they refuse the picture.
+
+##### Non-uniform scales
+
+`preserveAspectRatio="none"` on the root, a transform that scales the axes by different factors, and a skew make the
+transform a matrix that is not a similarity (`Matrix.IsSimilarity`). A fill needs nothing special: its path is moved
+through the matrix, as always. A stroke is as wide as the matrix makes it in each direction, so one scale factor for the
+width (the old code refused it, and a picture with such a stroke was pixels). The decision is to draw the stroke under
+the matrix itself: PDF line width and dashes are in user space, so a `cm` with the matrix in front of the stroke
+distorts them exactly as SVG renderers do. Such a shape is two operations, a fill-only `VectorPath` in the drawing (so
+gradients stay simple) and a stroke-only `VectorPath` that keeps its coordinates, width, and dashes in the coordinates
+of the element and carries the matrix in `VectorPath.Transform`; the painter writes `q`, the matrix, the stroke, and
+`Q`. The two operations are counted against the budget. A transform that keeps the shape gives the one operation that it
+always gave, byte for byte; a matrix with no inverse (`scale(0 1)`) draws nothing for a stroked element, as SVG says.
+Markers follow the same rule through the matrix of the marker, a stroke that is already under a transform of its own
+inside a marker goes under the product of both matrices, and a marker under a matrix with no inverse is not drawn.
+
+The nine alignments of `preserveAspectRatio` with `meet` or `slice` are read by the same code as the one for `image`
+elements, on the root as well. `slice` covers the picture with the larger scale and is cut at the picture: the painter
+clips to the box of the drawing, which is the picture, and when the drawing is larger than the picture (a placement) the
+translator adds a clip of the picture so the cut is at its edge. A `preserveAspectRatio` that is not understood (a
+keyword that does not exist, `defer`) is refused. The size that CanvasNet gives as the natural size of the picture is
+what the root matrix maps into; a picture whose `viewBox` has other proportions than its natural size is not uneven
+unless CanvasNet gives it such a size (an attribute `{size=300x100}` does).
+
+##### Filtered elements
+
+A filter is a computation on pixels, so paths cannot reproduce it, and the whole picture as pixels (the old fallback)
+loses the text and the sharpness of everything that has no filter. The decision is to draw only the element that has a
+filter as pixels, inside the vector drawing. Options that were considered: (1) draw the element as vectors and the
+filter as an approximation (rejected: not exact, which breaks the rule of the unit); (2) draw the whole picture as
+pixels, as before (kept for the filters that cannot be drawn for an element); (3) hand the element to a pixel renderer
+and place the image (chosen). Because the translator reads a string and knows nothing about CanvasNet, the pixel
+renderer is *injected*: `TryTranslate` has an optional parameter `SvgElementRasterizer` (a delegate from an
+`SvgElementRaster`, the stand-alone SVG with the size in pixels and the name of the element, to a `PdfImage` or a
+problem), and `ImageLibrary` supplies one built on `PictureRenderer.Rasterize` with a transparent background and a
+resolver that refuses every file. Without a rasterizer the old behavior and the old reasons are kept.
+
+`SvgTranslator.Raster.cs` does the work. `TakeFilter` decides, in this order: no filter or `none` (nothing); a filter
+that is not a reference to a filter of the SVG, or one that is not defined (a reason); a filter on text that is the flat
+background (vectors, as always, unless the text is turned or has an opacity, which a box cannot show exactly); any other
+filter of a shape, `g`, `text`, or `image` while the translator reads the picture itself (pixels); inside a `use` or a
+marker (a reason). The element is copied out of the reader (the copy counts against the same budget as definitions); the
+copy is *inlined*: every element of the copy gets all its properties, as the cascade of the translator resolved them
+(the attributes, the rules of the style sheet, and the `style` attribute), as attributes of its own, so the stand-alone
+SVG needs no style sheet, and the `transform`, `opacity`, and `clip-path` of the element itself are left off (the
+translator applies them). The bounding box that the filter region needs when its units are the box of the element is the
+path of a shape, and for a group, text, or an image the box of what the element draws, found by drawing it once without
+any filter and without markers (`BoundsOfContent`: the exact extremes of the paths, the character cells of text from the
+ascent to the descent of the face, and the unit square of an image through its matrix). The region is the box with the
+fractions of the filter (default -10 percent and 120 percent), or the lengths of the picture for `userSpaceOnUse`; a
+region without size, or a box without width or height, draws nothing.
+
+The stand-alone SVG is a picture whose `viewBox` is the region (so everything outside it is cut off, which is what the
+filter region means), `preserveAspectRatio="none"`, the definitions of the SVG (filters, gradients, clip paths, and
+markers, inlined in the same way, with what they inherit where they stand), a group with the inherited properties of the
+elements around the element (the font size, weight, and spacing as the numbers they were worked out to), and the element
+with its `filter`. The image is drawn at four times the resolution of the drawing (384 dpi at the natural size), lowered
+so that one element has at most 4 million pixels and a side of at most 8192, and all the elements of a picture at most
+16 million; a picture has at most 16 filtered elements; a region that the limits would draw at less than one pixel for
+four units makes the whole picture pixels with the reason. The image is placed by the matrix of the element times the
+box of the region, so rotation, skew, and any scale need nothing more; the clip path of the element is a vector clip
+around the image and its opacity is the opacity of the image, both after the filter as SVG says. The element is not
+drawn as paths as well as the image, because a filter may change or remove what it is given. A filtered element that
+contains a `use` is refused (the targets are not in the copy).
+
+The image library keeps one information note for each element that was drawn as pixels (`PM0026`, information, never
+`PM0038`, with the size of the image), and drops the notes when the picture turns out to be pixels as a whole. The
+rasterizer gets no file access and no scope: its SVG holds only data addresses.
 
 ##### Operation budget
 
@@ -239,23 +348,29 @@ viewers or printers with vector figures is reported, the natural place for an op
   (y grows downward), white where nothing is drawn. It holds no PDF, CanvasNet, or file type.
 - **Operations** (`IVectorOp`): `VectorPath` (segments `MoveTo`, `LineTo`, `CurveTo`, and `Close` with their coordinates
   after every transform, an optional fill with the fill rule and opacity or an optional `VectorGradient` instead of the
-  color, and an optional stroke with width, cap, join, miter limit, dash pattern, phase, and opacity), `VectorText` (the
-  text, the `FontFace`, the size, the six elements of the matrix that places the run, the color, and the opacity),
-  `VectorImage` (a `PdfImage`, the six elements of the transform of its unit square into the drawing, and the opacity),
-  and `VectorClipStart` with `VectorClipEnd` (a clip path with its fill rule that limits what is drawn until its end,
-  nested like brackets; used for the box of a marker, the clip path of an element, the viewport of a `symbol`, and the
-  cut of a sliced image). A `VectorGradient` is a kind (axial or radial), the two points (or circles) in the coordinate
-  system of the gradient, the six elements of the transform from that system into the drawing, and the stops (offset,
-  color, and the opacity of the stop already multiplied with the opacity of the fill and the shape).
+  color, and an optional stroke with width, cap, join, miter limit, dash pattern, phase, and opacity; and an optional
+  `VectorTransform` (the six numbers of a matrix) for a stroke-only path under an uneven scale or a skew, whose
+  coordinates, width, and dashes are then in the coordinates of the element and are drawn under that matrix),
+  `VectorText` (the text, the `FontFace`, the size, the six elements of the matrix that places the run, the color, the
+  opacity, and the character and word spacing in user units), `VectorImage` (a `PdfImage`, the six elements of the
+  transform of its unit square into the drawing, and the opacity), and, for a filtered element, a `VectorImage` placed
+  over its filter region, and `VectorClipStart` with `VectorClipEnd` (a clip path with its fill rule that limits what is
+  drawn until its end, nested like brackets; used for the box of a marker, the clip path of an element, the viewport of
+  a `symbol`, and the cut of a sliced image). A `VectorGradient` is a kind (axial or radial), the two points (or
+  circles) in the coordinate system of the gradient, the six elements of the transform from that system into the
+  drawing, and the stops (offset, color, and the opacity of the stop already multiplied with the opacity of the fill and
+  the shape).
 - **`SvgTranslator`** is a sealed class whose instance lives for one call. Its state is the fonts, the operations so
   far, the style sheet, the markers, filters, gradients, and clip paths that the SVG defines and the elements that `use`
   refers to (found before anything is drawn, because a reference may come before its definition), the templates that
   were read from them (a marker, gradient, or clip path is read once and used as often as it is referred to), the
   elements that are being used (a stack, which finds a reference that leads back to itself), the images that were
-  decoded (by address), the marker depth, and the budget of operations that is left. `Style` is an immutable record of
-  the inherited properties (fill, stroke, line settings, font with its numeric weight, anchor, baseline, white-space
-  mode, visibility, the `color` property with the `currentColor` state of fill and stroke, and the three marker
-  properties).
+  decoded (by address), the marker depth, the budget of operations that is left, the rasterizer (or none) with the count
+  and the pixels of the elements that were drawn as pixels, the properties of the elements around the one being read
+  (for the properties that a filtered element inherits), and the definitions as stand-alone elements. `Style` is an
+  immutable record of the inherited properties (fill, stroke, line settings, font with its numeric weight, anchor,
+  baseline, white-space mode, visibility, the `color` property with the `currentColor` state of fill and stroke, the
+  three marker properties, and the letter and word spacing).
 - **Constants**: the operation limit (`DefaultMaxOperations`, 200,000, which the image library uses and the help card
   names as `maxVectorOperations`), the longest SVG text (32 million characters), the deepest nesting (64), the most
   attributes of an element (128), the most definitions (markers, filters, gradients, clip paths, and reused elements
@@ -268,14 +383,16 @@ viewers or printers with vector figures is reported, the natural place for an op
   the images to 256 for a picture, 16 MiB for one, and 64 MiB together.
 - **Supported subset.** Elements: `svg`, `g`, `defs`, `title`, `desc`, `rect` (with `rx` and `ry`), `circle`, `ellipse`,
   `line`, `polyline`, `polygon`, `path` (all commands in absolute and relative form, arcs converted to curves), `text`,
-  `tspan`, `marker`, the one filter, `style`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `use` (and the
+  `tspan`, `marker`, filters (the flat label background as vectors, every other filter of a shape, group, text, or image
+  as one image of that element), `style`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `use` (and the
   `symbol` and `svg` that it uses), and `image`. Properties: `transform` (translate, scale, rotate also about a point,
-  skew, and matrix), `viewBox` with the default alignment, fill and stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and
-  `rgba()`, the 148 color names of CSS, `currentColor` with the `color` property, `none`), `fill-opacity`,
-  `stroke-opacity`, `opacity` where it equals the SVG result, `fill-rule`, stroke width, caps, the joins miter, round,
-  and bevel, miter limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`, `xml:space`,
-  `display` and `visibility`, the `style` attribute (with `!important`) and the rules of the style sheet, the marker
-  properties, `fill` with a gradient, and `clip-path`. Elements of other namespaces are skipped.
+  skew, and matrix), `viewBox` with `preserveAspectRatio` (all alignments with `meet` and `slice`, and `none`), fill and
+  stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and `rgba()`, the 148 color names of CSS, `currentColor` with the
+  `color` property, `none`), `fill-opacity`, `stroke-opacity`, `opacity` where it equals the SVG result, `fill-rule`,
+  stroke width, caps, the joins miter, round, and bevel, miter limit, dashes and offset, the font properties (with the
+  size keywords), `letter-spacing`, `word-spacing`, `text-anchor`, `dominant-baseline`, `xml:space`, `display` and
+  `visibility`, the `style` attribute (with `!important`) and the rules of the style sheet, the marker properties,
+  `fill` with a gradient, and `clip-path`. Elements of other namespaces are skipped.
 - **Label background.** A text element with a filter of exactly one flat flood combined over the source (a box of a
   color, with its own opacity, behind the text) is drawn as a filled box before the text. The box is the character cell
   of the text (the advance of its runs by the ascent and descent of the face), which is what the SVG definition and
@@ -291,7 +408,7 @@ viewers or printers with vector figures is reported, the natural place for an op
 
 #### Key Methods
 
-##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason, placement)
+##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason, placement, rasterizer)
 
 Precondition: the arguments are not null (`ArgumentNullException`); the natural size comes from the pixel drawing of the
 same picture. Steps: (1) refuse a missing size and a text longer than the limit; (2) when the text may have a `style`
@@ -299,23 +416,25 @@ element or a `use`, read the document once for the style sheets and the ids that
 mentions a marker, a filter, a gradient, a clip path, or a use, collect their definitions and the elements that are
 used; (4) read the XML with a streaming `XmlReader` with DTD processing prohibited, no resolver, and a character limit,
 refusing a reference to a style sheet file before the root; (5) check that the root is an SVG element, and compute the
-root matrix from its size and `viewBox` into the natural size (the default alignment: centered, the whole picture
-visible); (6) walk the elements, computing the inherited style, the transform, and the operations, and counting every
-shape, path segment, polyline and polygon segment, arc (by the curves it becomes), and text run against the budget; (7)
-return the drawing. Postcondition: `true` with a drawing whose size is the natural size (with no operation for a root
-that is not displayed), or `false` with a reason and no drawing. The method never throws for the content of the SVG.
+root matrix from its size and `viewBox` into the natural size (by its `preserveAspectRatio`: the default is centered
+with the whole picture visible); (6) walk the elements, computing the inherited style, the transform, and the
+operations, and counting every shape, path segment, polyline and polygon segment, arc (by the curves it becomes), and
+text run against the budget; (7) return the drawing. Postcondition: `true` with a drawing whose size is the natural size
+(with no operation for a root that is not displayed), or `false` with a reason and no drawing. The method never throws
+for the content of the SVG.
 
 The optional `placement` (an `SvgPlacement`: a width and height in pixels, and a CSS background color or none) is how an
 SVG file takes the `background` of its author, which CanvasNet applies to the SVG text of a diagram, a chart, and an
-equation but leaves alone for an SVG file (it applies the `scale` and the `size` to the SVG file itself, so the
-caller passes the size it gave). When the size differs from the natural size, a
-transform that fits the natural picture into it (the smaller of the two ratios, centered, so the whole picture is
-visible and its proportions are kept, as CanvasNet does for the other kinds) is applied after the root matrix, so every
-coordinate, the size of the text, and the width of the lines follow it, and the drawing has the size of the placement.
-When there is a background, a rectangle over the whole placement is the first operation, in the color and the opacity of
-the color (`transparent` draws nothing), counted against the budget; the color is read as a paint is, so a color that
-the translator does not understand (`hsl(...)`) is refused with a reason and the caller draws the picture as pixels,
-which CanvasNet paints, rather than dropping the background. Without a placement nothing changes.
+equation but leaves alone for an SVG file (it applies the `scale` and the `size` to the SVG file itself, so the caller
+passes the size it gave). When the size differs from the natural size, a transform that fits the natural picture into it
+(the smaller of the two ratios, centered, so the whole picture is visible and its proportions are kept, as CanvasNet
+does for the other kinds) is applied after the root matrix, so every coordinate, the size of the text, and the width of
+the lines follow it, and the drawing has the size of the placement. When there is a background, a rectangle over the
+whole placement is the first operation, in the color and the opacity of the color (`transparent` draws nothing), counted
+against the budget; the color is read as a paint is, so a color that the translator does not understand (`hsl(...)`) is
+refused with a reason and the caller draws the picture as pixels, which CanvasNet paints, rather than dropping the
+background. Without a placement nothing changes. The optional `rasterizer` is how a filtered element is drawn as pixels
+(see *Filtered elements*); without it every filter other than the label background is a reason, as before.
 
 ##### Paths, shapes, and transforms (`SvgTranslator.Paths.cs`, `SvgTranslator.Values.cs`)
 
@@ -328,7 +447,8 @@ that are too small are enlarged, and negative radii are made positive). The numb
 precision on the way, so an arc far from the origin keeps its end point; the test of the unit compares the curves with
 those of the arc converter of CanvasNet's geometry namespace, which the pixel drawing uses, so the vector arc is the
 pixel arc. Malformed data is a reason, not a guess. Transforms are 2 by 3 matrices multiplied in a fixed order; a stroke
-width is scaled with the transform, and a stroke under a transform that does not scale evenly is refused. A list of
+width is scaled with the transform when it keeps the shape (a similarity: rotation, an even scale, a mirror), and any
+other transform (an uneven scale, a skew) is handled as described in *Non-uniform scales* below. A list of
 numbers (the points of a polyline, a dash list, a `viewBox`, the arguments of a transform function) is read one number
 at a time from the text itself (no copy of the list and no copy of a number), against a limit that its syntax states
 (four for a `viewBox`, at most six for a transform function, by function: `matrix` 6, `rotate` 3, `translate` and
@@ -343,17 +463,22 @@ baseline that apply; white space is collapsed unless it is preserved; each run i
 a run follows the anchor by the measured width; and the baseline shifts by the ascent and descent of the face for the
 `dominant-baseline` values (`middle`, `central`, `hanging`, and the edge values). The matrix of a run is the product of
 the transforms of its element and the position, and a rotated group rotates the run. The boxes of the runs are kept for
-the label background.
+the label background. The width of a run includes its letter and word spacing (see *Letter and word spacing*), and the
+spacing is copied to `VectorText`.
 
-##### Markers and the label background (`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`)
+##### Markers and the label background (`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`), and filtered elements (`SvgTranslator.Raster.cs`)
 
 A pre-pass finds every marker and filter (copies of the elements with the properties of their ancestors, limited in
 depth and in number), so a reference can come first. The direction at a vertex is the direction of the segment before it
 and of the one after it, halfway between them for a corner; a closed shape uses its closing segment on both sides of its
 first vertex; a move is a vertex and the curves of an arc are one. A marker that uses a marker, a missing or foreign
 reference, an unknown `orient`, `markerUnits`, or `overflow`, a transform or a paint server on a marker, and opacity on
-a shape that has markers are reasons. A filter other than the flat background, a subregion, other units, a filter on
-anything but `text`, and text that is rotated or skewed under a filter are reasons.
+a shape that has markers are reasons. A stroked marker under an uneven scale or a skew is drawn with its strokes under
+the matrix of the marker. The label background is one flood and one composite of the source over it, with the region as
+fractions of the box; a subregion, other primitives, or other units make the filter one that the rasterizer draws (or,
+without one, a reason). `TakeFilter` is where a filter is read and where it is decided whether the element is vectors,
+pixels, or a reason; `SvgTranslator.Raster.cs` holds `RasterizeElement` (the copy, the bounding box, the region, the
+limits, and the image), `StandAloneSvg`, and the inlining of the properties (see *Filtered elements*).
 
 ##### Style sheets (`SvgTranslator.Styles.cs`)
 
@@ -442,8 +567,10 @@ gets a reason draws the picture as pixels; only the caller reports it.
   embedded font that the renderer shows the text with) and **Theme** (the `Rgb` color type).
 - **CanvasNet** (Shared Package): none. The unit does not call CanvasNet (the arcs are converted by its own arithmetic;
   the tests compare them with the geometry helper of CanvasNet); the SVG text comes from the caller.
-- **ImageLibrary** (`DecodeEmbedded`) for the decoding of an embedded PNG or JPEG, and **PdfKit** only for the
-  `PdfImage` type that it returns (a drawing holds the image, it writes nothing).
+- **ImageLibrary** (`DecodeEmbedded`) for the decoding of an embedded PNG or JPEG, its constants for the pixel limits of
+  a filtered element, and **PdfKit** only for the `PdfImage` type that it returns (a drawing holds the image, it writes
+  nothing). The rasterizer is a delegate that the caller supplies (`ImageLibrary` builds it on CanvasNet); the unit does
+  not call CanvasNet.
 - No other unit: the Rendering subsystem depends on the drawing, not on the translator.
 
 #### Callers

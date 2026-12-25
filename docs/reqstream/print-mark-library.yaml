@@ -1845,8 +1845,8 @@ sections:
       - id: PrintMark-Lib-VectorFallback
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
-          feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations) as pixels instead, with
+          feature that a vector drawing cannot show, a filter that cannot be drawn for its element, a character that no
+          font face can show, or too many drawing operations) as pixels instead, with
           a warning, PM0038, that states the reason and that a strict project makes an error, so that no
           picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
@@ -1863,6 +1863,35 @@ sections:
           - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
           - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
           - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
+
+      - id: PrintMark-Lib-VectorSvgCoverage
+        title: >-
+          The library shall draw an SVG picture whose text has letter or word spacing or a font size given as a keyword,
+          initial, or relative to its parent, whose view box is placed with preserveAspectRatio none (or is under a
+          transform that scales unevenly or skews, which distorts the strokes as SVG renderers do), or whose shape,
+          group, text, or image has a filter as a vector drawing (no PM0038 and no image object for the first three, and
+          no image of the whole picture for the filter), and shall draw only the element that has a filter as pixels
+          (one image of the element clipped to its filter region, reported by an information note and never PM0038),
+          with the output the same on every run and PDF/A and the accessibility checker satisfied.
+        tags: [system]
+        justification: |
+          After the basic features these are what still made real documents pixels (a larger file, text that cannot
+          be searched, blur when zoomed); a drawing that covers them keeps such figures as the vector graphics they
+          are, and the only part that cannot be paths, the result of a filter, stays small and local.
+        children:
+          - PrintMark-Layout-VectorSvgCoverage
+        tests:
+          - PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject
+          - PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature
+          - PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote
+          - PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun
+          - PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass
+          - PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels
 
       - id: PrintMark-Lib-WideFigures
         title: >-

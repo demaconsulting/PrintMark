@@ -1110,6 +1110,29 @@ sections:
               - PrintMark-SvgTranslator-NeverThrows
               - PrintMark-SvgTranslator-Arguments
 
+          - id: PrintMark-Layout-VectorSvgCoverage
+            title: >-
+              The Layout subsystem shall give an SVG picture whose text has letter or word spacing or a font size that
+              is a keyword, initial, or relative (an em or a percentage), whose view box is placed with
+              preserveAspectRatio none or is under a transform that scales unevenly or skews, or that has a filter on a
+              shape, a group, text, or an image, as a vector drawing placed like any other, with the filtered element
+              alone as one image inside it (and one information note that says so, never PM0038), falling back to
+              pixels as a whole with the reason only for the filters that cannot be drawn for an element.
+            justification: |
+              These features are what generated and hand-written pictures use most after the basic shapes; a picture
+              that is pixels for one of them loses its searchable text and its sharpness, so the drawing must cover
+              them exactly, and only a filter, which is a computation on pixels, may be pixels, for its element only.
+            tests:
+              - LayoutSubsystem_FigureVector_SpacingFontSizeAndUnevenScale_PlacedAsDrawingsWithNoNote
+              - LayoutSubsystem_FigureVector_FilterOnAShape_DrawingWithTheElementAsOneImageAndANote
+            children:
+              - PrintMark-SvgTranslator-LetterSpacing
+              - PrintMark-SvgTranslator-WordSpacing
+              - PrintMark-SvgTranslator-FontSizeKeywords
+              - PrintMark-SvgTranslator-NonUniformScale
+              - PrintMark-SvgTranslator-ElementFilters
+              - PrintMark-ImageLibrary-ElementRaster
+
           - id: PrintMark-Layout-WideFigures
             title: >-
               The Layout subsystem shall place a figure whose picture is far wider or taller than a surface of pixels

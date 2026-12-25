@@ -1033,7 +1033,7 @@ reads the PDF file back.
   (`PrintMark-Lib-WideFiguresBound`): A picture that declares 30 million units is the one `PM0025` of its line that
   names the file and the bound of 8000000 and does not advise a smaller width, and the document is still written.
 - `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped` (`PrintMark-Lib-ExtremeFigures`):
-  The repro of the review (an SVG one unit across and 10000 high with a blur filter, which the translator refuses), the
+  The repro of the review (an SVG one unit across and 10000 high with a pattern fill, which the translator refuses), the
   same on its side, and the same at 1 million units are each one image of at most 8192 pixels on each side (one pixel
   across for a tall one, one high for a wide one) with the one warning `PM0038` and no `PM0025`, `PM0024`, or `PM0026`,
   with files from a trusted scope, a scope that confines file access (within and block), memory, memory over a scope,
@@ -1101,6 +1101,28 @@ reads the PDF file back.
   SVG with a pattern is one image, with one `PM0038` of severity warning that names the pattern and the line, a figure
   with its alternative text, and a successful compile when the project is not strict; the same project with
   `strict: true` has the `PM0038` as an error and the compile is not successful.
+- `PrintMarkLibrary_SvgVectors_IssueFile_StrictCleanAndNoImageObject` (`PrintMark-Lib-VectorSvgCoverage`, a theory of
+  the three files, in `PrintMarkLibrarySvgVectorTests.cs`): Each of the SVG files of the issue that reported the
+  features (letter spacing, the font size `initial`, and `preserveAspectRatio="none"`) compiles in a strict project with
+  no diagnostic of severity warning or worse, no `PM0038`, and no image object;
+  `PrintMarkLibrary_SvgVectors_AllIssueFiles_TextStaysTextAndNoImageObject` has all three in one document with their
+  labels as extractable text, and `PrintMarkLibrary_SvgVectors_Content_HasTheOperatorsOfTheFeature` shows the character
+  spacing operator in the spaced figure and none in the other, and, for the uneven one asked for at 300 by 100, a
+  transform for each of its two strokes.
+- `PrintMarkLibrary_SvgVectors_IssueFiles_SameBytesEveryRun` and
+  `PrintMarkLibrary_SvgVectors_IssueFiles_PdfAAndPdfUaPass` (`PrintMark-Lib-VectorSvgCoverage`): the three files give
+  the same bytes on every run, and the PDF/A-3a, -3b, and -3u files have no PDF/A and no accessibility finding.
+- `PrintMarkLibrary_SvgVectors_NextToAnUnsupportedFigure_OnlyThatFigureIsPixels` (`PrintMark-Lib-VectorSvgCoverage`): A
+  figure with a pattern between figures with the new features is the one `PM0038` and the one image object.
+- `PrintMarkLibrary_SvgVectors_IssueFilterFile_StrictCleanWithOneImageForTheElementAndOneNote`
+  (`PrintMark-Lib-VectorSvgCoverage`): The file of the issue with a drop shadow on a shape compiles in a strict project
+  with no warning and no `PM0038`, has one image (one `Do`; two image objects, the image and its soft mask) and one
+  information note that names the element; `PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector`
+  keeps the label text extractable and the frame a path; `PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun`
+  gives the same bytes; `PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass` has no PDF/A or accessibility
+  finding at the three levels (the soft mask is allowed); and
+  `PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels` shows that 16 filtered elements are a
+  drawing and 17 are pixels as a whole with `PM0038` and the reason.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
 - `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`,

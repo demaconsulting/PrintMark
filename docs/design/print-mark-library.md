@@ -296,7 +296,11 @@ destination inside the document.
 - **Vector pictures**: diagrams (Mermaid, PlantUML, and Vega-Lite) and SVG pictures are written into the PDF file as
   vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
-  done exactly. What cannot (patterns, masks, filters other than a label background, an image that is not embedded, a
+  done exactly (including letter and word spacing, the font size keywords, a view box that is stretched
+  by `preserveAspectRatio="none"` or an uneven transform, whose strokes are distorted as SVG renderers do, and a filter
+  on an element, which is drawn as one image of that element alone, with an information note, while the rest of the
+  picture stays vector). What cannot (patterns, masks, a filter that is not defined, a CSS filter function, or a filter
+  inside a use or a marker, an image that is not embedded, a
   gradient on an outline, a character that no font has, or too many drawing operations) is drawn as pixels, so no
   picture is lost, and the warning `PM0038` (an error in a strict project) says why. A diagram is drawn in memory
   (CanvasNet gives its SVG text, with no file and no folder of the tool), so the library makes no file access of its own

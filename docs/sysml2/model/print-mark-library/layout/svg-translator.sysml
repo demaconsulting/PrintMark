@@ -7,7 +7,7 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     attribute def VectorPath :> VectorOperation {
-        doc /* A path with its segments (moves, lines, cubic curves, and closes, in drawing units) and how it is painted: an optional fill with a rule and an opacity (or a gradient instead of the color), and an optional stroke with a width, cap, join, miter limit, dash pattern, and opacity. All transforms are already applied to the coordinates. */
+        doc /* A path with its segments (moves, lines, cubic curves, and closes, in drawing units) and how it is painted: an optional fill with a rule and an opacity (or a gradient instead of the color), and an optional stroke with a width, cap, join, miter limit, dash pattern, and opacity. All transforms are already applied to the coordinates, except for a stroke under a transform that scales unevenly or skews: that stroke is a path of its own whose coordinates, width, and dashes stay in the coordinates of the element and which carries the six numbers of the transform to draw under. */
         attribute verbs : String [1..*];
         attribute coordinates : Real [0..*];
         attribute fill : PrintMarkLibrary_Theme::Rgb [0..1];
@@ -22,6 +22,7 @@ package PrintMarkLibrary_SvgTranslator {
         attribute miterLimit : Real;
         attribute dash : Real [0..*];
         attribute dashPhase : Real;
+        attribute transform : Real [0..6];
     }
 
     attribute def VectorGradientStop {
@@ -41,17 +42,19 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     attribute def VectorText :> VectorOperation {
-        doc /* One run of real text: the characters, the font face that shows them (a character that the face lacks is shown by a face of the fallback chain), the size, the six numbers of the matrix that places it in the drawing, the color, and the opacity. */
+        doc /* One run of real text: the characters, the font face that shows them (a character that the face lacks is shown by a face of the fallback chain), the size, the six numbers of the matrix that places it in the drawing, the color, the opacity, and the spacing added after every character and after every space (letter and word spacing, in the units of the text). */
         attribute text : String;
         attribute face : PrintMarkLibrary_FontLibrary::FontFace;
         attribute size : Real;
         attribute matrix : Real [6];
         attribute color : PrintMarkLibrary_Theme::Rgb;
         attribute alpha : Real;
+        attribute charSpacing : Real;
+        attribute wordSpacing : Real;
     }
 
     attribute def VectorImage :> VectorOperation {
-        doc /* An image that the SVG embeds (a PNG or JPEG file in a data address), ready for the PDF file, with the six numbers of the transform from its unit square (top-left corner at the origin, y growing downward) into the drawing and its opacity. */
+        doc /* An image that the SVG embeds (a PNG or JPEG file in a data address), or the pixels of one element that has a filter, ready for the PDF file, with the six numbers of the transform from its unit square (top-left corner at the origin, y growing downward) into the drawing and its opacity. */
         attribute image : String;
         attribute matrix : Real [6];
         attribute opacity : Real;
@@ -76,7 +79,7 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     part def SvgTranslator {
-        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths, real text, gradients, clips, and embedded images in the fonts of the font library (a family list resolved as the text of the document, with the fallback face for a symbol), exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, the flat label background filter, the rules of style sheets (type, class, and id selectors), clip paths, the use element, linear and radial gradients, and PNG and JPEG images in data addresses. When it is given a placement (a size other than the natural size, and a background color) it fits the whole picture into that size, centered with the proportions kept, and draws the background as a filled rectangle before everything else. It gives no drawing and a reason for anything it cannot draw exactly (patterns, masks, images that are not embedded, style sheets with combinators or at-rules, other filters, gradients as strokes, characters that no font face has, a background color it does not understand) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types and the placement type are part of this unit, and so is the style sheet reader and resolver (SvgTranslator.Styles.cs, a partial file of the same class that nothing else calls, not a unit of its own). */
+        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths, real text, gradients, clips, and embedded images in the fonts of the font library (a family list resolved as the text of the document, with the fallback face for a symbol), exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, letter and word spacing, the font size keywords, preserveAspectRatio (none, and the alignments with meet and slice) and strokes distorted by an uneven scale or a skew, the flat label background filter, a filter on any other element drawn as one image of that element by a rasterizer that the caller supplies (the rest of the picture stays vector), the rules of style sheets (type, class, and id selectors), clip paths, the use element, linear and radial gradients, and PNG and JPEG images in data addresses. When it is given a placement (a size other than the natural size, and a background color) it fits the whole picture into that size, centered with the proportions kept, and draws the background as a filled rectangle before everything else. It gives no drawing and a reason for anything it cannot draw exactly (patterns, masks, images that are not embedded, style sheets with combinators or at-rules, a filter that cannot be drawn for its element, gradients as strokes, characters that no font face has, a background color it does not understand) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types and the placement type are part of this unit, and so is the style sheet reader and resolver (SvgTranslator.Styles.cs, a partial file of the same class that nothing else calls, not a unit of its own). */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -86,6 +89,7 @@ package PrintMarkLibrary_SvgTranslator {
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs",
+                "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Raster.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Styles.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Paint.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Clip.cs",
@@ -98,6 +102,9 @@ package PrintMarkLibrary_SvgTranslator {
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorSpacingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorScaleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterRasterTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorClipTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorUseTests.cs",

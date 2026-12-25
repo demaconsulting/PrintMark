@@ -58,6 +58,15 @@ one resets the dash. The segments are written in order (`m`, `l`, `c`, `h`), and
 that fits: fill and stroke together, fill alone, or stroke alone, with the fill rule of the path (non-zero winding or
 even-odd).
 
+A path that carries a `VectorTransform` (`DrawTransformedPath`: the stroke of a shape under an uneven scale or a skew,
+whose coordinates, line width, and dashes are in the coordinates of the element) is drawn inside its own saved state:
+the graphics state with the opacity when that is below one, the transform (`cm`), the settings of the stroke, the
+segments, and the stroke operator. A line width and a dash are in user space in PDF, so the transform distorts them
+exactly as an SVG renderer distorts a stroke. The remembered pen settings are restored to what they were before the
+state, as after a translucent path, so the paths that follow write only what differs from the settings that hold again.
+The painter does not decide when this is needed (the translator does), and a path without a transform is written as it
+always was.
+
 ##### Drawing a gradient fill (`DrawGradientFill`)
 
 A path that has a gradient is filled by painting the shading over the path as a clip, inside one saved graphics state:
@@ -83,10 +92,17 @@ document however often it is drawn.
 A run is drawn inside a text object with the embedded font of its face (`FontFace.Font`, the font that layout measured
 with) at its size, with the text matrix that places it. A run whose text has a character that another face draws (a
 check mark or an arrow in a diagram label) is drawn as the stretches of `FontFace.Runs`, each with the embedded font of
-its own face, one after the other in the same text object, so the stretches follow each other as the translator
-measured them (`FontFace.MeasureUnkerned`). The matrix of the run maps glyphs (y up) through the drawing (y
-down) into the flipped box, so its third and fourth elements change sign; this keeps the text upright and selectable.
-The text is shown without kerning, as the translator measured it. A translucent run is bracketed by a saved state with a
+its own face, one after the other in the same text object, so the stretches follow each other as the translator measured
+them (`FontFace.MeasureUnkerned`). The matrix of the run maps glyphs (y up) through the drawing (y down) into the
+flipped box, so its third and fourth elements change sign; this keeps the text upright and selectable. The text is shown
+without kerning, as the translator measured it. A run with character spacing sets the character spacing operator (`Tc`,
+in the units of the text, which the text matrix scales with the run) after the text matrix and puts it back to zero at
+the end of the same text object, so the spacing never outlives the run, and a run without spacing writes no operator
+(its output is unchanged). A run with word spacing shows each stretch as an array of the text up to and including each
+space (or no-break space) and an adjustment after it, in thousandths of the font size and negative for extra width: the
+word spacing operator (`Tw`) applies only to the single-byte code 32, so it does nothing in the two-byte codes of an
+embedded font (PdfKit documents this), and the adjustment keeps the space in the text for extraction. The spacing of
+both kinds is inside the saved state of a translucent run. A translucent run is bracketed by a saved state with a
 graphics state that sets the fill opacity. The text is real text in the embedded subsets of the document, so it can be
 extracted and searched, and all fonts are embedded as PDF/UA and PDF/A need.
 

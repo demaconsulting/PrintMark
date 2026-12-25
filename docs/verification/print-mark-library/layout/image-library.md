@@ -137,11 +137,11 @@ with another is a failure.
   size of a picture one unit across and 10000, 1 million, or 8 million high is one pixel by 8192, of one 10000, 1
   million, or 8 million across and one high is the width of the style by one, one 2 across and 10000 high is one pixel
   by 5000, and the area never passes 16 million pixels.
-- `ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox`: the SVG
-  of the review (a blur filter, which the translator refuses, one unit across and 10000 high), the same on its side, and
+- `ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox`: the SVG of
+  the review (a pattern fill, which the translator refuses, one unit across and 10000 high), the same on its side, and
   the same at 1 million units, in a trusted scope, a contained scope with each link mode, memory alone, and memory over
-  a scope: pixels with each side from 1 to 8192 (one by 8192 for a tall picture, one high for a wide one), the
-  natural size kept, the reason given, and no problem.
+  a scope: pixels with each side from 1 to 8192 (one by 8192 for a tall picture, one high for a wide one), the natural
+  size kept, the reason given, and no problem.
 - `ImageLibrary_TryGetPicture_ExtremeProportions_NoResolver_PixelsInABoundedBox`: the same four shapes written in the
   Markdown, in a library without a resolver.
 - `ImageLibrary_TryGetPicture_ExtremeTallSvg_RefusedByTheTranslator_ReportsTheLoweredResolution`: a one unit wide,
@@ -431,6 +431,18 @@ memory, and memory over a contained scope.
   never opened (the sentinel color is not in the file, a recording resolver sees only refused accesses) and are reported
   as `PM0024`, while a trusted scope reads and draws them; and an image that names a file that is not embedded is the
   one thing that still gives `PM0038`, with the missing file reported as well.
+- `ImageLibrary_TryGetPicture_FilterOnAShape_DrawingWithTheElementAsAnImage`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_RestOfThePictureStaysVector`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_ImageHasAnAlphaChannel`,
+  `ImageLibrary_TryGetPicture_FilterOnAShape_ReadsNoFileBeyondThePicture`, and
+  `ImageLibrary_TryGetPicture_FilterThatCannotBeDrawn_WholePictureIsPixelsAndNoNoteOfTheElementsBefore`
+  (`PrintMark-ImageLibrary-ElementRaster`, in `Layout/ImageLibraryElementRasterTests.cs`, with the real CanvasNet): the
+  file of the issue with a drop shadow on a rounded rectangle is a drawing of one image (768 by 240 pixels, over the
+  region of 192 by 60 units at (4, 5)) with no fallback reason and one note that names the element and says it is the
+  element only; the shapes and text around the element stay paths and text; the image has an alpha channel (a
+  transparent background); the resolver sees no access but the one to the SVG file itself; and a picture that has a good
+  filtered element and one whose filter is not defined is pixels as a whole with the reason and no note about the
+  element that would have been an image.
 - `ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined` and
   `ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined`: an SVG that links a page, a slide, or a
   Visio page outside the roots (by an absolute path, a `file:` reference, or through `..`), and a model that includes a

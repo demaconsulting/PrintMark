@@ -267,7 +267,8 @@ public sealed class CompileOptions
     ///     behaves like <see cref="Resources"/> set to the scope, and is used only when <see cref="Resources"/> is
     ///     <see langword="null"/>. <see langword="null"/> by default: image files cannot be read (a figure whose picture is a
     ///     file is then replaced by text and reported), while diagrams written in the Markdown are still drawn, as vector
-    ///     graphics, under every scope; one that cannot be drawn as vectors is drawn as pixels, with a warning
+    ///     graphics, under every scope (an element with a filter is drawn as pixels for that element alone, with an information note);
+    ///     one that cannot be drawn as vectors is drawn as pixels, with a warning
     ///     (<c>PM0038</c>, an error in a strict project) that says why. A file named in a Markdown source is looked for
     ///     relative to the folder of that source, as the source name is a path of the scope. The caller owns the scope and
     ///     must not dispose it before the compilation ends. A project brings its own scope and resource path, so this option

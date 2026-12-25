@@ -243,7 +243,17 @@ embedded as data), so the picture is the same wherever the files came from. The 
   files and the warnings about the options (the notes `image-fragment-unknown-parameter`,
   `image-fragment-duplicate-parameter`, and `vl-param-unknown`, which are `PM0044`) are split off into `Problems`. For
   a picture that falls back to pixels the notes of the pixel drawing are used instead.
-- When the translator gives a reason (a pattern, a mask, a filter other than the background of a label, an image that is
+- An element with a filter (a drop shadow on a shape, a blur) is drawn for that element alone: `Draw` gives the
+  translator a rasterizer (`ElementRasterizer`) that renders the stand-alone SVG of the element with
+  `PictureRenderer.Rasterize` at the size asked for, with the attribute `background=transparent` (so the image has an
+  alpha channel and the picture shows around the shadow) and a resolver that refuses every file (`NoResources`: the SVG
+  of the element holds data addresses only, so an element reads nothing that the picture could not, and no file scope is
+  involved). Each element that is drawn that way adds one note ("the filter on the element ... is drawn as pixels (w
+  x h) for that element only; the rest of the picture is drawn as vectors", reported as information `PM0026`, never
+  `PM0038`); the notes belong to the picture only when the translation succeeds, so a picture that is pixels as a whole
+  has none of them. A refusal of CanvasNet becomes a reason of the translator and the whole picture is pixels, as
+  before.
+- When the translator gives a reason (a pattern, a mask, a filter that cannot be drawn for its element, an image that is
   not embedded in the SVG, a character that no font face has, too many operations, and so on) there is no drawing and
   the reason is the fallback reason; the pixels decide whether the picture is fine (a mistake is the same on both
   routes).

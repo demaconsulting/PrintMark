@@ -841,4 +841,60 @@ public class FigureVectorRenderingTests
         using var pdf = PdfReadback.Open(bytes);
         Assert.Contains("After the picture.", pdf.AllText, StringComparison.Ordinal);
     }
+
+    // ----- text spacing, font sizes, uneven scales, and filters on an element -----
+
+    /// <summary>
+    ///     Proves that figures whose SVG has letter spacing, the font size <c>initial</c>, and an uneven scale (a picture asked
+    ///     for at 300 by 100 over a square view box with <c>preserveAspectRatio="none"</c>) are placed as drawings of paths and text
+    ///     with no pixels and no PM0038, at the size that the picture has, and that the document is otherwise as it was.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureVector_SpacingFontSizeAndUnevenScale_PlacedAsDrawingsWithNoNote()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("ls.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"60\" viewBox=\"0 0 240 60\"><rect x=\"2\" y=\"2\" width=\"236\" height=\"56\" fill=\"#eef\" stroke=\"#336\"/><text x=\"12\" y=\"36\" font-family=\"sans-serif\" font-size=\"18\" letter-spacing=\"3\">SPACED LABEL</text></svg>");
+        workspace.WriteText("fi.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"60\" viewBox=\"0 0 240 60\"><rect x=\"2\" y=\"2\" width=\"236\" height=\"56\" fill=\"#eef\" stroke=\"#336\"/><text x=\"12\" y=\"36\" font-family=\"sans-serif\" style=\"font-size:initial\">INITIAL SIZE</text></svg>");
+        workspace.WriteText("un.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"100\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\"><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" fill=\"#eef\" stroke=\"#336\" stroke-width=\"4\"/><circle cx=\"50\" cy=\"50\" r=\"25\" fill=\"none\" stroke=\"#933\" stroke-width=\"3\"/></svg>");
+
+        // Act
+        var layout = workspace.Layout("![One](ls.svg)\n\n![Two](fi.svg)\n\n![Three](un.svg){size=300x100}\n");
+
+        // Assert
+        var images = FigureWorkspace.Images(layout);
+        Assert.Equal(3, images.Count);
+        Assert.All(images, placed => Assert.NotNull(placed.Image.Drawing));
+        Assert.All(images, placed => Assert.Null(placed.Image.Image));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        var uneven = images[2].Image.Drawing!.Ops.OfType<VectorPath>().ToList();
+        Assert.Equal(3, uneven.Count);
+        Assert.Equal(2, uneven.Count(path => path.Transform is not null));
+        Assert.Contains(images[0].Image.Drawing!.Ops, op => op is VectorText { CharSpacing: 3 });
+    }
+
+    /// <summary>
+    ///     Proves that a figure whose SVG has a filter on a shape is placed as a drawing that holds the shape as one image (the
+    ///     element alone, clipped to its filter region) between vector shapes and text, with one note (information, not PM0038)
+    ///     that says that only the element is pixels.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureVector_FilterOnAShape_DrawingWithTheElementAsOneImageAndANote()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("flt.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"80\" viewBox=\"0 0 240 80\"><defs><filter id=\"s\"><feDropShadow dx=\"3\" dy=\"3\" stdDeviation=\"2\"/></filter></defs><rect width=\"240\" height=\"80\" fill=\"#fff\" stroke=\"#999\"/><rect x=\"20\" y=\"10\" width=\"160\" height=\"50\" rx=\"8\" fill=\"#eef\" stroke=\"#336\" filter=\"url(#s)\"/><text x=\"20\" y=\"75\" font-size=\"10\">Label</text></svg>");
+
+        // Act
+        var layout = workspace.Layout("![Shadow](flt.svg)\n");
+
+        // Assert
+        var placed = Assert.Single(FigureWorkspace.Images(layout)).Image;
+        Assert.Null(placed.Image);
+        Assert.Equal(["VectorPath", "VectorImage", "VectorText"], placed.Drawing!.Ops.Select(op => op.GetType().Name));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        var note = Assert.Single(layout.Diagnostics, d => d.Message.Contains("for that element only", StringComparison.Ordinal));
+        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+    }
 }

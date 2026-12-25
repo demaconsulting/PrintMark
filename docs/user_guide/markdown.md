@@ -515,14 +515,20 @@ labels are real text that a reader can select and search and that assistive tech
 picture has the same size and place as it would have as pixels, so the pages of the document do not change.
 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. A style sheet (`style` element with
-type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), and embedded PNG and JPEG
-images are drawn exactly, and an SVG file that links to other files (a page of a PDF file, a PNG) is one drawing that
-holds them as images. Otherwise the whole picture is drawn as pixels, at the resolution that fits the size it is placed
-at on the page (300 pixels per inch by default, at most 3600 pixels wide; see `dpi` and `max-pixel-width` of the figure
-style, which apply to these pictures only), and a warning (`PM0038`) says why. The picture is complete, but a vector
-drawing was lost, so a strict build fails on it. What is drawn as pixels:
+type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), embedded PNG and JPEG
+images, `letter-spacing` and `word-spacing`, font sizes written as `initial`, a keyword (`small`, `x-large`, ...),
+`larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind (`none` included, with the
+strokes distorted as a browser distorts them) are drawn exactly, and an SVG file that links to other files (a page of a
+PDF file, a PNG) is one drawing that holds them as images. A filter on a shape, a group, text, or an image (a drop
+shadow, a blur) is drawn as pixels for that element alone, clipped to its filter region, while the rest of the picture
+stays vector: the file has one image for that element, and a note (`PM0026`, information, which never fails a strict
+build) says so. Otherwise the whole picture is drawn as pixels, at the resolution that fits the size it is placed at on
+the page (300 pixels per inch by default, at most 3600 pixels wide; see `dpi` and `max-pixel-width` of the figure style,
+which apply to these pictures only), and a warning (`PM0038`) says why. The picture is complete, but a vector drawing
+was lost, so a strict build fails on it. What is drawn as pixels:
 
-- an SVG that uses a pattern, a mask, or a filter other than a plain background behind a label;
+- an SVG that uses a pattern, a mask, a filter that is not defined, a CSS filter function such as `blur(2px)`, a filter
+  inside a `use` or a marker, or more than 16 elements with a filter;
 - an SVG with an image that is a file or a web address (an image embedded as a PNG or JPEG data address is fine, and so
   is a link that CanvasNet reads for you: a composition of pictures stays one drawing), a gradient on an outline or on
   text, a repeating gradient (`spreadMethod="reflect"` or `"repeat"`), a style sheet with a combinator, a pseudo-class,

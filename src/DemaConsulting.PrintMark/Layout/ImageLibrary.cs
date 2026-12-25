@@ -545,10 +545,49 @@ internal sealed class ImageLibrary
         // background here
         var background = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase) ? PictureOptions.Read(data.Options).Background : null;
         var placement = background is null ? null : new SvgPlacement(rendered.Width, rendered.Height, background);
-        return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement)
-            ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, notes, drawing) { Problems = refusals }, null, string.Empty)
+
+        // An element with a filter is drawn as pixels for that element alone (the rest of the picture is vector); the notes
+        // about them belong to the picture only when it is a drawing after all
+        var elementNotes = new List<string>();
+        return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement, ElementRasterizer(elementNotes))
+            ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, [.. notes, .. elementNotes], drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason, naturalWidth, naturalHeight);
     }
+
+    /// <summary>
+    ///     Makes the rasterizer that draws one element of an SVG with a filter into pixels (RGBA, transparent where the element
+    ///     draws nothing), through CanvasNet, like every other picture of the library.
+    /// </summary>
+    /// <remarks>
+    ///     The SVG of the element is the text that the translator wrote from the picture, so it holds only what the picture holds
+    ///     (data addresses of images and no file name): it is drawn with a resolver that refuses every file, never a file or the
+    ///     scope of the compile, so an element can read nothing that the picture could not. A refusal or failure of CanvasNet is
+    ///     the reason that the whole picture is pixels, as it was before elements were drawn one by one.
+    /// </remarks>
+    /// <param name="notes">Receives one note for each element that was drawn as pixels (the caller keeps them when the picture is a drawing).</param>
+    /// <returns>The rasterizer.</returns>
+    private static SvgElementRasterizer ElementRasterizer(List<string> notes) =>
+        (SvgElementRaster request, out string problem) =>
+        {
+            var options = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("background", "transparent")]);
+            var (picture, failure) = PictureRenderer.Rasterize(
+                Encoding.UTF8.GetBytes(request.Svg),
+                ContentLocation.Parse("element.svg"),
+                options,
+                request.PixelWidth,
+                request.PixelHeight,
+                true,
+                true);
+            if (picture?.Image is not { } image)
+            {
+                problem = failure?.Message ?? "the picture of the element cannot be drawn";
+                return null;
+            }
+
+            notes.Add($"The filter on the element '{request.Element}' is drawn as pixels ({picture.PixelWidth} x {picture.PixelHeight}) for that element only; the rest of the picture is drawn as vectors.");
+            problem = string.Empty;
+            return image;
+        };
 
     /// <summary>
     ///     Gets the SVG of a vector source and its natural size, whatever the natural size is.

@@ -57,8 +57,9 @@ sections:
                 title: >-
                   The SvgTranslator shall place everything of an SVG picture where the SVG puts it: with the transforms
                   of its elements (translation, scaling, rotation also about a point, skewing, and matrices) applied to
-                  the shapes, the paths, and the width of their lines, and with the view box of the picture scaled and
-                  centered into the size that the picture is drawn at.
+                  the shapes, the paths, and the width and the dashes of their lines, and with the view box of the
+                  picture placed into the size that the picture is drawn at by its preserveAspectRatio (see
+                  PrintMark-SvgTranslator-NonUniformScale for a transform that does not keep the shape).
                 justification: |
                   Diagrams position every node and label with groups and transforms, and a picture is drawn at a size
                   that differs from its own units; a wrong placement would move labels away from their boxes.
@@ -69,6 +70,8 @@ sections:
                   - SvgTranslator_TryTranslate_ViewBox_ScaledAndCentered
                   - SvgTranslator_TryTranslate_NoViewBox_PixelsWhenTheSizeAgrees
                   - SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform
+                  - SvgTranslator_TryTranslate_Transform_Similarity_OneOperationAsBefore
+                  - SvgTranslator_TryTranslate_Root_DefaultAndSameProportions_NoClipAndTheOldDrawing
 
               - id: PrintMark-SvgTranslator-Paint
                 title: >-
@@ -218,12 +221,16 @@ sections:
                   - SvgTranslator_TryTranslate_Marker_UseThatCannotBeDrawn_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_AttributeNotUnderstood_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_UsesAMarker_ReasonNoDrawingAndNoRecursion
+                  - SvgTranslator_TryTranslate_Marker_UnderRootNone_StrokesUnderTheScale
+                  - SvgTranslator_TryTranslate_Marker_UnderSingularTransform_DrawsNothing
+                  - SvgTranslator_TryTranslate_Marker_InnerUnevenTransform_StrokeGoesUnderBoth
 
               - id: PrintMark-SvgTranslator-LabelBackground
                 title: >-
                   The SvgTranslator shall draw the plain background that an SVG picture puts behind a label with a
-                  filter of one flat color (the box of the label in a color with its own opacity), and shall refuse
-                  every other filter.
+                  filter of one flat color (the box of the label in a color with its own opacity) as vectors, and shall
+                  draw any other filter of text or of a shape as described by PrintMark-SvgTranslator-ElementFilters,
+                  or, when the caller supplies no rasterizer, refuse it with a reason.
                 justification: |
                   Design views keep their lines readable by clearing a box behind each label; drawing that box is
                   needed for such pictures to stay vector, while any other filter (blur, shadow, lighting) has no exact
@@ -239,6 +246,151 @@ sections:
                   - SvgTranslator_TryTranslate_Filter_UseThatCannotBeDrawn_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Filter_NoneAndUnused_NoBox
                   - SvgTranslator_TryTranslate_Filter_SeveralTexts_EachHasItsOwnBox
+                  - SvgTranslator_TryTranslate_Filter_FlatBackground_StaysVectorUnlessTurnedOrFaded
+
+              - id: PrintMark-SvgTranslator-LetterSpacing
+                title: >-
+                  The SvgTranslator shall draw text that has letter spacing (a length in user units, pixels, points, or
+                  ems of the font size of the element, positive or negative, written as an attribute, in a style, or by
+                  a style sheet, and inherited like the property) as text that carries the spacing, adding it after
+                  every character (the last included) to the width that the anchor of the text works with, and shall
+                  refuse spacing of a percentage or a unit that it does not work out, and spaced text that has a
+                  character that joins with the one before it (a combining mark, a joiner, a variation selector).
+                justification: |
+                  Spaced captions and labels are common in diagrams and generated pictures, and a picture that is
+                  pixels because of its letter spacing is larger, blurry when it is enlarged, and not searchable; the
+                  spacing must be exactly the one the SVG gives, in the width of the text as well, or the text would
+                  start in the wrong place, and a space inside a cluster is drawn differently by browsers.
+                tests:
+                  - SvgTranslator_TryTranslate_IssueLetterSpacingFile_FrameAndOneSpacedRun
+                  - SvgTranslator_TryTranslate_LetterSpacing_Value_IsTheSpacingInUserUnits
+                  - SvgTranslator_TryTranslate_NoSpacing_RunHasNone
+                  - SvgTranslator_TryTranslate_LetterSpacing_Anchor_WidthIncludesTheSpacing
+                  - SvgTranslator_TryTranslate_LetterSpacing_FollowingRun_StartsAfterTheSpacing
+                  - SvgTranslator_TryTranslate_LetterSpacing_Inheritance_GroupTextAndTspan
+                  - SvgTranslator_TryTranslate_LetterSpacing_Em_IsComputedWhereItIsWritten
+                  - SvgTranslator_TryTranslate_LetterSpacing_StyleAttributeAndSheet_Win
+                  - SvgTranslator_TryTranslate_LetterSpacing_RunWithFallbackFace_CountsEveryCharacter
+                  - SvgTranslator_TryTranslate_LetterSpacing_JoiningCharacter_RefusedOnlyWhenSpaced
+                  - SvgTranslator_TryTranslate_Spacing_EmptyText_DrawsNothing
+                  - SvgTranslator_TryTranslate_LetterSpacing_UnderATransform_StaysInTextUnits
+                  - SvgTranslator_TryTranslate_LetterSpacing_OutOfRange_Refused
+
+              - id: PrintMark-SvgTranslator-WordSpacing
+                title: >-
+                  The SvgTranslator shall draw text that has word spacing (a length as for letter spacing, also
+                  negative) as text that carries the spacing, adding it after every space and no-break space to the
+                  width that the anchor works with, together with any letter spacing.
+                justification: |
+                  Word spacing stretches or tightens a line of a label; a picture that is pixels for it has the same
+                  costs as one with letter spacing, and the width that the anchor uses must include it.
+                tests:
+                  - SvgTranslator_TryTranslate_WordSpacing_WidthCountsEverySpace
+                  - SvgTranslator_TryTranslate_LetterAndWordSpacing_AddUp
+                  - SvgTranslator_TryTranslate_WordSpacing_InheritanceAndEm
+
+              - id: PrintMark-SvgTranslator-FontSizeKeywords
+                title: >-
+                  The SvgTranslator shall work out the values of the font size that CSS defines: the keywords from
+                  xx-small through xxx-large and medium (9, 10, 13, 16, 18, 24, 32, and 48 units), larger and smaller
+                  (a step of 1.2 from the size of the parent), initial (the medium size), unset and inherit (the size
+                  of the parent), and an em or a percentage of the size of the parent, also in a style or a style
+                  sheet and nested, and shall refuse a size that is not usable or has a unit that it does not work out.
+                justification: |
+                  A generated picture that writes font-size:initial or a keyword is as exact a vector picture as one
+                  that writes a number; refusing it only to draw pixels would lose the text, and a size that is read as
+                  another number would draw the text at a wrong size.
+                tests:
+                  - SvgTranslator_TryTranslate_IssueInitialFontSizeFile_TextOfTheInitialSize
+                  - SvgTranslator_TryTranslate_FontSize_Keyword_IsTheSizeOfCss
+                  - SvgTranslator_TryTranslate_FontSize_RelativeValue_IsOfTheParent
+                  - SvgTranslator_TryTranslate_FontSize_NestedTspan_FollowTheNesting
+                  - SvgTranslator_TryTranslate_FontSize_StyleSheetKeyword
+                  - SvgTranslator_TryTranslate_TextProperties_InitialAndUnset
+                  - SvgTranslator_TryTranslate_FontSize_NotUsable_Refused
+
+              - id: PrintMark-SvgTranslator-NonUniformScale
+                title: >-
+                  The SvgTranslator shall draw a picture whose view box is placed with preserveAspectRatio none (each
+                  axis scaled by itself), with any of the nine alignments with meet or slice, and any element under a
+                  transform that scales the axes unevenly or skews, as vectors: the fill of a shape in the drawing, and
+                  its stroke (with the width and the dashes in the coordinates of the shape, the markers of the shape
+                  included) under the transform itself, so that the stroke is distorted as SVG renderers distort it,
+                  drawing nothing for an element under a transform that has no inverse, cutting a slice at the edge of
+                  the picture, and giving a transform that keeps the shape (a similarity) the drawing it always had.
+                justification: |
+                  Diagrams that are stretched to fill a box, and charts with an uneven view box, are common; a picture
+                  that is pixels for that reason loses its text and its sharpness, and a stroke that kept one width
+                  under an uneven scale would be drawn differently from every SVG renderer.
+                tests:
+                  - SvgTranslator_TryTranslate_IssueUnevenScaleFile_FillsInTheDrawingAndStrokesUnderTheScale
+                  - SvgTranslator_TryTranslate_RootNone_EachAxisHasItsOwnScaleAndTheViewBoxOriginMoves
+                  - SvgTranslator_TryTranslate_RootMeet_Alignment_PlacesTheViewBox
+                  - SvgTranslator_TryTranslate_RootSlice_CoversThePictureAndAligns
+                  - SvgTranslator_TryTranslate_RootSlice_WithPlacement_IsClippedAtThePicture
+                  - SvgTranslator_TryTranslate_RootAspectRatio_NotUnderstood_Refused
+                  - SvgTranslator_TryTranslate_Transform_UnevenOrSkewed_StrokeUnderTheWholeChain
+                  - SvgTranslator_TryTranslate_Transform_RootNoneAndGroup_Multiply
+                  - SvgTranslator_TryTranslate_Transform_Uneven_DashesStayInTheShapeUnits
+                  - SvgTranslator_TryTranslate_Transform_Uneven_FillThenStroke
+                  - SvgTranslator_TryTranslate_Transform_Uneven_GradientFillAndStroke
+                  - SvgTranslator_TryTranslate_Transform_OpacityOnFillAndStroke_StillRefused
+                  - SvgTranslator_TryTranslate_Transform_Singular_DrawsNothingForThatShape
+                  - SvgTranslator_TryTranslate_Transform_UnevenFillOnly_OneOperationInTheDrawing
+                  - SvgTranslator_TryTranslate_Transform_UnevenText_KeepsItsMatrix
+                  - SvgTranslator_TryTranslate_Transform_UnevenFillAndStroke_CountsTwoOperations
+                  - SvgTranslator_TryTranslate_Transform_UnevenOutOfRange_Refused
+
+              - id: PrintMark-SvgTranslator-ElementFilters
+                title: >-
+                  The SvgTranslator shall, when the caller supplies a rasterizer, draw an element (a shape, a group,
+                  text, or an image) that has a filter that is defined in the picture as one image of that element
+                  alone, drawn by the rasterizer from a stand-alone SVG of the element (the filter region as its view
+                  box, the definitions it refers to, the properties it inherits, every property written on its
+                  elements, and no style sheet, transform, clip, or opacity) at four times the resolution of the
+                  drawing (lowered to at most 4 million pixels for an element, 8192 pixels on a side, and 16 million
+                  pixels and 16 elements for a picture), clipped to the filter region (in the units of the bounding box
+                  of the element or of the picture), placed by the transform of the element with its clip as a vector
+                  clip and its opacity applied after the filter, leaving the rest of the picture as vectors, and shall
+                  give no drawing and a reason for a filter that is not defined or is a CSS function, a filter inside a
+                  use or a marker, a filtered element that uses another element, a filter on the root, a region that
+                  would be drawn at less than one pixel for four units, a number of elements or pixels beyond the
+                  limits, and an element that the rasterizer cannot draw.
+                justification: |
+                  A filter (a shadow, a blur) is a computation on pixels that paths cannot reproduce; drawing only the
+                  element that has it as pixels keeps the rest of the picture sharp, small, and searchable, and every
+                  case that cannot be drawn exactly still makes the whole picture pixels with the reason, as before.
+                tests:
+                  - SvgTranslator_TryTranslate_IssueFilterFile_OneImageOverTheFilterRegion
+                  - SvgTranslator_TryTranslate_IssueFilterFile_StandAloneSvgHasTheRegionTheDefinitionsAndTheElement
+                  - SvgTranslator_TryTranslate_Filter_RestOfThePictureStaysVectorAroundTheImage
+                  - SvgTranslator_TryTranslate_Filter_Region_IsTheBoxWithTheFractionsOrTheUnitsOfThePicture
+                  - SvgTranslator_TryTranslate_Filter_NothingToDraw_NoImageAndNoRequest
+                  - SvgTranslator_TryTranslate_Filter_Group_BoundingBoxIsTheUnionOfWhatItDraws
+                  - SvgTranslator_TryTranslate_Filter_TextWithBlur_BoxOfTheText
+                  - SvgTranslator_TryTranslate_Filter_EveryShape_IsOneImageNamedForTheElement
+                  - SvgTranslator_TryTranslate_Filter_ImageElement_BoxOfTheImage
+                  - SvgTranslator_TryTranslate_Filter_Transform_ImageIsPlacedByTheMatrixAndTheResolutionFollowsTheScale
+                  - SvgTranslator_TryTranslate_Filter_UnevenScale_ResolutionOfTheLongerSide
+                  - SvgTranslator_TryTranslate_Filter_Opacity_IsTheOpacityOfTheImage
+                  - SvgTranslator_TryTranslate_Filter_ZeroOpacity_NothingAndNoRequest
+                  - SvgTranslator_TryTranslate_Filter_ClipPath_IsAVectorClipAroundTheImage
+                  - SvgTranslator_TryTranslate_Filter_EmptyClipPath_NothingPlaced
+                  - SvgTranslator_TryTranslate_Filter_StyleSheetAndDefinitions_WrittenOnTheElementsAndDefinitionsCopied
+                  - SvgTranslator_TryTranslate_Filter_InheritedProperties_OnAGroupAroundTheElement
+                  - SvgTranslator_TryTranslate_Filter_StyleAttributeAndTwoElements_TwoImages
+                  - SvgTranslator_TryTranslate_Filter_SameInput_SameStandAloneSvg
+                  - SvgTranslator_TryTranslate_Filter_FilterInsideAFilteredGroup_OneRequest
+                  - SvgTranslator_TryTranslate_Filter_SixteenElements_Drawn_SeventeenRefused
+                  - SvgTranslator_TryTranslate_Filter_LargeRegion_ResolutionIsLowered
+                  - SvgTranslator_TryTranslate_Filter_HugeRegionRefused_ExtremeProportionLimitedOnItsSide
+                  - SvgTranslator_TryTranslate_Filter_PixelsInAll_FifthLargeElementRefused
+                  - SvgTranslator_TryTranslate_Filter_RasterizerRefuses_ReasonWithTheProblem
+                  - SvgTranslator_TryTranslate_Filter_CannotBeDrawnForTheElement_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Filter_OnTheRoot_StillRefused
+                  - SvgTranslator_TryTranslate_Filter_HostileSubtree_ReasonNeverAnException
+                  - SvgTranslator_TryTranslate_Filter_ImageCountsAsAnOperation
+                  - SvgTranslator_TryTranslate_Filter_NoRasterizer_TheOldReason
 
               - id: PrintMark-SvgTranslator-StyleSheets
                 title: >-
@@ -459,10 +611,11 @@ sections:
               - id: PrintMark-SvgTranslator-Unsupported
                 title: >-
                   The SvgTranslator shall give no drawing at all, and a reason that names the feature, for an SVG
-                  picture that uses a feature that it cannot draw exactly (for example patterns, masks, filters other
-                  than the flat background of a label, a gradient on an outline, an image that is not embedded, the line
-                  joins that the drawing does not have, or a root that cannot be placed), and shall skip elements of
-                  other XML namespaces, which have no meaning in the picture.
+                  picture that uses a feature that it cannot draw exactly (for example patterns, masks, a filter that
+                  cannot be drawn for its element (see PrintMark-SvgTranslator-ElementFilters), a gradient on an
+                  outline, an image that is not embedded, the line joins that the drawing does not have, or a root
+                  that cannot be placed), and shall skip elements of other XML namespaces, which have no meaning in the
+                  picture.
                 justification: |
                   A picture drawn in part, or with a feature replaced by a guess, would be wrong without any sign.
                   Giving nothing, and saying why, lets the caller draw the whole picture another way, and the reason

@@ -176,6 +176,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySvgVectorTests.cs"       # unit tests (SVG vector coverage)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs"           # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs"     # unit tests (TeX math places)
@@ -723,6 +724,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryWidePictureTests.cs"  # unit tests (wide pictures)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryElementRasterTests.cs"  # unit tests (filtered elements)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs"     # unit tests (resolver)
@@ -766,6 +768,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs"                   # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Raster.cs"                 # unit source (filtered elements)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Styles.cs"                 # unit source (style sheets)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Paint.cs"                  # unit source (gradients)
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Clip.cs"                   # unit source (clip paths)
@@ -777,6 +780,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs"   # unit tests (size and background)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorSpacingTests.cs"     # unit tests (spacing, sizes)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorScaleTests.cs"       # unit tests (uneven scales)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterRasterTests.cs"  # unit tests (filtered elements)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorStyleTests.cs"       # unit tests (style sheets)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorClipTests.cs"        # unit tests (clip paths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorUseTests.cs"         # unit tests (use)
@@ -943,6 +949,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs"                     # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterShadingTests.cs"  # unit tests (shadings, images)
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterSpacingTests.cs"  # unit tests (spacing)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)

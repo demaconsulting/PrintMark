@@ -266,7 +266,9 @@ used). See *Command-Line Reference*.
   See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
+  pattern, a mask, a filter that cannot be drawn for its element (one that is not defined, a CSS function such as
+  `blur()`, or one inside a `use` or a marker; a filter on a shape, group, text, or image is drawn as pixels for that
+  element alone and reported only as a note, `PM0026`, information), an image that is a file or a web address (not
   embedded in the SVG, also when it is a link that cannot be read), a gradient on an outline or on text, a repeating
   gradient, a style sheet with a combinator, a pseudo-class, an attribute selector, or an at-rule, a `use` of another
   file, a clip path with several shapes, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text in a character

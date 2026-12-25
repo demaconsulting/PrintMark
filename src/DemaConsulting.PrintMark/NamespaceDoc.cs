@@ -40,8 +40,9 @@ namespace DemaConsulting.PrintMark;
 ///         read when the compilation has a resolver (the <c>CompileOptions.Resources</c> option); without one, a figure
 ///         whose picture is a file is replaced by text and reported (<c>PM0024</c>), while diagrams written in the
 ///         Markdown are still drawn. Diagrams and SVG pictures are written as vector graphics with real text under every
-///         resolver, no file is made on the way; the ones that cannot be are drawn as pixels, with a warning
-///         (<c>PM0038</c>, an error in a strict project) that says why.
+///         resolver, no file is made on the way; an element with a filter (a drop shadow) is drawn as pixels for that element
+///         alone and the rest of the picture stays vector (an information note), and the pictures that cannot be vectors
+///         are drawn as pixels, with a warning (<c>PM0038</c>, an error in a strict project) that says why.
 ///     </para>
 ///     <code language="csharp">
 /// using System;

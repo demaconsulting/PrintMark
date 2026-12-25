@@ -274,7 +274,9 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A diagram or an SVG picture is drawn as pixels, not as vector graphics (Warning; an Error in a strict project): the
-    ///     vector drawing cannot show it exactly (a gradient, a pattern, a mask, a filter, an embedded image, a character
+    ///     vector drawing cannot show it exactly (a pattern, a mask, a filter that cannot be drawn for its element (a filter on a
+    ///     shape, a group, text, or an image that is defined in the picture is drawn as pixels for that element alone and is only
+    ///     an information note, never this warning), an image that is not embedded, a character
     ///     that no bundled font, no fallback font of the theme (<c>typography.fallback-fonts</c>) and no installed font that is on
     ///     has, or more operations than the limit), or the export of the diagram text failed
     ///     (the private scratch folder could not be made or written). The message names the reason; the picture is complete
