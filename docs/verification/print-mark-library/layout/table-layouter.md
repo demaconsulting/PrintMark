@@ -63,9 +63,16 @@ the floors fit, or an exception for any of the inputs listed is a failure.
 - `TableLayouter_Fit_FloorsDoNotFit_IsScaledAndReportsTheScale` (`PrintMark-TableLayouter-GlyphFloorScale`,
   `PrintMark-TableLayouter-BreakTokensSqueezed`): floors of 200 and 200 in a table of 300 are rung 6 with the scale 0.75
   and the widths 150 and 150, and the legacy allocation squeezes the same table.
-- `TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits` (`PrintMark-TableLayouter-BreakTokens`): relative
-  widths of 0.5 and 0.5 in 400 points are lifted to the natural widths (rung 3) or to the floors (rung 5) when those
-  fit, and are rung 6 when even the floors do not.
+- `TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits` (`PrintMark-TableLayouter-BreakTokens`,
+  `PrintMark-TableLayouter-RatioYields`): relative widths of 0.5 and 0.5 in 400 points that cannot give both columns
+  their whole words (300 and 300): when the natural widths fit (rung 3) the ratio is dropped and the content decides
+  (200 and 200), and when words must be broken between characters (rung 5) the ratio keeps deciding and the columns are
+  lifted to the floors; rung 6 when even the floors do not fit.
+- `TableLayouter_Fit_RelativeWidths_FloorAtTheMinimumAndYieldToTheContent` (`PrintMark-TableLayouter-RelativeWidths`,
+  `PrintMark-TableLayouter-RatioYields`): equal shares for an ID column (100 whole, 150 widest) and a name column (300
+  whole) are lifted to 150 and 300 in 450 points and to 100 and 300 in 400 points (rung 1, the explicit ratio never
+  below a column's minimum), and in 300 points, where the whole words (400) do not fit but the natural widths do, the
+  ratio is dropped and the widths 100 and 200 at rung 3 equal those of the same columns without relative widths.
 - `TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast` (`PrintMark-TableLayouter-WholeTokenMinimum`,
   `PrintMark-TableLayouter-Ladder`): an ID column of 60 points with nothing to give and a column of long names (300
   points, natural width 100) in 300 points get 60 and 240: only the long-name column shrinks, and the widths add up to
@@ -84,10 +91,11 @@ the floors fit, or an exception for any of the inputs listed is a failure.
   allocation, and a table of short tokens only, with nothing to give at the middle rungs, that does not fit gets 75 and
   75 at rung 5.
 - `TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade` (`PrintMark-TableLayouter-WholeTokenMinimum`,
-  `PrintMark-TableLayouter-GlyphFloorScale`): an ID column given 10 % of the table is lifted to its whole ID where the
-  width allows (60 and 340 in 400 points, rung 1), then to the natural widths (60 and 240 in 300 points, rung 3), then
-  to the hyphen widths (100 points, rung 4), then to the floors (60 points, rung 5), and is rung 6 with the scale 0.75
-  in 15 points.
+  `PrintMark-TableLayouter-RatioYields`, `PrintMark-TableLayouter-GlyphFloorScale`): an ID column given 10 % of the
+  table is lifted to its whole ID where the width allows (60 and 340 in 400 points, rung 1); where the whole words do
+  not fit the ratio is dropped and the table takes the natural widths (60 and 240 in 300 points, rung 3), then the
+  hyphen widths (100 points, rung 4), then the floors (60 points, rung 5), and is rung 6 with the scale 0.75 in 15
+  points.
 - `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
   width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
   keeps its hyphen rung), and in 100 points both are at one common level, never below their floors (the widest column

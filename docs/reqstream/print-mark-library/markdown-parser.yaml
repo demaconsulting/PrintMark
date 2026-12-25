@@ -570,13 +570,32 @@ sections:
 
           - id: PrintMark-MarkdownParser-TableWidths
             title: >-
-              The MarkdownParser shall give the columns of a table relative widths taken from the separator when a line
-              of the table is long.
+              The MarkdownParser shall give the columns of a table relative widths taken from the dashes of the
+              separator row when a line of the table is long (more than 72 characters) and the dash counts of the
+              separator carry a ratio, that is, are not all equal and not all at most three, and shall give a table with
+              a short line no relative widths.
             justification: |
-              The author sets the widths of wide tables with the dashes of the separator (the rule of Pandoc); short
-              tables take their widths from the content.
+              The author sets the widths of wide tables with the dashes of the separator on purpose (the rule of
+              Pandoc); short tables take their widths from the content.
             tests:
               - MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong
+              - MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe
+
+          - id: PrintMark-MarkdownParser-TableWidthsAuto
+            title: >-
+              The MarkdownParser shall give a pipe table no relative widths, so that the content decides its column
+              widths, when the cells of its separator row all have the same number of dashes or all have at most three
+              dashes, however long the lines of the table are, and shall read the dash counts from the separator row of
+              the source (also inside a block quote or a list item, with escaped pipes ignored) and leave a grid table
+              and a separator that does not have one cell for every column unchanged.
+            justification: |
+              Markdig turns every separator, `| --- | --- |` included, into equal percentages, which is not a request of
+              the author: a table that gives its columns equal shares breaks identifiers inside a word while numeric
+              columns keep dead space. Only dashes that differ are a ratio that the author chose on purpose.
+            tests:
+              - MarkdownParser_Table_SeparatorDashes_CarryARatioOnlyWhenTheyDiffer
+              - MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe
+              - MarkdownParser_Table_SeparatorDashes_GridTableUnchanged
 
           - id: PrintMark-MarkdownParser-TableCellContent
             title: >-

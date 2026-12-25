@@ -100,7 +100,9 @@ PrintMark provides:
   between a hyphen and a digit), then, only when the table is crowded, all natural points of a short id such as
   `SYS_REQ-001` (it stays whole at every separator until then), and last between characters (`PM0027`; the widest
   columns are cut first); text is never clipped, extracted text keeps the original token (no hint character,
-  no drawn hyphen), and a table with too many columns for the page scales its text down as a last resort
+  no drawn hyphen), and a table with too many columns for the page scales its text down as a last resort; the column
+  widths follow the content (the longest word of up to 70 characters at least, the text on one line at most) unless
+  the dashes of the separator row of a pipe table differ and ask for a ratio
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)

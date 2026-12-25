@@ -83,7 +83,7 @@ examples before writing a key.
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | TeX math (`$x^2$`, `$$...$$ {#eq:id}`, `@eq:id`, `canvasnet-math`) | `markdown/math` |
-| Long names, IDs like SYS_REQ-001 (`break-tokens`, PM0027) | `markdown/tables`, `theme/tables`, `theme/inline` |
+| Long names, IDs like SYS_REQ-001 (`break-tokens`), widths | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Breaking long words (`<wbr>`, `&shy;`, the 5-rung ladder) | `markdown/spans`, `markdown/tables`, `theme/inline` |
 | Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
@@ -102,6 +102,10 @@ examples before writing a key.
 | Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |
 | Hard limits, and file access | `limits`, `files` |
 | Every command-line option | `command-line` |
+
+Table column widths follow the content (the longest word at least, the text on one line at most). A pipe table whose
+separator row has equal dashes (`| --- | --- |`) or at most three dashes in every cell asks for no ratio; unequal dashes
+(`|----|------|`) in a table with a line over 72 characters are an explicit ratio, as in Pandoc.
 
 Every key of a theme is documented in the cards under `theme`, each with a working example
 (`help <card> --examples`). Most examples compile as they are. A few are snippets that need files that a card cannot

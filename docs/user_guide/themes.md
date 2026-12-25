@@ -575,7 +575,9 @@ ordinary text does, never before a digit; the setting switches off the extra rul
 breaking. A word that wraps at a hyphen, an en dash, or an em dash is still one word when the text is extracted or
 copied: no space is added at the break. A word of 20 characters or fewer, such as the requirement id `REQ-001` or
 `SYS_REQ-001`, is not broken at any separator while the table allows it, and its column is at least as wide as the word
-wherever the table allows it, also when the dashes of a pipe table give the column less. When the table cannot give
+wherever the table allows it, also when the dashes of a pipe table give the column less. A word of more than 70
+characters needs only its widest piece between natural points, and a separator row without distinct dash counts asks
+for no ratio, so the content decides the column widths. When the table cannot give
 every column even that, the columns give up width rung by rung, and below the width of one character per line the widest
 columns are cut first. A table with so many columns that not even one character per line fits in each is laid out with
 smaller text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The same switch of the

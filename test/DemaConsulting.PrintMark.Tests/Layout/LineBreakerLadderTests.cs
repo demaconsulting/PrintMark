@@ -503,6 +503,41 @@ public class LineBreakerLadderTests
     }
 
     /// <summary>
+    ///     Proves the whole-token limit of table layout: a token of at most 70 characters counts at its whole width at rung 1,
+    ///     a longer token with natural points counts at its widest stretch between them, a token without natural points (a
+    ///     hash) is unchanged, and the measure that the signatory block reads never caps.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_TokenOverTheLimit_CountsItsWidestStretchAtRungOne()
+    {
+        // Arrange: tokens of 70 and 71 characters with an underscore after every 8 letters, and a 200-character hash
+        var atLimit = string.Concat(Enumerable.Repeat("abcdefgh_", 8))[..LineBreaker.WholeTokenLimit];
+        var overLimit = string.Concat(Enumerable.Repeat("abcdefgh_", 8))[..(LineBreaker.WholeTokenLimit + 1)];
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 13))[..200];
+
+        // Act
+        var at = LineBreaker.NaturalWidthsLadder([Run(atLimit, Breaking)]);
+        var over = LineBreaker.NaturalWidthsLadder([Run(overLimit, Breaking)]);
+        var overUncapped = LineBreaker.NaturalWidthsLadder([Run(overLimit, Breaking)], capWholeTokens: false);
+        var hashed = LineBreaker.NaturalWidthsLadder([Run(hash, Breaking)]);
+        var (signatoryMin, signatoryMax) = LineBreaker.NaturalWidths([Run(overLimit, Breaking)]);
+
+        // Assert: 70 characters stay whole, 71 need only the widest stretch, which is the rung 3 width
+        Assert.Equal(Width(atLimit), at.Whole, 6);
+        Assert.Equal(Width(overLimit), over.Max, 6);
+        Assert.True(over.Whole < Width(overLimit));
+        Assert.Equal(over.Natural, over.Whole, 6);
+        Assert.Equal(Width(overLimit), overUncapped.Whole, 6);
+
+        // Assert: nothing to break at, nothing changes; the signatory measure is the uncapped one
+        Assert.Equal(Width(hash), hashed.Whole, 6);
+        Assert.Equal(Width(hash), LineBreaker.NaturalWidthsLadder([Run(hash, Breaking)], capWholeTokens: false).Whole, 6);
+        Assert.Equal(overUncapped.Hint, signatoryMin, 6);
+        Assert.Equal(overUncapped.Max, signatoryMax, 6);
+        Assert.True(signatoryMin > over.Whole);
+    }
+
+    /// <summary>
     ///     Proves that the breaker is deterministic: the same input at the same width gives the same lines and fragments.
     /// </summary>
     [Fact]

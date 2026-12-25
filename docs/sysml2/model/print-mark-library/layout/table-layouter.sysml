@@ -39,7 +39,7 @@ package PrintMarkLibrary_TableLayouter {
     }
 
     part def TableLayouter {
-        doc /* Decides how wide the columns of a table are, as pure arithmetic: the widths of every column at each rung of the break ladder from its cells, and the widths that fit the table, going down the ladder only as far as the table needs and from the relative widths the source gave, so that columns of short tokens keep their whole width, the columns of long tokens give up width first, the widest columns are cut first at the character rung (not in proportion to their widths), and the text is scaled only when even the floors do not fit. */
+        doc /* Decides how wide the columns of a table are, as pure arithmetic: the widths of every column at each rung of the break ladder from its cells, and the widths that fit the table, going down the ladder only as far as the table needs and from the relative widths the source gave (dropped for a table when they cannot give every column its whole words and the content needs no break between characters, so that the content decides), so that columns of short tokens keep their whole width, the columns of long tokens give up width first, the widest columns are cut first at the character rung (not in proportion to their widths), and the text is scaled only when even the floors do not fit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/TableLayouter.cs");

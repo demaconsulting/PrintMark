@@ -1371,6 +1371,7 @@ sections:
           - PrintMark-MarkdownParser-Tables
           - PrintMark-MarkdownParser-TableColumnSpans
           - PrintMark-MarkdownParser-TableWidths
+          - PrintMark-MarkdownParser-TableWidthsAuto
           - PrintMark-MarkdownParser-TableCellContent
           - PrintMark-MarkdownParser-TableCaptions
           - PrintMark-DocumentModel-Tables
@@ -1379,10 +1380,12 @@ sections:
           - PrintMark-Layout-TableHeadersAndCaptions
           - PrintMark-Rendering-Tables
           - PrintMark-LineBreaker-NaturalWidths
+          - PrintMark-LineBreaker-WholeTokenLimit
           - PrintMark-Theming-ContentStyles
         tests:
           - PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells
           - PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure
+          - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
 
       - id: PrintMark-Lib-TableRowSpans
         title: >-

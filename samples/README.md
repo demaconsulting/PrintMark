@@ -212,6 +212,7 @@ sections.
   vector graphics (when the tool follows links, its default; with `--file-access within` or `--allow-root` they are
   drawn as pixels).
 - A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
-  (the Pandoc rule); keep the lines short so that the widths follow the content.
+  only when the dash counts differ (the Pandoc rule); a separator with equal dashes in every cell, or at most three,
+  asks for no ratio and the content decides the widths (the longest word at least, the text on one line at most).
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the
   parent theme defines.

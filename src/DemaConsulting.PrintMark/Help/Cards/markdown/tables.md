@@ -65,8 +65,9 @@ examples:
 ---
 A table is written as a pipe table or a grid table. The first row is the header, and the header repeats on every page
 that the table continues on. In the separator row of a pipe table, `:--` aligns a column left, `--:` right, and `:-:`
-in the middle; when a source line is longer than 72 characters, the widths of the columns follow the dashes of the
-separator. The document [[#tables]] has one table of each kind. The tables of Pandoc work too, see below.
+in the middle. Columns are as wide as their content needs; in a line over 72 characters, unequal dashes (`|----|--|`)
+set the widths as in Pandoc. The document [[#tables]] has one table of each kind. The tables of Pandoc work
+too, see below.
 
 ## Captions
 

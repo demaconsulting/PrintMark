@@ -231,7 +231,13 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span
   is not supported (only column spans are promised): the cell stays in its own row and the fallback is reported once per
   table with `PM0001` (Info), naming the source and the line of the table. Relative
-  column widths are used only when the longest line of the table is longer than 72 characters (the Pandoc rule).
+  column widths come from the separator row only when the longest line of the table is longer than 72 characters (the
+  Pandoc rule) and the dashes carry a ratio: Markdig turns every separator, `| --- | --- |` included, into percentages,
+  so `SeparatorDashCounts` reads the dashes of every cell from the second line of the table in the source text (after a
+  block quote or list indent, ignoring escaped pipes; a grid table, whose line starts with `+`, and a separator that has
+  not one cell for every column give no counts and keep the percentages of Markdig). `SeparatorCarriesRatio` is false,
+  and every column gets no relative width so that the content decides, when all counts are equal or all are at most
+  three (`MaxNeutralDashes`); distinct counts (`|----|------------|`) are the explicit ratios.
   A paragraph that starts with `Table:` or `: ` directly before or after a table (and the table has no caption yet)
   is that table's caption, without the prefix and without a trailing `{#label}`.
 - Admonitions: the text after the opening colons of a fenced div gives the kind (the first word, the `custom-style`, or

@@ -105,6 +105,12 @@ internal static class TableLayouter
     }
 
     /// <summary>
+    ///     The index in <see cref="ColumnTiers.Minimums"/> of the hyphen rung (rung 4), the last rung before words break
+    ///     between characters.
+    /// </summary>
+    private const int HyphenRungIndex = 3;
+
+    /// <summary>
     ///     Tolerance in points below which a width difference is not worth reporting.
     /// </summary>
     private const double Tolerance = 0.01;
@@ -222,8 +228,13 @@ internal static class TableLayouter
     ///         floors do not fit, the result has the rung 6, a scale that makes them fit, and the floors scaled by it.
     ///     </para>
     ///     <para>
-    ///         When the source gave relative widths they are honored: a column that is too narrow for a rung takes what it
-    ///         needs from the columns that have more, rung by rung, and the table takes the first rung at which that works.
+    ///         When the source gave relative widths they are honored: a column that is too narrow for the words of the table
+    ///         takes what it needs from the columns that have more (rung 1 is never broken while the ratio can give every
+    ///         column its whole words). A ratio is a request, not a promise: when even that lifting cannot give every column
+    ///         its whole words and the content needs no break between characters (rung 4 fits), the ratio is dropped for
+    ///         this table and the content decides (the layout above), so a table with ratios that its words cannot honor is
+    ///         not broken up more than the same table without them. When words must be broken between characters anyway,
+    ///         the ratio keeps deciding: a column is lifted rung by rung, as before.
     ///     </para>
     /// </remarks>
     /// <param name="tiers">The widths of the columns at the rungs.</param>
@@ -248,20 +259,34 @@ internal static class TableLayouter
         var minimums = tiers.Minimums;
 
         // The source gave the widths: honor them (renormalized when they do not add up to the whole); a column that would
-        // be too narrow for a rung takes what it needs from the columns that have more than they need
+        // be too narrow for its whole words takes what it needs from the columns that have more than they need, and when
+        // that is not enough and no word has to break between characters, the ratio is dropped and the content decides
         if (relative is not null && relative.Count == count && relative.All(value => value is > 0))
         {
             var total = relative.Sum(value => value!.Value);
-            for (var k = 0; k < minimums.Count; k++)
+            var first = LiftNarrowColumns(Relative(relative, total, width), minimums[0], out var wholeSqueezed);
+            if (!wholeSqueezed)
             {
-                var lifted = LiftNarrowColumns(Relative(relative, total, width), minimums[k], out var squeezed);
-                if (!squeezed)
-                {
-                    return new TableFit(lifted, k + 1, 1);
-                }
+                return new TableFit(first, 1, 1);
             }
 
-            return Scaled(minimums[^1], width);
+            // A ratio is a request, not a promise: when honoring it would break whole words (rung 1 does not fit in these
+            // shares) and the content can do without breaking between characters (rung 4 fits), the ratio is dropped for
+            // this table and its content decides. When words must be broken between characters anyway, the shares of the
+            // author keep deciding and the rungs are tried with them, as before.
+            if (minimums[HyphenRungIndex].Sum() > width + Tolerance)
+            {
+                for (var k = 1; k < minimums.Count; k++)
+                {
+                    var lifted = LiftNarrowColumns(Relative(relative, total, width), minimums[k], out var squeezed);
+                    if (!squeezed)
+                    {
+                        return new TableFit(lifted, k + 1, 1);
+                    }
+                }
+
+                return Scaled(minimums[^1], width);
+            }
         }
 
         var sumMax = tiers.Max.Sum();

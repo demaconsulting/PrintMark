@@ -136,9 +136,9 @@ public class TableLayouterTokenTests
     }
 
     /// <summary>
-    ///     Proves that columns whose relative widths from the source are too narrow for whole words are lifted only to the
-    ///     lowest rung that fits (no character break when the natural points suffice), and that a table whose floors do not
-    ///     fit is rung 6.
+    ///     Proves that when the relative widths from the source are too narrow for whole words the ratio is dropped and the
+    ///     content decides the lowest rung that fits (no character break when the natural points suffice), and that a table
+    ///     whose floors do not fit is rung 6.
     /// </summary>
     [Fact]
     public void TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits()
@@ -274,9 +274,45 @@ public class TableLayouterTokenTests
     }
 
     /// <summary>
-    ///     Proves that columns whose widths the source gave are lifted through the rungs: to their whole tokens, then only to
-    ///     the natural widths when those fit (the ID column keeps its ID and takes the room from the wide column), then to the
-    ///     hyphen widths, then to the floors, and that the table is scaled only when even the floors do not fit.
+    ///     Proves the ratio rules of <see cref="TableLayouter.Fit"/>: a ratio never takes a column below its whole words while
+    ///     the table has room (the column is lifted to its minimum), and a ratio that cannot give every column its whole
+    ///     words is dropped for the table, so the content shares the width instead.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_RelativeWidths_FloorAtTheMinimumAndYieldToTheContent()
+    {
+        // Arrange: equal shares for an ID column (100 whole) and a name column (300 whole, 100 at its natural points)
+        var tiers = new TableLayouter.ColumnTiers([150, 400], [100, 300], [100, 300], [100, 100], [100, 100], [10, 10]);
+        double?[] relative = [0.5, 0.5];
+
+        // Act
+        var lifted = TableLayouter.Fit(tiers, relative, 450, false);
+        var exact = TableLayouter.Fit(tiers, relative, 400, false);
+        var yielded = TableLayouter.Fit(tiers, relative, 300, false);
+        var content = TableLayouter.Fit(tiers, null, 300, false);
+        var characters = new TableLayouter.ColumnTiers([150, 400], [100, 300], [100, 300], [100, 300], [100, 300], [10, 10]);
+        var kept = TableLayouter.Fit(characters, relative, 300, false);
+
+        // Assert: with room, the 50 % share of the name column (225) is raised to its 300 minimum, and the rest is the ID column's
+        Assert.Equal([150.0, 300.0], lifted.Widths);
+        Assert.Equal(1, lifted.Rung);
+        Assert.Equal([100.0, 300.0], exact.Widths);
+        Assert.Equal(1, exact.Rung);
+
+        // Assert: the whole words (400 together) do not fit 300, so the ratio (which would give 150 and 150) is dropped
+        Assert.Equal(content.Widths, yielded.Widths);
+        Assert.Equal([100.0, 200.0], yielded.Widths);
+        Assert.Equal(3, yielded.Rung);
+
+        // Assert: when words have to break between characters anyway, the ratio keeps deciding (150 and 150 at rung 5)
+        Assert.Equal([150.0, 150.0], kept.Widths);
+        Assert.Equal(5, kept.Rung);
+    }
+
+    /// <summary>
+    ///     Proves that columns whose widths the source gave are lifted to their whole tokens when those fit, and that a table
+    ///     whose whole tokens do not fit takes the rungs from the content, down to the floors, and is scaled only when even the
+    ///     floors do not fit.
     /// </summary>
     [Fact]
     public void TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade()

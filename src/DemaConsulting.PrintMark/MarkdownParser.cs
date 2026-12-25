@@ -83,9 +83,16 @@ internal static partial class MarkdownParser
 
     /// <summary>
     ///     The longest line of a table in characters for which the column widths follow the content; a table with a
-    ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule).
+    ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule) when the dashes carry a
+    ///     ratio (see <see cref="MaxNeutralDashes"/>), and follows the content otherwise.
     /// </summary>
     private const int MaxPlainTableLine = 72;
+
+    /// <summary>
+    ///     The most dashes of a separator cell that are only the minimum syntax (<c>---</c>, <c>:-:</c>): when every cell of a
+    ///     separator row has at most this many dashes, or all cells have the same number, the row asks for no ratio.
+    /// </summary>
+    private const int MaxNeutralDashes = 3;
 
     /// <summary>
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
@@ -1606,7 +1613,7 @@ internal static partial class MarkdownParser
             var columnCount = Math.Max(
                 table.ColumnDefinitions?.Count ?? 0,
                 header.Concat(body).Select(row => row.Cells.Sum(cell => cell.ColumnSpan)).DefaultIfEmpty(0).Max());
-            var useWidths = LongestLine(table) > MaxPlainTableLine;
+            var useWidths = LongestLine(table) > MaxPlainTableLine && SeparatorCarriesRatio(table);
             var columns = new List<TableColumnInfo>(columnCount);
             for (var i = 0; i < columnCount; i++)
             {
@@ -1684,6 +1691,85 @@ internal static partial class MarkdownParser
                 default:
                     return string.Empty;
             }
+        }
+
+        /// <summary>
+        ///     Determines whether the separator row of a table carries column width ratios: its dash counts are neither all equal
+        ///     nor all at most <see cref="MaxNeutralDashes"/>, so the author chose the proportions on purpose (the Pandoc rule).
+        /// </summary>
+        /// <remarks>
+        ///     A table whose separator carries no ratio (<c>| --- | --- |</c>, the shortest separator <c>|-|-|</c>) is laid out by
+        ///     its content, like an automatic table of CSS. Markdig reports a percentage for every column, equal ones included,
+        ///     so the dash counts are read from the second line of the table in the source text. A table whose separator cannot
+        ///     be read (a grid table, a different number of cells than columns) keeps the percentages of Markdig.
+        /// </remarks>
+        /// <param name="table">The Markdig table.</param>
+        /// <returns><see langword="false"/> when the dashes carry no ratio; otherwise <see langword="true"/>.</returns>
+        private bool SeparatorCarriesRatio(Table table)
+        {
+            var counts = SeparatorDashCounts(table);
+            return counts is null || (counts.Any(count => count != counts[0]) && counts.Any(count => count > MaxNeutralDashes));
+        }
+
+        /// <summary>
+        ///     Counts the dashes in every cell of the separator row (the second line) of a pipe table in the source text.
+        /// </summary>
+        /// <param name="table">The Markdig table.</param>
+        /// <returns>The dash count of each column; <see langword="null"/> when the line is not a pipe-table separator with one cell for every column.</returns>
+        private int[]? SeparatorDashCounts(Table table)
+        {
+            var start = table.Span.Start;
+            var end = Math.Min(table.Span.End + 1, _text.Length);
+            if (start < 0 || start >= end || table.ColumnDefinitions is not { Count: > 0 } definitions)
+            {
+                return null;
+            }
+
+            var lines = _text[start..end].Split('\n', 3);
+            if (lines.Length < 2)
+            {
+                return null;
+            }
+
+            // The text of the line after a block quote or list indent; a grid table (+---+) is not a pipe table
+            var separator = lines[1].TrimEnd('\r').TrimStart(' ', '\t', '>');
+            if (separator.StartsWith('+'))
+            {
+                return null;
+            }
+
+            var counts = new List<int>();
+            var dashes = 0;
+            var escaped = false;
+            foreach (var character in separator)
+            {
+                if (character == '|' && !escaped)
+                {
+                    counts.Add(dashes);
+                    dashes = 0;
+                }
+                else
+                {
+                    dashes += character == '-' ? 1 : 0;
+                }
+
+                escaped = character == '\\' && !escaped;
+            }
+
+            counts.Add(dashes);
+
+            // A separator that does not start or end with a pipe has no empty cell there
+            if (separator.TrimEnd().EndsWith('|') || counts[^1] == 0)
+            {
+                counts.RemoveAt(counts.Count - 1);
+            }
+
+            if (separator.StartsWith('|') && counts.Count > 0)
+            {
+                counts.RemoveAt(0);
+            }
+
+            return counts.Count == definitions.Count ? [.. counts] : null;
         }
 
         /// <summary>

@@ -927,6 +927,8 @@ sections:
               - PrintMark-TableLayouter-FittingTables
               - PrintMark-TableLayouter-WrappingTables
               - PrintMark-TableLayouter-RelativeWidths
+              - PrintMark-TableLayouter-RatioYields
+              - PrintMark-TableLayouter-ContentWidths
               - PrintMark-TableLayouter-NarrowTables
               - PrintMark-BlockLayouter-TableRows
               - PrintMark-BlockLayouter-TableColumns

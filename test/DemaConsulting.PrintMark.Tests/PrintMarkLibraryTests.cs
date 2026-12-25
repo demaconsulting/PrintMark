@@ -1582,4 +1582,41 @@ public class PrintMarkLibraryTests
         // Assert: a failed call wrote nothing
         Assert.Equal(0, stream.Length);
     }
+
+    /// <summary>
+    ///     Proves the table of issue 69 end to end: a table whose separator row has equal dashes is laid out by its content, so
+    ///     the numeric columns are narrow and the title column keeps the free width, the identifiers stay whole, no warning is
+    ///     reported, the output is identical on a second run, and the file passes the PDF/A and accessibility checks.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths()
+    {
+        // Arrange: the two tables of the issue, with equal dashes
+        const string markdown = "| Review ID | Title | Files | Fingerprint |\n| --- | --- | ---: | --- |\n| Example-App-Host-Conversation-Lifecycle-Restore | Review that Example Host Conversation Lifecycle Restore Implementation is Correct | 14 | `0488559c1234abcd` |\n| Example-App-Host-ChangesPublish-Screen | Review that Example Host ChangesPublish Screen Implementation is Correct | 19 | `0ed76fa3abcdef12` |\n\n"
+            + "| Test | Requirement | Passed | Failed |\n| --- | --- | ---: | ---: |\n| ApiMark_NuGetPackageContainsDocs | Example-Lib-ApiMark | 3 | 0 |\n| GlyphTable_Covers_SymbolRangeAndEmptyTable_FollowGlyphLookup | Example-GlyphTable-Coverage | 6 | 0 |\n";
+        var options = new CompileOptions { PdfA = PdfALevel.A3u, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) };
+
+        // Act
+        using var pdf = Compile(markdown, options, out var result);
+        var first = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _);
+        var second = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _);
+        var lines = ContentLines(pdf, 0);
+        var texts = lines.Select(line => line.Text).ToList();
+
+        // Assert: nothing to report (no PM0027), a valid file, and the same bytes again
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(first, second);
+
+        // Assert: the identifiers are on one line each (a line of the readback is a whole table row)
+        Assert.Contains(texts, text => text.StartsWith("Example-App-Host-Conversation-Lifecycle-Restore ", StringComparison.Ordinal));
+        Assert.Contains(texts, text => text.StartsWith("ApiMark_NuGetPackageContainsDocs ", StringComparison.Ordinal));
+
+        // Assert: the numeric columns of the second table are narrow: "Failed" starts less than 15 % of the text width after "Passed"
+        var letters = pdf.Letters(0);
+        var joined = string.Concat(letters.Select(letter => letter.Text));
+        var passedAt = letters[joined.IndexOf("Passed", StringComparison.Ordinal)].Bounds.Left;
+        var failedAt = letters[joined.IndexOf("Failed", StringComparison.Ordinal)].Bounds.Left;
+        Assert.True(failedAt - passedAt < 0.15 * (LetterWidth - (2 * Margin)), $"Passed at {passedAt}, Failed at {failedAt}");
+    }
 }

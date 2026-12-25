@@ -96,6 +96,16 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Table_HeaderOnly_HasNoBody`: a table without body rows.
 - `MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong`: widths from the separator dashes only when a line is longer
   than the limit.
+- `MarkdownParser_Table_SeparatorDashes_CarryARatioOnlyWhenTheyDiffer` (`PrintMark-MarkdownParser-TableWidthsAuto`): a
+  table with a line over 72 characters and a separator of equal dashes (`| --- | --- | ---: | --- |`, `|---|---|`,
+  `|:-|:-|-:|:-:|`, six dashes each) or of at most three dashes each (`|-|--|---|--|`) gets no relative widths, and one
+  with distinct counts (`|----|------------|----|---|`, `| - | ---------- | - | - |`) gets them for every column.
+- `MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe` (`PrintMark-MarkdownParser-TableWidths`,
+  `PrintMark-MarkdownParser-TableWidthsAuto`): the 11:3 dashes of a table in a block quote, in a list item, and with an
+  escaped pipe in a cell give the widths 11/14 and 3/14 as a plain table does, and equal dashes in a block quote give
+  none.
+- `MarkdownParser_Table_SeparatorDashes_GridTableUnchanged` (`PrintMark-MarkdownParser-TableWidthsAuto`): the ruler of a
+  grid table is not read as a separator row.
 - `MarkdownParser_Table_BlockContentInCell_PlainTextWithInfo`: block content in a cell is plain text with one `PM0001`
   Info.
 - `MarkdownParser_Table_RowSpan_FallsBackToOneRowAndReportsInfo`: a grid table whose first cell covers two rows gives

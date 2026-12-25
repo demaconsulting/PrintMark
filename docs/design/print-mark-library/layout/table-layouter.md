@@ -57,10 +57,17 @@ cell widens each rung separately, and finally in every column each rung is cut t
 Chooses the widths in the first case that applies, going down the break ladder only as far as the table needs:
 
 1. **Relative widths given** (one positive value per column): every column gets its share of the width, scaled when the
-   values do not add up to the whole. A column that would be narrower than a rung's width is lifted to it, and the room
-   comes from the columns that have more than that rung needs, each giving in proportion to how much more it has. The
-   rungs are tried in order, and the table takes the first one at which the missing width is not more than the spare
-   width (`LiftNarrowColumns`). When even the floors do not fit, the result is rung 6.
+   values do not add up to the whole. A column that would be narrower than its whole words (rung 1) is lifted to that
+   width, and the room comes from the columns that have more than they need, each giving in proportion to how much more
+   it has (`LiftNarrowColumns`). When that works the widths are returned at rung 1: an explicit ratio wins, but never
+   below a column's minimum while the table has room. When the missing width is more than the spare width, the ratio
+   cannot give every column its whole words; if the hyphen rung fits (no word has to break between characters) the ratio
+   is **dropped for the table** (`RatioYields`) and the fit continues with cases 2 to 5 as if no relative widths had
+   been given, so the ratio never breaks more words than the content layout would, and a table of generated identifiers
+   does not grow where the ratio does not fit its content; otherwise the ratio keeps deciding and is lifted rung by
+   rung. With no relative widths (the source gave none, or the parser found that the dashes of the separator carry no
+   ratio) the content decides, in cases 2 to 5, like an automatic table of CSS: a column is at least as wide as its
+   longest unbreakable token and at most as wide as its text on one line.
 2. **Everything fits at the widest widths**: every column gets its widest width, rung 1. A full-width table scales them
    all by the same factor to fill the width.
 3. **The whole widths fit** (their sum is less than the width): every column gets its whole width and the rest of the

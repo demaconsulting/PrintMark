@@ -114,7 +114,7 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
-        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop. |\n| REQ-002 | short | Another remark. |\n";
+        var markdown = $"| ID | Hash | Remarks |\n|--|-----|---|\n| REQ-001 | {hash} | The pump shall stop. |\n| REQ-002 | short | Another remark. |\n";
 
         // Act
         var layout = PaginateMarkdown(markdown);

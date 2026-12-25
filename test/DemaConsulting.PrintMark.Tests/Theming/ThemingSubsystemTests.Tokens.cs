@@ -19,7 +19,7 @@ public partial class ThemingSubsystemTests
     {
         // Arrange
         const string Name = "PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf";
-        var matrix = $"| Requirement | Test | Other |\n|---|---|---|\n| PrintMark-Lib-TaggedPdf | {Name} | `{Name}` |\n";
+        var matrix = $"| Requirement | Test | Other |\n|-----|------|------|\n| PrintMark-Lib-TaggedPdf | {Name} | `{Name}` |\n";
         var text = $"Long {Name}_{Name} word.\n";
         var off = TableTestSupport.BindTheme("styles:\n  table: {break-tokens: false}\n  inline-code: {break-tokens: false}\n", out var offDiagnostics);
         var on = TableTestSupport.BindTheme("typography: {break-tokens: true}\n", out var onDiagnostics);

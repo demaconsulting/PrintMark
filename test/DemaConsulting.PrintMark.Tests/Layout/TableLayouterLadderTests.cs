@@ -183,7 +183,7 @@ public class TableLayouterLadderTests
     /// <summary>
     ///     Proves that a 200-character hash that cannot fit any column breaks between characters, with exactly one report of
     ///     the warning, while the short ID and the prose of the same table descend no further than they need: the ID is whole
-    ///     and no prose word is broken.
+    ///     and no prose word is broken (the explicit ratio of the separator row keeps room for the ID).
     /// </summary>
     [Fact]
     public void BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole()
@@ -191,7 +191,7 @@ public class TableLayouterLadderTests
         // Arrange
         var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
         Assert.Equal(200, hash.Length);
-        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
+        var markdown = $"| ID | Hash | Remarks |\n|--|-----|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
 
         // Act
         var rows = LayOut(markdown, null, out var layouter);
@@ -210,6 +210,33 @@ public class TableLayouterLadderTests
         Assert.Contains(segments, segment => segment.Text == "REQ-001" && segment.Fragment is null);
         Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
         Assert.Equal(1, segments.Count(segment => segment.Fragment is { IsFirst: true } && segment.Fragment.Whole == hash));
+    }
+
+    /// <summary>
+    ///     Proves that the same table with a separator row without a ratio (equal dashes) is laid out by its content: the
+    ///     hash breaks between characters in the room that the short columns leave (one report, pieces that join back, fewer
+    ///     and longer pieces than with a ratio), no prose word is broken, and the short ID descends only to its hyphen (rung
+    ///     4: <c>REQ-</c> and <c>001</c>), never between characters.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TwoHundredCharacterHashWithoutRatio_ContentGivesTheHashTheRoom()
+    {
+        // Arrange
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
+
+        // Act
+        var rows = LayOut(markdown, null, out var layouter);
+
+        // Assert
+        Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var segments = Segments(rows);
+        var hashPieces = segments.Where(segment => segment.Fragment?.Whole == hash).ToList();
+        Assert.InRange(hashPieces.Count, 2, 3);
+        Assert.Equal(hash, string.Concat(hashPieces.Select(segment => segment.Text)));
+        Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
+        var idPieces = segments.Where(segment => segment.Fragment?.Whole == "REQ-001").Select(segment => segment.Text).ToList();
+        Assert.True(idPieces.Count == 0 || idPieces.SequenceEqual(["REQ-", "001"]), string.Join("|", idPieces));
     }
 
     /// <summary>

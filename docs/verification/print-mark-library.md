@@ -959,6 +959,11 @@ reads the PDF file back.
   repeated on the next page as decoration, and the accessibility checker reports nothing.
 - `PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure` (`PrintMark-Lib-Tables`): A grid table with a
   cell that spans two columns has that cell once among its data cells, next to its header cells, and no diagnostic.
+- `PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths` (`PrintMark-Lib-Tables`,
+  `PrintMark-TableLayouter-ContentWidths`): The two tables of the issue with separator rows of equal dashes compile with
+  no diagnostic, the identifiers are on one line each, "Failed" starts less than 15 % of the text width after "Passed"
+  (the numeric columns are narrow), the output is the same on a second run, and the accessibility checker reports
+  nothing.
 - `PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo` (`PrintMark-Lib-TableRowSpans`): A grid table
   whose first cell spans two rows has every cell once, and exactly one information (`PM0001`) names the source and the
   line.
