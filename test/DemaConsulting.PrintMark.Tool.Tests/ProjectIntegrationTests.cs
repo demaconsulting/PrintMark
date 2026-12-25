@@ -258,8 +258,8 @@ public class ProjectIntegrationTests
     {
         // Arrange: the layout of this repository's documentation sets (paths relative to the repository root)
         using var folder = ScratchDirectory.Create("printmark_test_");
-        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
-        Write(folder, "docs/guide/bad.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\nmystery-key: 1\n");
+        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: document_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
+        Write(folder, "docs/guide/bad.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: document_template.html\nmystery-key: 1\n");
         Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\nauthor: DEMA Consulting\nlang: en-US\n---\n");
         Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
 

@@ -234,7 +234,7 @@ public class PandocImportTests
     }
 
     /// <summary>
-    ///     Proves that the definition of the issue (a HiArc template, a filter, a contents page, and numbered sections) imports
+    ///     Proves that the definition of the issue (an HTML template, a filter, a contents page, and numbered sections) imports
     ///     with Info diagnostics only, so that a strict build does not fail, and that every Pandoc-only key of the documented
     ///     defaults schema (template, filters, css, the PDF engine, the includes, and the like) is Info as well.
     /// </summary>
@@ -243,7 +243,7 @@ public class PandocImportTests
     {
         // Act
         var (issue, issueDiagnostics) = Import(
-            "input-files: [title.txt, intro.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - canvasnet.lua\n");
+            "input-files: [title.txt, intro.md]\ntemplate: document_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - canvasnet.lua\n");
         var (others, otherDiagnostics) = Import(
             string.Join('\n', "input-files: [a.md]", "template: t.html", "filters: [f.lua]", "lua-filter: g.lua", "css: s.css", "pdf-engine: weasyprint", "pdf-engine-opt: --x", "include-in-header: h.html", "include-before-body: b.html", "include-after-body: a.html", "standalone: true", "embed-resources: true", "variables: {lang: de}", string.Empty));
 
