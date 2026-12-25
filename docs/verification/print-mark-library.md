@@ -315,11 +315,12 @@ with an independent reader.
   with the fixture fonts by the tests of the FontLibrary and Compiler units.
 - `PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont`
   (`PrintMark-Lib-ThemeFallbackFonts`): A strict project whose theme defines the fixture CJK font (a subset of Noto Sans
-  JP) next to the theme and names it in `typography.fallback-fonts` compiles `Japanese 日本語 and Chinese 中文.` with no
-  diagnostic above information, on a machine where the installed fonts must not be asked (the face source of the options
-  fails when called); the text of the PDF file has the sentence, the Latin letters are drawn with Liberation Sans, the
-  five ideographs with one other font (the theme font), every embedded subset holds the glyphs that are drawn, and the
-  accessibility checker finds nothing. This is the acceptance case of the issue.
+  JP) next to the theme and names it in `typography.fallback-fonts` compiles a sentence of Latin words and five
+  ideographs (Japanese U+65E5 U+672C U+8A9E and Chinese U+4E2D U+6587, which the bundled fonts do not have) with no
+  diagnostic above information, on a machine where the installed fonts must not be asked (the face source of the
+  options fails when called); the text of the PDF file has the sentence, the Latin letters are drawn with Liberation
+  Sans, the five ideographs with one other font (the theme font), every embedded subset holds the glyphs that are
+  drawn, and the accessibility checker finds nothing. This is the acceptance case of the issue.
 - `PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
   heading, body text, a table header and cell, a list item, a quotation, an admonition, inline code, a figure caption,
   and a header and a footer written from a constant and a field draw their ideographs with the theme font, with no

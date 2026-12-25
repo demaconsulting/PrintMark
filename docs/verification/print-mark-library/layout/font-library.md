@@ -192,7 +192,8 @@ and as installed fonts. The font files are real fonts, so the width, the embeddi
 a real CJK outline, not with a stub.
 
 - `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
-  (`PrintMark-FontLibrary-ThemeFallbackFonts`): `Japanese 日本語 and Chinese 中文.` splits into five stretches, the
+  (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
+  U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the
   Latin ones with the style face (the same instance as the primary face) and the Japanese and Chinese words with the
   theme face; nothing is replaced or missing, every character of a stretch can be shown by its face, and the width
   counts the ideographs.
