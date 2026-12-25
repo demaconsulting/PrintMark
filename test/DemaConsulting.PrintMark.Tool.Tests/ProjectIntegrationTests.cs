@@ -13,6 +13,19 @@ public class ProjectIntegrationTests
 {
     private readonly string _dllPath = Path.Join(AppContext.BaseDirectory, "DemaConsulting.PrintMark.Tool.dll");
 
+    /// <summary>
+    ///     Counts how often a group label sits directly before a signing line and its "Date" label in the text that is read
+    ///     back from a PDF. A signing line is a form field, and its text reads back as <c>\s1\</c>, <c>\s2\</c>, and so on:
+    ///     a literal backslash, the letter s, the number of the field, and a literal backslash, with no white space before
+    ///     "Date". The pattern is a verbatim string, so each literal backslash is written once as <c>\\</c> (the escaped
+    ///     backslash of a regular expression), never as <c>\\\\</c>.
+    /// </summary>
+    /// <param name="text">The text of the PDF with the white space folded to single spaces.</param>
+    /// <param name="label">The text of the group label.</param>
+    /// <returns>The number of rows in which the label comes straight before its signing line.</returns>
+    private static int CountLabelBeforeSigningLine(string text, string label) =>
+        Regex.Matches(text, Regex.Escape(label) + @" \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count;
+
     private static void Write(ScratchDirectory folder, string relative, string text)
     {
         var path = Path.Join(folder.Path, relative);
@@ -1217,8 +1230,8 @@ public class ProjectIntegrationTests
         using var document = PdfDocument.Open(bytes);
         var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
         Assert.Equal(3, Regex.Matches(text, "Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
-        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
-        Assert.Equal(2, Regex.Matches(text, @"Approver \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(1, CountLabelBeforeSigningLine(text, "Author"));
+        Assert.Equal(2, CountLabelBeforeSigningLine(text, "Approver"));
 
         // Assert: the unknown field fails the strict build and is a warning otherwise
         Assert.NotEqual(0, failing);
@@ -1266,7 +1279,7 @@ public class ProjectIntegrationTests
         var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
         Assert.Single(Regex.Matches(text, "Author", RegexOptions.None, TimeSpan.FromSeconds(5)));
         Assert.Equal(2, Regex.Matches(text, "Approver", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
-        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, CountLabelBeforeSigningLine(text, "Author"));
 
         // Assert: a value that is not a boolean is an error with the code of the theme keys
         Assert.NotEqual(0, failing);
