@@ -76,7 +76,8 @@ What the fields hold:
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
 - `Admonition.Kind` is lower case and `Title` is null for the title of the style.
-- `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column;
+- `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column; the
+  `Default` alignment says that the source gives the column none, so that the table style decides (`align`, then left);
   `Header` and `Body` are lists of `TableRowData`, each a list of `TableCellData` (inline
   content and a `ColumnSpan` of at least one); `Caption` is a list of inlines, or null.
 - `FigureBlock.Picture` is a `PictureRef` (a file `Path` without its fragment, or the inline diagram `Text`; the

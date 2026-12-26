@@ -698,3 +698,15 @@ sections:
                   - ThemeBinder_TitleStyles_NoneSet_FallBackToH1AndTocTitle
                   - ThemeBinder_TitleStyles_ListChain_PerListThenListTitleThenTocTitle
                   - ThemeBinder_TitleStyles_ThemeEquality_ComparesTheStyles
+
+              - id: PrintMark-Theme-TableAlignment
+                title: >-
+                  The Theme shall hold the optional `header-align` and `align` of the table style and the optional
+                  alignment of a column of the revision table and of the signer table (all unset by default), and shall
+                  compare the table styles of two themes by them.
+                justification: |
+                  Layout must tell an alignment that the theme gives from one that it does not, and styles that differ
+                  by a key must not be equal.
+                tests:
+                  - ThemeBinder_TableAlign_Equality_ComparesTheKeys
+                  - ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne

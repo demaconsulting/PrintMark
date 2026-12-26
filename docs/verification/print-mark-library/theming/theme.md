@@ -247,6 +247,12 @@ failure.
   list has its own size while the figures keep the one of `list-title`.
 - `ThemeBinder_TitleStyles_ThemeEquality_ComparesTheStyles` (`PrintMark-Theme-PartTitleStyles`): themes with the same
   styles are equal with the same hash code, and a theme with a title style differs from one without it.
+- `ThemeBinder_TableAlign_Equality_ComparesTheKeys` (`PrintMark-Theme-TableAlignment`; in
+  `Theming/ThemeBinderTableAlignTests.cs`): table styles with the same keys are equal with the same hash code, a key
+  makes them differ, and a theme with the other table style is another theme.
+- `ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne` (`PrintMark-Theme-TableAlignment`): a column
+  of `revisions` and of `signatories` has no alignment unless the theme gives one, in the built-in theme and in a custom
+  one.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

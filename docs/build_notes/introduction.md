@@ -34,6 +34,12 @@ file as before, byte for byte. A theme that sets one of these names (it was a cu
 styles the title it names. The titles of the lists fall back to `list-title`, then to `toc-title` (not to `h1`), because
 the lists have always been drawn with the style of the contents title.
 
+Alignment of the cells of a table (issue #86) changes no output: `header-align` and `align` of the `table` style are
+new, and a theme that sets neither gives the same file as before. A table style that had them before was reported as an
+unknown key (`PM0013`); they are now read. The `align` of a column of the revision history or of the signatories no
+longer means `left` when it is missing: the column then follows the `align` of the `table` style, which is `left` unless
+the theme sets it, so the layout is the same.
+
 ## Behavior Changes in 0.1.6
 
 Font weights (issue #80) change the output of three existing inputs. A document that does none of these is unchanged.

@@ -1182,7 +1182,7 @@ internal sealed partial class ThemeBinder
 
             var header = entry.Find("header") is { } headerEntry ? _binder.AsText(headerEntry.Value, "'header'") ?? string.Empty : char.ToUpperInvariant(field[0]) + field[1..];
             var weight = entry.Find("width") is { } widthEntry ? ReadWeight(widthEntry.Value) ?? 1 : 1;
-            var align = entry.Find("align") is { } alignEntry ? ReadAlign(alignEntry.Value) ?? TextAlignment.Left : TextAlignment.Left;
+            var align = entry.Find("align") is { } alignEntry ? ReadAlign(alignEntry.Value) : null;
             columns.Add(new RevisionColumn(field, header, weight, align));
         }
 
@@ -1630,6 +1630,8 @@ internal sealed partial class ThemeBinder
             HeaderFill = OptionalColor("header-fill", baseline.HeaderFill),
             HeaderColor = headerColor,
             HeaderBold = map.Find("header-bold") is { } bold ? _binder.AsBool(bold.Value, "'header-bold'") ?? baseline.HeaderBold : baseline.HeaderBold,
+            HeaderAlign = map.Find("header-align") is { } headerAlignEntry ? ReadAlign(headerAlignEntry.Value, "the style 'table'", "header-align") ?? baseline.HeaderAlign : baseline.HeaderAlign,
+            Align = map.Find("align") is { } alignEntry ? ReadAlign(alignEntry.Value, "the style 'table'") ?? baseline.Align : baseline.Align,
             HeaderSize = headerSize,
             StripeFill = OptionalColor("stripe-fill", baseline.StripeFill),
             BorderColor = borderColor,
@@ -3297,10 +3299,11 @@ internal sealed partial class ThemeBinder
     /// </summary>
     /// <param name="node">The node to read.</param>
     /// <param name="owner">What the alignment belongs to, named in the message of a wrong value.</param>
+    /// <param name="key">The key that holds the alignment (<c>align</c>, or <c>header-align</c> of a table style), named in the messages.</param>
     /// <returns>The alignment, or <see langword="null"/> after a problem was reported.</returns>
-    private TextAlignment? ReadAlign(YamlNode node, string owner = "a layer")
+    private TextAlignment? ReadAlign(YamlNode node, string owner = "a layer", string key = "align")
     {
-        switch (_binder.AsText(node, "'align'"))
+        switch (_binder.AsText(node, $"'{key}'"))
         {
             case "left":
                 return TextAlignment.Left;
@@ -3311,7 +3314,7 @@ internal sealed partial class ThemeBinder
             case null:
                 return null;
             default:
-                _binder.Error(node, $"'align' of {owner} must be left, center, or right.");
+                _binder.Error(node, $"'{key}' of {owner} must be left, center, or right.");
                 return null;
         }
     }

@@ -551,7 +551,7 @@ internal sealed partial class BlockLayouter
                 var k = (offset + 1) >> 1;
                 if (k >= 0 && k < lines.Count)
                 {
-                    var align = ColumnAlignment(columns, cell.Column);
+                    var align = CellAlignment(style, columns, cell.Column, plan.IsHeader);
                     var x = cellX + padLeft + AlignmentOffset(align, cellWidth - (padLeft + padRight), lines[k].Width);
                     var top = first ? padTop : 0;
                     if (lines[k].Segments.Any(segment => segment.Picture is not null))
@@ -638,15 +638,38 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Gets the alignment of the text in a column.
+    ///     Gets the alignment of the text of a cell, so that a theme can align the cells of every table without the source
+    ///     stating it for each column.
     /// </summary>
-    private static TextAlignment ColumnAlignment(IReadOnlyList<TableColumnInfo> columns, int column) =>
-        column < columns.Count
-            ? columns[column].Align switch
-            {
-                ColumnAlign.Center => TextAlignment.Center,
-                ColumnAlign.Right => TextAlignment.Right,
-                _ => TextAlignment.Left
-            }
-            : TextAlignment.Left;
+    /// <remarks>
+    ///     A header cell takes the <c>header-align</c> of the table style when the theme gives one, even in a column the
+    ///     source aligns. Every other cell, and a header cell without <c>header-align</c>, takes the alignment the source
+    ///     states for its column (a Markdown marker, including an explicit left, or the <c>align</c> of a generated column),
+    ///     then the <c>align</c> of the table style, then left; a table that no theme key touches therefore keeps its
+    ///     look. A cell beyond the declared columns (a row longer than the header) has no column alignment.
+    /// </remarks>
+    /// <param name="style">The table style of the table.</param>
+    /// <param name="columns">The columns of the table.</param>
+    /// <param name="column">The index of the column of the cell.</param>
+    /// <param name="isHeader">Whether the cell is in a header row.</param>
+    private static TextAlignment CellAlignment(TableStyle style, IReadOnlyList<TableColumnInfo> columns, int column, bool isHeader) =>
+        isHeader && style.HeaderAlign is { } headerAlign
+            ? headerAlign
+            : DataAlignment(style, columns, column);
+
+    /// <summary>
+    ///     Gets the alignment of the data cells of a column: the alignment the source states for it, then the <c>align</c>
+    ///     of the table style, then left.
+    /// </summary>
+    /// <param name="style">The table style of the table.</param>
+    /// <param name="columns">The columns of the table.</param>
+    /// <param name="column">The index of the column.</param>
+    private static TextAlignment DataAlignment(TableStyle style, IReadOnlyList<TableColumnInfo> columns, int column) =>
+        (column < columns.Count ? columns[column].Align : ColumnAlign.Default) switch
+        {
+            ColumnAlign.Center => TextAlignment.Center,
+            ColumnAlign.Right => TextAlignment.Right,
+            ColumnAlign.Left => TextAlignment.Left,
+            _ => style.Align ?? TextAlignment.Left
+        };
 }

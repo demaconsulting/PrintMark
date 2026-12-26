@@ -63,7 +63,7 @@ The `signatories` key of a theme decides the groups, the columns, and the look. 
 header fill, the borders (including `vertical` and the frame color), the padding of each side, and the text size, is the
 style `table`, so the signature blocks match the other tables of the document. The table keys `valign`, `stripe-start`,
 and a percentage `width` apply to the tables of your text only: a signatory table fills the width and keeps its text at
-the top.
+the top. The keys `header-align` and `align` of the style `table` apply to it as to every table: see below.
 
 ```yaml
 signatories:
@@ -114,10 +114,11 @@ A group has an `id`, which parts and layers use to select it, and these optional
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
 write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
-(`name`, `role`, `company`, or any other). The `width` is a
-relative weight, so `{width: 26}` and `{width: 26%}` are equal, and the `header` defaults to the field with a capital
-letter. `align` is `left`, `center`, or `right`. When the columns cannot all be given the width of their longest word,
-a warning says that words are broken between characters (`PM0027`).
+(`name`, `role`, `company`, or any other). The `width` is a relative weight, so `{width: 26}` and `{width: 26%}` are
+equal, and the `header` defaults to the field with a capital letter. `align` is `left`, `center`, or `right`; a column
+without one takes the `align` of the style `table`, then `left`, and the `header-align` of that style aligns every
+header. When the columns cannot all be given the width of their longest word, a warning says that words are broken
+between characters (`PM0027`).
 
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.

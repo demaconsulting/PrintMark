@@ -150,13 +150,16 @@ internal static class GeneratedParts
     }
 
     /// <summary>
-    ///     Converts the alignment of a theme column to the alignment of a table column.
+    ///     Converts the alignment of a theme column to the alignment of a table column; a column without one has the
+    ///     <see cref="ColumnAlign.Default"/> alignment, like a Markdown column with no marker, so the <c>align</c> of the
+    ///     table style applies to it.
     /// </summary>
-    private static ColumnAlign ToAlign(TextAlignment alignment) =>
+    private static ColumnAlign ToAlign(TextAlignment? alignment) =>
         alignment switch
         {
             TextAlignment.Center => ColumnAlign.Center,
             TextAlignment.Right => ColumnAlign.Right,
-            _ => ColumnAlign.Left
+            TextAlignment.Left => ColumnAlign.Left,
+            _ => ColumnAlign.Default
         };
 }

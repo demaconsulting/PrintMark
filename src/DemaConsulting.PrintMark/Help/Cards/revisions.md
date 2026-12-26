@@ -89,6 +89,7 @@ line breaks (`\n`) becomes lines in its cell.
 | `title` | The heading, default `Revision History`. |
 | `key` | The metadata key of the list, default `revisions`. |
 | `columns` | Entries of `field` (required), `header`, `width` (a weight), `align`; default: the four fields. |
+| `align` of a column | Without it the `align` of the `table` style applies, then `left`. |
 | `empty` | The paragraph for no entry, default `No revisions recorded.`; no table is written then. |
 | `newest-first` | `true` reverses the list; default `false`. |
 

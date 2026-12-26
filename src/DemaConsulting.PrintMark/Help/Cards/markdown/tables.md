@@ -107,7 +107,8 @@ horizontal rule. Text that looks like a table but fits no form is written as it 
 
 ## Styling
 
-The look of tables (fills, borders, padding, width, and the caption) comes from the `table` style of the theme.
+The look of tables (fills, borders, padding, width, alignment, and the caption) comes from the `table` style of the
+theme.
 Revision histories and signatory blocks are generated from metadata and not written as Markdown tables.
 
 ## Diagnostics

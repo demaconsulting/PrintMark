@@ -254,11 +254,15 @@ its color; the sizes and the line height are their own), so that a theme that st
 spacing on the body gets it in its tables and captions.
 
 The table style gains its options as trailing `init` properties, so that the positional constructor that signatory
-tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style
-that existed before. `TableBorders.Vertical` is the mode with a frame and lines between the columns but none between
-the rows. `CellPadding` holds the four sides (top, right, bottom, left) only when they are not the symmetric pair; the
-four read-only accessors `PadTop`, `PadRight`, `PadBottom`, and `PadLeft` are what layout reads, so that both forms are
-used the same way, and `OuterColor` is the frame color or the color of the lines.
+tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style that
+existed before. `HeaderAlign` and `Align` are optional alignments (null unless the theme sets them): `HeaderAlign`
+aligns every header cell, and `Align` is the alignment of the cells of a column that states none itself. The `Align` of
+a `SignatoryColumn` and of a `RevisionColumn` is optional for the same reason: null means that the theme gave none, so
+that the `Align` of the table style can apply, and an alignment that the theme gives wins like a Markdown marker.
+`TableBorders.Vertical` is the mode with a frame and lines between the columns but none between the rows. `CellPadding`
+holds the four sides (top, right, bottom, left) only when they are not the symmetric pair; the four read-only accessors
+`PadTop`, `PadRight`, `PadBottom`, and `PadLeft` are what layout reads, so that both forms are used the same way, and
+`OuterColor` is the frame color or the color of the lines.
 
 ##### Theme.FindAdmonition(kind, style)
 

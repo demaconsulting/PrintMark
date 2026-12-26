@@ -4026,6 +4026,30 @@ sections:
           - PrintMarkLibrary_TitleStyles_NewNames_StyleTheirOwnPart
           - PrintMarkLibrary_TitleStyles_FallbackRestated_IsByteIdenticalToNoKeys
 
+      - id: PrintMark-Lib-TableAlignment
+        title: >-
+          The library shall let a theme align the cells of every table with the keys `header-align` and `align` of the
+          style `table` (each `left`, `center`, or `right`, both optional): `header-align` aligns every header cell,
+          also in a column that the Markdown aligns; the data cells of a column take the alignment the source gives the
+          column (a Markdown marker, including an explicit left; or the `align` of a column of a generated table), then
+          `align`, then left; and a header cell without `header-align` follows the data cells of its column. The keys
+          shall apply to the revision history and to the signer table, a word that is not an alignment shall be a
+          project file problem (PM0012), and a theme that sets neither key shall give a file that does not change.
+        tags: [system]
+        justification: |
+          A house style with centered header cells over left aligned data must not need an alignment marker in every
+          column of every document, and the generated tables must follow it too.
+        children:
+          - PrintMark-Layout-TableAlignment
+          - PrintMark-Theming-TableAlignment
+          - PrintMark-Compiler-RevisionColumnAlign
+        tests:
+          - PrintMarkLibrary_TableAlign_Issue86Repro_CentersTheHeaderCells
+          - PrintMarkLibrary_TableAlign_Precedence_MarkdownWinsForDataAndHeaderAlignForHeaders
+          - PrintMarkLibrary_TableAlign_RevisionTable_ColumnAlignWinsAndUnsetFollowsTheStyle
+          - PrintMarkLibrary_TableAlign_DefaultsRestated_IsByteIdenticalToNoKeys
+          - PrintMarkLibrary_TableAlign_BadWord_IsPM0012AndFailsStrict
+
       - id: PrintMark-Lib-SignatoryContinuationTitle
         title: >-
           The library shall start every page that continues a signatories layer (the pages that carry the signers that

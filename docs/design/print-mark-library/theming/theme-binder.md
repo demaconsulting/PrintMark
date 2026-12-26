@@ -343,18 +343,22 @@ and a cycle (a depth-first walk in the order of the layers, so the message, `a -
 as `PM0012`.
 
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
-or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all
-five). `outer-border-color` is read like every color and is stored as an optional color; the style answers with the
-color of the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell alignment of a
-header or footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding` reads one, two, or
-four finite numbers from 0 to 100 points (a NaN or an infinity is refused like any other number out of the range), as a
-list or as text ("3 5"), and returns the four sides; when they are the same on top and bottom and on the left and right
-(the one and two number forms, or four numbers that say the same) the binder stores them as the vertical and horizontal
-padding the style always had and clears any padding of four sides, so that a restated default equals the style that does
-not state it, and only different sides are kept as `CellPadding`. `width` is `full` (the full width), `auto`, or a
-percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
-is stored as a share of the width of the content and the table is full width at that share); a unit other than a
-percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+or is wrong. `header-align` and `align` are read by `ReadAlign` (`left`, `center`, or `right`; any other word is
+`PM0012` that names the key, and the key keeps the state of the baseline, unset by default); the same method reads the
+`align` of a column of `revisions` and `signatories` (`ReadColumns`), which is now unset when the theme gives none or a
+wrong word instead of left, so that the `align` of the table style can apply to it. The style `table` of a page template
+is read by the same method. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the
+message names all five). `outer-border-color` is read like every color and is stored as an optional color; the style
+answers with the color of the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell
+alignment of a header or footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding`
+reads one, two, or four finite numbers from 0 to 100 points (a NaN or an infinity is refused like any other number out
+of the range), as a list or as text ("3 5"), and returns the four sides; when they are the same on top and bottom and on
+the left and right (the one and two number forms, or four numbers that say the same) the binder stores them as the
+vertical and horizontal padding the style always had and clears any padding of four sides, so that a restated default
+equals the style that does not state it, and only different sides are kept as `CellPadding`. `width` is `full` (the full
+width), `auto`, or a percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as
+`full`; another percentage is stored as a share of the width of the content and the table is full width at that share);
+a unit other than a percentage, 0%, and a share above 100% are `PM0012` errors at the node.
 
 ##### Where a face was asked for: FaceOrigins and FaceOriginIndex
 

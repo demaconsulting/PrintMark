@@ -1280,3 +1280,21 @@ sections:
                   - ThemeBinder_TitleStyles_ListTitles_StartFromTheStyleTheyFallBackTo
                   - ThemeBinder_TitleStyles_UnknownKey_IsReportedAsPM0013
                   - ThemeBinder_TitleStyles_PageTemplateStyles_AreScopedToTheTemplate
+
+              - id: PrintMark-ThemeBinder-TableAlignment
+                title: >-
+                  The ThemeBinder shall read `header-align` and `align` of the style `table` as `left`, `center`, or
+                  `right` (unset when absent, in a theme and in a page template), report another word as PM0012 naming
+                  the key and keep the key unset, and read the `align` of a column of `revisions` and `signatories` as
+                  unset when it is absent or wrong.
+                justification: |
+                  A theme that does not use the keys must be unchanged, and a wrong word must be found where it is
+                  written.
+                tests:
+                  - ThemeBinder_TableAlign_NeitherKey_LeavesBothUnset
+                  - ThemeBinder_TableAlign_EachWord_Binds
+                  - ThemeBinder_TableAlign_BothKeys_BindTogetherWithOtherKeys
+                  - ThemeBinder_TableAlign_WrongWord_IsPM0012AndKeepsTheKeyUnset
+                  - ThemeBinder_TableAlign_PageTemplateStyles_AreScopedToTheTemplate
+                  - ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne
+                  - ThemeBinder_TableAlign_GeneratedColumnWrongWord_IsPM0012AndUnset

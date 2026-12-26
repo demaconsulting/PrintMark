@@ -1464,3 +1464,14 @@ sections:
               is named, so that the theme can choose it.
             tests:
               - PrintMarkCompiler_GeneratedParts_Titles_NameTheirStyleAndStayLevelOne
+
+          - id: PrintMark-Compiler-RevisionColumnAlign
+            title: >-
+              The Compiler shall give a column of the revision table the alignment that the theme states for it (left,
+              center, or right, like a Markdown marker) and the default alignment, which the table style decides, when
+              the theme states none.
+            justification: |
+              A column that the theme aligns keeps its alignment, and a column that it does not align follows the
+              `align` of the table style.
+            tests:
+              - PrintMarkCompiler_GeneratedParts_RevisionColumnAlign_UnsetIsDefaultAndStatedIsKept

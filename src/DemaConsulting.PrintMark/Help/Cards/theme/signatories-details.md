@@ -73,7 +73,7 @@ the stacked layout, and the page layer are in [[theme/signatories]].
 - `header`: the header text; the default is the field with a capital first letter.
 - `width`: a relative weight, 0.1 to 1000 (a number, or a number with `%`), default 1. The columns share the width
   of the block in proportion to their weights.
-- `align`: `left` (default), `center`, or `right`.
+- `align`: `left`, `center`, or `right`; without it the column takes the `align` of the `table` style, then `left`.
 
 The built-in columns are `name` (26), `role` (20), `company` (20), `signature` (24), and `date` (10). Two more keys
 belong to the table:

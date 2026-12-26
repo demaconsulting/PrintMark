@@ -544,6 +544,22 @@ baseline check that does not report a doctored set, is a failure too.
   style does not take is one `PM0013` warning that names it, and the other keys are read.
 - `ThemeBinder_TitleStyles_PageTemplateStyles_AreScopedToTheTemplate` (`PrintMark-ThemeBinder-PartTitleStyles`): the
   `styles` of a page template give the scoped theme of the template its title styles, and the theme itself has none.
+- `ThemeBinder_TableAlign_NeitherKey_LeavesBothUnset` (`PrintMark-ThemeBinder-TableAlignment`, a theory of a theme that
+  says nothing and one that sets other table keys; in `Theming/ThemeBinderTableAlignTests.cs`): `header-align` and
+  `align` are unset, without a report.
+- `ThemeBinder_TableAlign_EachWord_Binds` (`PrintMark-ThemeBinder-TableAlignment`, a theory of `left`, `center`, and
+  `right`): each word binds for each key, independently of the other key.
+- `ThemeBinder_TableAlign_BothKeys_BindTogetherWithOtherKeys` (`PrintMark-ThemeBinder-TableAlignment`): both keys bind
+  next to `header-bold` and `border-width`, which are still read.
+- `ThemeBinder_TableAlign_WrongWord_IsPM0012AndKeepsTheKeyUnset` (`PrintMark-ThemeBinder-TableAlignment`, a theory of
+  `justify`, `Center`, `middle`, `diagonal`, and a list): each is one `PM0012` error that names the key, and both keys
+  stay unset.
+- `ThemeBinder_TableAlign_PageTemplateStyles_AreScopedToTheTemplate` (`PrintMark-ThemeBinder-TableAlignment`): the
+  `styles.table` of a page template gives its scoped theme both keys and the theme itself none.
+- `ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne` (`PrintMark-ThemeBinder-TableAlignment`): the
+  `align` of a column of `revisions` and of `signatories` is the word that was set, and unset for a column without one.
+- `ThemeBinder_TableAlign_GeneratedColumnWrongWord_IsPM0012AndUnset` (`PrintMark-ThemeBinder-TableAlignment`):
+  `align: justify` in a revision column is one `PM0012` error and the column is unset.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

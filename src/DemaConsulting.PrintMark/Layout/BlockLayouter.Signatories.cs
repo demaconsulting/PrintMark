@@ -1505,6 +1505,20 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     Gets the alignment of a cell of a signer table, which is a generated table that takes the same alignment keys
+    ///     of the table style as a Markdown table.
+    /// </summary>
+    /// <remarks>
+    ///     A header cell takes the <c>header-align</c> of the style when it has one; every other cell, and a header cell
+    ///     without it, takes the <c>align</c> of its column, then the <c>align</c> of the style, then left.
+    /// </remarks>
+    /// <param name="style">The table style of the signer table.</param>
+    /// <param name="column">The alignment the theme gives the column, or <see langword="null"/>.</param>
+    /// <param name="isHeader">Whether the cell is a header cell.</param>
+    private static TextAlignment SignatoryAlignment(TableStyle style, TextAlignment? column, bool isHeader) =>
+        (isHeader ? style.HeaderAlign : null) ?? column ?? style.Align ?? TextAlignment.Left;
+
+    /// <summary>
     ///     Builds the header row of a signer table.
     /// </summary>
     private FlowRow BuildHeaderRow(
@@ -1553,7 +1567,7 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                var x = cellX + style.PadLeft + AlignmentOffset(SignatoryAlignment(style, columns[c].Align, true), cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
                 items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }
@@ -1652,7 +1666,7 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                var x = cellX + style.PadLeft + AlignmentOffset(SignatoryAlignment(style, columns[c].Align, false), cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
                 items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }

@@ -472,16 +472,18 @@ consulted at this point: the heading is generated, so no line of a file stands f
 the theme does not define as one warning `PM0036` that names the part (`part:<id>`) and has no line, and draws the text
 plain (see the Layout subsystem). `GeneratedParts.Revisions(part, theme, metadata)` reads the list at the metadata path
 of the revision style (default `revisions`; each entry a map or a text), reverses it when the style says newest first,
-and gives the heading and a table with the columns of the style (weights become relative widths), or a paragraph with
-the empty text when there is no revision. `GeneratedParts.HasRevisions(theme, metadata)` tells whether the same list has
-at least one entry (a missing key and an empty list have none; a single value is one entry). `CreateParts` uses it for a
-revisions part whose `PartSpec.ShowEmpty` is `false`: when there is no revision the part is skipped before a
-`PartInput` is made, so the paginator never sees it. It has no page, heading, contents entry, bookmark, or `part:`
-destination, and the page count, `{pages}`, page runs, page labels, the contents, and the PDF/A page count follow the
-pages that remain; the part index (`{part.index}`) of the later parts closes the gap, and a `restart` or `run` of the
-omitted part is omitted with it. With `ShowEmpty` true (the default), or with at least one revision, nothing changes.
-The metadata that the check reads is the metadata of the document after the host's overrides (`--meta` and
-`ProjectOverrides.Meta`), the same that the table is built from.
+and gives the heading and a table with the columns of the style (weights become relative widths; the alignment of a
+column is converted by `ToAlign`: a stated word is the matching `ColumnAlign`, and a column that states none is
+`ColumnAlign.Default`, so that the `align` of the table style applies to it and an explicit one wins like a Markdown
+marker), or a paragraph with the empty text when there is no revision. `GeneratedParts.HasRevisions(theme, metadata)`
+tells whether the same list has at least one entry (a missing key and an empty list have none; a single value is one
+entry). `CreateParts` uses it for a revisions part whose `PartSpec.ShowEmpty` is `false`: when there is no revision the
+part is skipped before a `PartInput` is made, so the paginator never sees it. It has no page, heading, contents entry,
+bookmark, or `part:` destination, and the page count, `{pages}`, page runs, page labels, the contents, and the PDF/A
+page count follow the pages that remain; the part index (`{part.index}`) of the later parts closes the gap, and a
+`restart` or `run` of the omitted part is omitted with it. With `ShowEmpty` true (the default), or with at least one
+revision, nothing changes. The metadata that the check reads is the metadata of the document after the host's overrides
+(`--meta` and `ProjectOverrides.Meta`), the same that the table is built from.
 
 #### PrintMarkCompiler.CheckAccessibility(pdf)
 

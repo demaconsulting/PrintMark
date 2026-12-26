@@ -637,6 +637,9 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   `BlockLayouter` unit (`PrintMark-BlockLayouter-PartTitleStyles`: the style of each title and its fallbacks, row for
   row as an ordinary level-1 heading; `PrintMark-BlockLayouter-PartTitleStructure`: the level, the outline depth, the
   marker, and the entry of the contents unchanged).
+- `PrintMark-Layout-TableAlignment` has no test of its own: it is proved by the tests of its children, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-TableAlignment`: the cells of a Markdown table by the marker, `align`,
+  and `header-align`; `PrintMark-BlockLayouter-TableAlignmentGenerated`: the revision history and the signer table).
 - `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
   `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as

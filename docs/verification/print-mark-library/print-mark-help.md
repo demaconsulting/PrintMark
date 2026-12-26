@@ -207,6 +207,12 @@ control of the key check or of the fact check that does not fail are failures.
   only `toc-title` styles the lists too, and that the title stays a level-1 heading; the binder reads every name without
   a report, each style starts from the one the card says, and with only `toc-title` the list titles are the contents
   title.
+- `PrintMarkHelpThemeFacts_TableAlignment_KeysAndPrecedenceAreAsTheCardStates`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the tables card names `header-align` and `align` with the three words and
+  says that a column the Markdown aligns keeps its alignment for the data, that `align` aligns the other columns and
+  they are left without it, that `header-align` aligns every header cell, that a header cell without it follows its
+  column, that the revision history and the signer table take both keys, and that `align: justify` is `PM0012`; the
+  binder leaves both keys unset by default, reads the words without a report, and reports another word as `PM0012`.
 
 #### System tests through the public API
 

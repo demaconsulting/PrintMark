@@ -14,6 +14,7 @@ package PrintMarkLibrary_ThemeBinder {
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTitleStyleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTableAlignTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderFallbackFontsTests.cs",

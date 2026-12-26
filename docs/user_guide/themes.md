@@ -716,6 +716,7 @@ styles:
     header-fill: $accent
     header-color: "#FFFFFF"
     header-bold: true
+    header-align: center
     stripe-fill: "#EAF0F7"
     borders: horizontal
     border-color: "#B8C4D4"
@@ -733,6 +734,8 @@ styles:
 | `header-color` | The color of the header text | The text color |
 | `header-bold` | Whether the header text is bold | `true` |
 | `header-size` | The size of the header text | The cell size |
+| `header-align` | `left`, `center`, or `right` for every header cell | Follows its column |
+| `align` | `left`, `center`, or `right` for columns without an alignment | `left` |
 | `stripe-fill` | The fill of every second body row; `none` for none | `#F6F7F9` |
 | `stripe-start` | `even` shades the second, fourth, ... body row; `odd` the first, third, ... | `even` |
 | `borders` | `horizontal`, `grid`, `box`, `vertical`, or `none` | `horizontal` |
@@ -754,6 +757,18 @@ styles:
 | `text-transform` | `none`, `uppercase`, or `lowercase` for the text of the cells | `none` |
 | `font-variant` | `normal` or `small-caps` for the text of the cells (see *Small Capitals*) | `normal` |
 | `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
+
+`header-align` and `align` let a theme align the cells of every table, so that a house style does not need an alignment
+marker in each column of each document. A column that the Markdown aligns (`:---`, `---:`, `:---:`, and the alignment
+that a Pandoc table takes from its dashes) keeps that alignment in its data cells, an explicit `:---` (left) included.
+The data cells of every other column take `align`, and are left when the theme does not set it. `header-align` aligns
+every header cell, including the header of a column that the Markdown aligns; a header cell without `header-align`
+follows the data cells of its column. So `header-align: center` with the Markdown above centers every header over data
+that stays where the column puts it, and `align: right` right aligns the header and the cells of the columns without a
+marker. Both keys apply to the revision history and the signer table, where the `align` of a column (see *Signatories,
+Revisions, and Attachments*) counts like a Markdown marker: a column that states it keeps it, and a column without one
+takes `align`. Wrapped text is aligned line by line. A word other than `left`, `center`, or `right` (such as `justify`)
+is a project file problem (`PM0012`). A theme that sets neither key lays out every table as before.
 
 `break-tokens` decides what a word that is wider than its column does. `true` goes down a ladder, each word only as far
 as it needs: the word stays whole while it fits; then it breaks at the hints that you wrote (`<wbr>`, a zero-width

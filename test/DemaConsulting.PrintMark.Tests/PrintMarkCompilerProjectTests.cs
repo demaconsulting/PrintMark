@@ -544,6 +544,31 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that the table of a revisions part gives a column the alignment that the theme states for it and the
+    ///     default alignment (which the table style decides) for a column that the theme does not align, so that the
+    ///     <c>align</c> of the table style can apply to it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_GeneratedParts_RevisionColumnAlign_UnsetIsDefaultAndStatedIsKept()
+    {
+        // Arrange
+        var theme = DemaConsulting.PrintMark.Tests.Layout.TableTestSupport.BindTheme(
+            "revisions:\n  columns: [{field: version, width: 1, align: right}, {field: date, width: 1, align: left}, {field: description, width: 3}]\n",
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("revisions", new MetaList([new MetaMap([new KeyValuePair<string, MetaValue>("version", new MetaScalar("A"))])]))]);
+        var part = new PartSpec("rev", PartKind.Revisions, null, null, PartStart.Next, "main", false, []);
+
+        // Act
+        var table = Assert.IsType<TableBlock>(GeneratedParts.Revisions(part, theme, metadata).Blocks[1]);
+        var defaults = Assert.IsType<TableBlock>(GeneratedParts.Revisions(part, BuiltInTheme.Create(PageSize.Letter), metadata).Blocks[1]);
+
+        // Assert: a stated column keeps its word (an explicit left is a statement), the other is the default
+        Assert.Equal([ColumnAlign.Right, ColumnAlign.Left, ColumnAlign.Default], table.Columns.Select(column => column.Align));
+        Assert.All(defaults.Columns, column => Assert.Equal(ColumnAlign.Default, column.Align));
+    }
+
+    /// <summary>
     ///     Compiles the project file of a scratch folder without compressing the streams.
     /// </summary>
     /// <param name="scratch">The scratch folder with <c>printmark.yaml</c>.</param>

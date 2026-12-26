@@ -577,7 +577,7 @@ internal sealed record ThematicBreak(string SourceName, int Line) : Block(Source
 /// </summary>
 internal enum ColumnAlign
 {
-    /// <summary>The source states no alignment; the table style decides (left).</summary>
+    /// <summary>The source states no alignment; the table style decides (its <c>align</c>, then left).</summary>
     Default,
 
     /// <summary>Left aligned.</summary>

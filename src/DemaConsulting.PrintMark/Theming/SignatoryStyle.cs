@@ -25,8 +25,11 @@ internal sealed record SignatoryGroup(string Id, string Key, string Heading, str
 /// </param>
 /// <param name="Header">The text of the column header.</param>
 /// <param name="Weight">The relative width of the column.</param>
-/// <param name="Align">The alignment of the text of the column.</param>
-internal sealed record SignatoryColumn(string Field, string Header, double Weight, TextAlignment Align = TextAlignment.Left)
+/// <param name="Align">
+///     The alignment of the text of the column, or <see langword="null"/> when the theme gives none (the <c>align</c> of the
+///     style <c>table</c> applies, then left).
+/// </param>
+internal sealed record SignatoryColumn(string Field, string Header, double Weight, TextAlignment? Align = null)
 {
     /// <summary>
     ///     Gets a value indicating whether the column holds a line to write on instead of text.
@@ -689,8 +692,11 @@ internal sealed record SignatoryStyle
 /// <param name="Field">The key of the revision entry in the metadata (<c>version</c>, <c>date</c>, <c>description</c>, <c>author</c>, or any other).</param>
 /// <param name="Header">The text of the column header.</param>
 /// <param name="Weight">The relative width of the column.</param>
-/// <param name="Align">The alignment of the text of the column.</param>
-internal sealed record RevisionColumn(string Field, string Header, double Weight, TextAlignment Align = TextAlignment.Left);
+/// <param name="Align">
+///     The alignment of the text of the column, or <see langword="null"/> when the theme gives none (the <c>align</c> of the
+///     style <c>table</c> applies, then left).
+/// </param>
+internal sealed record RevisionColumn(string Field, string Header, double Weight, TextAlignment? Align = null);
 
 /// <summary>
 ///     How the revision history of a <c>kind: revisions</c> part looks and what it contains.

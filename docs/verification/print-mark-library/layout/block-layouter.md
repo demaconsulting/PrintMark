@@ -734,6 +734,38 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   (`PrintMark-BlockLayouter-PartTitleStructure`, a loop over the revisions and the signatories): the row of a title with
   its own style differs from the one without, while its marker, its entry (kind, destination, label, text, depth), its
   page start, and its structure element (heading level 1, outline depth 1) are the same.
+- `BlockLayouter_TableAlign_Issue86Repro_CentersTheHeaderCellsAndLeavesTheData`
+  (`PrintMark-BlockLayouter-TableAlignment`, in `Layout/BlockLayouterTableAlignTests.cs`): with a header fill theme and
+  `header-align: center` the header cells of `| Name | Value |` are centered against the widest cell of their columns
+  and the data cells are left; without the key the header cells are left.
+- `BlockLayouter_TableAlign_Precedence_MarkdownThenAlignThenLeft_HeaderAlignOverAll`
+  (`PrintMark-BlockLayouter-TableAlignment`, a theory of nine themes over a table with a centered, a right, an
+  explicitly left, and an unmarked column): the data cells take the marker, then `align`, then left (an explicit left
+  beats `align: center` and `align: right`), `header-align` moves every header cell whatever the marker and `align`, and
+  a header cell without it follows the data cells of its column.
+- `BlockLayouter_TableAlign_NoKeys_RowsAreUnchanged` (`PrintMark-BlockLayouter-TableAlignment`): a table of a theme with
+  no key and the same table with `align: left`, `header-align: left`, or `align: left` alone have the same row heights
+  and the same position of every text.
+- `BlockLayouter_TableAlign_WrappedHeader_IsAlignedLineByLine` (`PrintMark-BlockLayouter-TableAlignment`): a header that
+  wraps in a narrow column starts every line at the left padding without the key, and has the middle of every line on
+  one place with `header-align: center`.
+- `BlockLayouter_TableAlign_SpanningHeaderCell_FollowsItsFirstColumn` (`PrintMark-BlockLayouter-TableAlignment`): the
+  header cell that spans two columns and the cell after it move to the right with `header-align: right`.
+- `BlockLayouter_TableAlign_NoMarkerColumns_FollowTheStyleAlign` (`PrintMark-BlockLayouter-TableAlignment`): with
+  `align: right` the header cells and the data cells of two unmarked columns are right aligned.
+- `BlockLayouter_TableAlign_RevisionColumns_ExplicitAlignWinsAndUnsetFollowsTheStyle`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): with `align: center`, the revision column that states `right` has
+  right aligned cells and the column that states none has centered cells.
+- `BlockLayouter_TableAlign_RevisionColumns_DefaultsAreLeftAndExplicitLeftWins`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): the cells of the built-in revision columns are left aligned, and
+  a column that states `left` stays left under `align: right` while the column that states none is right aligned.
+- `BlockLayouter_TableAlign_RevisionHeader_HeaderAlignAppliesToEveryHeaderCell`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): with `header-align: center` the header of the right aligned
+  column is centered between the padding and the right edge of its cells and the other header moves off the left
+  padding, while the data keep the alignment of their columns.
+- `BlockLayouter_TableAlign_SignerTable_TakesHeaderAlignAndAlign` (`PrintMark-BlockLayouter-TableAlignmentGenerated`):
+  in a signer table with `header-align: center` and `align: center` the header cells move, the column without an
+  alignment is centered, and the column that states `right` keeps its right edge.
 - `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
   (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
   repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,

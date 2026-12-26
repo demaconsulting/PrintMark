@@ -371,6 +371,41 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the alignment keys of the table style as the tables card states them: the card names <c>header-align</c> and
+    ///     <c>align</c>, the three words, the order of the Markdown alignment, <c>align</c>, and left, the reach of
+    ///     <c>header-align</c>, and the generated tables; the theme binder reads the words without a diagnostic, leaves both
+    ///     keys unset by default, and reports another word as <c>PM0012</c>.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TableAlignment_KeysAndPrecedenceAreAsTheCardStates()
+    {
+        // Arrange
+        var body = Flat("theme/tables");
+        var plain = Bind("styles:\n  table: {header-bold: true}\n", out var plainDiagnostics);
+        var set = Bind("styles:\n  table: {header-align: center, align: right}\n", out var setDiagnostics);
+        _ = Bind("styles:\n  table: {align: justify}\n", out var badDiagnostics);
+
+        // Assert: the card states the keys, the words, and the precedence
+        Assert.Contains("`header-align`, `align` | `left`, `center`, or `right`; neither is set by default", body, StringComparison.Ordinal);
+        Assert.Contains("keeps that alignment in its data cells", body, StringComparison.Ordinal);
+        Assert.Contains("`align` aligns the data cells of the other columns; without it they are left", body, StringComparison.Ordinal);
+        Assert.Contains("`header-align` aligns every header cell, also in a column the Markdown aligns", body, StringComparison.Ordinal);
+        Assert.Contains("a header cell without it follows the cells of its column", body, StringComparison.Ordinal);
+        Assert.Contains("The revision history and the signer table take both keys", body, StringComparison.Ordinal);
+        Assert.Contains("`align: justify`", body, StringComparison.Ordinal);
+
+        // Assert: neither key is set by default, and the words bind
+        Assert.Empty(plainDiagnostics);
+        Assert.Null(plain.EffectiveTable.HeaderAlign);
+        Assert.Null(plain.EffectiveTable.Align);
+        Assert.Empty(setDiagnostics);
+        Assert.Equal((TextAlignment.Center, TextAlignment.Right), (set.EffectiveTable.HeaderAlign, set.EffectiveTable.Align));
+
+        // Assert: another word is PM0012
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, Assert.Single(badDiagnostics).Code);
+    }
+
+    /// <summary>
     ///     Test the widths of the rows of the stacked layout as the signatory cards state them: the details card names the
     ///     units, the limits of the width parser, the wrapping, and <c>PM0016</c>, and the signatories card points to it;
     ///     every width the card shows as valid compiles in strict mode without a diagnostic, and every width it shows as not

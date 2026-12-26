@@ -1841,6 +1841,38 @@ sections:
                 tests:
                   - BlockLayouter_TitleStyles_StyledTitle_KeepsTheStructureOfALevelOneHeading
 
+              - id: PrintMark-BlockLayouter-TableAlignment
+                title: >-
+                  The BlockLayouter shall place the text of a cell of a Markdown table by `header-align` for a header
+                  cell when the table style has it, else by the alignment that the table gives the column of the cell (a
+                  marker, including an explicit left), else by `align` of the table style, else left, line by line for
+                  wrapped text, and shall place every cell as before when the table style has neither key.
+                justification: |
+                  The marker of a column is the author's decision for that column and wins for the data; the header is
+                  the theme's, and a theme that sets nothing must see no change.
+                tests:
+                  - BlockLayouter_TableAlign_Issue86Repro_CentersTheHeaderCellsAndLeavesTheData
+                  - BlockLayouter_TableAlign_Precedence_MarkdownThenAlignThenLeft_HeaderAlignOverAll
+                  - BlockLayouter_TableAlign_NoKeys_RowsAreUnchanged
+                  - BlockLayouter_TableAlign_WrappedHeader_IsAlignedLineByLine
+                  - BlockLayouter_TableAlign_SpanningHeaderCell_FollowsItsFirstColumn
+                  - BlockLayouter_TableAlign_NoMarkerColumns_FollowTheStyleAlign
+
+              - id: PrintMark-BlockLayouter-TableAlignmentGenerated
+                title: >-
+                  The BlockLayouter shall place the cells of the revision history and of the signer table by the same
+                  rules, where the `align` of a column of the theme acts like a Markdown marker (a column that states it
+                  keeps it, a column without one takes `align` of the table style, then left) and `header-align` aligns
+                  every header cell.
+                justification: |
+                  A generated table is a table of the document; a theme that aligns the tables must align it too, and a
+                  column that a theme aligns by name must stay as the theme says.
+                tests:
+                  - BlockLayouter_TableAlign_RevisionColumns_ExplicitAlignWinsAndUnsetFollowsTheStyle
+                  - BlockLayouter_TableAlign_RevisionColumns_DefaultsAreLeftAndExplicitLeftWins
+                  - BlockLayouter_TableAlign_RevisionHeader_HeaderAlignAppliesToEveryHeaderCell
+                  - BlockLayouter_TableAlign_SignerTable_TakesHeaderAlignAndAlign
+
               - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
                 title: >-
                   The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that

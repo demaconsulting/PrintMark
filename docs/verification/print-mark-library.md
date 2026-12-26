@@ -966,6 +966,22 @@ reads the PDF file back.
   with only `h1` and `toc-title` and the same theme with the five names stated at the style they fall back to give the
   same bytes, and the titles of both lists are centered at 14 points like the contents title, and the titles of the
   signatures and the revisions are at 20 points.
+- `PrintMarkLibrary_TableAlign_Issue86Repro_CentersTheHeaderCells` (`PrintMark-Lib-TableAlignment`): the table
+  `| Name | Value |` with a header fill theme, built with strict, has no diagnostic; with `header-align: center` the
+  header cells are centered over their columns (against the widest cell of each column) while the data cells stay left,
+  without the key the header cells are left, and there is no accessibility finding.
+- `PrintMarkLibrary_TableAlign_Precedence_MarkdownWinsForDataAndHeaderAlignForHeaders` (`PrintMark-Lib-TableAlignment`):
+  for a table with a centered, a right, an explicitly left, and an unmarked column and the theme `align: right` with
+  `header-align: center`, the data cells are centered, right, left, and right, and all four header cells are centered;
+  with `align: right` only the header cells follow their columns (centered, right, left, right).
+- `PrintMarkLibrary_TableAlign_RevisionTable_ColumnAlignWinsAndUnsetFollowsTheStyle` (`PrintMark-Lib-TableAlignment`):
+  the revision history of a project with columns `version` (right) and `description` (no alignment), `align: center`,
+  and `header-align: left` has the version cells right aligned and the description cells centered, and both header
+  cells at the left of their column.
+- `PrintMarkLibrary_TableAlign_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-TableAlignment`): a table
+  without a marker gives the same bytes with and without `align: left` and `header-align: left`.
+- `PrintMarkLibrary_TableAlign_BadWord_IsPM0012AndFailsStrict` (`PrintMark-Lib-TableAlignment`, a theory of a lax and a
+  strict load): `header-align: justify` is one `PM0012` error that names the key, and the project has errors.
 - `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
   the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
   author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the

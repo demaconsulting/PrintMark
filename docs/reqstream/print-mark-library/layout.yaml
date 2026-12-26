@@ -2088,6 +2088,20 @@ sections:
               - PrintMark-BlockLayouter-PartTitleStyles
               - PrintMark-BlockLayouter-PartTitleStructure
 
+          - id: PrintMark-Layout-TableAlignment
+            title: >-
+              The Layout subsystem shall align the text of a table cell by the keys `header-align` and `align` of the
+              table style: a header cell takes `header-align` when the theme has it, every other cell (and a header cell
+              without it) takes the alignment that the source gives its column, then `align`, then left, line by line
+              for text that wraps, for the cells of a Markdown table, the revision history, and the signer table alike,
+              and shall lay out a table that no key touches as before.
+            justification: |
+              The look of the header and of the columns without a marker belongs to the theme, so a document is written
+              once and every house style is applied to it.
+            children:
+              - PrintMark-BlockLayouter-TableAlignment
+              - PrintMark-BlockLayouter-TableAlignmentGenerated
+
           - id: PrintMark-Layout-SignatoryContinuationTitle
             title: >-
               The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every

@@ -215,8 +215,9 @@ sections:
               code, and signing-line settings, the effect of the number setting of a code block (it numbers the caption,
               not the lines), which signatory groups a part or a layer prints when it names its groups, which
               styles share the text and block keys, and the units, limits, wrapping, and diagnostic of the widths of the
-              stacked signatory rows and of the alignment words after them, and the fallback chains of the styles of
-              the titles of the generated parts, as the compiler applies them.
+              stacked signatory rows and of the alignment words after them, the fallback chains of the styles of
+              the titles of the generated parts, and the alignment keys of the table style and their precedence, as the
+              compiler applies them.
             justification: |
               A card that names a key but states a wrong range, a wrong default, or a wrong effect sends the author to a
               theme that does not do what the help says; the statements that authors rely on must be true.
@@ -231,3 +232,4 @@ sections:
               - PrintMarkHelpThemeFacts_SignatoryRowWidths_ValidWidthsCompileAndBadOnesArePM0016
               - PrintMarkHelpThemeFacts_SignatoryRowAlign_ValidWordsCompileAndBadOnesArePM0016
               - PrintMarkHelpThemeFacts_TitleStyles_ChainsAreAsTheCardsState
+              - PrintMarkHelpThemeFacts_TableAlignment_KeysAndPrecedenceAreAsTheCardStates

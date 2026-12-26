@@ -1445,3 +1445,17 @@ sections:
             children:
               - PrintMark-ThemeBinder-PartTitleStyles
               - PrintMark-Theme-PartTitleStyles
+
+          - id: PrintMark-Theming-TableAlignment
+            title: >-
+              The Theming subsystem shall read `header-align` and `align` of the style `table` (in `styles` and in the
+              `styles` of a page template), each `left`, `center`, or `right` and unset when the theme does not give it,
+              report any other word as a project file problem (PM0012) and keep the previous state of the key, and keep
+              the `align` of a column of the revision table and of the signer table unset when the theme gives none, so
+              that the style can apply to it.
+            justification: |
+              An alignment that is unset lets the source decide, and a column that the theme does not align must be told
+              from one that the theme aligns left.
+            children:
+              - PrintMark-ThemeBinder-TableAlignment
+              - PrintMark-Theme-TableAlignment

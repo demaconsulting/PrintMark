@@ -361,7 +361,8 @@ internal static class ThemeKeys
             .. TextKeys,
             "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
             "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens"
+            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens",
+            "header-align", "align"
         ]);
 
     /// <summary>
