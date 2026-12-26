@@ -56,6 +56,35 @@ internal static class FontWeight
         Keywords.Where(keyword => keyword.Name != "normal").ToArray();
 
     /// <summary>
+    ///     Turns a fractional weight, such as the number of an SVG <c>font-weight</c>, into the whole weight that the font
+    ///     resolver is asked for, without changing the direction of the search of the CSS matching rules.
+    /// </summary>
+    /// <param name="weight">The weight.</param>
+    /// <returns>
+    ///     The weight rounded to the nearest whole number, but at least 501 for a weight above 500 and at most 399 for a
+    ///     weight below 400, within 1 through 1000.
+    /// </returns>
+    /// <remarks>
+    ///     CSS looks at heavier faces first for a weight above 500, at lighter faces first for a weight below 400, and at 500
+    ///     and 400 first for the weights between. Rounding alone would move 500.1 to 500 and 399.6 to 400 and so change the
+    ///     direction of the search.
+    /// </remarks>
+    public static int Quantize(double weight)
+    {
+        var rounded = Math.Round(weight, MidpointRounding.AwayFromZero);
+        if (weight > 500)
+        {
+            rounded = Math.Max(501, rounded);
+        }
+        else if (weight < 400)
+        {
+            rounded = Math.Min(399, rounded);
+        }
+
+        return (int)Math.Clamp(rounded, 1, 1000);
+    }
+
+    /// <summary>
     ///     Reads a weight as a theme states it: a keyword, or a whole number from 100 to 900.
     /// </summary>
     /// <param name="text">The text of the value.</param>

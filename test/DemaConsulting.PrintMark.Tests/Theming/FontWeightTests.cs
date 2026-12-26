@@ -186,6 +186,33 @@ public class FontWeightTests
     }
 
     /// <summary>
+    ///     Proves that a fractional weight is rounded to the nearest whole weight but never across 400 or 500, which would
+    ///     change the direction of the CSS search: above 500 gives at least 501, below 400 at most 399, and the result is
+    ///     within 1 through 1000.
+    /// </summary>
+    [Theory]
+    [InlineData(399.6, 399)]
+    [InlineData(399.9, 399)]
+    [InlineData(400.0, 400)]
+    [InlineData(400.4, 400)]
+    [InlineData(450.5, 451)]
+    [InlineData(500.0, 500)]
+    [InlineData(500.1, 501)]
+    [InlineData(500.4, 501)]
+    [InlineData(500.6, 501)]
+    [InlineData(520.6, 521)]
+    [InlineData(350.4, 350)]
+    [InlineData(0.2, 1)]
+    [InlineData(-5, 1)]
+    [InlineData(1000.4, 1000)]
+    [InlineData(5000, 1000)]
+    public void FontWeight_Quantize_KeepsTheSideOf400And500(double weight, int expected)
+    {
+        // Act and Assert
+        Assert.Equal(expected, FontWeight.Quantize(weight));
+    }
+
+    /// <summary>
     ///     Proves that the face slots name the file key of every weight and slant: the four basic keys first, then the
     ///     keywords of the other weights with their italic twins, 18 keys in all, each with its weight and slant.
     /// </summary>

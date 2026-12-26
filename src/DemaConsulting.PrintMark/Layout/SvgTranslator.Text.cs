@@ -448,13 +448,14 @@ internal sealed partial class SvgTranslator
     ///     finds (a bundled family, a custom family of the theme, or a common name such as Arial or Segoe UI that maps to a
     ///     bundled family), else the sans-serif face. The <c>font-weight</c> picks the face of the family whose weight is
     ///     nearest to it (Montserrat Light for 300, ExtraBold for 800; the bold face of a family with only a regular and a
-    ///     bold face from 600 up). The characters that the face lacks are drawn with the faces of the fallback chain, as in
-    ///     the text of the document.
+    ///     bold face from 501 up, since CSS looks at the heavier faces first above 500; a fractional weight is rounded so that
+    ///     it keeps its side of 400 and 500, see <see cref="FontWeight.Quantize"/>). The characters that the face lacks are
+    ///     drawn with the faces of the fallback chain, as in the text of the document.
     /// </summary>
     /// <param name="style">The style of the text.</param>
     /// <returns>The face with the weight and slant of the style.</returns>
     private FontFace ResolveFace(Style style) =>
-        _fonts.ResolveList(style.FontFamily, (int)Math.Clamp(Math.Round(style.FontWeight, MidpointRounding.AwayFromZero), 1, 1000), style.Italic);
+        _fonts.ResolveList(style.FontFamily, FontWeight.Quantize(style.FontWeight), style.Italic);
 
     /// <summary>
     ///     Checks that a face, with the fallback chain behind it, has a glyph for every character of a text.

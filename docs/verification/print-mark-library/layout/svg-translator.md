@@ -209,12 +209,15 @@ of 0 and of 1001 give a reason.
 and 350.4 draw Light, 400 and 500 Regular, 600 and 700 Bold, and 800, 900, and 1000 ExtraBold),
 `SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight` (`normal`, `bold`, and no weight),
 `SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold` (Liberation Sans gives the
-regular face up to 500 and the bold face from 550), `SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight`
-(a group with the parent weight: the face of the weight that the table of CSS gives),
-`SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace` (a weight inherited from a group, from a style
-attribute, and from a style sheet class), `SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace`
-(italic 300 gives the italic face, 700 and 800 the bold italic face),
-`SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound`, and
+regular face up to 500 and the bold face from 550),
+`SvgTranslator_TryTranslate_FractionalFontWeight_KeepsTheSearchDirectionOfCss` (500.1 and 500.4 draw the bold face of
+Liberation Sans and Montserrat Bold, 500 the regular face, and 399.6 and 399.9 Montserrat Light, 400 Regular) with
+`FontWeight_Quantize_KeepsTheSideOf400And500` (the rounding itself, including 450.5, the limits 1 and 1000),
+`SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight` (a group with the parent weight: the face of the
+weight that the table of CSS gives), `SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace` (a weight
+inherited from a group, from a style attribute, and from a style sheet class),
+`SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace` (italic 300 gives the italic face, 700 and 800
+the bold italic face), `SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound`, and
 `SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason` (0, 1001, and a word give a reason that names the
 property), `SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace` (Montserrat 300 italic,
 `monospace` and `sans-serif` at 600, and an unknown family at 100 draw the nearest faces, and the font library that

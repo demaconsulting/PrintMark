@@ -91,6 +91,29 @@ public class SvgTranslatorFontWeightTests
     }
 
     /// <summary>
+    ///     Proves that a fractional <c>font-weight</c> keeps the side of 400 and 500 on which it lies, so that the face is the
+    ///     one that CSS picks for the number as written: 500.1 and 500.4 give the bold face of a family with a regular and a
+    ///     bold face (500 gives Regular), and 399.6 and 399.9 give Montserrat Light, where 400 gives Regular.
+    /// </summary>
+    [Theory]
+    [InlineData("Liberation Sans", "500", 400)]
+    [InlineData("Liberation Sans", "500.1", 700)]
+    [InlineData("Liberation Sans", "500.4", 700)]
+    [InlineData("Montserrat", "399.6", 300)]
+    [InlineData("Montserrat", "399.9", 300)]
+    [InlineData("Montserrat", "400", 400)]
+    [InlineData("Montserrat", "500", 400)]
+    [InlineData("Montserrat", "500.1", 700)]
+    public void SvgTranslator_TryTranslate_FractionalFontWeight_KeepsTheSearchDirectionOfCss(string family, string weight, int expected)
+    {
+        // Act
+        var run = Run(family, weight);
+
+        // Assert
+        Assert.Equal(expected, run.Face.Font.Weight);
+    }
+
+    /// <summary>
     ///     Proves that <c>bolder</c> and <c>lighter</c> are worked out from the weight of the parent by the table of CSS and
     ///     then select the face: bolder than Light (300) is Regular, than Regular Bold, than Bold ExtraBold (900 takes the
     ///     ExtraBold face); lighter than ExtraBold (800) is Bold, than Bold Regular, than Regular Light (100 takes the Light

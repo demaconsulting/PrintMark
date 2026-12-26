@@ -186,7 +186,9 @@ sections:
                   The SvgTranslator shall choose the face of the text of an SVG picture by its `font-weight` (a number
                   from 1 through 1000, normal, bold, or a relative bolder or lighter) as the face of the family whose
                   weight is nearest to it, so that 300 draws Montserrat Light, 800 ExtraBold, and a family with a
-                  regular and a bold face gives the nearer of the two (the weight 501 and up the bold face), also when
+                  regular and a bold face gives the nearer of the two (the weight 501 and up the bold face; a
+                  fractional weight is rounded without crossing 400 or 500, so that 500.1 draws as 501 and 399.9 as
+                  399), also when
                   the weight is inherited from a group or stated by a style attribute or a style sheet, in italic text,
                   and for a family chosen from a list; and shall give the rasterizer of a filtered text element a
                   stand-alone SVG whose family, weight (a relative weight worked out from the parent), and slant make
@@ -202,6 +204,8 @@ sections:
                   - SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace
                   - SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight
                   - SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold
+                  - SvgTranslator_TryTranslate_FractionalFontWeight_KeepsTheSearchDirectionOfCss
+                  - FontWeight_Quantize_KeepsTheSideOf400And500
                   - SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight
                   - SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace
                   - SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace
