@@ -39,7 +39,14 @@ reported or that stops the other faces from loading is a failure.
   canonical face.
 - `FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException`: an unknown family and a null family are rejected.
 - `FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain`: the families of the bundled chain are listed, with
-  the three Liberation families first.
+  the three Liberation families first and Montserrat last.
+- `FontLibrary_Resolve_Montserrat_FourStylesAreTheRealFaces` and
+  `FontLibrary_Resolve_NotoSans_FourStylesAreTheRealFaces`: the regular, bold, italic, and bold italic requests of
+  Montserrat (also in other case) and of Noto Sans each give the face of the family with the weight 400 or 700 and the
+  slant that was asked for (the face of the font package, not the regular face for every style), and the same instance
+  again.
+- `FontLibrary_Measure_Montserrat_IsMeasuredWithItsOwnWidths`: a sentence in Montserrat is wider than in Liberation
+  Sans, so the faces are measured with their own advance widths.
 - `FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList`: the list is a read-only view, not the backing array: an
   attempt to assign an element fails and the names and the resolution of families are unchanged.
 - `FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable`: width doubles with the size, equals the sum of
@@ -80,10 +87,11 @@ reported or that stops the other faces from loading is a failure.
   standard chain, and a request for another bundled family is unaffected.
 - `FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder` (eleven cases): families with a regular face
   and some of bold, italic, and bold italic (each face is a separate font, so the identity of the font tells them
-  apart) give, for a face that is missing, the upright face of the same weight when an italic face was asked for (bold
-  italic with regular and bold gives bold), the regular weight of the same slant (bold italic with regular and italic
-  gives italic), and otherwise the regular face; an upright request never gives an italic face (bold with regular and
-  bold italic gives regular); a face that the family has is returned as asked.
+  apart) give, for a face that is missing, the face by the matching of CSS Fonts Level 4: the slant that was asked for
+  first, then the nearest weight (bold italic with regular, bold, and italic gives italic; italic with regular and bold
+  italic gives bold italic; bold italic with regular and bold gives bold, because the family has no italic face); an
+  upright request never gives an italic face while the family has an upright face (bold with regular and bold italic
+  gives regular); a face that the family has is returned as asked.
 - `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads`: a file that is not a font, a file that does
   not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
   regular face keeps it and the families without one are not defined.
@@ -191,6 +199,61 @@ loaded through `CustomFonts.Load` as the family "Cjk" of a theme, and with the s
 and as installed fonts. The font files are real fonts, so the width, the embedding, and the text mapping are proved with
 a real CJK outline, not with a stub.
 
+- `FontLibraryWeightTests.cs` (`PrintMark-FontLibrary-FaceWeights`):
+  `FontLibrary_Resolve_MontserratWeightItHas_ReturnsThatFace` (300, 400, 700, and 800 give the face of that weight and
+  keep the request), `_MontserratWeightItLacks_ReturnsNearestFace` (100, 200, and 350 give Light, 500 Regular, 600 Bold,
+  750 and 900 ExtraBold, the weight that was asked for is kept), `_FamilyWithRegularAndBold_ReturnsTheNearerOfTheTwo`
+  (Liberation and Noto Sans give the regular face for 500 or less and the bold face from 501 up),
+  `_MontserratItalicWeights_ReturnsItalicFaces`, `_BoldFlagAndWeight_ReturnSameInstance` (the bold flag and 700, and the
+  regular flag and 400, for a family and for a list, give the same instance), `FontFace_Bold_FollowsTheRequestedWeight`
+  (599 is not bold, 600 is), `FontLibrary_ResolveList_WeightInFamilyList_PicksTheFaceOfTheFirstKnownFamily`, and
+  `FontLibrary_Resolve_WeightOutsideTheScale_Throws` (0, -5, and 1001 for `Resolve` and `ResolveList`).
+- `FontLibraryCustomWeightTests.cs` (`PrintMark-FontLibrary-CustomFontWeights`; the files are the real Montserrat faces
+  written to a scratch folder): `FontLibrary_Resolve_CustomFamilyWithWeightSlots_GivesTheFaceOfTheNearestSlot` (a family
+  with regular, light, semi-bold, and extra-bold slots: 300 and 100 give light, 400 and 500 regular, 600 the semi-bold
+  slot, 700, 800, and 900 the extra-bold slot, the font of the slot by identity),
+  `CustomFonts_Load_WeightSlot_DecidesTheWeightWhateverTheFileSays` (a light file in the `black` slot is the face of the
+  weight 900), `FontLibrary_Resolve_CustomFamilyWithItalicWeightSlots_GivesItalicFacesFirst`,
+  `CustomFonts_FacesOf_WeightSlots_AreInWeightOrderUprightFirst` (a repeated family counts once),
+  `CustomFonts_Load_BadWeightSlotFile_IsReportedAndTheFamilyStaysUsable` (a junk light file is one error, the other
+  faces of the family load, and a family with a junk regular file is not defined), and
+  `FontSpec_Equality_ComparesTheFilesOfTheOtherWeightsByValue`.
+- `FontLibraryFaceFallbackTests.cs` (`PrintMark-FontLibrary-FaceNotAvailable`; the bundled families, and custom families
+  made from the real Montserrat Regular face or a junk file in a scratch folder):
+  `FontLibrary_FaceFallbackReport_NoRequest_IsEmpty`; `_WeightTheFamilyLacks_IsOneWarningThatNamesBothFaces` (Noto Sans
+  at 300 gives one Warning `PM0052` with no source and no line (the library knows no theme) whose text is "The font
+  'Noto Sans' has no Light face; its Regular face is used instead." plus the advice, and the face that is drawn is the
+  Regular one); `_ItalicTheFamilyLacks_NamesTheItalicFaces` (Montserrat Light italic gives "no Light Italic face; its
+  Italic face", and Extra-Bold italic gives "no Extra-Bold Italic face; its Bold Italic face");
+  `_WeightWithoutKeyword_IsNamedByItsNumber` (350 upright and italic in Liberation Sans);
+  `_SameRequestManyTimes_IsReportedOnce` (500 rounds through a family name and through a family list give one warning);
+  `_ExactAndSubstitutedRequestForTheSameFace_OnlyTheSubstituteIsReported`;
+  `_DistinctRequests_AreReportedOnceEachInASortedOrder` (five requests, asked twice and out of order, give five warnings
+  sorted by family, weight, and slant); `_OrderOfTheRequests_DoesNotChangeTheReport` (two libraries asked in opposite
+  orders give the same messages); `_StandardCasesOfBundledFamilies_ReportNothing` (regular, bold, italic, and bold
+  italic by the flags and by 400 and 700, for a family name and a family list, for Liberation Sans, Serif, and Mono,
+  Noto Sans, Montserrat, and the common names `Arial` and `monospace`); `_MontserratFaces_ReportNothing` (300, 400, 700,
+  and 800 upright and 400 and 700 italic); `_LiberationMonoLight_IsReportedAndBoldIsNot` (the bold theme on a bundled
+  family is exact and 300 is not); `_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared` (a family with a regular
+  file only is reported under its own name, in weight and slant order, for bold, italic, and bold italic, and a family
+  that names the regular file for those slots is not); `_UnusableFamily_IsNotReported` (a junk file: the stand-in face
+  is drawn and nothing is reported); `_UnusableFamilyThenTheStandIn_StillReportsTheRealRequest` (the stand-in request
+  first does not hide the same request for Liberation Sans); `_GlyphsFromAnotherFamilyOfTheChain_ReportNothing` (Greek,
+  an arrow, and an emoji in Montserrat Light text are drawn by other families, `Split` gives more than one stretch,
+  nothing is reported); `_ListRequests_AreNeverReported` (the text of a picture asks through `ResolveList`: 300 for an
+  unknown list, 600 for `sans-serif` and `monospace`, Light Italic for `monospace`, 900 italic for a Noto Sans list, and
+  Montserrat 100 italic give the nearest faces, the unknown list gives Liberation Sans, and the report is empty);
+  `_ListRequestNextToStyleRequest_DoesNotChangeTheReport` (a list request before, between, and after the request of a
+  style for Liberation Mono Light gives the one warning that the style alone gives, with the same message);
+  `_StyleOfTheTheme_IsNamedInTheMessageAndTheLocation` (a record that names Light `Arial` in `style 'heading-1'`, key
+  `weight`, line 12 of `brand.theme.yaml` makes the request for Liberation Sans 300 report "(theme 'brand.theme.yaml',
+  style 'heading-1', key 'weight')" before the advice, with that file and line as the source and line, once for two
+  requests); `_StyleOrder_DecidesWhichStyleIsNamedAndDerivedTextNamesItsStyle` (the first of two styles that ask for the
+  same face is named, two libraries asked in opposite orders give the same messages, and emphasis in a Light Noto Sans
+  style is named by that style with ", for its strong or emphasized text" and the line of its key); and
+  `_SpanClassWithoutFamily_IsNamedAndUnknownRequestHasNoPlace` (a span class that asks for 300 without a family is named
+  for Noto Sans, and a request that no style states has no place, source, or line).
+  `FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace` (in `FontWeightTests.cs`) proves the names of the faces.
 - `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
   (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
   U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the

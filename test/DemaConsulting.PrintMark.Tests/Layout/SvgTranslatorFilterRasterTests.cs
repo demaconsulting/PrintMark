@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Text;
 using System.Xml.Linq;
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 
@@ -498,6 +501,79 @@ public class SvgTranslatorFilterRasterTests
         Assert.Equal(("#c00", "round", "2"), ((string?)wrapper.Attribute("fill"), (string?)wrapper.Attribute("stroke-linecap"), (string?)wrapper.Attribute("stroke-width")));
         Assert.Equal(("30", "700", "2", "0"), ((string?)wrapper.Attribute("font-size"), (string?)wrapper.Attribute("font-weight"), (string?)wrapper.Attribute("letter-spacing"), (string?)wrapper.Attribute("word-spacing")));
         Assert.Equal("Hi", wrapper.Element(Ns + "text")!.Value);
+    }
+
+    /// <summary>
+    ///     Proves that the stand-alone SVG of filtered text, drawn by the real CanvasNet, shows the face that the translator picks
+    ///     for the same text without a filter: the family, the weight (also a <c>bolder</c> or <c>lighter</c> one, which is worked
+    ///     out from the parent that the stand-alone SVG hands over as a number), and the slant. The face is told by the width of
+    ///     the ink of a long text, which differs between every face of Montserrat by more than the side bearings do.
+    /// </summary>
+    /// <param name="parentAttributes">The attributes of the group around the text.</param>
+    /// <param name="textAttributes">The attributes of the text.</param>
+    [Theory]
+    [InlineData("", "font-weight=\"300\"")]
+    [InlineData("", "")]
+    [InlineData("", "font-weight=\"bold\"")]
+    [InlineData("", "font-weight=\"800\"")]
+    [InlineData("", "font-weight=\"700\" font-style=\"italic\"")]
+    [InlineData("font-weight=\"300\"", "font-weight=\"bolder\"")]
+    [InlineData("font-weight=\"700\"", "font-weight=\"lighter\"")]
+    [InlineData("font-weight=\"300\"", "")]
+    public void SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText(string parentAttributes, string textAttributes)
+    {
+        // Arrange: the same text with and without a filter (one that changes nothing), long enough that the faces differ in width
+        const string sample = "Sphinx of black quartz judge my vow. Sphinx of black quartz judge my vow. Sphinx of black quartz judge my vow";
+        const double size = 20;
+        string Picture(string filter) =>
+            $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1400\" height=\"100\" viewBox=\"0 0 1400 100\"><defs><filter id=\"s\" x=\"-10%\" y=\"-30%\" width=\"120%\" height=\"160%\"><feOffset dx=\"0\" dy=\"0\"/></filter></defs>"
+            + $"<g font-family=\"Montserrat\" font-size=\"{size}\" {parentAttributes}><text x=\"10\" y=\"50\" {textAttributes}{filter}>{sample}</text></g></svg>";
+        var recorder = new Recorder();
+
+        // Act: the face of the vector text, and the ink that CanvasNet draws for the stand-alone SVG of the filtered text
+        var vectorFace = Assert.Single(SvgTestKit.Translate(Picture(string.Empty), 1400, 100).Ops.OfType<VectorText>()).Face;
+        Translate(Picture(" filter=\"url(#s)\""), recorder, 1400, 100);
+        var request = Assert.Single(recorder.Requests);
+        var inkWidth = InkWidth(request);
+
+        // Assert: of the faces that Montserrat has, the one that the translator picked is the one whose width the ink is nearest to
+        var faces = new[] { 300, 400, 700, 800 }
+            .SelectMany(weight => new[] { false, true }.Select(italic => SvgTestKit.Fonts.ResolveList("Montserrat", weight, italic)))
+            .DistinctBy(face => face.Font)
+            .ToList();
+        var nearest = faces.MinBy(face => Math.Abs(face.MeasureUnkerned(sample, size) - inkWidth))!;
+        Assert.Same(vectorFace.Font, nearest.Font);
+    }
+
+    /// <summary>
+    ///     Draws the stand-alone SVG of a request with CanvasNet the way the library does (transparent background, no file) and
+    ///     measures the width of what is drawn.
+    /// </summary>
+    /// <param name="request">The request that the translator made.</param>
+    /// <returns>The width of the ink in units of the drawing.</returns>
+    private static double InkWidth(SvgElementRaster request)
+    {
+        var options = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("background", "transparent")]);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(request.Svg));
+        using var rendered = CanvasNetViewer.Render(stream, ContentLocation.Parse("element.svg"), PictureRenderer.Options(options, request.PixelWidth, request.PixelHeight));
+        var surface = rendered.Surface;
+        int left = int.MaxValue, right = -1;
+        for (var y = 0; y < surface.Height; y++)
+        {
+            var row = surface.GetRowSpanBytes(y);
+            for (var x = 0; x < surface.Width; x++)
+            {
+                if (row[(x * 4) + 3] > 127)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+            }
+        }
+
+        Assert.True(right >= left, "CanvasNet drew no text for the filtered element.");
+        var pixelsPerUnit = request.PixelWidth / ViewBox(Parse(request))[2];
+        return (right - left + 1) / pixelsPerUnit;
     }
 
     /// <summary>

@@ -55,7 +55,7 @@ text alone. Braces with no class, identifier, or pair (`[text]{field}`) are text
 
 ## Keys of a span class
 
-`font`, `size`, `bold`, `italic`, `color`, `background`, `text-transform` (`none`, `uppercase`, `lowercase`),
+`font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, `text-transform` (`none`, `uppercase`, `lowercase`),
 `letter-spacing`, `font-variant` (`normal` or `small-caps`), and `small-caps-size`. A class set to `none` is removed.
 
 ## Small caps

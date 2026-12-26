@@ -43,10 +43,13 @@ page templates of parts, heading numbers, kerning, and custom fonts) are in `Pri
 scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
 compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
 (fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
-`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
-tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
-Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
-unit.
+`PrintMarkLibraryPandocParityTests.cs`. The scenarios of the bundled Montserrat family (no `fonts` entry, restricted
+file access, strict mode, PDF/A-3 output, and identical bytes) are in `PrintMarkLibraryMontserratTests.cs`. The
+scenarios of the font weights (the `weight` key, the derived text, the weight slots of a custom family, the SVG
+`font-weight`, and the new faces in PDF/A-3 output) are in `PrintMarkLibraryFontWeightTests.cs`. A system requirement
+cites only tests with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and
+the PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in
+the verification documents of the subsystem and the unit.
 
 ## Test Environment
 
@@ -282,6 +285,72 @@ with an independent reader.
   document compiled without configuration is styled.
 - `PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets` (`PrintMark-Lib-EmbeddedFonts`): The output
   embeds the Liberation fonts of the font packages as subsets.
+- `PrintMarkLibrary_MontserratWithoutFontsEntry_DrawsAllFourStyles` (`PrintMark-Lib-BundledMontserrat`, in
+  `PrintMarkLibraryMontserratTests.cs`): A theme that sets `font: Montserrat` for the body and the headings and defines
+  no font compiles with no diagnostic, the heading and the text in the four styles (regular, bold, italic, and bold
+  italic) are drawn with the four Montserrat faces, each embedded as a subset.
+- `PrintMarkLibrary_MontserratUnderRestrictedAccessAndStrict_ReportsNothing` (same requirement): The same
+  project loaded through a scope that confines file access (within and block) or a trusted one, with or without strict
+  mode, compiles with no diagnostic at all (no `PM0018`, no `PM0035`) and draws the text in Montserrat.
+- `PrintMarkLibrary_MontserratInPdfA_EmbedsTheFacesAndPasses` (same requirement, one case for each of the PDF/A
+  levels `A3a`, `A3b`, and `A3u`): The strict project compiles with no diagnostic, the accessibility checks find
+  nothing, the four faces are embedded as subsets with their own names, and the file is far smaller than the fonts.
+- `PrintMarkLibrary_MontserratTwice_IsByteIdentical` (same requirement): The same project compiled twice
+  gives the same bytes.
+- `PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules` (`PrintMark-Lib-FontWeights`, in
+  `PrintMarkLibraryFontWeightTests.cs`): A theme with a Light Montserrat body and table, an ExtraBold heading, a `900`
+  heading, and a span class of weight `medium` compiles with exactly three `PM0052` warnings (Montserrat has no Light
+  Italic, no Medium, and no Black face), each naming the theme file, the style, and the key that asked (the Light
+  Italic one the `weight` of `body`, for its emphasized text; the Medium one the span class `soft`; the Black one `h2`)
+  and the theme file and line of the key as the source and line; the body is drawn in Light, the heading and
+  the strong word in it in ExtraBold, emphasis in the italic face, the strong word of the body in Bold, bold italic in
+  Bold Italic, the code in Liberation Mono Regular, the span in Regular (the nearest face), the table header in Bold,
+  and the cell in Light.
+- `PrintMarkLibrary_BoldAndWeightDisagree_WeightIsDrawnAndWarned` (same requirement, strict and not): A span class that
+  states `bold: true` and `weight: thin` gives one `PM0012` warning that names the conflict (an error in strict mode,
+  which refuses the project), and the text is drawn in the face of the weight (Light for 100).
+- `PrintMarkLibrary_MontserratCover_ExtraBoldTitleAndLightSubtitleUnderRestrictedAccessAndStrict` (same requirement,
+  four cases: within, block, and trusted scopes): A cover whose text layer has a title in `weight: extra-bold` and a
+  subtitle in `weight: light` compiles with no diagnostic, strict or not, the title is drawn in Montserrat ExtraBold and
+  the subtitle in Montserrat Light, and both faces are embedded as subsets.
+- `PrintMarkLibrary_NewFacesInPdfA_AreEmbeddedAndPass` (same requirement, one case for each of the PDF/A levels `A3a`,
+  `A3b`, and `A3u`): The strict project with the cover and a Noto Sans body in italic, bold, and bold italic compiles
+  with no diagnostic, the accessibility checks find nothing, and Montserrat ExtraBold and Light and Noto Sans Bold,
+  Italic, and Bold Italic are embedded as subsets with their own names.
+- `PrintMarkLibrary_WeightTheFamilyLacks_DrawsTheNearestFace` (same requirement): Light and Black headings and a weight
+  600 body in Liberation Sans compile with three `PM0052` warnings (Light, Semi-Bold, and Black) and are drawn in the
+  regular, the bold, and the bold face.
+- `PrintMarkLibrary_WeightsTwice_IsByteIdentical` (same requirement): The same project compiled twice as PDF/A-3u gives
+  the same bytes.
+- `PrintMarkLibrary_CustomFontWeightSlots_DrawTheFaceOfTheSlot` (`PrintMark-Lib-CustomFontWeights`, three cases: within
+  and block scopes, and PDF/A-3u): A theme that defines the family Brand from three Montserrat files as `regular`,
+  `light`, and `extra-bold` (relative to the project folder) and sets the body in `light`, the heading in `extra-bold`,
+  and a second heading in `black` compiles (not strict) with two `PM0052` warnings, no Light Italic and no Black face
+  of Brand; the body and an italic word are drawn with
+  the light file, and both headings with the extra-bold file.
+- `PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode` (`PrintMark-Lib-SvgFontWeight`): An SVG file
+  with Montserrat text of `font-weight` 300, 800, and `bold`, shown as a figure, compiles in strict mode with a confined
+  scope and no diagnostic, and the PDF file embeds Montserrat Light, ExtraBold, and Bold.
+- `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText`,
+  `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode`,
+  `PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode`, and
+  `PrintMarkLibrary_ThemeWeightLightOnLiberationMono_IsReportedWithItsPlace` (`PrintMark-Lib-FaceNotAvailable`, in
+  `PrintMarkLibraryFaceFallbackTests.cs`): a face that a theme style asks for and that a family lacks is one `PM0052`
+  warning however much text asks for it, with the theme file, style, and key in the message and the file and line of the
+  key in the diagnostic, an error with a failed result in a strict project (also `weight: light` on Liberation Mono),
+  and nothing in the standard cases, the weights that Montserrat has, derived text, or characters that other families
+  draw (see *Compiler Verification* for the scenarios).
+- `PrintMarkLibrary_SvgSemiBoldSansAndMono_CompilesStrictWithoutFaceFindings`,
+  `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsSilent`,
+  `PrintMarkLibrary_SvgTextItalicAndWeightWithNoMatchingFace_IsSilent`,
+  `PrintMarkLibrary_DiagramsAndMath_ReportNoFaceFindingsInStrictMode`, and
+  `PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport` (`PrintMark-Lib-PictureTextFaces`, in
+  `PrintMarkLibraryFaceFallbackTests.cs`): the text of a picture is never a finding: SVG with `font-weight="600"` in
+  `sans-serif` and `monospace` (the reported defect), weights 100, 300, and 900 in Liberation Sans, Light Italic in
+  Montserrat, `oblique`, `lighter`, and `bolder`, and a custom family with a regular face only, a Mermaid diagram, a
+  Vega-Lite chart, and TeX math all compile in a strict project with success and no `PM0052`; and an SVG that asks
+  Liberation Mono for 300, 600, and Light Italic next to a Light Liberation Mono theme body gives the same single
+  finding, message, and place as the document without the picture.
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`

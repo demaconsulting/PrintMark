@@ -129,7 +129,7 @@ internal sealed partial class BlockLayouter
             var column = ColumnOf(entries[i]);
             represented.Add(column);
             var style = EntryStyle(isToc, level);
-            var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
+            var face = _fonts.Resolve(style.Text.Family, style.Text.Weight, style.Text.Italic);
             if (toc.PageNumbers)
             {
                 labelWidth = Math.Max(labelWidth, TextMeasure.Width(face, pages[i], style.Text.Size, style.Text.LetterSpacing));

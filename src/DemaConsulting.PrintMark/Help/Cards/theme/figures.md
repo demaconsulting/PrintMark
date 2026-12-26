@@ -36,6 +36,7 @@ examples:
           size: 9
           color: "#3F4752"
           line-height: 1.3
+          weight: regular
           bold: false
           italic: true
           space-before: 4
@@ -102,7 +103,7 @@ JPEG is used as made.
 ## Caption
 
 `caption` takes the block keys of [[theme/typography]] without `start`, `keep-with-next`, and
-`keep-space-at-top`: `font`, `size`, `color`, `line-height`, `bold`, `italic`, `space-before`,
+`keep-space-at-top`: `font`, `size`, `color`, `line-height`, `weight`, `bold`, `italic`, `space-before`,
 `space-after`, `align`, `letter-spacing`, `text-transform`, `font-variant`, and `small-caps-size`.
 It adds `label-bold` (`true` by default), which makes the
 label bold. The captions of tables use the same style; the position and label of a table are keys of its own

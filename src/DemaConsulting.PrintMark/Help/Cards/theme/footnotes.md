@@ -23,7 +23,7 @@ examples:
       footnotes:
         numbering: part
         reference: {scale: 0.7, rise: 0.4, color: $accent, bold: true, link: true}
-        text: {font: Liberation Sans, size: 8.5, color: "#374151", line-height: 1.3, bold: false, italic: false, letter-spacing: 0, text-transform: none, font-variant: normal, small-caps-size: 85%, indent: 0}
+        text: {font: Liberation Sans, size: 8.5, color: "#374151", line-height: 1.3, weight: regular, bold: false, italic: false, letter-spacing: 0, text-transform: none, font-variant: normal, small-caps-size: 85%, indent: 0}
         label: {format: "{n}.", scale: 1, rise: 0, gap: 4}
         rule: {color: $accent, width: 0.75, length: 40%, space-before: 8, space-after: 4}
         gap: 3
@@ -69,7 +69,8 @@ far it is raised, as a multiple of that size (0.35), `color` its color (default:
 ## The notes
 
 `text` is the style of the notes: the text keys of [[theme/typography]] (`font`, `size`, `color`, `line-height`,
-`bold`, `italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) and `indent`, the distance
+`weight`, `bold`, `italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) and `indent`, the
+distance
 of the notes from the left edge of the content. Without it the notes are the body text at 85 percent of its size.
 
 `label` is the number in front of a note: `format` (`{n}` stands for the number, as in `{n}.`), `scale` and `rise` as

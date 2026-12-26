@@ -36,6 +36,7 @@ examples:
           size: 11
           color: "#1F2328"
           line-height: 1.3
+          weight: bold
           bold: true
           italic: false
           space-before: 8
@@ -130,8 +131,8 @@ previous connector, and every wrong member is reported.
 
 `toc-title` is the style of the title, and `toc-1`, `toc-2`, `toc-3`, `toc-4`, `toc-5`, and `toc-6` are the styles of
 the entries of each level. They take the keys of [[theme/typography]] (`font`, `size`, `color`,
-`line-height`, `bold`,
-`italic`, `space-before`, `space-after`, `align`, `keep-with-next`, `start`, `letter-spacing`, `text-transform`,
+`line-height`, `weight`, `bold`, `italic`, `space-before`, `space-after`, `align`, `keep-with-next`, `start`,
+`letter-spacing`, `text-transform`,
 `font-variant`, `small-caps-size`, `keep-space-at-top`), and the entry styles add `indent`: the offset of the entries
 of the level from the left edge, 0 to 400 points (default: the step of the level). By default `toc-title` is `h1`
 with space after 12, and each entry is body text, bold with space before 6 on level 1.

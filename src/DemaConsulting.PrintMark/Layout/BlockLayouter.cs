@@ -506,7 +506,7 @@ internal sealed partial class BlockLayouter
         var style = _theme.List;
         var listNode = new StructureNode(StructureKind.List, parent);
         var bodyText = _theme.Body.Text;
-        var face = _fonts.Resolve(bodyText.Family, false, false);
+        var face = _fonts.Resolve(bodyText.Family, bodyText.Weight, false);
         var markerStyle = new RunStyle(face, bodyText.Size, frame.TextColor ?? bodyText.Color, false, false, null, null, TextTransform.None, bodyText.LetterSpacing);
 
         // An outermost list is set apart from its neighbors; a nested list is spaced by the item that holds it
@@ -692,7 +692,7 @@ internal sealed partial class BlockLayouter
         }
 
         var text = style.Text;
-        var face = _fonts.Resolve(text.Family, text.Bold, text.Italic);
+        var face = _fonts.Resolve(text.Family, text.Weight, text.Italic);
         var lineHeight = text.LineHeight * text.Size;
         var baseline = face.BaselineOffset(text.Size, lineHeight);
 
@@ -759,7 +759,7 @@ internal sealed partial class BlockLayouter
                     // Emphasis inside italic text turns back to upright, as in print
                     Flatten(
                         emphasis.Content,
-                        style with { Face = _fonts.Resolve(style.Face.Family, style.Face.Bold, !style.Face.Italic) },
+                        style with { Face = _fonts.Resolve(style.Face.Family, style.Face.Weight, !style.Face.Italic) },
                         parent,
                         block,
                         items);
@@ -767,7 +767,7 @@ internal sealed partial class BlockLayouter
                 case Strong strong:
                     Flatten(
                         strong.Content,
-                        style with { Face = _fonts.Resolve(style.Face.Family, true, style.Face.Italic) },
+                        style with { Face = _fonts.Resolve(style.Face.Family, FontWeight.Strong(style.Face.Weight), style.Face.Italic) },
                         parent,
                         block,
                         items);
@@ -811,12 +811,13 @@ internal sealed partial class BlockLayouter
                     break;
                 case CodeSpan code:
                     // Inline code uses the code family at a scaled size (or at the absolute size of the theme), keeping
-                    // the weight and slant around it
+                    // the weight class (regular or bold, so that the code family is never asked for a weight it lacks)
+                    // and the slant around it
                     AddText(
                         code.Text,
                         style with
                         {
-                            Face = _fonts.Resolve(_theme.InlineCode.Family, style.Face.Bold, style.Face.Italic),
+                            Face = _fonts.Resolve(_theme.InlineCode.Family, FontWeight.Class(style.Face.Weight), style.Face.Italic),
                             Size = _theme.InlineCode.Size ?? style.Size * _theme.InlineCode.SizeScale,
                             Color = _theme.InlineCode.Color ?? style.Color,
                             Background = _theme.InlineCode.Background ?? style.Background,
@@ -948,9 +949,9 @@ internal sealed partial class BlockLayouter
     internal static RunStyle ApplySpan(FontLibrary fonts, RunStyle style, SpanStyle span)
     {
         var face = style.Face;
-        if (span.Family is not null || span.Bold is not null || span.Italic is not null)
+        if (span.Family is not null || span.Weight is not null || span.Italic is not null)
         {
-            face = fonts.Resolve(span.Family ?? face.Family, span.Bold ?? face.Bold, span.Italic ?? face.Italic);
+            face = fonts.Resolve(span.Family ?? face.Family, span.Weight ?? face.Weight, span.Italic ?? face.Italic);
         }
 
         var size = span.Size is { } sized ? sized.Resolve(style.Size) : style.Size;
@@ -1025,7 +1026,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize, BreakTokens: _theme.Typography.BreakTokens);
+        new(_fonts.Resolve(text.Family, text.Weight, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize, BreakTokens: _theme.Typography.BreakTokens);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.

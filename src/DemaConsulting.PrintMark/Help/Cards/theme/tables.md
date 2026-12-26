@@ -25,6 +25,7 @@ examples:
           size: 9.5
           color: "#1F2328"
           line-height: 1.3
+          weight: regular
           bold: false
           italic: false
           header-fill: $accent
@@ -86,7 +87,7 @@ The theme [[#theme]] restyles the tables of [[#rows]], which [[#project]] compil
 
 ## Keys and defaults
 
-Besides the text keys `font`, `size`, `color`, `line-height`, `bold`, and `italic` of
+Besides the text keys `font`, `size`, `color`, `line-height`, `weight`, `bold`, and `italic` of
 [[theme/typography]] (default
 Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, `letter-spacing`, `font-variant`, and
 `small-caps-size` as they are described there:

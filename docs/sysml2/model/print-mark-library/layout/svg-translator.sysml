@@ -99,6 +99,7 @@ package PrintMarkLibrary_SvgTranslator {
                 "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFontWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs",

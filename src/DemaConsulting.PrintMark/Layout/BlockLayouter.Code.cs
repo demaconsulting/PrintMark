@@ -53,7 +53,7 @@ internal sealed partial class BlockLayouter
         var style = _theme.Code;
         var options = code.Options;
         var node = new StructureNode(StructureKind.CodeBlock, parent);
-        var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
+        var face = _fonts.Resolve(style.Text.Family, style.Text.Weight, style.Text.Italic);
         var size = options?.FontSize ?? style.Text.Size;
 
         // Everything is made showable before it is colored, so that the tokens and the drawn text are the same characters
@@ -245,7 +245,7 @@ internal sealed partial class BlockLayouter
 
         if (title.Length > 0)
         {
-            var text = _theme.Body.Text with { Bold = true, Color = style.TitleColor };
+            var text = _theme.Body.Text with { Weight = FontWeight.Strong(_theme.Body.Text.Weight), Color = style.TitleColor };
             var run = CreateRunStyle(text, null);
             var titleNode = new StructureNode(StructureKind.Paragraph, node);
             List<IInlineItem> items = [new TextItem(MakeShowable(run.Face, TextTransforms.Apply(title, run.Transform), box.SourceName, box.Line), run)];

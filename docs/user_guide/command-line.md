@@ -140,7 +140,11 @@ file and exits with code 1:
 - A character that no font has (`PM0035`), which is replaced by a question mark. A note about an installed font that
   was used (`PM0046`, with `--system-fonts`) is information and never fails a strict build.
 - A TeX equation that is shown as its source instead of being drawn (`PM0045`).
-- Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
+- A weight or slant that a style of the theme asks for and that a font has no face of, so that the nearest face is drawn
+  (`PM0052`), once for each family, weight, and slant, with the theme file, style, and key that asked. The text of
+  pictures (SVG, diagrams, charts, math) is never reported; it is drawn with the nearest face as CSS defines.
+- Text that does not fit the box of a layer and is cut, and a signer block that is taller than a
+  page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
   data file the file access mode refuses.
 - A file that an SVG or a picture links to and the file access mode refuses (`PM0024`).

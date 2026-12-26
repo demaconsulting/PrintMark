@@ -2000,7 +2000,7 @@ public partial class ThemingSubsystemTests
         // Assert
         Assert.Empty(diagnostics);
         Assert.Equal(
-            new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), true, false, Rgb.FromHex("#102030"), Rgb.FromHex("#EEF3FB"), TextTransform.Uppercase, new SizeSpec(0.08, true)),
+            new SpanStyle("Liberation Serif", new SizeSpec(0.85, true), 700, false, Rgb.FromHex("#102030"), Rgb.FromHex("#EEF3FB"), TextTransform.Uppercase, new SizeSpec(0.08, true)),
             theme.Spans["full"]);
         Assert.Equal(new SpanStyle(Size: new SizeSpec(9, false), LetterSpacing: new SizeSpec(-0.5, false)), theme.Spans["points"]);
         Assert.Empty(plain.Spans);
@@ -2114,8 +2114,8 @@ public partial class ThemingSubsystemTests
         Assert.Empty(diagnostics);
         Assert.Equal(["caps", "label"], theme.Spans.Keys.Order());
         Assert.Equal(["caps", "label", "local"], theme.Templates["wide"].ScopedTheme!.Spans.Keys.Order());
-        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#102030")), theme.Templates["wide"].ScopedTheme!.Spans["label"]);
-        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["label"]);
+        Assert.Equal(new SpanStyle(Weight: 700, Color: Rgb.FromHex("#102030")), theme.Templates["wide"].ScopedTheme!.Spans["label"]);
+        Assert.Equal(new SpanStyle(Weight: 700), theme.Spans["label"]);
         Assert.Null(theme.Templates["default"].ScopedTheme);
         Assert.Empty(plain.Spans);
     }
@@ -2235,7 +2235,7 @@ public partial class ThemingSubsystemTests
         Assert.Equal([(6, DiagnosticCodes.FontProblem)], diagnostics.Where(d => d.Code == DiagnosticCodes.FontProblem).Select(d => (d.Line ?? 0, d.Code)));
         Assert.Equal([7, 8, 9, 10], diagnostics.Where(d => d.Code == DiagnosticCodes.ProjectFileProblem).Select(d => d.Line ?? 0).Order());
         Assert.Equal(5, diagnostics.Count);
-        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["x"]);
+        Assert.Equal(new SpanStyle(Weight: 700), theme.Spans["x"]);
     }
 
     /// <summary>
@@ -2961,7 +2961,7 @@ public partial class ThemingSubsystemTests
         Assert.Equal(new SpanStyle(SmallCaps: true, SmallCapsSize: 0.85), theme.Spans["caps"]);
         Assert.Equal(new SpanStyle(SmallCaps: false), theme.Spans["off"]);
         Assert.Equal(new SpanStyle(SmallCapsSize: 1), theme.Spans["big"]);
-        Assert.Equal(new SpanStyle(Bold: true), theme.Spans["broken"]);
+        Assert.Equal(new SpanStyle(Weight: 700), theme.Spans["broken"]);
         var error = Assert.Single(diagnostics);
         Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error, "project.theme.yaml", 7), (error.Code, error.Severity, error.Source, error.Line ?? 0));
     }

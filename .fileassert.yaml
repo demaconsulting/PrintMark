@@ -206,9 +206,10 @@ tests:
               min: 5
 
   # --- PACKAGE CONTENTS ---
-  # The library package holds no font file: it depends on the NuGet packages of the Fonts Shared Package (the Liberation
-  # and Noto data packages), which carry the font files with their license texts (SIL Open Font License 1.1 requires
-  # them to travel with the fonts). The library package carries the README and the assemblies of both target frameworks,
+  # The library package holds no font file: it depends on the NuGet packages of the Fonts Shared Package (the
+  # Liberation, Noto, and Montserrat data packages), which carry the font files with their license texts (SIL Open Font
+  # License 1.1 requires them to travel with the fonts). The library package carries the README and the assemblies of
+  # both target frameworks,
   # and its nuspec names the font packages as dependencies. The tool package bundles the library and its dependencies,
   # including the font assemblies, so it ships the license files of the font packages under licenses/thirdparty/, and
   # its tool settings name the command. The pack step of the build job runs these with the ApiMark assertion above.
@@ -236,6 +237,7 @@ tests:
                 - contains: "DemaConsulting.Fonts.NotoMath"
                 - contains: "DemaConsulting.Fonts.NotoSymbols"
                 - contains: "DemaConsulting.Fonts.NotoEmoji"
+                - contains: "DemaConsulting.Fonts.Montserrat"
 
   - name: PrintMarkTool_NuGetPackageContents
     description: "The DemaConsulting.PrintMark.Tool package contains the printmark tool, the library, the font
@@ -274,10 +276,13 @@ tests:
               count: 1
             - pattern: "tools/net10.0/any/DemaConsulting.Fonts.NotoEmoji.dll"
               count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.Montserrat.dll"
+              count: 1
             - pattern: "README.md"
               count: 1
             # The license notices and provenance documents of every font package, each in the folder of its package: the
-            # Liberation fonts are OFL-1.1-RFN (Reserved Font Name Liberation), the Noto fonts OFL-1.1-no-RFN
+            # Liberation fonts are OFL-1.1-RFN (Reserved Font Name Liberation), the Noto and Montserrat fonts
+            # OFL-1.1-no-RFN
             - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Liberation/liberation-fonts-2.1.5/LICENSE"
               count: 1
               text:
@@ -311,8 +316,17 @@ tests:
                 - contains: "SIL OPEN FONT LICENSE"
             - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoEmoji/PROVENANCE.md"
               count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Montserrat/OFL.txt"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+                - contains: "Copyright 2011 The Montserrat Project Authors"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Montserrat/PROVENANCE.md"
+              count: 1
+              text:
+                - contains: "Montserrat 7.222"
             - pattern: "licenses/thirdparty/**"
-              count: 11
+              count: 13
 
   # --- SBOM EMBEDDED IN THE PACKAGES ---
   # SbomMark reads the restore graph and follows the project reference of the tool, so the SBOM of the tool lists the
@@ -351,6 +365,7 @@ tests:
                 - contains: "pkg:nuget/DemaConsulting.FileScope@"
                 - contains: "pkg:nuget/DemaConsulting.CanvasNet.Viewer@"
                 - contains: "pkg:nuget/DemaConsulting.Fonts.Liberation@"
+                - contains: "pkg:nuget/DemaConsulting.Fonts.Montserrat@"
                 - contains: "pkg:nuget/DemaConsulting.TestResults@"
             - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
               count: 1

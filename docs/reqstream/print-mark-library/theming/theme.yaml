@@ -544,6 +544,31 @@ sections:
                 tests:
                   - Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality
 
+              - id: PrintMark-Theme-TextWeight
+                title: >-
+                  The Theme shall describe the weight of a text style as a whole number on the scale of CSS font weights
+                  (400 regular, 700 bold), count a weight of 600 or more as bold, name the weights 100 to 900 by the
+                  keywords thin, extra-light, light, regular (or normal), medium, semi-bold, bold, extra-bold, and black
+                  (read from a keyword or a whole number from 100 to 900, and refusing any other text), give the weight
+                  that a switch to bold makes of a weight (at least 700, never lighter than the weight itself) and the
+                  weight class of a weight (700 from 600 up, else 400), name a weight for messages (Light, Extra-Bold,
+                  or the number), and name the file key of each weight and slant of a custom font family.
+                justification: |
+                  Every style of a document states one weight, and the rules that derive the weight of strong text,
+                  headers, and code from it must give the same answer wherever they are applied; the keywords are the
+                  vocabulary of the author, and messages that name a weight must use it.
+                tests:
+                  - FontWeight_TryParse_Keyword_ReturnsItsWeight
+                  - FontWeight_TryParse_NumberInRange_ReturnsIt
+                  - FontWeight_TryParse_NotAWeight_ReturnsFalse
+                  - FontWeight_TryParse_NullText_Throws
+                  - FontWeight_NameOf_Weight_ReturnsTheNameOrTheNumber
+                  - FontWeight_Names_OneKeywordForEachOfTheNineWeightsInOrder
+                  - FontWeight_Strong_RaisesToBoldAndNeverLowers
+                  - FontWeight_Class_IsBoldFrom600AndRegularBelow
+                  - FontWeight_Of_Flag_Is700Or400
+                  - FontWeight_FaceSlots_NameTheFileKeyOfEachWeightAndSlant
+
               - id: PrintMark-Theme-SignatoryLayoutStyle
                 title: >-
                   The Theme shall let the signatory style carry the layout (a table unless stated), the row templates

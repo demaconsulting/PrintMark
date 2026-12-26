@@ -374,6 +374,55 @@ sections:
           - PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly
           - PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly
 
+      - id: PrintMark-Tool-BundledMontserrat
+        title: >-
+          The tool shall compile a project whose theme names the bundled family Montserrat (and defines no font) with
+          `--file-access within --allow-root docs --strict` and PDF/A-3 and exit with code 0 and no diagnostic, writing
+          a PDF file in which the regular, bold, italic, and bold italic text is drawn with the four Montserrat faces,
+          each embedded as a subset, and the same bytes for the same input.
+        tags: [system]
+        justification: |
+          A documentation build runs with confined file access and `--strict`; a bundled family needs no font file and
+          no `fonts` entry, so it must neither be refused by the file policy nor be reported as missing, and the output
+          must stay reproducible.
+        tests:
+          - PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly
+
+      - id: PrintMark-Tool-FontWeights
+        title: >-
+          The tool shall compile a project whose theme sets a title in Montserrat ExtraBold and the subtitle and body in
+          Montserrat Light with `weight` (and defines no font) with `--file-access within --allow-root docs --strict`
+          and PDF/A-3, exit with code 0 and no diagnostic, and write a PDF file that embeds the ExtraBold, Light, and
+          Bold faces as subsets, with the same bytes for the same input.
+        tags: [system]
+        justification: |
+          A documentation build runs with confined file access and `--strict`; the weights of a bundled family need no
+          font file, so they must neither be refused by the file policy nor be reported, and the output must stay
+          reproducible.
+        tests:
+          - PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly
+
+      - id: PrintMark-Tool-FaceNotAvailable
+        title: >-
+          The tool shall write one PM0052 warning on the error stream for a weight or style that a style of the theme
+          asks for and that a font has no face of, however much text asks for it, naming the family, the faces, and the
+          theme file, style, and key that asked (with the file and line of the key in front of the code), exit with code
+          0 and write the PDF file, and with `--strict` write it as an error, exit with code 1, and write no PDF file; a
+          custom family that declares the face (also by naming the same file again) and the characters that the
+          fallback chain draw shall report nothing, also with `--strict`; and text in a picture (an SVG with
+          `font-weight="600"` in `sans-serif` and `monospace`, for example) shall report nothing, also with `--strict`,
+          and compile with exit code 0.
+        tags: [system]
+        justification: |
+          A documentation build reads the diagnostics from the error stream and the exit code; a face that is missing
+          must fail a strict build the same way a missing picture does, and a font that declares its faces must pass.
+          A picture is set as CSS defines (the nearest face) and the author of the document cannot change its fonts, so
+          a strict build that passed with a picture must keep passing.
+        tests:
+          - PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict
+          - PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared
+          - PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported
+
       - id: PrintMark-Tool-BreakHints
         title: >-
           The tool shall compile a project whose paragraph, table cell, and inline code hold long words with `<wbr>`,

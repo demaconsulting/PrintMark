@@ -44,10 +44,13 @@ The precedence of the layers, from the lowest to the highest, is fixed by the or
 
 A compilation of Markdown sources has no project, so it passes the layers 1, 3 (the theme sources), and 5 only.
 
-The merge rules are: maps merge by key; a scalar or a list of a higher layer replaces the one below; the keyword `none`
-(a plain scalar) replaces whatever the lower layers have at that place; and the lists named `layers` (the page layers of
-a template) are merged by the `id` of their entries, so that a higher entry with the id of a lower one is merged over it
-(for example `{id: logo, enabled: false}` switches the lower layer off) and any other entry is appended.
+The merge rules are: maps merge by key; `bold` and `weight` of a style are one setting, so a higher map that states one
+of them removes the other of the lower map (except below `constants`, `palette`, and `fonts`, whose keys are names or
+files), which keeps a merge from making a contradiction that no file wrote; a scalar or a list of a higher layer
+replaces the one below; the keyword `none` (a plain scalar) replaces whatever the lower layers have at that place; and
+the lists named `layers` (the page layers of a template) are merged by the `id` of their entries, so that a higher entry
+with the id of a lower one is merged over it (for example `{id: logo, enabled: false}` switches the lower layer off) and
+any other entry is appended.
 
 The `constants` of a theme (see *ThemeBinder Design*) need no rule of their own: they are an ordinary map, so the layers
 above merge it by name and a higher layer, including the `overrides` of the project, wins over a lower one (the

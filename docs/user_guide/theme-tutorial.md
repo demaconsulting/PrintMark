@@ -88,9 +88,10 @@ of the paragraphs are straight:
 ![Paragraphs in Liberation Serif with justified lines, under a heading in the sans-serif heading style, followed by a
 bulleted list](tutorial-03-typography.png){width=90%}
 
-The built-in fonts come from the Fonts packages: Liberation Sans, Liberation Serif, and Liberation Mono, and the Noto
-families that supply symbols and emoji; a theme can also name font files of its own. See *Themes*, the sections on
-fonts, typography, and text styles.
+The built-in fonts come from the Fonts packages: Liberation Sans, Liberation Serif, and Liberation Mono, Noto Sans,
+Montserrat, and the Noto
+families that supply symbols and emoji; a theme can also name font files of its own, and a style can ask for a weight
+such as `light` or `extra-bold`. See *Themes*, the sections on fonts, font weights, typography, and text styles.
 
 ## Step 4: Headings
 

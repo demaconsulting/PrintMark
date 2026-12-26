@@ -41,7 +41,7 @@ examples:
           task-checked: "☑"
           task-color: $accent
         definitions:
-          term: {font: Liberation Sans, size: 11, color: $accent, line-height: 1.3, bold: true, italic: false, letter-spacing: 0.02em, text-transform: none, font-variant: normal, small-caps-size: 85%}
+          term: {font: Liberation Sans, size: 11, color: $accent, line-height: 1.3, weight: bold, bold: true, italic: false, letter-spacing: 0.02em, text-transform: none, font-variant: normal, small-caps-size: 85%}
           indent: 28
           term-gap: 2
           item-spacing: 8
@@ -122,7 +122,7 @@ boxes (the text color by default). The boxes are drawn with the fallback fonts, 
 ## Definitions
 
 `definitions` styles a definition list: a term, with its definitions indented below it. `term` is a map of text
-keys (`font`, `size`, `color`, `line-height`, `bold`, `italic`, `letter-spacing`, `text-transform`,
+keys (`font`, `size`, `color`, `line-height`, `weight`, `bold`, `italic`, `letter-spacing`, `text-transform`,
 `font-variant`, and `small-caps-size`, see [[theme/typography]]); the terms are the body text in bold, and a
 key that you leave out keeps that. `indent` (0 to 200, default 24) is how far the definitions are indented,
 `term-gap`

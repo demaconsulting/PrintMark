@@ -173,6 +173,15 @@ failure.
 - `Theme_ListStyle_LineHeight_DefaultsToNullAndTakesPartInEquality` (`PrintMark-Theme-ListLineHeight`): a list style has
   no line height by default, two styles with equal bullets and values are equal with the same hash code, and a line
   height makes them unequal.
+- `FontWeight_*` (`PrintMark-Theme-TextWeight`, in `FontWeightTests.cs`): `_TryParse_Keyword_ReturnsItsWeight` (the ten
+  keywords, with `normal` as `regular`, quoted or not), `_TryParse_NumberInRange_ReturnsIt` (100, 350, 450, and 900),
+  `_TryParse_NotAWeight_ReturnsFalse` (99, 901, 950, a fraction, a sign, an exponent, a quoted number, a keyword in
+  another case, `bolder`, and an empty text are refused with weight 0), `_TryParse_NullText_Throws`,
+  `_NameOf_Weight_ReturnsTheNameOrTheNumber` (Thin to Black, and the number for 350 and 1000),
+  `_Names_OneKeywordForEachOfTheNineWeightsInOrder`, `_Strong_RaisesToBoldAndNeverLowers` (100 to 699 give 700, and 700,
+  800, and 900 stay), `_Class_IsBoldFrom600AndRegularBelow`, `_Of_Flag_Is700Or400`, and
+  `_FaceSlots_NameTheFileKeyOfEachWeightAndSlant` (the 18 distinct keys, the four basic ones first, with the weight and
+  slant of each).
 - `Theme_Spans_DefaultEmptyAndSnapshotAndEquality` (`PrintMark-Theme-SpanStyles`): a theme has no character styles by
   default, copies the dictionary it is given (a class added afterwards is not in the theme), is equal (with the same
   hash code) to a theme with the same classes and not equal to one with another class value, rejects a null dictionary,

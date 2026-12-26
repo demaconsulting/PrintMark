@@ -65,6 +65,163 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a project whose theme sets a Montserrat ExtraBold title and Light body
+    ///     and subtitle (<c>weight: extra-bold</c> and <c>weight: light</c>, with no font file and no <c>fonts</c> entry)
+    ///     compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported, embeds the
+    ///     Light and ExtraBold faces as subsets, and gives the same bytes on a second build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly()
+    {
+        // Arrange: a cover whose title is ExtraBold and whose subtitle is Light, and a Light body
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\npdfa: a3u\nmetadata: {title: Northlight, subtitle: Servicing, date: 2026-01-01}\ntheme: [w.theme.yaml]\nparts:\n  - {id: cover, kind: cover, template: splash}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(
+            folder,
+            "docs/w.theme.yaml",
+            "printmark-theme: 1\nstyles:\n  body: {font: Montserrat, weight: light}\n  cover-title: {font: Montserrat, size: 34, weight: extra-bold, color: \"#FFFFFF\"}\n  cover-sub: {font: Montserrat, size: 15, weight: light, color: \"#E6E9EE\"}\n"
+            + "page-templates:\n  splash:\n    size: a4\n    margins: 0\n    header: none\n    footer: none\n    layers:\n      - {id: backdrop, kind: rect, fill: \"#0B1020\", box: {inset: 0}}\n"
+            + "      - id: title\n        kind: text\n        box: {left: 70, right: 70, top: 235}\n        text:\n          - {style: cover-title, text: \"{title}\", align: left}\n          - {style: cover-sub, text: \"{subtitle}\", align: left}\n");
+        Write(folder, "docs/body.md", "Light body text with **strong** words.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, the same bytes, and the faces of the weights embedded as subsets
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        foreach (var face in new[] { "Montserrat-ExtraBold", "Montserrat-Light", "Montserrat-Bold" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", raw);
+        }
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a theme whose body asks for a weight that its family has no face of
+    ///     (Light in Liberation Sans) gives one <c>PM0052</c> warning on the error stream however many paragraphs use it,
+    ///     exit code 0 and the PDF file, and that the same project with <c>--strict</c> reports it as an error, exits with 1,
+    ///     and writes no file; the exact weights of the same project (bold text in the heading) report nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict()
+    {
+        // Arrange: a light body with many paragraphs, strong words, and a bold heading
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Light, date: 2026-01-01}\ntheme: [light.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "light.theme.yaml", "printmark-theme: 1\nstyles: {body: {weight: light}}\n");
+        Write(folder, "a.md", "# Heading\n\n" + string.Concat(Enumerable.Range(1, 40).Select(n => $"Paragraph {n} with **strong** words.\n\n")));
+
+        // Act
+        var warned = Runner.RunSeparately(out _, out var warnings, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "out.pdf");
+        var strict = Runner.RunSeparately(out _, out var errors, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--strict", "-o", "strict.pdf");
+
+        // Assert: one warning, the file written; with --strict one error, a failed run, and no file
+        Assert.Equal(0, warned);
+        Assert.Single(Regex.Matches(warnings, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("Warning: light.theme.yaml:2: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'light.theme.yaml', style 'body', key 'weight').", warnings, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "out.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Single(Regex.Matches(errors, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("Error: light.theme.yaml:2: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'light.theme.yaml', style 'body', key 'weight').", errors, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a picture whose text asks for the weight 600 in <c>sans-serif</c> and in
+    ///     <c>monospace</c> (Liberation Sans and Liberation Mono have no Semi-Bold face) compiles with <c>--strict</c>,
+    ///     exit code 0, no <c>PM0052</c> on the error stream, and the PDF file: the text of a picture is drawn with the
+    ///     nearest face as CSS defines, and a theme that asks for a weight that the family lacks in the same project is
+    ///     still reported once.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported()
+    {
+        // Arrange: a picture with weight 600 sans-serif and monospace text, in a document with and without a light body
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "sw.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"260\" height=\"90\" viewBox=\"0 0 260 90\"><rect x=\"2\" y=\"2\" width=\"256\" height=\"86\" fill=\"#eef\" stroke=\"#336\"/><text x=\"12\" y=\"30\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"600\">Semi bold sans 600</text><text x=\"12\" y=\"60\" font-family=\"monospace\" font-size=\"14\" font-weight=\"600\">semi bold mono 600</text></svg>\n");
+        Write(folder, "sw.md", "# SVG weight 600\n\nBody text.\n\n![semi](sw.svg)\n");
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Light, date: 2026-01-01}\ntheme: [light.theme.yaml]\nfiles: [sw.md]\n");
+        Write(folder, "light.theme.yaml", "printmark-theme: 1\nstyles: {body: {weight: light}}\n");
+
+        // Act
+        var plain = Runner.RunSeparately(out _, out var plainReport, folder.Path, "dotnet", _dllPath, "sw.md", "--strict", "-o", "plain.pdf");
+        var themed = Runner.RunSeparately(out _, out var themedReport, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "themed.pdf");
+
+        // Assert: the picture alone is silent in strict mode; with the light body the only report is the one of the theme
+        Assert.Equal(0, plain);
+        Assert.DoesNotContain("PM0052", plainReport, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "plain.pdf")));
+        Assert.Equal(0, themed);
+        Assert.Single(Regex.Matches(themedReport, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("(theme 'light.theme.yaml', style 'body', key 'weight')", themedReport, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a font of the theme that declares only a regular face is reported when the
+    ///     text is bold (the family is named as the theme names it), that declaring the bold face (the same file) removes
+    ///     the report, and that neither project reports anything about the characters that the fallback chain draws.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared()
+    {
+        // Arrange: the same project twice, with the bold face missing and declared
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(folder.Path, "brand.otf"));
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Brand, date: 2026-01-01}\ntheme: [brand.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "brand.theme.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.otf}\nstyles: {body: {font: Brand}}\n");
+        Write(folder, "declared.yaml", "printmark: 1\nmetadata: {title: Brand, date: 2026-01-01}\ntheme: [declared.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "declared.theme.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.otf, bold: brand.otf}\nstyles: {body: {font: Brand}}\n");
+        Write(folder, "a.md", "Plain **strong** words and Greek \u03B1\u03B2 letters.\n");
+
+        // Act
+        var missing = Runner.RunSeparately(out _, out var missingReport, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "missing.pdf");
+        var declared = Runner.RunSeparately(out _, out var declaredReport, folder.Path, "dotnet", _dllPath, "declared.yaml", "--strict", "-o", "declared.pdf");
+
+        // Assert
+        Assert.Equal(0, missing);
+        Assert.Contains("Warning: brand.theme.yaml:4: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead (theme 'brand.theme.yaml', style 'body', key 'font', for its strong or emphasized text).", missingReport, StringComparison.Ordinal);
+        Assert.Equal(0, declared);
+        Assert.DoesNotContain("PM0052", declaredReport, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0035", declaredReport, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a project whose theme names the bundled family Montserrat (and defines no
+    ///     font) compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported and the
+    ///     text of the four styles drawn with the four Montserrat faces, and that a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly()
+    {
+        // Arrange: a theme that names Montserrat with no fonts entry, and a document with every style
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\npdfa: a3u\nmetadata: {title: Demo, date: 2026-01-01}\ntheme: [m.theme.yaml]\nfiles: [body.md]\n");
+        Write(folder, "docs/m.theme.yaml", "printmark-theme: 1\nstyles: {body: {font: Montserrat}, h1: {font: Montserrat}}\n");
+        Write(folder, "docs/body.md", "# Montserrat\n\nPlain *italic* **bold** ***both*** text.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, the same bytes, and the four faces embedded as subsets
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        foreach (var face in new[] { "Montserrat-Regular", "Montserrat-Bold", "Montserrat-Italic", "Montserrat-BoldItalic" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", raw);
+        }
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of the issue (--file-access within --allow-root docs --strict),
     ///     that the IDs of a table with a narrow ID column stay whole: the exit code is 0, nothing is reported on standard
     ///     error, the extracted text has <c>REQ-001</c> and <c>REQ-002</c> and no <c>REQ-</c> that is cut off, both rows are

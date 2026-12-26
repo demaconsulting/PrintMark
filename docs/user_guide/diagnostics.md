@@ -27,7 +27,9 @@ alternative text (`PM0002`) is an error, a picture that was not found or cannot 
 of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a picture that lost
 its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a character
 that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
-that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is shown as its TeX source (`PM0045`) are
+that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a
+weight or slant that a style of the theme asks for and that a font has no face of (`PM0052`; never the text of a
+picture) are
 errors, the
 warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
 file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
@@ -88,6 +90,7 @@ used). See *Command-Line Reference*.
 | `PM0046` | Info | An installed font drew characters (`--system-fonts`); the output depends on this machine |
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
+| `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
 
 ## What to Do
 
@@ -152,6 +155,24 @@ used). See *Command-Line Reference*.
   document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
   fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
   `PM0024`, and `PM0025`.
+- `PM0052` means that a style of the theme asks for a weight or a slant that its font family has no face of, so that the
+  nearest face of the family is drawn instead: a Light subtitle in Liberation Sans, a Light italic in Montserrat, or
+  bold text in a custom family that declares only a regular face. The text is complete, but it is not set as the theme
+  asks. The message names the family, the face that was asked for, the face that is used, and where in the theme the
+  request comes from, for example "The font 'Noto Sans' has no Light face; its Regular face is used instead (theme
+  'brand.theme.yaml', style 'body', key 'weight').". The tool also prints the file and the line of that key in front of
+  the code (`brand.theme.yaml:12`), and the library gives them as the source and line of the diagnostic. The style is
+  the one that states the weight, slant, or font; for strong or emphasized text in that style the message adds "for its
+  strong or emphasized text", because the style does not state that request itself. It is reported once for each family,
+  weight, and slant, however many paragraphs, tables, or headers ask for it, so the number of messages is the number of
+  faces that are missing. The text of pictures is never reported: an SVG file, a diagram, a chart, or math sets its own
+  fonts, and its `font-weight="600"` in `sans-serif` or `monospace` is drawn with the nearest face, as CSS defines, with
+  no message and no error in a strict build. It is a warning, and an error in a strict build, because a document that is
+  not set in the weights of its design should not be published without notice. Choose a weight that the family has
+  (Montserrat has Light, Regular, Bold, and ExtraBold; the other bundled fonts have a regular and a bold face and the
+  italics), or declare the face under `fonts` (naming the same font file again for the weight is allowed). A character
+  that the font of the text lacks and that another bundled font draws is not a missing face (see `PM0035`), and the code
+  font of inline code never asks for a weight that it lacks. See *Font Weights* in *Themes*.
 - `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
   that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
   (the first eight, then a count), once for each installed font that was used, and says that the document now depends on
@@ -173,23 +194,24 @@ used). See *Command-Line Reference*.
   that is not a map, a `valign` other than `top`, `middle`, or `bottom`, an `align` of a header or footer cell other
   than `left`, `center`, or `right`, an `offset`, `inset`, `content-gap`, `heading-numbers.gap`, or
   `navigation.toc.number-gap` in a relative unit (`%` or `em`) or out of its range, a `letter-spacing` that is a
-  percentage, not a length, or outside -5 to 50 points, a `font-variant` other than `normal` or `small-caps`, a
-  `small-caps-size` that is not a percentage or `em` from 50% to 100% (a length in points is wrong too), a
-  `keep-space-at-top` that is not `true` or `false`, a `navigation.toc.connector` with a `style` other than `glyph` or
-  `line`, a `glyph` on a drawn connector, a `width` or `length` on a glyph connector or one that is relative or out of
-  its range, a `navigation.toc.leader` map with a `spacing` that is relative or outside 0 to 50 points or a `glyph` that
-  is not one character, a `signatories.row-gap` that is relative or outside 0 to 200 points, an `inline-code` that
-  states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a character style
-  (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class that a header or
-  footer cell, a text layer, or a signatory text (also a row template) names and that no style defines, a `signatories`
-  key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` that is empty, longer than eight, or
-  holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200 or an absolute
-  length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or
-  out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`,
-  or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group `show-heading` that is not
-  `true` or `false`), and a `header: inherit` or `footer: inherit` on a template
-  that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
-  pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+  percentage, not a length, or outside -5 to 50 points, a `weight` that is neither a keyword nor a whole number from 100
+  to 900 (and, as a warning, a style that states `bold` and `weight` in disagreement), a `font-variant` other than
+  `normal` or `small-caps`, a `small-caps-size` that is not a percentage or `em` from 50% to 100% (a length in points is
+  wrong too), a `keep-space-at-top` that is not `true` or `false`, a `navigation.toc.connector` with a `style` other
+  than `glyph` or `line`, a `glyph` on a drawn connector, a `width` or `length` on a glyph connector or one that is
+  relative or out of its range, a `navigation.toc.leader` map with a `spacing` that is relative or outside 0 to 50
+  points or a `glyph` that is not one character, a `signatories.row-gap` that is relative or outside 0 to 200 points, an
+  `inline-code` that states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a
+  character style (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class
+  that a header or footer cell, a text layer, or a signatory text (also a row template) names and that no style defines,
+  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` that is empty, longer
+  than eight, or holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200
+  or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is
+  relative or out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than
+  `left`, `center`, or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group
+  `show-heading` that is not `true` or `false`), and a `header: inherit` or `footer: inherit` on a template that has no
+  parent that supplies it are reported here too. Read the message: it names the file and the line. A file pattern that
+  matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
   circle (`bottom: {above: id}`); the message names the layers and the file and line.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.

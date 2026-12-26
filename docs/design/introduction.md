@@ -66,9 +66,9 @@ bundles the library and its dependencies and ships the license files of the font
   tool)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and empty signature
   fields (the `PdfKit.Core` and `PdfKit.Signing` packages, consumed by the library)
-- **Fonts** (Shared Package) — the Liberation and Noto font files with their license texts, the resolution of font
-  families, and the fallback from one face to another for each character (the `DemaConsulting.Fonts` package and its
-  five data packages, consumed by the library)
+- **Fonts** (Shared Package) — the Liberation, Noto, and Montserrat font files with their license texts, the resolution
+  of font families, and the fallback from one face to another for each character (the `DemaConsulting.Fonts` package
+  and its six data packages, consumed by the library)
 - **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
   dependency consumed by the library and the tool)
 - **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources, and writes the SVG of diagrams (the
@@ -225,6 +225,7 @@ src/DemaConsulting.PrintMark/
 │   └── LinkTargets.cs          — Link targets between files, strict mode (LinkTargets unit)
 ├── Theming/
 │   ├── Theme.cs                — Typed theme model (Theme unit)
+│   ├── FontWeight.cs           — Font weight keywords, strong and class rules, font file keys (Theme unit)
 │   ├── Length.cs               — Length values and units (Theme unit)
 │   ├── TableStyle.cs           — Table style values (Theme unit)
 │   ├── FigureStyle.cs          — Figure style values (Theme unit)
@@ -235,6 +236,7 @@ src/DemaConsulting.PrintMark/
 │   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
 │   ├── ThemeAssets.cs          — Resolver of the fonts and images of host themes, by the folder of each theme (ThemeLayers unit)
 │   ├── ThemeBinder.cs          — YAML nodes to theme values with diagnostics (ThemeBinder unit)
+│   ├── FaceOrigins.cs          — Where in a theme file a style asks for a face, for PM0052 (ThemeBinder unit)
 │   ├── ThemeKeys.cs            — The keys that a theme file accepts, by place (ThemeBinder unit)
 │   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)
 │   └── FieldTemplate.cs        — Field substitution in header and footer text (FieldTemplate unit)

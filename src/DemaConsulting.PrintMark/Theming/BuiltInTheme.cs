@@ -62,7 +62,7 @@ internal static class BuiltInTheme
         var muted = Rgb.FromHex("#3F4752");
         var running = Rgb.FromHex("#4B5563");
 
-        var body = new TextStyle(SansFamily, 11, false, false, ink, 1.45);
+        var body = new TextStyle(SansFamily, 11, FontWeight.Regular, false, ink, 1.45);
 
         // Heading sizes fall from 26 to 11 points; all are bold, with more space above than below so a heading
         // visibly belongs to the text that follows it
@@ -80,7 +80,7 @@ internal static class BuiltInTheme
             Page: new PageSetup(width, height, new Insets(Margin, Margin, Margin, Margin)),
             Body: new BlockStyle(body, 0, 8, TextAlignment.Left),
             Headings: headings,
-            Code: new CodeStyle(new TextStyle(MonoFamily, 10, false, false, ink, 1.35), Rgb.FromHex("#F3F4F6"), 6, 0, 10),
+            Code: new CodeStyle(new TextStyle(MonoFamily, 10, FontWeight.Regular, false, ink, 1.35), Rgb.FromHex("#F3F4F6"), 6, 0, 10),
             InlineCode: new InlineCodeStyle(MonoFamily, 0.9, null),
             Link: new LinkStyle(Rgb.FromHex("#0B57D0"), true),
             Quote: new QuoteStyle(muted, Rgb.FromHex("#9CA3AF"), 3, 18, 0, 8),
@@ -89,7 +89,7 @@ internal static class BuiltInTheme
             Furniture: new PageFurniture(
                 new RunningText("{title}", TextAlignment.Left),
                 new RunningText("Page {page} of {pages}", TextAlignment.Center),
-                new TextStyle(SansFamily, 9, false, false, running, 1.2),
+                new TextStyle(SansFamily, 9, FontWeight.Regular, false, running, 1.2),
                 FurnitureDistance,
                 FurnitureDistance),
             NumberHeadings: false);
@@ -104,5 +104,5 @@ internal static class BuiltInTheme
     /// <param name="after">Space below the heading in points.</param>
     /// <returns>The heading style.</returns>
     private static BlockStyle HeadingStyle(Rgb color, double size, double before, double after) =>
-        new(new TextStyle(SansFamily, size, true, false, color, 1.25), before, after, TextAlignment.Left);
+        new(new TextStyle(SansFamily, size, FontWeight.Bold, false, color, 1.25), before, after, TextAlignment.Left);
 }

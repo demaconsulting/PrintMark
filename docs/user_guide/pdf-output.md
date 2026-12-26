@@ -73,18 +73,21 @@ metadata.
 
 ## Fonts
 
-PrintMark takes its fonts from the DemaConsulting.Fonts packages: Liberation Sans, Serif, and Mono (each in regular,
-bold, italic, and bold italic), Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji
-(monochrome). It embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts
-that are installed on the machine that compiles it; fonts on the machine are used only when you ask for them
+PrintMark takes its fonts from the DemaConsulting.Fonts packages: Liberation Sans, Serif, and Mono, Noto Sans, and
+Montserrat (Liberation and Noto Sans in regular, bold, italic, and bold italic; Montserrat also in Light and ExtraBold,
+so a theme can set a title in `weight: extra-bold` and a subtitle in `weight: light`; you name Montserrat with
+`font: Montserrat` and need no `fonts` entry or font file), Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto
+Emoji (monochrome). It embeds the characters it uses as subsets in every PDF file, so the output does not depend on the
+fonts that are installed on the machine that compiles it; fonts on the machine are used only when you ask for them
 (`--system-fonts`), and then only for a character that no other font has, as described below. Fonts of your own,
-TrueType or
-CFF, are subset in the same way, see *Themes*. They win over a bundled family of the same name.
+TrueType or CFF, are subset in the same way, see *Themes*. They win over a bundled family of the same name.
 
 Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation,
-Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. Check marks, crosses, warning signs,
-arrows, mathematical symbols, and emoji therefore render, and each face that is used is embedded once as a subset. A
-character that no font of the chain has becomes a question mark and is reported (`PM0035`), see *Writing Markdown*.
+Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. Montserrat is the last stage of the
+chain, but it has no character that an earlier stage lacks, so it never draws a character of another family. Check
+marks, crosses, warning signs, arrows, mathematical symbols, and emoji therefore render, and each face that is used is
+embedded once as a subset. A character that no font of the chain has becomes a question mark and is reported (`PM0035`),
+see *Writing Markdown*.
 
 The chain has no CJK ideographs, kana, Hangul, Thai, and some other scripts. The way to draw such text so that the file
 is the same on every machine is a font of your own: define it under `fonts` in the theme, next to the project, and name
@@ -100,10 +103,10 @@ used is reported once as information (`PM0046`), because the file then depends o
 Fonts package issue for a bundled CJK font package (demaconsulting/Fonts#5) is superseded by these routes. See
 *Option That Uses Installed Fonts* in *Command-Line Reference*.
 
-The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto fonts (SIL Open
-Font License 1.1 without one, `OFL-1.1-no-RFN`) come from the DemaConsulting.Fonts packages. Their license texts travel
-in the DemaConsulting.Fonts packages and in the `licenses/thirdparty` folder of the `printmark` tool package. PrintMark
-itself is licensed under the MIT License.
+The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto and Montserrat
+fonts (SIL Open Font License 1.1 without one, `OFL-1.1-no-RFN`) come from the DemaConsulting.Fonts packages. Their
+license texts travel in the DemaConsulting.Fonts packages and in the `licenses/thirdparty` folder of the `printmark`
+tool package. PrintMark itself is licensed under the MIT License.
 
 The text of a diagram or an SVG picture that is written as vector graphics uses the same fonts and the same fallback
 chain, and is embedded in the same way. A picture with a character that no font has is drawn as pixels instead, with the

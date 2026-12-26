@@ -125,20 +125,21 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.2" />
   </ItemGroup>
 
   <!-- Fonts: DemaConsulting.Fonts selects the font faces (it resolves family names and falls back from one face to
-       another for each character) and the five data packages carry the font files (Liberation Sans, Serif and Mono;
-       Noto Sans; Noto Sans Math; Noto Sans Symbols and Symbols 2; Noto Emoji, monochrome), with their license texts and
-       provenance. PrintMark bundles no font file of its own, and never reads a font of the machine. -->
+       another for each character) and the six data packages carry the font files (Liberation Sans, Serif and Mono;
+       Noto Sans in four styles; Noto Sans Math; Noto Sans Symbols and Symbols 2; Noto Emoji, monochrome; Montserrat in
+       six styles), with their license texts and provenance. PrintMark bundles no font file of its own, and never reads a font of the machine. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.Fonts" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Montserrat" Version="0.2.0" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

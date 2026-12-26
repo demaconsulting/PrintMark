@@ -156,6 +156,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/CrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",

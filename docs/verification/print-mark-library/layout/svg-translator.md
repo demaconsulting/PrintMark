@@ -204,6 +204,31 @@ exclamation mark (`!imp`, a doubled `!important`) gives a reason that names the 
 parent made `bolder` stays regular, a heavy parent made `lighter` stays bold) and, in the unsupported scenario, a weight
 of 0 and of 1001 give a reason.
 
+**Font weight face** (`PrintMark-SvgTranslator-FontWeightFace`): in `SvgTranslatorFontWeightTests.cs`.
+`SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace` (twelve cases: the weights 1, 100, and 200
+and 350.4 draw Light, 400 and 500 Regular, 600 and 700 Bold, and 800, 900, and 1000 ExtraBold),
+`SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight` (`normal`, `bold`, and no weight),
+`SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold` (Liberation Sans gives the
+regular face up to 500 and the bold face from 550),
+`SvgTranslator_TryTranslate_FractionalFontWeight_KeepsTheSearchDirectionOfCss` (500.1 and 500.4 draw the bold face of
+Liberation Sans and Montserrat Bold, 500 the regular face, and 399.6 and 399.9 Montserrat Light, 400 Regular) with
+`FontWeight_Quantize_KeepsTheSideOf400And500` (the rounding itself, including 450.5, the limits 1 and 1000),
+`SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight` (a group with the parent weight: the face of the
+weight that the table of CSS gives), `SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace` (a weight
+inherited from a group, from a style attribute, and from a style sheet class),
+`SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace` (italic 300 gives the italic face, 700 and 800
+the bold italic face), `SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound`, and
+`SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason` (0, 1001, and a word give a reason that names the
+property), `SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace` (Montserrat 300 italic,
+`monospace` and `sans-serif` at 600, and an unknown family at 100 draw the nearest faces, and the font library that
+served the translation reports no missing face), and
+`SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText` (in
+`SvgTranslatorFilterRasterTests.cs`, with the real CanvasNet: eight cases of the same Montserrat text with and without a
+filter that changes nothing, namely the weights 300, 400, `bold`, 800, bold italic, `bolder` on a Light parent,
+`lighter` on a bold parent, and a weight inherited from the parent; the stand-alone SVG that the translator hands to the
+rasterizer is drawn by CanvasNet and the width of its ink is nearest to the width of the face that the translator chose
+for the text without the filter, among all the faces of the family).
+
 **Hidden picture** (`PrintMark-SvgTranslator-HiddenPicture`):
 `SvgTranslator_TryTranslate_Root_DisplayNoneOrHidden_DrawsNothing` (a root with `display` as an attribute or in the
 style, and with `visibility` hidden, has no operation but keeps its size, and a root with `display="inline"` is drawn)

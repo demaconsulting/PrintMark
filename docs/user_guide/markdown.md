@@ -558,10 +558,13 @@ picture has the same size and place as it would have as pixels, so the pages of 
 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. A style sheet (`style` element with
 type, class, and id selectors), clip paths, `use`, linear and radial gradients (with opacity), embedded PNG and JPEG
-images, `letter-spacing` and `word-spacing`, font sizes written as `initial`, a keyword (`small`, `x-large`, ...),
-`larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind (`none` included, with the
-strokes distorted as a browser distorts them; an SVG whose root has an absolute `width` and `height` of other
-proportions than its `viewBox` is drawn at that width and height, as a browser draws it, so
+images, `letter-spacing` and `word-spacing`, a `font-weight` that picks the real face of the family (a number from 1 to
+1000, `normal`, `bold`, `bolder`, or `lighter`: `300` is Montserrat Light; a number from 501 to 599, which drew the
+Regular face before, now draws the bold face of a family that has a regular and a bold face only, such as Liberation
+Sans), font sizes written as `initial`, a keyword
+(`small`, `x-large`, ...), `larger`, `smaller`, an `em`, or a percentage, and a `preserveAspectRatio` of any kind
+(`none` included, with the strokes distorted as a browser distorts them; an SVG whose root has an absolute `width` and
+`height` of other proportions than its `viewBox` is drawn at that width and height, as a browser draws it, so
 `width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"` is a 225 by 75 point figure with the square
 stretched, unless a `size` or `scale` is given) are drawn exactly, and an SVG file that links to other files (a page of
 a PDF file, a PNG) is one drawing that holds them as images. A filter on a shape, a group, text, or an image (a drop
@@ -837,11 +840,11 @@ character that no bundled or theme font has. A theme can use other TrueType or C
 font for the characters that the bundled fonts lack (`typography.fallback-fonts`, see *Fallback Fonts* in *Themes*).
 
 Every character that the font of the text lacks is drawn with the first face of a fixed fallback chain that has it:
-Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
-Sans Symbols 2, and Noto Emoji. So the status symbols that tools write in reports (✓ ✔ ✅ ☑ ❌ ✗ ⚠), arrows such as
-→, mathematical symbols, and emoji are drawn as written. The emoji are monochrome. Only a character that no font of
-the chain has, such as a private-use code point or Japanese text (unless the theme names a font for it in
-`typography.fallback-fonts`), is replaced by a question mark and reported once
+Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans
+Symbols 2, and Noto Emoji (Montserrat, the last stage, has no character of its own to add). So the status symbols that
+tools write in reports (✓ ✔ ✅ ☑ ❌ ✗ ⚠), arrows such as →, mathematical symbols, and emoji are drawn as written. The
+emoji are monochrome. Only a character that no font of the chain has, such as a private-use code point or Japanese text
+(unless the theme names a font for it in `typography.fallback-fonts`), is replaced by a question mark and reported once
 (`PM0035`, a warning, and an error in a strict build).
 
 The zero-width space (U+200B), `<wbr>`, and the soft hyphen (`&shy;`) tell a long word where it may break, see *Break

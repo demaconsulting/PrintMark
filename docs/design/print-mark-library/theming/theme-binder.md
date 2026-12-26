@@ -4,7 +4,8 @@
 
 The ThemeBinder unit types a merged theme tree: it reads every key of the tree that a theme file can use, checks it, and
 produces a complete `Theme`, reporting every problem as a diagnostic with its place. Its source files are
-`Theming/ThemeBinder.cs` and `Theming/ThemeKeys.cs` (the key table).
+`Theming/ThemeBinder.cs`, `Theming/ThemeBinder.Markdown.cs`, `Theming/FaceOrigins.cs` (the places of the faces that
+the styles ask for), and `Theming/ThemeKeys.cs` (the key table).
 
 #### Purpose
 
@@ -18,7 +19,8 @@ the result is always a usable theme.
 
 The unit is a sealed class with a private constructor and one public static method, `Bind`. One instance serves one
 call and holds the list that receives the diagnostics, the typed binder of the YAML reader unit, the palette (names to
-colors), the custom font families (names to `FontSpec`, compared without regard to case), and the baseline: the built-in
+colors), the custom font families (names to `FontSpec`, compared without regard to case), the optional `FaceOrigins`
+that receives the faces that the styles ask for (see *Where a face was asked for*), and the baseline: the built-in
 theme for US Letter, from which every value that the tree does not give is taken. Nothing is kept between calls, so the
 class is safe to use from many threads at once.
 
@@ -28,7 +30,10 @@ The keys that are honored are listed per section of the theme file:
   `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, `footnotes`, and
   `cross-references`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
-  `italic`, and `bold-italic`.
+  `italic`, and `bold-italic` and a file for every other weight (`thin`, `extra-light`, `light`, `medium`, `semi-bold`,
+  `extra-bold`, and `black`, each also with `-italic`), 18 keys in all (the keys come from `FontWeight.FaceSlots`; the
+  four basic files are the members of `FontSpec` and the others are its `Others` list with the weight and slant of
+  each).
 - **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
   the constant as written (numbers and words stay text; the word `none` is a deliberately empty constant); a nested map
   or a list is flattened to dotted names, the way metadata paths are written (`template: {pn: X}` is `template.pn`,
@@ -62,12 +67,16 @@ The keys that are honored are listed per section of the theme file:
   `right`, and the `rule` of a header, footer, or cell has `style`, `color`, `thickness`, `gap`, and `offset` (the rule
   of a header or footer also has `content-gap`).
 
-Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
+Text style keys are `font`, `size`, `color`, `line-height`, `weight`, `bold`, and `italic`. `weight` is read by
+`FontWeight.TryParse` (a keyword, or a whole number from 100 to 900 that is not quoted; anything else is a `PM0012`
+error that names the style and the allowed values, and the other key or the inherited weight stays), `bold` is 700 or
+400, and when a style states both, `weight` wins and a disagreement (`bold: true` with a weight below 600, `bold: false`
+with 600 or more) is a `PM0012` warning at the weight. Block styles add `space-before`,
 `space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`), `text-transform` (`none`,
 `uppercase`, or `lowercase`), `letter-spacing`, `font-variant` (`normal` or `small-caps`), `small-caps-size`, and
 `keep-space-at-top` (a boolean; not on `caption`); the styles `toc-1` to `toc-6` also take `indent`, and the `table`
 style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size` too. A character style
-(`styles.spans.<class>`) takes `font`, `size`, `bold`, `italic`, `color`, `background`, `text-transform`,
+(`styles.spans.<class>`) takes `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, `text-transform`,
 `letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into
 the values that *PageTemplate Design* describes.
 
@@ -339,6 +348,29 @@ not state it, and only different sides are kept as `CellPadding`. `width` is `fu
 percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
 is stored as a share of the width of the content and the table is full width at that share); a unit other than a
 percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+
+##### Where a face was asked for: FaceOrigins and FaceOriginIndex
+
+`Bind(tree, diagnostics, origins)` takes an optional `FaceOrigins` (the default is none, and the theme that is bound is
+the same either way). When it is given, `ReadText` (every text style: body, headings, custom styles, table, code, the
+definition terms, the footnote text, the table of contents levels, the page furniture) and `ReadSpan` (a span class)
+call `RecordFaceAsk` with the family, weight, and slant that the style ends up with (for a span class the family,
+weight, and slant it leaves to the surrounding text are `null`). A style that states none of the keys `weight`, `bold`,
+`italic`, and `font` asks for nothing of its own and is not recorded; for the others the place is the first of those
+keys that the style has, in that order: the `Source` of the node (the theme file that holds the key after the layers
+were merged, which is the file that the winning value was written in), the line of the key, the style (`style
+'heading-1'`, or `span class 'note'`), and the key. The styles of the built-in theme are bound by the same code and
+noted under the source name `built-in theme`. A style that the binder reads again (a template that inherits another)
+is noted once. The notes are in the order in which the binder read the styles (the table, caption, definitions, and
+table of contents styles are read after the others).
+
+`FaceOriginIndex` (built by the font library when it makes the report, see the design of the FontLibrary) finds the
+note for a face by the family that the library resolves, the weight, and the slant: an exact note first, then a span
+class that leaves the family, weight, or slant open, then a note for the strong or emphasized text of a style (the
+`FontWeight.Strong` weight, the flipped slant, or both), which it marks as derived. The first note in reading order
+wins in each step, so the answer depends only on the key and the notes. `FaceOrigin.Describe` writes a place as
+"theme 'x.theme.yaml', style 'heading-1', key 'weight'" ("the built-in theme" for the built-in source, and ", for its
+strong or emphasized text" for derived text).
 
 ##### ThemeBinder.ReadFallbackFonts(node)
 

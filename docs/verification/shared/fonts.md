@@ -6,7 +6,7 @@ defined in the Fonts Shared Package Requirements document (`docs/reqstream/share
 ### Verification Approach
 
 Fonts is verified by its own repository. Here, each advertised feature that PrintMark relies on is proven through tests
-of this repository that use the real packages (the core package and the five data packages), never a mock or test
+of this repository that use the real packages (the core package and the six data packages), never a mock or test
 double. The tests are of two kinds:
 
 - **Direct tests of the packages** in `test/OtsSoftwareTests/FontsTests.cs`: the tests call the Fonts API directly (the
@@ -40,21 +40,39 @@ inputs that differ, is a failure.
 ### Test Scenarios
 
 **Data Packages** (`PrintMark-Shared-Fonts-DataPackages`): the Liberation collection holds twelve faces in the families
-Liberation Mono, Sans, and Serif, each in four distinct styles; the Noto collections hold Noto Sans, Noto Sans Math,
-Noto Sans Symbols with Noto Sans Symbols 2, and Noto Emoji; every face is a real font file. Tested by
+Liberation Mono, Sans, and Serif, each in four distinct styles; the Noto Sans collection holds four faces (regular 400,
+bold 700, italic, and bold italic); the other Noto collections hold Noto Sans Math, Noto Sans Symbols with Noto Sans
+Symbols 2, and Noto Emoji; the Montserrat collection holds six faces of the one family (Light 300, Regular 400, Bold
+700, ExtraBold 800, Italic, and Bold Italic); every face is a real font file. Tested by
 `Fonts_DataPackages_EachCollection_ExposesItsFaces`.
 
 **License Text and Provenance** (`PrintMark-Shared-Fonts-LicenseProvenance`): every collection returns the SIL Open Font
 License text and a non-empty provenance document, and every face reports an embeddable license with the exact SPDX
-expression of its package: `OFL-1.1-RFN` for every Liberation face and `OFL-1.1-no-RFN` for every Noto face. Tested by
+expression of its package: `OFL-1.1-RFN` for every Liberation face and `OFL-1.1-no-RFN` for every Noto and Montserrat
+face. Tested by
 `Fonts_DataPackages_EachCollection_CarriesLicenseTextProvenanceAndEmbeddableFaces`. The packed files are checked by the
-package assertions of the build (`.fileassert.yaml`): the tool package must hold, for each of the five data packages,
-the provenance document and the license text (`LICENSE` and `AUTHORS` for Liberation, `OFL.txt` for each Noto package)
+package assertions of the build (`.fileassert.yaml`): the tool package must hold, for each of the six data packages,
+the provenance document and the license text (`LICENSE` and `AUTHORS` for Liberation, `OFL.txt` for each Noto and
+Montserrat package)
 in the folder of the package under `licenses/thirdparty/`, with the license wording, and nothing else there; the library
-package must name the five data packages as dependencies.
+package must name the six data packages as dependencies.
 
 **Face Styles** (`PrintMark-Shared-Fonts-FaceStyles`): weight 700 for the bold faces and 400 for the others, and only
-the Mono family is fixed-pitch. Tested by `Fonts_Liberation_EachFace_ReportsWeightSlantAndPitchOfItsStyle`.
+the Mono family is fixed-pitch, in the Liberation faces; the Noto Sans faces have the weights 400 and 700, and the
+Montserrat faces the weights 300, 400, 700, and 800 with two italics. Tested by
+`Fonts_Liberation_EachFace_ReportsWeightSlantAndPitchOfItsStyle` and
+`Fonts_DataPackages_EachCollection_ExposesItsFaces`.
+
+**Weight Resolution** (`PrintMark-Shared-Fonts-WeightResolution`): a collection finds each Montserrat face by weight
+and slant exactly (and the regular and bold faces by the flags), a weight that the family lacks (600, or 300 italic)
+finds none; the resolver gives Light for 300 and 200, Regular for 400 and 500, Bold for 600, and ExtraBold for 800 and
+900, the flags give the faces of the weights 700 and 400, and Noto Sans gives Regular for 300 and Bold for 600 and for
+the bold flag with the italic flag Bold Italic. Tested by `Fonts_Collection_FindByWeight_FindsTheExactFaceOnly` and
+`Fonts_Resolver_Weight_ChoosesTheNearestFace`.
+
+**Montserrat Chain** (`PrintMark-Shared-Fonts-MontserratChain`): every code point that one of the six Montserrat faces
+maps (all of the range up to U+10FFFF is tested) is also mapped by a face of the other five data packages. Tested by
+`Fonts_Montserrat_NoCodePointsBeyondTheOtherBundledFonts`.
 
 **Liberation Coverage** (`PrintMark-Shared-Fonts-LiberationCoverage`): every Liberation face covers U+0020 to U+007E,
 U+00A0 to U+00FF, the typographic quotes and dashes, the ellipsis, the three list bullets, the arrow, the euro sign, the
@@ -95,11 +113,13 @@ family or style is different, the bytes read back are those of the font, and a c
 embedding reports that it is not embeddable. Tested by
 `Fonts_FaceFromBytes_WithFamilyAndStyle_IsEqualByDataFamilyAndStyleAndReportsEmbedding`.
 
-**Use with PdfKit** (`PrintMark-Shared-Fonts-PdfKitInterop`): every face of the five collections loads in
+**Use with PdfKit** (`PrintMark-Shared-Fonts-PdfKitInterop`): every face of the six collections loads in
 PdfKit from its stream and face index as a subsettable font, and for a sample of characters (Latin, Greek, Cyrillic, a
 dash, an arrow, a mathematical symbol, a check mark, a warning sign, a cross, an emoji, and a private-use character) the
 coverage that the face reports equals whether PdfKit maps the character to a glyph other than the missing-glyph
-placeholder. Tested by `Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping`.
+placeholder; a document that uses all six Montserrat faces holds six subsets, each tagged with the name of its face,
+and the text is extracted again. Tested by `Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping` and
+`Fonts_Montserrat_Embed_EachFaceIsSavedAsSubsetOfTheFace`.
 
 **Determinism** (`PrintMark-Shared-Fonts-Deterministic`): two independent chains and resolvers resolve the same request
 to the same face, and a text with symbols, an emoji, and an uncovered character splits into the same runs with the same
@@ -117,7 +137,8 @@ fonts the machine has is not asserted, so the test gives the same result on a ma
 (see the PdfKit verification): the faces load as embeddable subsettable fonts, characters outside a Liberation face are
 reported as unmapped by PdfKit, widths scale with the size, each face is saved as a subset with its own tagged name (a
 document that uses all twelve Liberation faces holds twelve subsets), and text drawn with the Liberation, Noto Sans,
-Noto Sans Math, Noto Sans Symbols 2, and Noto Emoji faces is extracted again from the saved document. Tested by
+Noto Sans Math, Noto Sans Symbols 2, Noto Emoji, Noto Sans Bold Italic, and Montserrat ExtraBold, Light, and Bold Italic
+faces is extracted again from the saved document. Tested by
 `Fonts_Liberation_UncoveredCharacters_AreReportedUnmappedByPdfKit`,
 `Fonts_Liberation_Embed_EachFaceIsSavedAsSubsetOfTheFace`, and
 `Fonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.

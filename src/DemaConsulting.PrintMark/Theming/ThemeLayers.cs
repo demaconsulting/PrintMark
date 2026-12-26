@@ -49,7 +49,7 @@ internal static class ThemeLayers
     /// <summary>
     ///     The keys of a font family that name a font file.
     /// </summary>
-    private static readonly string[] FaceKeys = ["regular", "bold", "italic", "bold-italic"];
+    private static readonly string[] FaceKeys = [.. ThemeKeys.Fonts.Keys];
 
     /// <summary>
     ///     Reads the built-in theme as a tree.
@@ -247,6 +247,22 @@ internal static class ThemeLayers
         }
 
         var entries = new List<YamlEntry>(low.Entries);
+
+        // A style states its weight as 'bold' or as 'weight': one setting in two spellings. A higher layer that states one
+        // of them replaces what the lower layer said with the other, so that layering never makes a contradiction that
+        // no file wrote (a file that states both is checked by the binder)
+        if (StatesWeight(path))
+        {
+            if (high.Find("bold") is not null && high.Find("weight") is null)
+            {
+                entries.RemoveAll(existing => existing.Key == "weight");
+            }
+            else if (high.Find("weight") is not null && high.Find("bold") is null)
+            {
+                entries.RemoveAll(existing => existing.Key == "bold");
+            }
+        }
+
         foreach (var entry in high.Entries)
         {
             var index = entries.FindIndex(existing => string.Equals(existing.Key, entry.Key, StringComparison.Ordinal));
@@ -266,6 +282,16 @@ internal static class ThemeLayers
 
         return new YamlMap(high.Source, high.Line, high.Column, entries);
     }
+
+    /// <summary>
+    ///     Determines whether the maps at a place of the tree can be styles, whose <c>bold</c> and <c>weight</c> keys are one
+    ///     setting. The names under <c>constants</c> and <c>palette</c> are the author's, and the <c>fonts</c> maps use
+    ///     <c>bold</c> for a face file.
+    /// </summary>
+    /// <param name="path">The keys from the root of the tree to the maps.</param>
+    /// <returns><see langword="false"/> below <c>constants</c>, <c>palette</c>, and <c>fonts</c>.</returns>
+    private static bool StatesWeight(IReadOnlyList<string> path) =>
+        path.Count == 0 || path[0] is not ("constants" or "palette" or "fonts");
 
     /// <summary>
     ///     Merges two lists of layers by <c>id</c>: a layer of the higher list with the id of a lower layer is merged

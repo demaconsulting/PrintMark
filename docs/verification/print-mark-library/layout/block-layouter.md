@@ -437,6 +437,19 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_Layout_UnusedSpans_LayOutAsBefore` (`PrintMark-BlockLayouter-TextFidelityDefaults`): a document with
   brackets, braces, a link, and odd marks lays out with the same rows with and without a theme that defines a character
   style, and a document that uses the style differs.
+- `BlockLayouter_Layout_StyleWeight_IsTheWeightOfTheFace` (`PrintMark-BlockLayouter-StrongWeight`, in
+  `BlockLayouterWeightTests.cs`): a Light body and an ExtraBold heading in Montserrat keep the weight that was asked for
+  and draw the Light and the ExtraBold face.
+- `BlockLayouter_Layout_StrongText_IsAtLeastBoldAndNeverLighter` (same requirement): strong text in the Light body is
+  700 and strong text in the ExtraBold heading stays 800.
+- `BlockLayouter_Layout_Emphasis_KeepsTheWeight` (same requirement): emphasis keeps the weight 300 and turns italic, and
+  strong emphasis is 700 and italic.
+- `BlockLayouter_Layout_InlineCode_TakesTheWeightClassOfTheText` (same requirement, five cases): inline code in the code
+  family is 400 for a text weight below 600 and 700 from 600 up.
+- `BlockLayouter_Layout_SpanWeight_ReplacesTheSurroundingWeight` (same requirement): a class with the weight 800 draws
+  800 and a class that states no weight keeps the weight 300 of the body.
+- `BlockLayouter_Layout_HeadingWithRegularWeight_IsNotBold` (same requirement): a heading whose style states 400 is not
+  bold, so that the weight and not the built-in bold decides.
 - `BlockLayouter_Layout_Span_AppliesItsStyleToItsTextOnly` (`PrintMark-BlockLayouter-SpanRuns`): a paragraph with a
   tinted italic span, capitals at 50 percent of the size with a tenth of that size as spacing, and a bold span is cut
   into segments of those styles in order with the words unchanged, the capitals uppercase, the segments before and after

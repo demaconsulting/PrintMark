@@ -235,7 +235,7 @@ public class ThemeFileTests
         // Assert: merged by key
         Assert.Empty(diagnostics);
         Assert.Equal(["extra", "label", "old"], theme.Spans.Keys.Order());
-        Assert.Equal(new SpanStyle(Bold: true, Color: Rgb.FromHex("#405060")), theme.Spans["label"]);
+        Assert.Equal(new SpanStyle(Weight: 700, Color: Rgb.FromHex("#405060")), theme.Spans["label"]);
 
         // Assert: the header cell has a run with the merged style and one with the style of the upper layer
         var header = layout.Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Header);

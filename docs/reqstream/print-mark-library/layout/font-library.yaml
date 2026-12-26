@@ -17,15 +17,19 @@ sections:
             requirements:
               - id: PrintMark-FontLibrary-BundledFaces
                 title: >-
-                  The FontLibrary shall provide a face for each bundled family (Liberation Sans, Serif, and Mono in
-                  regular, bold, italic, and bold italic, and the Noto families of the font packages), matching the
+                  The FontLibrary shall provide a face for each bundled family (Liberation Sans, Serif, and Mono, Noto
+                  Sans, and Montserrat in regular, bold, italic, and bold italic, each as the real face of the family
+                  and not the regular face drawn for every style, and the other Noto families of the font packages), so
+                  that a theme can name Montserrat without defining a font, matching the
                   family name without regard to case, resolving the common names of the families (such as Arial, Segoe
                   UI, Times New Roman, and Courier New) to the bundled family of their design, giving the same face for
                   the same request every time, and shall reject a family that is not bundled.
                 justification: |
                   Layout selects fonts by family, weight, and slant and must always get a bundled face, never one of the
                   machine; sharing one face per request keeps results the same, and refusing an unknown family surfaces
-                  a theme error instead of drawing with a wrong font.
+                  a theme error instead of drawing with a wrong font. Bold and italic text in a family that has those
+                  faces must be drawn with them, as a font with a face missing would give text that does not look like
+                  the family.
                 tests:
                   - FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace
                   - FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance
@@ -33,11 +37,15 @@ sections:
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
                   - FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain
                   - FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList
+                  - FontLibrary_Resolve_Montserrat_FourStylesAreTheRealFaces
+                  - FontLibrary_Resolve_NotoSans_FourStylesAreTheRealFaces
+                  - FontLibrary_Measure_Montserrat_IsMeasuredWithItsOwnWidths
                 children:
                   - PrintMark-Shared-Fonts-DataPackages
                   - PrintMark-Shared-Fonts-LicenseProvenance
                   - PrintMark-Shared-Fonts-FaceStyles
                   - PrintMark-Shared-Fonts-FamilyResolution
+                  - PrintMark-Shared-Fonts-WeightResolution
                   - PrintMark-Shared-PdfKit-EmbeddedFonts
                   - PrintMark-Shared-PdfKit-FontSubsets
                   - PrintMark-Shared-PdfKit-TextExtraction
@@ -76,7 +84,8 @@ sections:
                 title: >-
                   The FontLibrary shall split a text into the stretches that are each measured and drawn with one face:
                   the face that was asked for where it has the glyphs, and the first face of the fallback chain
-                  (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji) that
+                  (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Emoji, and
+                  Montserrat, the last stage, which has no character that an earlier stage lacks) that
                   has the glyph for each character that it lacks (check marks, crosses, warning signs, arrows,
                   mathematical symbols, and monochrome emoji), so that the width of a text is the sum of the widths of
                   its stretches, the line breaker sees one word of one style for a word with a symbol, and the white
@@ -98,6 +107,7 @@ sections:
                   - PrintMark-Shared-Fonts-GlyphFallback
                   - PrintMark-Shared-Fonts-FallbackWhitespace
                   - PrintMark-Shared-Fonts-Deterministic
+                  - PrintMark-Shared-Fonts-MontserratChain
 
               - id: PrintMark-FontLibrary-Substitution
                 title: >-
@@ -138,13 +148,15 @@ sections:
                   family, weight, and slant, let a defined family take the place of a bundled family of the same name
                   (without ever using it as a fallback face for another family, so that the bundled chain fills the
                   characters that the face of the theme lacks), and give, when a family lacks the face that was asked
-                  for, the nearest defined face in this order: the
-                  upright face of the same weight (when an italic face was asked for), the regular weight of the same
-                  slant, and the regular face; an upright face is never replaced by an italic one.
+                  for, the nearest defined face by the matching of CSS Fonts Level 4: the slant that was asked for first
+                  (an upright face is never replaced by an italic one while the family has an upright face, and an
+                  italic face is never replaced by an upright one while the family has an italic face), then the
+                  nearest weight.
                 justification: |
                   Organizations set their documents in their own typefaces; a family that lacks a bold or italic face
                   must still produce text rather than fail, a theme must be able to replace a bundled family by name,
-                  and a fixed order keeps the text of the same family in the same face from one document to the next.
+                  and a fixed order, the same as the one that the Fonts package applies to every family, keeps the text
+                  of the same family in the same face from one document to the next.
                 children:
                   - PrintMark-Shared-PdfKit-CffFontSubsets
                   - PrintMark-Shared-FileScope-TryRead
@@ -259,6 +271,116 @@ sections:
                 tests:
                   - FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
+
+              - id: PrintMark-FontLibrary-FaceWeights
+                title: >-
+                  The FontLibrary shall give the face of a family for a weight from 1 to 1000 and a slant, choosing the
+                  face of the family whose weight is nearest to the weight asked for by the matching of CSS Fonts Level
+                  4 (the slant first; 400 tries 500 first and 500 tries 400 first, then both the lighter faces and then
+                  the heavier ones; below 400 the lighter faces first, then the heavier; above 500 the heavier faces
+                  first, then the lighter), so that Montserrat gives Light for 300, Regular for 400, Bold for 700, and
+                  ExtraBold for 800 and a family with a regular and a bold face gives the regular face for 500 or less
+                  and the bold face from 501 up, shall give for a request by the bold flag the same face instance as for
+                  the weight 700 (bold) or 400, for a family and for a list of families, shall keep the weight that was
+                  asked for in the face, and shall refuse a weight outside 1 to 1000.
+                justification: |
+                  Themes and SVG pictures ask for a weight such as 300 or 800, not only for bold; a design set in
+                  Montserrat Light and ExtraBold is drawn in those faces, and a weight that a family has no face for
+                  still gives text, in the nearest face, as a browser does. A request by the older bold flag must keep
+                  giving the face that it always gave, and a weight that means nothing is a defect of the caller.
+                tests:
+                  - FontLibrary_Resolve_MontserratWeightItHas_ReturnsThatFace
+                  - FontLibrary_Resolve_MontserratWeightItLacks_ReturnsNearestFace
+                  - FontLibrary_Resolve_FamilyWithRegularAndBold_ReturnsTheNearerOfTheTwo
+                  - FontLibrary_Resolve_MontserratItalicWeights_ReturnsItalicFaces
+                  - FontLibrary_Resolve_BoldFlagAndWeight_ReturnSameInstance
+                  - FontFace_Bold_FollowsTheRequestedWeight
+                  - FontLibrary_ResolveList_WeightInFamilyList_PicksTheFaceOfTheFirstKnownFamily
+                  - FontLibrary_Resolve_WeightOutsideTheScale_Throws
+                children:
+                  - PrintMark-Shared-Fonts-WeightResolution
+                  - PrintMark-Shared-Fonts-FamilyResolution
+
+              - id: PrintMark-FontLibrary-CustomFontWeights
+                title: >-
+                  The FontLibrary shall load the font files that a theme states for the weights and slants of a custom
+                  family (the four basic faces and a face for each other weight, upright and italic), give each face the
+                  weight and slant of its slot whatever the file says about itself, give for a weight that the family
+                  has no face for the nearest face by the matching of CSS Fonts Level 4, offer the faces of a family to
+                  the fallback chain in weight order (the upright faces, then the italic ones), report a file that
+                  cannot be used while the other faces of the family keep working, and treat a family that has no usable
+                  regular face as not defined.
+                justification: |
+                  An organization that owns a typeface with several weights must be able to set its documents in all of
+                  them; the author states which weight a file is, so that a file whose internal weight class is wrong or
+                  missing still works, and a family that has only the weights it needs must still produce text for every
+                  other weight.
+                tests:
+                  - FontLibrary_Resolve_CustomFamilyWithWeightSlots_GivesTheFaceOfTheNearestSlot
+                  - CustomFonts_Load_WeightSlot_DecidesTheWeightWhateverTheFileSays
+                  - FontLibrary_Resolve_CustomFamilyWithItalicWeightSlots_GivesItalicFacesFirst
+                  - CustomFonts_FacesOf_WeightSlots_AreInWeightOrderUprightFirst
+                  - CustomFonts_Load_BadWeightSlotFile_IsReportedAndTheFamilyStaysUsable
+                  - FontSpec_Equality_ComparesTheFilesOfTheOtherWeightsByValue
+                children:
+                  - PrintMark-Shared-Fonts-AdditionalFaces
+                  - PrintMark-Shared-Fonts-FacesFromBytes
+
+              - id: PrintMark-FontLibrary-FaceNotAvailable
+                title: >-
+                  The FontLibrary shall, when a request of a theme style for a face of a family (by a family name, a
+                  weight, and a slant) is answered with a face of another weight or slant because the family has no face
+                  that satisfies it, report one warning (PM0052) for each family, requested weight, and requested slant,
+                  in the order of the family, the weight, and the slant, however many runs of text ask for it, naming
+                  the family, the face that was asked for (the weight keyword or number, and Italic), and the face that
+                  is used; when it knows the styles of its theme, also name in the message the theme file, the style or
+                  span class, and the key that asked (marking the strong or emphasized text of a style), and give the
+                  theme file and the line of the key as the source and the line of the diagnostic, the same for the same
+                  request whatever the order in which the requests were made; shall report nothing for a request that a
+                  face satisfies exactly, for the regular, bold, italic, and bold italic faces of the bundled families,
+                  for the weights that Montserrat has, or for a face that a custom family declares; and shall not report
+                  a character that another family of the fallback chain draws, nor a family of the theme whose fonts
+                  could not be loaded (that is PM0018).
+                justification: |
+                  A theme that asks for a Light subtitle and silently gets Regular has lost its design without anyone
+                  knowing; the author needs one message for each face that is missing, not one for each word, and the
+                  line of the theme that asked. The request is the only thing that can be a missing face: a glyph that
+                  comes from another family of the chain is the fallback chain at work, and a broken font file was
+                  already reported when it was loaded.
+                tests:
+                  - FontLibrary_FaceFallbackReport_NoRequest_IsEmpty
+                  - FontLibrary_FaceFallbackReport_WeightTheFamilyLacks_IsOneWarningThatNamesBothFaces
+                  - FontLibrary_FaceFallbackReport_ItalicTheFamilyLacks_NamesTheItalicFaces
+                  - FontLibrary_FaceFallbackReport_WeightWithoutKeyword_IsNamedByItsNumber
+                  - FontLibrary_FaceFallbackReport_SameRequestManyTimes_IsReportedOnce
+                  - FontLibrary_FaceFallbackReport_ExactAndSubstitutedRequestForTheSameFace_OnlyTheSubstituteIsReported
+                  - FontLibrary_FaceFallbackReport_DistinctRequests_AreReportedOnceEachInASortedOrder
+                  - FontLibrary_FaceFallbackReport_OrderOfTheRequests_DoesNotChangeTheReport
+                  - FontLibrary_FaceFallbackReport_StandardCasesOfBundledFamilies_ReportNothing
+                  - FontLibrary_FaceFallbackReport_MontserratFaces_ReportNothing
+                  - FontLibrary_FaceFallbackReport_LiberationMonoLight_IsReportedAndBoldIsNot
+                  - FontLibrary_FaceFallbackReport_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared
+                  - FontLibrary_FaceFallbackReport_UnusableFamily_IsNotReported
+                  - FontLibrary_FaceFallbackReport_UnusableFamilyThenTheStandIn_StillReportsTheRealRequest
+                  - FontLibrary_FaceFallbackReport_GlyphsFromAnotherFamilyOfTheChain_ReportNothing
+                  - FontLibrary_FaceFallbackReport_StyleOfTheTheme_IsNamedInTheMessageAndTheLocation
+                  - FontLibrary_FaceFallbackReport_StyleOrder_DecidesWhichStyleIsNamedAndDerivedTextNamesItsStyle
+                  - FontLibrary_FaceFallbackReport_SpanClassWithoutFamily_IsNamedAndUnknownRequestHasNoPlace
+                  - FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace
+
+              - id: PrintMark-FontLibrary-PictureTextFaces
+                title: >-
+                  The FontLibrary shall answer a request for the text of a picture (a CSS family list, a weight, and a
+                  slant, as the SvgTranslator asks) with the face of the family that is nearest to the weight and slant,
+                  and shall never report such a request as a face that the family does not have, whether or not the
+                  family has the face, so that the same request made next to a request of a theme style does not change
+                  what that request reports.
+                justification: |
+                  CSS Fonts Level 4 defines the nearest face as the answer for text that a picture sets; only a style of
+                  the theme can be changed by its author, so only a style of the theme is a finding.
+                tests:
+                  - FontLibrary_FaceFallbackReport_ListRequests_AreNeverReported
+                  - FontLibrary_FaceFallbackReport_ListRequestNextToStyleRequest_DoesNotChangeTheReport
 
               - id: PrintMark-FontLibrary-SystemFonts
                 title: >-

@@ -192,6 +192,21 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   no header, footer, or rules, and the second page has both rules and both rows.
 - `LayoutSubsystem_Paginate_OverfullHeaderRow_CellsStayInsideTheFrame`: three header cells wider than the frame stay
   inside it and keep a gap of 12 points.
+- `LayoutSubsystem_Paginate_FontWeights_DrawTheFaceOfTheStyleAndDerivedText` (`PrintMark-Layout-FontWeights`, in
+  `LayoutSubsystemTests.Weights.cs`): a theme with a Light Montserrat body, running header, and table and an ExtraBold
+  heading gives no diagnostic; the body and header words are in the Light face, the heading and a strong word in it in
+  ExtraBold, an emphasized word in the italic face, a strong word in the body in Bold, inline code in Liberation Mono
+  Regular, the bold header of the table in Bold, and its cells in Light.
+- `LayoutSubsystem_Paginate_FaceTheFamilyLacks_IsReportedOncePerFamilyWeightAndSlant`
+  (`PrintMark-Layout-FaceNotAvailable`, in `LayoutSubsystemTests.Weights.cs`): a theme whose body, header, and table ask
+  for Light in Liberation Sans over a document with a heading, thirty paragraphs, and a table gives, from the library
+  that served the layout, one `PM0052` for Liberation Sans Light, with the Regular face drawn and no `PM0052` in the
+  diagnostics of the layout itself (the compiler asks for the report after the render); a Montserrat Light and
+  ExtraBold theme, whose faces all exist, reports nothing.
+- `SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace` (`PrintMark-Layout-PictureTextFaces`, in
+  `SvgTranslatorFontWeightTests.cs`): a picture with Montserrat text at 300 in italic, monospace and sans-serif text at
+  600, and a family that does not exist at 100 is drawn with the nearest faces (Montserrat Italic, Liberation Mono
+  Bold, Liberation Sans Bold) and the font library that served the translation reports nothing.
 - `LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing`: kerned text is narrower than plain
   text and each of its runs is as wide as its face measures it, and text in a theme that names a custom family is set in
   that family.

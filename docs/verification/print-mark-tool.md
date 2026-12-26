@@ -536,6 +536,45 @@ characters" and "text is scaled"; a second build writes the same bytes; and the 
 the row of the hash table. This scenario is tested by
 `PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly`.
 
+**PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly**: A project of one part whose theme
+names `Montserrat` for the body and the headings (no `fonts` entry and no font file) and sets `pdfa: a3u`, built with
+`--file-access within --allow-root docs --strict`, gives exit code 0 and no warning or error on the standard error; a
+second build writes the same bytes; and the file embeds the four faces `Montserrat-Regular`, `Montserrat-Bold`,
+`Montserrat-Italic`, and `Montserrat-BoldItalic` as subsets. This scenario is tested by
+`PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly`.
+
+**PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly**: A project of a cover part and a
+content part whose theme sets the body and the subtitle of the cover in `weight: light` and the title in
+`weight: extra-bold` of Montserrat (no `fonts` entry and no font file) and sets `pdfa: a3u`, built with
+`--file-access within --allow-root docs --strict`, gives exit code 0 and no warning or error on the standard error; a
+second build writes the same bytes; and the file embeds `Montserrat-ExtraBold`, `Montserrat-Light`, and
+`Montserrat-Bold` (the strong word) as subsets. This scenario is tested by
+`PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly`.
+
+**PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict**: A project whose theme sets the body in
+`weight: light` (Liberation Sans has no Light face), with a heading and forty paragraphs that have strong words, gives
+exit code 0, the PDF file, and exactly one line
+`Warning: light.theme.yaml:2: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'light.theme.yaml', style 'body', key 'weight').`
+(followed by the advice) on the standard
+error; the same project with `--strict` gives exactly one `Error: light.theme.yaml:2: PM0052` line, exit code 1, and no
+PDF file. This
+scenario is tested by `PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict`.
+
+**PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared**: A project whose theme
+defines the family `Brand` from one font file (the CFF test font) and sets the body in it, with a strong word and Greek
+letters, gives exit code 0 and
+`Warning: brand.theme.yaml:4: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead (theme 'brand.theme.yaml', style 'body', key 'font', for its strong or emphasized text).`;
+the same project with the `bold` key naming the same file, built with `--strict`, gives exit code 0 with no `PM0052` and
+no `PM0035` (the Greek letters are drawn by another family of the chain). This scenario is tested by
+`PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared`.
+
+**PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported**: A picture whose text
+is `font-weight="600"` in `sans-serif` and in `monospace` (Liberation has no Semi-Bold face), shown from a Markdown file
+compiled with `--strict`, gives exit code 0, the PDF file, and no `PM0052` on the standard error; the same picture in a
+project whose theme sets the body in `weight: light` gives exit code 0 and exactly one `PM0052` line, the one of the
+theme (`theme 'light.theme.yaml', style 'body', key 'weight'`). This scenario is tested by
+`PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported`.
+
 **PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
 `<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
 with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the

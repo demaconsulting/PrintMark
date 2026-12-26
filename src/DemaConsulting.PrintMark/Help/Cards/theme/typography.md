@@ -12,6 +12,7 @@ see-also:
   - theme/tables
   - markdown/spans
   - theme/fonts
+  - theme/weights
   - errors/codes
 examples:
   - name: theme
@@ -25,7 +26,7 @@ examples:
       typography: {kerning: true, justify: true, widows: 3, orphans: 3, script-scale: 0.7, superscript-rise: 0.35, subscript-drop: 0.15, break-tokens: false}
       styles:
         body: {size: 10.5, line-height: 1.5, space-after: 6}
-        h1: {size: 24, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
+        h1: {size: 24, weight: bold, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
         h2: {font-variant: small-caps, small-caps-size: 85%}
         callout: {italic: true, color: $accent, size: 9}
         code: {size: 9, padding: 8}
@@ -96,14 +97,14 @@ have their own switch.
 
 - Text keys, for `body`, `h1` to `h6`, `toc-title`, `toc-1` to `toc-6`, and a custom style (`code`, `table`, and
   `caption` take them too, among keys of their own): `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5),
-  `bold`, `italic`.
+  `weight`, `bold`, `italic`.
 - Block keys, for the same styles except `code`, `table`, and `caption`, add `space-before` and `space-after`
   (0 to 1000), `align` (`left`, `center`, `right`, `justify`), `keep-with-next`, `keep-space-at-top`, `start`
   (`any`, `next`, `recto`, `verso`), `letter-spacing`, `text-transform` (`none`, `uppercase`, `lowercase`),
   `font-variant` (`normal`, `small-caps`), and `small-caps-size`. The styles `toc-1` to `toc-6` add `indent`.
 - `code`, `quote`, `list`, `rule`, `link`, `inline-code`, `figure`, `table`, and `caption` have key sets of their own
   and do not take these two sets as they are: a key that a style lacks is an unknown key (`PM0013`), so follow the
-  card of the style (the links below the table name it).
+  card of the style.
 - `letter-spacing` is a number of points or a length such as `0.08em`, from -5 to 50 points; a percentage is an
   error. `small-caps-size` is 50% to 100% (or 0.5em to 1em), default 80%.
 - A color is `#RRGGBB` or `$name` from the palette, see [[theme]].
@@ -119,7 +120,7 @@ have their own switch.
 | `definitions` | Definition lists. |
 | `rule`, `link`, `caption`, `figure` | Rules, links, the table caption, and figures. |
 | `admonitions`, `inline-code` | Boxes per kind, and the text in backticks. |
-| `spans` | Classes for `[text]{.class}`: `font`, `size`, `bold`, `italic`, `color`, `background`, and more. |
+| `spans` | Classes for `[text]{.class}`: `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, and more. |
 | any other name | A custom block style, based on `furn`, that a cell or a layer names in its `style`. |
 
 The contents styles are described in [[theme/toc]], and the table style in [[theme/tables]]. Headings are
@@ -128,16 +129,15 @@ and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [
 
 ## Fonts
 
-A `font` can name a built-in family (from the Fonts packages): Liberation Sans, Liberation Serif,
-Liberation Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
-`fonts` maps a family name to the files of its `regular`, `bold`, `italic`, and `bold-italic` faces, as in
-[[#fonts]]; `regular` is required, and paths are relative to the theme file, then to
-`resource-path`. A family that the theme defines wins over a built-in
-family of the same name. A `font` that is neither built in nor defined is `PM0018`, and the previous font stays.
-The font files must exist when the project is compiled, so [[#fonts]] is checked as a theme but not compiled.
+A `font` can name a built-in family: Liberation Sans, Serif, or Mono, Noto Sans, Montserrat, Noto Sans Math,
+Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji. `fonts` maps a family name to the files of its faces, as in
+[[#fonts]]; `regular` is required, the weights have keys too (see [[theme/weights]]), and paths are
+relative to the theme file, then to `resource-path`. A family that the theme defines wins over a built-in one of the
+same name. A `font` that is neither built in nor defined is `PM0018`. The font files must exist when the project is
+compiled, so [[#fonts]] is checked as a theme but not compiled.
 
-Characters that the font lacks come from a fixed fallback chain (check marks, arrows, and emoji render), and
-installed fonts only on request; see [[theme/fonts]].
+Characters that the font lacks come from a fixed fallback chain, and installed fonts only on request; see
+[[theme/fonts]].
 
 ## Diagnostics
 

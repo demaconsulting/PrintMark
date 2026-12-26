@@ -13,9 +13,11 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         A face file is read through the resolver (a file scope is one, so its link mode and roots apply, as does a
 ///         resolver of the host)
 ///         and loaded from the bytes into a <see cref="SourceFace"/> that carries the family name and the style slot that
-///         the theme gave it (<c>regular</c>, <c>bold</c>, <c>italic</c>, or <c>boldItalic</c>), whatever the font file
+///         the theme gave it (<c>regular</c>, <c>bold</c>, <c>italic</c>, <c>bold-italic</c>, or the slot of another weight
+///         such as <c>light</c> or <c>extra-bold-italic</c>), whatever the font file
 ///         says about itself. The faces go to the font resolver as additional faces: they win over a bundled family of
-///         the same name, and the standard fallback chain still draws the characters that a custom face lacks.
+///         the same name, the resolver picks the face of a weight by the nearest-weight rule of CSS, and the standard
+///         fallback chain still draws the characters that a custom face lacks.
 ///     </para>
 ///     <para>
 ///         Loading can fail in exactly four ways that are the font's fault, and each is reported as
@@ -43,7 +45,7 @@ internal sealed class CustomFonts
     /// <summary>
     ///     The usable families by name (compared ignoring case), each with the faces that loaded.
     /// </summary>
-    private readonly Dictionary<string, Dictionary<(bool Bold, bool Italic), SourceFace>> _families =
+    private readonly Dictionary<string, Dictionary<(int Weight, bool Italic), SourceFace>> _families =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -107,7 +109,8 @@ internal sealed class CustomFonts
 
     /// <summary>
     ///     Gets the loaded faces of the named families, for the fallback chain: the families in the order given, and in a
-    ///     family the regular, bold, italic, and bold italic faces that it has.
+    ///     family the upright faces by weight, then the italic faces by weight (so the regular, bold, italic, and bold
+    ///     italic faces of a family that has only those come in that order).
     /// </summary>
     /// <param name="families">The family names (compared ignoring case); a repeated name counts once.</param>
     /// <returns>
@@ -127,13 +130,7 @@ internal sealed class CustomFonts
                 continue;
             }
 
-            foreach (var slot in new[] { (false, false), (true, false), (false, true), (true, true) })
-            {
-                if (faces.TryGetValue(slot, out var face))
-                {
-                    result.Add(face);
-                }
-            }
+            result.AddRange(faces.OrderBy(face => face.Key.Italic).ThenBy(face => face.Key.Weight).Select(face => face.Value));
         }
 
         return result;
@@ -157,12 +154,16 @@ internal sealed class CustomFonts
         var result = new CustomFonts();
         foreach (var spec in specs)
         {
-            var faces = new Dictionary<(bool, bool), SourceFace>();
+            var faces = new Dictionary<(int, bool), SourceFace>();
             var fonts = new Dictionary<SourceFace, PdfEmbeddedFont>();
-            foreach (var (path, bold, italic) in new[]
-                     {
-                         (spec.Regular, false, false), (spec.Bold, true, false), (spec.Italic, false, true), (spec.BoldItalic, true, true)
-                     })
+
+            // The four basic slots first, then the other weights in the order of the slots
+            var slots = new List<(string? Path, int Weight, bool Italic)>
+            {
+                (spec.Regular, FontWeight.Regular, false), (spec.Bold, FontWeight.Bold, false), (spec.Italic, FontWeight.Regular, true), (spec.BoldItalic, FontWeight.Bold, true)
+            };
+            slots.AddRange(spec.OtherFaces.Select(other => ((string?)other.Path, other.Weight, other.Italic)));
+            foreach (var (path, weight, italic) in slots)
             {
                 if (path is null)
                 {
@@ -174,14 +175,14 @@ internal sealed class CustomFonts
                     var name = FsPath.ToForwardSlashes(path);
                     diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{spec.Family}' cannot be read: there is no file scope.", name));
                 }
-                else if (LoadFace(scope, path, spec.Family, bold, italic, limits?.MaxBytes ?? MaxFontBytes, diagnostics) is var (face, font))
+                else if (LoadFace(scope, path, spec.Family, weight, italic, limits?.MaxBytes ?? MaxFontBytes, diagnostics) is var (face, font))
                 {
-                    faces[(bold, italic)] = face;
+                    faces[(weight, italic)] = face;
                     fonts[face] = font;
                 }
             }
 
-            if (faces.ContainsKey((false, false)))
+            if (faces.ContainsKey((FontWeight.Regular, false)))
             {
                 result._families[spec.Family] = faces;
                 result._faces.AddRange(faces.Values);
@@ -207,12 +208,12 @@ internal sealed class CustomFonts
     /// <param name="scope">The resolver the file is read through.</param>
     /// <param name="path">The path of the face file as written in the theme.</param>
     /// <param name="family">The family the face belongs to.</param>
-    /// <param name="bold">Whether the slot of the theme is a bold slot.</param>
+    /// <param name="weight">The weight that the slot of the theme stands for.</param>
     /// <param name="italic">Whether the slot of the theme is an italic slot.</param>
     /// <param name="maxBytes">The largest font file that is read.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
     /// <returns>The face and its PDF font, or <see langword="null"/> when the face cannot be used.</returns>
-    private static (SourceFace Face, PdfEmbeddedFont Font)? LoadFace(IResourceResolver scope, string path, string family, bool bold, bool italic, long maxBytes, List<Diagnostic> diagnostics)
+    private static (SourceFace Face, PdfEmbeddedFont Font)? LoadFace(IResourceResolver scope, string path, string family, int weight, bool italic, long maxBytes, List<Diagnostic> diagnostics)
     {
         var name = FsPath.ToForwardSlashes(path);
         byte[]? bytes;
@@ -239,7 +240,7 @@ internal sealed class CustomFonts
             }
 
             // The theme names the family and the slot of the face, whatever the font file says about itself
-            var face = SourceFace.FromBytes(bytes, name).WithFamily(family).WithStyle(bold, italic);
+            var face = SourceFace.FromBytes(bytes, name).WithFamily(family).WithStyle(weight, italic);
             if (!face.IsEmbeddable)
             {
                 diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{family}' cannot be used: its license forbids embedding it in a PDF file.", name));

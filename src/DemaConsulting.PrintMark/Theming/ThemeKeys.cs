@@ -173,9 +173,9 @@ internal static class ThemeKeys
     private const string LayerPlace = "page-templates.*.layers[]";
 
     /// <summary>
-    ///     The keys of a text style: font, size, color, line height, bold, and italic.
+    ///     The keys of a text style: font, size, color, line height, weight, bold, and italic.
     /// </summary>
-    private static readonly ImmutableArray<string> TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
+    private static readonly ImmutableArray<string> TextKeys = ["font", "size", "color", "line-height", "weight", "bold", "italic"];
 
     /// <summary>
     ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
@@ -196,9 +196,9 @@ internal static class ThemeKeys
         ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes", "cross-references"]);
 
     /// <summary>
-    ///     The keys of one font family: its four faces.
+    ///     The keys of one font family: the faces, one key for each weight and slant (see <see cref="FontWeight.FaceSlots"/>).
     /// </summary>
-    public static readonly ThemeKeySet Fonts = new("fonts.*", ["regular", "bold", "italic", "bold-italic"]);
+    public static readonly ThemeKeySet Fonts = new("fonts.*", [.. FontWeight.FaceSlots.Select(slot => slot.Key)]);
 
     /// <summary>
     ///     The keys of the <c>typography</c> section.
@@ -456,7 +456,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Span = new(
         Styles + ".spans.*",
-        ["font", "size", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"]);
+        ["font", "size", "weight", "bold", "italic", "color", "background", "text-transform", "letter-spacing", "font-variant", "small-caps-size"]);
 
     /// <summary>
     ///     The keys of the thematic break style.

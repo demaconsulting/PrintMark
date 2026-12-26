@@ -160,6 +160,32 @@ sections:
                   - PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed
                   - PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed
 
+              - id: PrintMark-ThemeLayers-WeightBoldMerge
+                title: >-
+                  The ThemeLayers shall treat `bold` and `weight` of a style as one setting when layers are merged: a
+                  layer that states `bold` replaces the `weight` of a lower layer and the reverse, a layer that states
+                  neither keeps what the lower layer said, a layer that states both keeps both, and the names that the
+                  author chooses (constants and palette) and the font files of `fonts` are not touched.
+                justification: |
+                  Layering a theme over another must not make a contradiction that no file wrote; a higher theme that
+                  makes the headings bold means bold, whatever weight the theme below gave them.
+                tests:
+                  - ThemeLayers_Layer_HigherBoldOrWeight_ReplacesTheOtherSpellingOfTheLowerLayer
+                  - ThemeLayers_Layer_HigherStatesNeitherOrBoth_KeepsWhatTheKeysSay
+                  - ThemeLayers_Layer_WeightRuleInTemplatesAndSpans_Applies
+                  - ThemeLayers_Layer_WeightRuleOutsideStyles_LeavesNamesAndFontFilesAlone
+
+              - id: PrintMark-ThemeLayers-FontWeightSlotPaths
+                title: >-
+                  The ThemeLayers shall resolve the font file of every weight slot of a family (not only the four basic
+                  faces) like a font file named under `fonts`: beside the theme file first, then in the resource
+                  folders, and as written beside the theme file when it is found nowhere.
+                justification: |
+                  A theme travels with its fonts; a Light file named in the theme must be found where the Regular file
+                  is, wherever the theme file lies.
+                tests:
+                  - ThemeLayers_LoadFile_FontPathsOfWeightSlots_AreRewrittenLikeTheBasicFaces
+
               - id: PrintMark-ThemeLayers-TextExtends
                 title: >-
                   The ThemeLayers shall report an error, giving no tree, for theme text that extends anything other

@@ -118,22 +118,30 @@ frame is placed at the left edge of the frame.
 
 ##### Text blocks (paragraph, heading)
 
-Inline content is flattened into text items: emphasis toggles the italic face, strong selects the bold face,
-strikethrough sets the decoration, a code span selects the code family at the absolute size of the theme
-(`InlineCode.Size`) or else at the scaled size of the surrounding text, in the color of the theme when it states one,
-and on the background panel of the theme (`InlineCode.Background`) when it states one, else on the panel of the text
-around it (inline code occurs only in Markdown content: paragraphs, headings, list items, table cells, and captions, not
-in the page furniture or the layers, which take no Markdown; the lines of a code block never take the panel), a link
-creates one structure element for all its pieces (carrying the address or the destination it points to) and applies the
-link color and underline, a soft break is a space, and a hard break is a forced break. The items go to
-`LineBreaker.Break` with the content width. One row per line is created; the baseline lies half the leading below the
-top of the line box plus the ascent of the base face. Alignment of the block places the line (center and right use the
-line width). Headings set `KeepWithNext` on every row unless the style says otherwise. In a tight list item a paragraph
-has no space around it; the item spacing applies instead. The first row of a heading carries a `HeadingMark` (for
-`{section}` in the page furniture), a `NavMark` with the destination of the heading (the anchor it was given or a
-generated name), and the page start rule of its style. A paragraph in a list item (any list depth) takes the line height
-of the list style when it states one; the line breaker, the row height, and the baseline all use that line height, and
-the marker of the item takes the height of the first row, so it follows.
+Inline content is flattened into text items: emphasis toggles the italic face and keeps the weight, strong selects the
+face of at least bold (`FontWeight.Strong` of the weight around it, so a heavier text stays as heavy), strikethrough
+sets the decoration, a code span selects the code family at the absolute size of the theme (`InlineCode.Size`) or else
+at the scaled size of the surrounding text, in the color of the theme when it states one, and on the background panel of
+the theme (`InlineCode.Background`) when it states one, else on the panel of the text around it (inline code occurs only
+in Markdown content: paragraphs, headings, list items, table cells, and captions, not in the page furniture or the
+layers, which take no Markdown; the lines of a code block never take the panel), a link creates one structure element
+for all its pieces (carrying the address or the destination it points to) and applies the link color and underline, a
+soft break is a space, and a hard break is a forced break. The items go to `LineBreaker.Break` with the content width.
+One row per line is created; the baseline lies half the leading below the top of the line box plus the ascent of the
+base face. Alignment of the block places the line (center and right use the line width). Headings set `KeepWithNext` on
+every row unless the style says otherwise. In a tight list item a paragraph has no space around it; the item spacing
+applies instead. The first row of a heading carries a `HeadingMark` (for `{section}` in the page furniture), a `NavMark`
+with the destination of the heading (the anchor it was given or a generated name), and the page start rule of its style.
+A paragraph in a list item (any list depth) takes the line height of the list style when it states one; the line
+breaker, the row height, and the baseline all use that line height, and the marker of the item takes the height of the
+first row, so it follows.
+
+The weight of text follows rules that no style has to repeat. A face is asked for with the weight of its style. Strong
+text, a table header with `header-bold`, a caption label with `label-bold`, a footnote number with `bold`, a definition
+term, and a level 1 contents entry are asked for at `FontWeight.Strong` of the weight of the text around them (at least
+700, never lighter). A code span takes the weight class of the surrounding weight (`FontWeight.Class`: 700 from 600 up,
+else 400), so that a family with two weights is never asked for one that it lacks. The markers of a list take the weight
+of the body, and the table and the caption have a weight of their own (400 unless they state one).
 
 ##### Heading numbers and outline depth
 
@@ -225,17 +233,17 @@ is as wide as it was measured.
 A `Span` inline (a class name and its content) is flattened by `Flatten` like emphasis: the run style of the content is
 the run style around it with the character style of the class applied (`BlockLayouter.ApplySpan(fonts, style, span)`,
 the one function that every place that draws a span uses). A value that the character style states replaces the one of
-the text around it and every other value is kept: the family, bold, and italic resolve a face (so `bold: false` makes
-the face regular inside strong text), the size is absolute or a multiple of the size around the text, the color and the
-background (a panel, drawn like the panel of an inline code span) replace the colors, the transform replaces the
-transform, and the letter spacing is absolute or a multiple of the size of the span, held to -5 to 50 points. Because
-the style of the content is applied when the text is flattened, the innermost style wins: a link inside a span has the
-color of links, a span inside a link has the color of the span, and a span inside strong or emphasis can force the face.
-The transform is applied by `AddText` as for any text, so the width that is measured is the width that is drawn, and the
-words, the plain text of the heading, the identifier of its anchor, and the outline never see the markers. A class that
-`Theme.Spans` does not define is reported once for each class as `PM0036` (a warning, at the source and line of the
-block) and the content keeps the style around it. The line height of a line stays the one of its block, whatever the
-size of a span.
+the text around it and every other value is kept: the family, weight, and italic resolve a face (so `bold: false` makes
+the face regular inside strong text, and a `weight` replaces the weight around the span), the size is absolute or a
+multiple of the size around the text, the color and the background (a panel, drawn like the panel of an inline code
+span) replace the colors, the transform replaces the transform, and the letter spacing is absolute or a multiple of the
+size of the span, held to -5 to 50 points. Because the style of the content is applied when the text is flattened, the
+innermost style wins: a link inside a span has the color of links, a span inside a link has the color of the span, and a
+span inside strong or emphasis can force the face. The transform is applied by `AddText` as for any text, so the width
+that is measured is the width that is drawn, and the words, the plain text of the heading, the identifier of its anchor,
+and the outline never see the markers. A class that `Theme.Spans` does not define is reported once for each class as
+`PM0036` (a warning, at the source and line of the block) and the content keeps the style around it. The line height of
+a line stays the one of its block, whatever the size of a span.
 
 The text of the signatories (the title, a group heading, and the empty text of a group) goes through `TextRows`, which
 splits the template with `FieldTemplate.SplitSpans` before any field is expanded (only the empty text has fields) and

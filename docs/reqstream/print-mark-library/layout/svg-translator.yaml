@@ -181,6 +181,39 @@ sections:
                   - SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance
                   - SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt
 
+              - id: PrintMark-SvgTranslator-FontWeightFace
+                title: >-
+                  The SvgTranslator shall choose the face of the text of an SVG picture by its `font-weight` (a number
+                  from 1 through 1000, normal, bold, or a relative bolder or lighter) as the face of the family whose
+                  weight is nearest to it, so that 300 draws Montserrat Light, 800 ExtraBold, and a family with a
+                  regular and a bold face gives the nearer of the two (the weight 501 and up the bold face; a
+                  fractional weight is rounded without crossing 400 or 500, so that 500.1 draws as 501 and 399.9 as
+                  399), also when
+                  the weight is inherited from a group or stated by a style attribute or a style sheet, in italic text,
+                  and for a family chosen from a list; and shall give the rasterizer of a filtered text element a
+                  stand-alone SVG whose family, weight (a relative weight worked out from the parent), and slant make
+                  CanvasNet draw the same face of a bundled family as the vector text of the same style. The text of a
+                  picture asks as CSS does, so the SvgTranslator shall never cause a face that the family lacks to be
+                  reported.
+                justification: |
+                  A diagram that sets its labels in a light or extra-bold weight must show them so; choosing only
+                  between regular and bold would draw a Light label in the regular face and an ExtraBold label in bold.
+                  The same label with a filter on it must not change face because CanvasNet draws it. The nearest face
+                  is the defined answer for picture text, and a diagram label at 600 must not fail a strict build.
+                tests:
+                  - SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace
+                  - SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight
+                  - SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold
+                  - SvgTranslator_TryTranslate_FractionalFontWeight_KeepsTheSearchDirectionOfCss
+                  - FontWeight_Quantize_KeepsTheSideOf400And500
+                  - SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight
+                  - SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace
+                  - SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace
+                  - SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound
+                  - SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason
+                  - SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace
+                  - SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText
+
               - id: PrintMark-SvgTranslator-Markers
                 title: >-
                   The SvgTranslator shall draw the markers that a line, path, polyline, or polygon names at its start,

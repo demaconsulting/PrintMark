@@ -32,7 +32,7 @@ public class MarkdownStyleTests
         Assert.Equal(DefinitionStyle.Default, theme.Markdown.Definitions);
         Assert.Null(theme.Markdown.Definitions.Term);
         Assert.Equal((24.0, 2.0, 8.0, 0.0, 8.0), (DefinitionStyle.Default.Indent, DefinitionStyle.Default.TermGap, DefinitionStyle.Default.ItemSpacing, DefinitionStyle.Default.SpaceBefore, DefinitionStyle.Default.SpaceAfter));
-        Assert.Equal(theme.Body.Text with { Bold = true }, theme.GetDefinitionTerm());
+        Assert.Equal(theme.Body.Text with { Weight = 700 }, theme.GetDefinitionTerm());
         Assert.Equal(("\u2610", "\u2611", null), (theme.List.TaskUnchecked, theme.List.TaskChecked, theme.List.TaskColor));
         Assert.Equal((0.7, 0.35, 0.15), (theme.Typography.ScriptScale, theme.Typography.SuperscriptRise, theme.Typography.SubscriptDrop));
     }

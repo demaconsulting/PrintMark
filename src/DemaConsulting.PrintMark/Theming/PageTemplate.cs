@@ -905,6 +905,14 @@ internal sealed record LevelGaps
 }
 
 /// <summary>
+///     One font file of a custom family beyond its four basic faces: a weight or slant of its own.
+/// </summary>
+/// <param name="Path">The face file.</param>
+/// <param name="Weight">The weight that the slot stands for, 100 to 900.</param>
+/// <param name="Italic">Whether the slot is an italic one.</param>
+internal sealed record FontFileSpec(string Path, int Weight, bool Italic);
+
+/// <summary>
 ///     The font files of a custom family, as scope paths.
 /// </summary>
 /// <param name="Family">The family name as used in styles.</param>
@@ -912,7 +920,34 @@ internal sealed record LevelGaps
 /// <param name="Bold">The bold face file, or null.</param>
 /// <param name="Italic">The italic face file, or null.</param>
 /// <param name="BoldItalic">The bold italic face file, or null.</param>
-internal sealed record FontSpec(string Family, string Regular, string? Bold, string? Italic, string? BoldItalic);
+/// <param name="Others">
+///     The files of the other weights (<c>light</c>, <c>extra-bold-italic</c>, and so on), or <see langword="null"/> for
+///     none; two specs are equal when these files are the same in the same order.
+/// </param>
+internal sealed record FontSpec(string Family, string Regular, string? Bold, string? Italic, string? BoldItalic, IReadOnlyList<FontFileSpec>? Others = null)
+{
+    /// <summary>
+    ///     Gets the files of the other weights; empty when there are none.
+    /// </summary>
+    public IReadOnlyList<FontFileSpec> OtherFaces => Others ?? [];
+
+    /// <summary>
+    ///     Determines whether another spec names the same family and files; the files of the other weights compare by value.
+    /// </summary>
+    /// <param name="other">The spec to compare with.</param>
+    /// <returns><see langword="true"/> when the family, the four basic files, and the other files are equal.</returns>
+    public bool Equals(FontSpec? other) =>
+        other is not null
+        && Family == other.Family && Regular == other.Regular && Bold == other.Bold && Italic == other.Italic && BoldItalic == other.BoldItalic
+        && OtherFaces.SequenceEqual(other.OtherFaces);
+
+    /// <summary>
+    ///     Gets a hash code that agrees with <see cref="Equals(FontSpec?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() =>
+        OtherFaces.Aggregate(HashCode.Combine(Family, Regular, Bold, Italic, BoldItalic), (hash, face) => HashCode.Combine(hash, face));
+}
 
 /// <summary>
 ///     The templates that parts use when they name none.

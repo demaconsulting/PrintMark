@@ -85,6 +85,14 @@ read through anything but the host scope, is a failure too.
   tree and a theme cycle problem.
 - `ThemeLayers_LoadFile_ExtendsChainDepth_IsLimited`: a chain of eight files loads, and a chain of nine gives no tree
   and a theme cycle problem that names the limit.
+- `ThemeLayersWeightTests.cs` (`PrintMark-ThemeLayers-WeightBoldMerge` and `PrintMark-ThemeLayers-FontWeightSlotPaths`):
+  `ThemeLayers_Layer_HigherBoldOrWeight_ReplacesTheOtherSpellingOfTheLowerLayer` (four cases: a higher `bold` removes a
+  lower `weight` and the reverse, the other keys of the style stay), `_HigherStatesNeitherOrBoth_KeepsWhatTheKeysSay`,
+  `_WeightRuleInTemplatesAndSpans_Applies`, `_WeightRuleOutsideStyles_LeavesNamesAndFontFilesAlone` (constants named
+  `weight` and `bold`, and the files of `fonts`, are merged key by key), and
+  `ThemeLayers_LoadFile_FontPathsOfWeightSlots_AreRewrittenLikeTheBasicFaces` (a `light` file beside the theme, a
+  `semi-bold` file in a subfolder, an `extra-bold` file in a resource folder, and a `black-italic` file that exists
+  nowhere are named by the path beside the file, the subfolder path, the resource path, and the path beside the file).
 - `ThemeLayers_LoadFile_FontPaths_AreFoundBesideTheFileThenInResourceFolders`: a font beside the theme file, a font in a
   resource folder, and a font that exists nowhere are named by the path beside the file, the path in the resource
   folder, and the path beside the file.

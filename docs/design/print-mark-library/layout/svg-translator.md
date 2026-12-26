@@ -146,9 +146,16 @@ finds (a bundled family, a custom family of the theme, or a common name such as 
 Courier New, or a generic keyword, that stands for a Liberation family; sans-serif names, including the names of the
 sans families that CanvasNet writes, give Liberation Sans, serif names give Liberation Serif, and monospace names give
 Liberation Mono), else Liberation Sans, as CanvasNet itself falls back; PrintMark keeps no alias table of its own. The
-weight is bold from a weight of 600 or more (a relative weight, `bolder` or `lighter`, is worked out from the weight of
-the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold), and italic from the style
-`italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
+weight is the number of `font-weight` (1 through 1000), and the face is the one of the family nearest to it through the
+weight overload of `FontLibrary.ResolveList` (a relative weight, `bolder` or `lighter`, is worked out from the weight of
+the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold; a numeric weight from 501
+to 599 therefore draws the bold face of a family with a regular and a bold face only, which drew the regular face
+before; a fractional weight is rounded by `FontWeight.Quantize` so that it never crosses 400 or 500, since rounding
+500.1 to 500 would send the CSS search to the lighter faces first, and 399.6 to 400 would do the reverse), and italic
+from the style `italic` or `oblique`. A weight or slant that the family has no face of is answered with the nearest face
+(CSS Fonts Level 4) and is **never reported**: `ResolveList` does not record the request, so no `PM0052` comes from the
+text of a picture, whatever the weight, slant, or family list (that finding is only for the styles of the theme, which
+the author can change). The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
 PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A character that the
 face lacks (a check mark, an arrow, or a mathematical symbol in a label) is drawn with the face of the fallback chain
 that has it: `VectorText` holds the text and the primary face, the measuring (`FontFace.MeasureUnkerned`) and the
@@ -304,9 +311,18 @@ around the image and its opacity is the opacity of the image, both after the fil
 drawn as paths as well as the image, because a filter may change or remove what it is given. A filtered element that
 contains a `use` is refused (the targets are not in the copy).
 
-The image library keeps one information note for each element that was drawn as pixels (`PM0026`, information, never
-`PM0038`, with the size of the image), and drops the notes when the picture turns out to be pixels as a whole. The
-rasterizer gets no file access and no scope: its SVG holds only data addresses.
+The text of such an element is drawn by CanvasNet with the family, weight, and slant of that SVG, so the weight of the
+parent is written as the number it was worked out to (a `bolder` or `lighter` on the element is then worked out by
+CanvasNet against that number, with the same table of CSS as the translator uses). For a family of the Fonts packages
+the face is the same one that the translator draws for the text without the filter (verified by
+`SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText`). CanvasNet knows only the bundled
+families and, by its own default, the fonts installed on the machine: a family that only the theme defines under `fonts`
+is not seen by it, and a name that is installed (Georgia, Verdana, or Consolas on one machine) is drawn with the
+installed font, where the vector text uses the bundled family that stands for the name. That text is drawn like the text
+of every other picture that CanvasNet draws as pixels. The image library keeps one information note for each element
+that was drawn as pixels (`PM0026`, information, never `PM0038`, with the size of the image), and drops the notes when
+the picture turns out to be pixels as a whole. The rasterizer gets no file access and no scope: its SVG holds only data
+addresses.
 
 ##### Operation budget
 

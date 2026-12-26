@@ -24,7 +24,7 @@ examples:
       palette: {accent: "#2F6B3A"}
       styles:
         spans:
-          label: {font: Liberation Serif, size: 10, bold: true, italic: true, color: $accent, background: "#FEF3C7"}
+          label: {font: Liberation Serif, size: 10, weight: bold, bold: true, italic: true, color: $accent, background: "#FEF3C7"}
           shout: {text-transform: uppercase, letter-spacing: 0.05em}
           tiny: {font-variant: small-caps, small-caps-size: 85%}
         inline-code: {font: Liberation Mono, size: 9.5, color: "#7C2D12", background: "#F3F4F6", break-tokens: true}
@@ -68,7 +68,8 @@ A span class styles part of a line, `inline-code` styles the text in backticks, 
 
 `styles.spans` maps a class name to a style. The name is a letter followed by letters, digits, underscores, and
 hyphens; use it as `[text]{.name}`. An undefined class is `PM0036` in a document. The keys are `font`, `size` (1 to
-400 points, or `85%` and `0.85em` of the surrounding size), `bold`, `italic`, `color`, `background` (`none` clears
+400 points, or `85%` and `0.85em` of the surrounding size), `weight`, `bold`, `italic`, `color`, `background` (`none`
+clears
 the panel of the text around), `text-transform` (`none`, `uppercase`, `lowercase`), `letter-spacing` (points or
 `em`, no percentage), `font-variant` (`normal`, `small-caps`), and `small-caps-size` (50% to 100%). A class that a
 lower theme defines keeps the keys that you leave out; `none` as the value removes the class.

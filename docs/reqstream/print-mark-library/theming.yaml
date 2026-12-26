@@ -215,6 +215,40 @@ sections:
             children:
               - PrintMark-ThemeBinder-Fonts
 
+          - id: PrintMark-Theming-FontWeights
+            title: >-
+              The Theming subsystem shall let a theme state the weight of a text style and of a character style (a
+              keyword from thin to black, or a whole number from 100 to 900, with `bold` as the weight 700 or 400), let
+              a style inherit its weight, use the `weight` of a style that also states `bold` and warn when the two
+              disagree, report a weight that is not valid and keep the inherited one, treat `bold` and `weight` as one
+              setting when themes are layered, and let a font family of the theme state a file for each weight and
+              slant.
+            justification: |
+              Brands set their documents in more weights than regular and bold (a Light subtitle under an ExtraBold
+              title); a theme must state them, combine with other themes without contradicting itself, and say what is
+              wrong when a value cannot be a weight.
+            tests:
+              - ThemingSubsystem_Binder_FontWeights_AreBoundLayeredAndChecked
+            children:
+              - PrintMark-Theme-TextWeight
+              - PrintMark-ThemeBinder-FontWeights
+              - PrintMark-ThemeBinder-FontWeightConflict
+              - PrintMark-ThemeBinder-FontWeightSlots
+              - PrintMark-ThemeLayers-WeightBoldMerge
+              - PrintMark-ThemeLayers-FontWeightSlotPaths
+
+          - id: PrintMark-Theming-FaceOrigins
+            title: >-
+              The Theming subsystem shall note where in the theme files each face that a style asks for was asked (the
+              file, the line, the style, and the key), so that the report of a face that a family lacks can name the
+              style, and shall bind the same theme whether or not the places are noted.
+            justification: |
+              The author who is told that a face is missing needs the line to change; only the theme knows it.
+            tests:
+              - ThemingSubsystem_Binder_FaceOrigins_NameTheStylesThatAsk
+            children:
+              - PrintMark-ThemeBinder-FaceOrigins
+
           - id: PrintMark-Theming-FallbackFonts
             title: >-
               The Theming subsystem shall let a theme name, under `typography.fallback-fonts`, the fonts it defines that

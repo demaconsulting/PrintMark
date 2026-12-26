@@ -60,6 +60,19 @@ is named and not defined without one error for each text, or a field that does n
   the code background reach 4.5 to 1, for both paper sizes.
 - `ThemingSubsystem_BuiltInTheme_AllStyles_NameBundledFamilies`: every text style and the inline code family name one of
   the bundled families.
+- `ThemingSubsystem_Binder_FontWeights_AreBoundLayeredAndChecked` (`PrintMark-Theming-FontWeights`, in
+  `ThemingSubsystemTests.Weights.cs`): two theme files over the built-in look: the weights of the lower file (keywords
+  and numbers for the body, a heading, a custom style, and a span class) are bound; a higher file that states `bold`
+  over a lower `weight` (and `weight` over a lower `bold`) replaces it without a diagnostic; a heading that states
+  `bold` and a contradicting `weight` is one `PM0012` warning that names the style and the file with the weight of the
+  `weight` key; a weight `heavy` is one `PM0012` error that leaves the weight of the built-in heading; and a family with
+  a light slot and an extra-bold italic slot has those files with their weight and slant.
+- `ThemingSubsystem_Binder_FaceOrigins_NameTheStylesThatAsk` (`PrintMark-Theming-FaceOrigins`, in
+  `ThemingSubsystemTests.Weights.cs`): two theme files over the built-in look, the lower one with a Light body, a Light
+  `h1`, and a Light span class and the higher one with a Thin `h1`: the notes name `lower.theme.yaml` line 3 for the
+  body, `higher.theme.yaml` line 3 for `h1` with the weight 100 (the higher file wins, and the lower weight is not
+  noted), and `lower.theme.yaml` line 5 for the span class, and the body and heading that are bound are the same as
+  without the record.
 - `ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle`: a family that a theme defines with two faces is
   available and used by the body and the headings, and the built-in look defines none.
 - `ThemingSubsystem_Binder_FallbackFonts_AreBoundCheckedAndLayered` (`PrintMark-Theming-FallbackFonts`): a theme that

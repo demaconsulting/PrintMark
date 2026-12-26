@@ -1,11 +1,11 @@
 ## Fonts
 
 This document describes the integration and usage design for the `Fonts` Shared Package (the `DemaConsulting.Fonts`
-NuGet package and its five data packages `DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`,
-and `.NotoEmoji`, which are released together). Fonts is produced by another repository of the same program, so this
-document records the advertised features that PrintMark relies on and how PrintMark consumes them, not the design of the
-packages. PrintMark bundles no font file of its own; the font files, and the license texts that must accompany them,
-come from these packages. The Liberation Fonts, which PrintMark bundled in earlier releases, are now the
+NuGet package and its six data packages `DemaConsulting.Fonts.Liberation`, `.NotoSans`, `.NotoMath`, `.NotoSymbols`,
+`.NotoEmoji`, and `.Montserrat`, which are released together). Fonts is produced by another repository of the same
+program, so this document records the advertised features that PrintMark relies on and how PrintMark consumes them, not
+the design of the packages. PrintMark bundles no font file of its own; the font files, and the license texts that must
+accompany them, come from these packages. The Liberation Fonts, which PrintMark bundled in earlier releases, are now the
 `Liberation` data package and no longer an item of their own.
 
 ### Advertised Features Consumed
@@ -14,19 +14,30 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
 
 - **Data packages** (`PrintMark-Shared-Fonts-DataPackages`) — each data package exposes its faces as static properties
   and as one `FontCollection`, embedded in the assembly: `LiberationFonts` (Liberation Sans, Serif, and Mono, each
-  regular, bold, italic, and bold italic: twelve TrueType faces), `NotoSansFonts` (Noto Sans), `NotoMathFonts` (Noto
-  Sans Math), `NotoSymbolsFonts` (Noto Sans Symbols and Noto Sans Symbols 2), and `NotoEmojiFonts` (Noto Emoji,
-  monochrome). The Liberation faces are byte-identical to the files that PrintMark bundled before.
+  regular, bold, italic, and bold italic: twelve TrueType faces), `NotoSansFonts` (Noto Sans in regular, bold, italic,
+  and bold italic; the regular face is the official upstream file), `NotoMathFonts` (Noto
+  Sans Math), `NotoSymbolsFonts` (Noto Sans Symbols and Noto Sans Symbols 2), `NotoEmojiFonts` (Noto Emoji,
+  monochrome), and `MontserratFonts` (Montserrat 7.222 in six faces: Light 300, Regular 400, Bold 700, ExtraBold 800,
+  Italic, and Bold Italic). The Liberation faces are byte-identical to the files that PrintMark bundled before.
 - **License text and provenance** (`PrintMark-Shared-Fonts-LicenseProvenance`) — `FontCollection.LicenseText` returns
   the text of the SIL Open Font License of the fonts and `FontCollection.Provenance` the provenance document (source,
   version, checksums); both also travel in the NuGet package of the data package under `licenses/thirdparty/`. The
   license is the SIL Open Font License 1.1 in two variants, which `FontFace.License` reports as the SPDX expression of
   each face: `OFL-1.1-RFN` for the Liberation fonts (they have a Reserved Font Name) and `OFL-1.1-no-RFN` for the Noto
-  fonts (they have none). A face
+  and Montserrat fonts (they have none). A face
   reports whether its license allows embedding (`FontFace.IsEmbeddable`, from the `fsType` bits of the font).
-- **Face styles** (`PrintMark-Shared-Fonts-FaceStyles`) — `FontFace.IsBold`, `IsItalic`, `WeightClass`, and
+- **Face styles** (`PrintMark-Shared-Fonts-FaceStyles`) — `FontFace.IsBold`, `IsItalic`, `Weight`, `WeightClass`, and
   `IsFixedPitch` describe a face; the Liberation faces report the weight and slant of their style and only Liberation
-  Mono is fixed-pitch.
+  Mono is fixed-pitch, and the Noto Sans and Montserrat faces report their weights (400 and 700; 300, 400, 700, and
+  800).
+- **Weight resolution** (`PrintMark-Shared-Fonts-WeightResolution`) — `FontCollection.Find(family, weight, italic)`
+  finds a face exactly, and `FontResolver.Resolve(familyList, weight, italic, out failure)` chooses, within the
+  family, the face of the slant that was asked for and the nearest weight by the matching of CSS Fonts Level 4 (the
+  Montserrat weight 600 gives Bold, 500 gives Regular, 900 gives ExtraBold, and 200 gives Light); the overloads with
+  the bold flag are the weights 700 and 400 and find the same face.
+- **Montserrat chain** (`PrintMark-Shared-Fonts-MontserratChain`) — the six Montserrat faces map no character that the
+  other bundled fonts lack (the tests check every code point), so Montserrat as the last stage of the chain never
+  changes which face draws a character.
 - **Liberation coverage** (`PrintMark-Shared-Fonts-LiberationCoverage`) — `FontFace.Covers(codePoint)` reports whether a
   face maps a character. The exact set that the tests assert for every Liberation face is the printable ASCII characters
   (U+0020 to U+007E), the Latin-1 characters (U+00A0 to U+00FF), the typographic quotes and dashes (U+2018, U+2019,
@@ -38,7 +49,8 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
   character, repeatably.
 - **Glyph fallback** (`PrintMark-Shared-Fonts-GlyphFallback` and `-FallbackWhitespace`) —
   `FontFallbackChain.CreateStandard(collections)` builds the standard chain (Liberation, Noto Sans, Noto Sans Math, Noto
-  Sans Symbols, Noto Sans Symbols 2, and Noto Emoji, in that order) and `GlyphFallback.SplitRuns(primary, text, chain)`
+  Sans Symbols, Noto Sans Symbols 2, and Noto Emoji, in that order, and then a collection that is not a standard stage,
+  here Montserrat, as its own last stage) and `GlyphFallback.SplitRuns(primary, text, chain)`
   splits a text into `GlyphRun` values (`Face`, `Start`, `Length`, `IsCovered`): the primary face where it has the
   glyphs, the best face of the chain for the other characters, a run with `IsCovered == false` for a character that no
   face covers (for example a private-use code point), white space kept on the primary face, and a combining mark or
@@ -82,11 +94,11 @@ its own.
 
 ### Integration Pattern
 
-- **A runtime dependency of the library.** The library project references the core package and the five data packages,
+- **A runtime dependency of the library.** The library project references the core package and the six data packages,
   so they ship as dependencies of the `DemaConsulting.PrintMark` NuGet package and are bundled by the
   tool package. The OTS test project references the same versions directly, so that the evidence stays separate from the
   tests of the library; the versions must match.
-- **One chain, one resolver.** `FontLibrary` creates the standard chain over the five collections once, and one
+- **One chain, one resolver.** `FontLibrary` creates the standard chain over the six collections once, and one
   `FontResolver` with `MapCommonAliasesToBundled = true` and `UseSystemFonts = false` (so that a family never resolves
   to a font of the machine). The installed fonts are read in a separate step (see *FontLibrary Design*), and only on
   request. A library with the custom faces of a theme creates its own resolver with those faces as `AdditionalFaces`.
@@ -116,12 +128,15 @@ its own.
 
 - A face that the packages report as embeddable may be embedded and subset in a PDF file, and the fonts are not
   modified.
-- The standard chain covers, between its six stages, the symbols that documents use (check marks, crosses, warning
+- The standard chain covers, between its seven stages, the symbols that documents use (check marks, crosses, warning
   signs, arrows, mathematical symbols, and monochrome emoji); a character that none covers is replaced and reported,
   never drawn as an empty box.
 - The coverage that a face reports agrees with the glyph mapping of the font that PdfKit loads from the same face, so a
   character that layout decided is covered is drawn with a glyph.
 - The same inputs give the same faces and runs, on every runtime, so that output stays reproducible. The font files of
-  the Liberation package are the files that PrintMark bundled before, so the existing text widths are unchanged.
+  the Liberation package are the files that PrintMark bundled before, so the existing text widths are unchanged. The
+  regular face of Noto Sans is now the official upstream file in place of the instanced file of the earlier package; the
+  Fonts documentation gives the same advance widths, which the page counts of the samples and of the documents of this
+  repository confirm (no page count changed).
 - The package follows its own release notes for breaking changes; upgrades are deliberate and re-verified (see *Shared
   Package Integration Design*).
