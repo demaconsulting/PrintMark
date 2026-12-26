@@ -306,9 +306,18 @@ around the image and its opacity is the opacity of the image, both after the fil
 drawn as paths as well as the image, because a filter may change or remove what it is given. A filtered element that
 contains a `use` is refused (the targets are not in the copy).
 
-The image library keeps one information note for each element that was drawn as pixels (`PM0026`, information, never
-`PM0038`, with the size of the image), and drops the notes when the picture turns out to be pixels as a whole. The
-rasterizer gets no file access and no scope: its SVG holds only data addresses.
+The text of such an element is drawn by CanvasNet with the family, weight, and slant of that SVG, so the weight of the
+parent is written as the number it was worked out to (a `bolder` or `lighter` on the element is then worked out by
+CanvasNet against that number, with the same table of CSS as the translator uses). For a family of the Fonts packages
+the face is the same one that the translator draws for the text without the filter (verified by
+`SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText`). CanvasNet knows only the bundled
+families and, by its own default, the fonts installed on the machine: a family that only the theme defines under `fonts`
+is not seen by it, and a name that is installed (Georgia, Verdana, or Consolas on one machine) is drawn with the
+installed font, where the vector text uses the bundled family that stands for the name. That text is drawn like the text
+of every other picture that CanvasNet draws as pixels. The image library keeps one information note for each element
+that was drawn as pixels (`PM0026`, information, never `PM0038`, with the size of the image), and drops the notes when
+the picture turns out to be pixels as a whole. The rasterizer gets no file access and no scope: its SVG holds only data
+addresses.
 
 ##### Operation budget
 

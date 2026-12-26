@@ -188,10 +188,13 @@ sections:
                   weight is nearest to it, so that 300 draws Montserrat Light, 800 ExtraBold, and a family with a
                   regular and a bold face gives the nearer of the two (the weight 501 and up the bold face), also when
                   the weight is inherited from a group or stated by a style attribute or a style sheet, in italic text,
-                  and for a family chosen from a list.
+                  and for a family chosen from a list; and shall give the rasterizer of a filtered text element a
+                  stand-alone SVG whose family, weight (a relative weight worked out from the parent), and slant make
+                  CanvasNet draw the same face of a bundled family as the vector text of the same style.
                 justification: |
                   A diagram that sets its labels in a light or extra-bold weight must show them so; choosing only
                   between regular and bold would draw a Light label in the regular face and an ExtraBold label in bold.
+                  The same label with a filter on it must not change face because CanvasNet draws it.
                 tests:
                   - SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace
                   - SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight
@@ -201,6 +204,7 @@ sections:
                   - SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace
                   - SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound
                   - SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason
+                  - SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText
 
               - id: PrintMark-SvgTranslator-Markers
                 title: >-

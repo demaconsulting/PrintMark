@@ -125,7 +125,7 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.2" />
   </ItemGroup>
 
   <!-- Fonts: DemaConsulting.Fonts selects the font faces (it resolves family names and falls back from one face to
