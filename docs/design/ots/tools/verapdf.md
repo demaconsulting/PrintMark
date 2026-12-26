@@ -47,8 +47,8 @@ the GitHub step summary, and to a summary file next to the reports. It validates
 `-ExpectNonCompliant` (the negative control) it fails when a file is reported as compliant.
 
 The job `pdfa-validation` needs the `build` job and runs before `build-docs`. It installs the `printmark` tool from the
-package of the build, like the integration test, and compiles the eight projects of `samples/` with an explicit level
-for each (`a3a` for three, `a3b` for two, and `a3u` for three, so that all three levels are validated) and with
+package of the build, like the integration test, and compiles the nine projects of `samples/` with an explicit level
+for each (`a3a` for three, `a3b` for two, and `a3u` for four, so that all three levels are validated) and with
 `--strict`; the `technical-build-notes` sample also embeds its Markdown sources as PDF/A-3 attachments. A guard step
 fails when the table of samples and levels differs from the `samples/` folder. The job validates each file against its
 PDF/A-3 profile and against `ua1`. The negative control compiles a sample with `--pdfa none`, so that it carries no

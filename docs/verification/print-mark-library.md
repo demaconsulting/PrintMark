@@ -1145,6 +1145,18 @@ reads the PDF file back.
   the footer of each of the seven pages, a first heading 18 to 21 points under the rule of the header (the space before
   the heading, with a content gap of 0), and the titles of the contents entries 30, 14 plus 40, and 28 plus 50 points
   from the left margin for the levels 1, 2, and 3.
+- `NavigationSubsystem_SampleProject_ControlledForm_ShowsTheHouseLook` (`PrintMark-Lib-ControlledFormSample`; in
+  `Navigation/SampleProjectTests.cs`): The project `samples/controlled-form` of the repository, compiled with strict
+  rules, gives no diagnostic above information and no accessibility finding; the chapter "Purpose" reads "1. Purpose" at
+  the left margin, "1.1 Scope" and "1.1.1 What counts as a change" follow, the reference reads "see Section 4", the
+  contents and the outline show "1." and "4. Records" without a doubled point, the titles "Contents", "Revision
+  History", and "Signatures" are bold and centered on the page, the header "Changes" of the table ends before the right
+  aligned numbers of its column and "Role" starts after the start of its data, and the labels "Prepared by:",
+  "Reviewed by:", and "Approved by:" end at one place inside the 90 point field before the signing lines.
+- `PrintMarkTool_ControlledFormSample_Strict_ExitsZeroAndIsReproducible` (`PrintMark-Lib-ControlledFormSample`; in the
+  tool tests): The command line tool compiles `samples/controlled-form/printmark.yaml` with `--strict` to a file of six
+  pages with exit code 0 and no diagnostic on standard error, two builds give the same bytes, and the text and the
+  outline show "1. Purpose", "1.1 Scope", and "1.1.1 What counts as a change".
 - `PrintMarkLibrary_TocConnectorLine_Contents_DrawHairlinesAndNoGlyph` (`PrintMark-Lib-TocConnectorLine`): With a
   connector of the style line, 1 point wide and 10 points long, for the second level, a contents of one chapter, two
   sections, and one subsection has two ticks of 10 by 1 point and two stems 1 point wide, all at the left edge of the

@@ -1,6 +1,6 @@
 # PrintMark samples
 
-Eight small, original documents that each show one page look PrintMark can produce. Everything in them (names,
+Nine small, original documents that each show one page look PrintMark can produce. Everything in them (names,
 numbers, text, pictures) is invented for the samples. Each folder is a complete project: a `printmark.yaml` project
 file that lists the parts of the document and its metadata, one or more theme files (`*.theme.yaml`) that define the
 page templates, headers, footers, layers and styles, the Markdown content, and the pictures. The pictures are abstract
@@ -18,10 +18,10 @@ dotnet run --project src/DemaConsulting.PrintMark.Tool -f net10.0 -- --project s
 `--project` can be left out (the project file is then the first argument), and `--output` can be left out because
 each project names its own output file (`output:` in the project, written next to the project file). With the
 installed tool the command is `printmark samples/<look>/printmark.yaml --output <look>.pdf`. Add `--strict` to turn
-warnings into errors; all eight samples build without warnings. To build all eight with the installed tool:
+warnings into errors; all nine samples build without warnings. To build all nine with the installed tool:
 
 ```powershell
-foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report', 'maintenance-procedure', 'typeset-handbook') {
+foreach ($look in 'splash-cover', 'divider-pages', 'technical-build-notes', 'manual-badge', 'book-chapters', 'formal-report', 'maintenance-procedure', 'typeset-handbook', 'controlled-form') {
     printmark --project "samples/$look/printmark.yaml" --output "$look.pdf" --strict
 }
 ```
@@ -41,6 +41,7 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 | `formal-report` | A formal report with a ruled header on the cover too, a plain contents, and framed tables |
 | `maintenance-procedure` | A procedure with stacked approval blocks that continue on a second page |
 | `typeset-handbook` | A handbook with a hairline contents tree, small capitals, and a solid dot leader |
+| `controlled-form` | A controlled procedure with "1." chapter numbers and right-aligned signing labels |
 
 ### splash-cover
 
@@ -200,6 +201,23 @@ letter spacing. The signatories part uses the stacked layout with `row-gap: 4`, 
 (name, role, company) by four points. Features: `font-variant`, `small-caps-size` (on styles and in `styles.spans`),
 `keep-space-at-top`, `navigation.toc.connector` with `style: line`, `width`, and `length`, `navigation.toc.leader` as a
 map with `spacing`, `navigation.toc.number-gap`, and `signatories.row-gap`.
+
+### controlled-form
+
+A short change control procedure for a fictitious water works, set in the house look of a controlled document. The
+chapters are numbered "1.", "2.", and the levels below "1.1" and "1.1.1": `heading-numbers.suffix` is `[".", "", ""]`,
+so the point follows the number of level 1 only and is never put before the next number, and a reference in the text
+(`@sec:records`) still says "Section 4". The contents show "1." as well, and so do the bookmarks. The chapter headings
+are left aligned and blue, while the titles of the generated parts (the contents, the revision history, and the
+signatures) are centered, bold, and black (`toc-title`, `revisions-title`, and `signatories-title`, each starting from
+the style it falls back to). The tables have a centered header over left aligned and right aligned columns
+(`styles.table.header-align: center`, while the `---:` marker of the Markdown still right aligns the data of its
+column), and so does the revision history. The signatures are a paper form: the label of each group (`Prepared by:`,
+`Reviewed by:`) stands in a field with a width and an alignment word (`{group:90pt:right}`), so the labels end at one
+place and the signing lines start at one place, and the rows under the line are indented to it with `{gap:96pt}`.
+Features: `heading-numbers.suffix`, `revisions-title`, `signatories-title`, `toc-title`, `styles.table.header-align`,
+the alignment word of a signatory row field, a `kind: revisions` and a `kind: signatories` part, a numbered
+cross-reference, and a plain cover.
 
 ## Navigation in the samples
 

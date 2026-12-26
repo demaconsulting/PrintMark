@@ -513,7 +513,7 @@ jobs:
           path: artifacts/
 
   # Validates the PDF/A-3 and PDF/UA-1 output of the packaged printmark tool with veraPDF, an independent validator that
-  # runs as a pinned Docker image (.github/verapdf/Dockerfile). It compiles the eight samples at PDF/A-3a, PDF/A-3b,
+  # runs as a pinned Docker image (.github/verapdf/Dockerfile). It compiles the nine samples at PDF/A-3a, PDF/A-3b,
   # and PDF/A-3u, validates each against its PDF/A-3 profile and against PDF/UA-1, and validates a sample compiled
   # without PDF/A as a negative control that veraPDF must reject. FileAssert judges the veraPDF reports, and its
   # results and the captured tool versions travel in the artifacts-pdfa artifact, so build-docs (which needs this job)
@@ -582,7 +582,7 @@ jobs:
         run: |
           samples="book-chapters:a3a maintenance-procedure:a3a typeset-handbook:a3a
           divider-pages:a3b splash-cover:a3b
-          formal-report:a3u manual-badge:a3u technical-build-notes:a3u"
+          formal-report:a3u manual-badge:a3u technical-build-notes:a3u controlled-form:a3u"
           expected=$(for entry in $samples; do echo "${entry%%:*}"; done | sort)
           actual=$(for project in samples/*/printmark.yaml; do basename "$(dirname "$project")"; done | sort)
           if [ "$expected" != "$actual" ]; then

@@ -31,8 +31,8 @@ tests:
           - contains: "ceTaskId="
 
   # --- VERAPDF VALIDATION OF THE SAMPLE DOCUMENTS ---
-  # The pdfa-validation job compiles the eight samples with the packaged tool (three as PDF/A-3a, two as PDF/A-3b,
-  # and three as PDF/A-3u) and validates each with veraPDF against its PDF/A-3 profile and against PDF/UA-1. The
+  # The pdfa-validation job compiles the nine samples with the packaged tool (three as PDF/A-3a, two as PDF/A-3b,
+  # and four as PDF/A-3u) and validates each with veraPDF against its PDF/A-3 profile and against PDF/UA-1. The
   # counts are exact on purpose: a sample or a report that is dropped fails the test. Each check applies to every
   # file that the pattern matches. These tests provide the OTS evidence for veraPDF
   # (docs/reqstream/ots/tools/verapdf.yaml) and the system evidence for the PDF/A and tagged PDF requirements.
@@ -78,7 +78,7 @@ tests:
     tags: [verapdf-samples]
     files:
       - pattern: "artifacts/verapdf/samples/*-3u.xml"
-        count: 3
+        count: 4
         text:
           - matches: '(?i)profileName="PDF/A-3u validation profile"'
         xml:
@@ -92,11 +92,11 @@ tests:
             count: 1
 
   - name: VeraPdf_Samples_PdfUa1_Compliant
-    description: "veraPDF validated all eight samples against the PDF/UA-1 profile without a failed rule"
+    description: "veraPDF validated all nine samples against the PDF/UA-1 profile without a failed rule"
     tags: [verapdf-samples]
     files:
       - pattern: "artifacts/verapdf/samples/*-ua1.xml"
-        count: 8
+        count: 9
         text:
           - matches: '(?i)profileName="PDF/UA-1 validation profile"'
         xml:

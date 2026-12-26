@@ -1621,4 +1621,57 @@ public class ProjectIntegrationTests
         Assert.Equal(40, Regex.Matches(text, @"Approver \d\d", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
         Assert.Equal(order.Select(match => match.Index).Order(), order.Select(match => match.Index));
     }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that the <c>controlled-form</c> sample of the repository (the house look of a
+    ///     controlled document: "1." chapter numbers, centered titles of the generated parts, centered table headers, and
+    ///     right-aligned signing labels) compiles with <c>--strict</c> and exit code 0 with nothing reported, prints the
+    ///     number with its suffix, and gives the same bytes on a second build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ControlledFormSample_Strict_ExitsZeroAndIsReproducible()
+    {
+        // Arrange: the samples folder of the checkout, found above the test output folder
+        var samples = FindSamples();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = Path.Join(samples, "controlled-form", "printmark.yaml");
+
+        // Act
+        var first = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "--project", project, "--strict", "--output", Path.Join(folder.Path, "one.pdf"));
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "--project", project, "--strict", "--output", Path.Join(folder.Path, "two.pdf"));
+
+        // Assert: success without a report, six pages, and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        Assert.Contains("(6 pages)", output, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "one.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "two.pdf")));
+
+        // Assert: the numbers of the chapters have the suffix in the text and in the outline
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("1. Purpose", text, StringComparison.Ordinal);
+        Assert.Contains("1.1 Scope", text, StringComparison.Ordinal);
+        Assert.Contains("1.1.1 What counts as a change", text, StringComparison.Ordinal);
+        Assert.Contains("1. Purpose", document.Outline.Descendants().Select(item => item.Title));
+    }
+
+    /// <summary>
+    ///     Finds the samples folder of the repository by walking up from the test output folder.
+    /// </summary>
+    /// <returns>The path of the samples folder.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no samples folder is found above the test output folder.</exception>
+    private static string FindSamples()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var candidate = Path.Join(folder.FullName, "samples");
+            if (File.Exists(Path.Join(candidate, "README.md")))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException($"The samples folder of the repository was not found above '{AppContext.BaseDirectory}'.");
+    }
 }

@@ -3232,6 +3232,24 @@ sections:
         tests:
           - PrintMarkLibrary_MaintenanceProcedureSample_Compile_ShowsTheTextFidelityFeatures
 
+      - id: PrintMark-Lib-ControlledFormSample
+        title: >-
+          The library shall compile the controlled form sample project of the repository without a diagnostic above
+          information, also with strict rules and as the command line tool compiles it, into a tagged PDF file with no
+          accessibility finding and the same bytes on every build, in which the chapter numbers read "1." (and "1.1",
+          "1.1.1" below) in the headings, the contents, and the outline while a reference reads "Section 4", the titles
+          of the contents, the revision history, and the signatures are centered and bold above left aligned chapter
+          headings, the header cells of a table are centered over right aligned data, and the labels of the signers
+          end at one place before the signing lines.
+        tags: [system]
+        justification: |
+          The sample is the worked example of the house look of a controlled document and uses the suffix of the heading
+          numbers, the titles of the generated parts, the header alignment of the tables, and the alignment of the row
+          fields of the signatories together; it must keep compiling clean and keep showing them.
+        tests:
+          - NavigationSubsystem_SampleProject_ControlledForm_ShowsTheHouseLook
+          - PrintMarkTool_ControlledFormSample_Strict_ExitsZeroAndIsReproducible
+
       - id: PrintMark-Lib-TocConnectorLine
         title: >-
           The library shall let a theme draw the connector of the entries of chosen levels of the table of contents as
