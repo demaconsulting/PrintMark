@@ -195,6 +195,30 @@ control of the key check or of the fact check that does not fail are failures.
   parser, the wrapping, and `PM0016`, and the signatories card points to it; a strict stacked signatory part with every
   width that the card shows as valid compiles without a report, and each width that it shows as not valid is one
   `PM0016`, a warning in a lax build and an error in a strict one, with the signer still printed.
+- `PrintMarkHelpThemeFacts_SignatoryRowAlign_ValidWordsCompileAndBadOnesArePM0016`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the signatory details card shows `{group:80pt:right}` and the misspelled
+  `{group:80pt:middle}`, names `left`, `center`, and `right`, that `left` is the default, that wrapped text is aligned
+  line by line, and `PM0016` for another word; a strict stacked signatory part with alignments of every kind compiles
+  without a report, and each word that is not valid (`middle`, `justify`, nothing) is one `PM0016`, a warning in a lax
+  build and an error in a strict one, with the signer still printed.
+- `PrintMarkHelpThemeFacts_TitleStyles_ChainsAreAsTheCardsState` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the headings
+  card names the five title styles and says that `revisions-title` and `signatories-title` start from `h1`, that
+  `list-title` starts from `toc-title`, that the two per-list titles start from `list-title`, that a theme that sets
+  only `toc-title` styles the lists too, and that the title stays a level-1 heading; the binder reads every name without
+  a report, each style starts from the one the card says, and with only `toc-title` the list titles are the contents
+  title.
+- `PrintMarkHelpThemeFacts_TableAlignment_KeysAndPrecedenceAreAsTheCardStates`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the tables card names `header-align` and `align` with the three words and
+  says that a column the Markdown aligns keeps its alignment for the data, that `align` aligns the other columns and
+  they are left without it, that `header-align` aligns every header cell, that a header cell without it follows its
+  column, that the revision history and the signer table take both keys, and that `align: justify` is `PM0012`; the
+  binder leaves both keys unset by default, reads the words without a report, and reports another word as `PM0012`.
+- `PrintMarkHelpThemeFacts_HeadingSuffix_KeyAndReachAreAsTheCardStates` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the
+  headings card names `suffix` as a list of text with one entry for each level printed after the number of that level,
+  says that it is never put before the next number, that a shorter list gives no text to the missing levels, that it
+  shows in the heading, the contents entry, and the bookmark but not in a reference ("Section 1"), and that appendix
+  numbers take it; the binder leaves it unset by default, reads the list of the card without a report, and reports a
+  text instead of a list as `PM0012`.
 
 #### System tests through the public API
 

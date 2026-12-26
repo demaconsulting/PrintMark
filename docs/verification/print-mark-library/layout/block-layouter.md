@@ -675,6 +675,123 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs`
   (`PrintMark-BlockLayouter-SignatoryBadRowWidth`): `{group:60pt}` and `{name:30pt}` report nothing, and `{bogus:60pt}`
   is reported once with `PM0015` under the name `{bogus}`.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_RightAlign_EndsEveryLabelAtTheSameX`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, in `Layout/BlockLayouterSignatoryAlignTests.cs`): the issue 84 row
+  `{group:80pt:right}{signature-line:160pt}` with the labels `Author:` and `Approver:` gives two rows without a report,
+  the labels differ in width and start at different x, both end at 80 points, and both signing lines start at 80
+  points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_CenterAlign_CentersTheTextInItsWidth`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`): with `{group:80pt:center}` the middle of each label is at 40 points
+  and the line starts at 80.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LeftOrNoAlign_IsTheDefault`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of no word, `:left`, and `: left `): the rows have the same
+  texts at the same x and y, the same lines and the same heights as those of `{group:80pt}`, the label is at 0, and
+  nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WrappedText_IsAlignedLineByLine`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of `right` and `center`): a label of four words in 60 points
+  wraps in several lines of different widths, each line ends at 60 points (right) or has its middle at 30 (center), the
+  words are in order, the row has the height and the line tops of the left aligned row, and the line starts at 60 points
+  as in it.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_Align_NeverMovesTheSigningLine`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of the three words): with a width of `10ch` and a second
+  aligned field after the line, the lines and the text after them are at the same x as in the row without alignments,
+  and nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_Align_WorksInAGroupAndWithADefault`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`): in `{?{role:50pt:right}}{note:40pt:right|none}|` the role ends at 50
+  points for a signer with a role, the default `none` ends 40 points after it, a signer without a role has the group
+  left out and the default ends at 40 points, and nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsWarningOrStrictErrorPM0016ThenAlignedLeft`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`, a theory of `bogus`, nothing, `justify`, `Right`, and `middle`):
+  `{group:80pt:W}` is reported once with `PM0016` as a warning and as an error in a strict context, with the field and
+  the three words in the message, nothing is reported with `PM0015`, and every row is there with the label at 0 and the
+  line at 80 points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsReportedOncePerDistinctField`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`): the same word on the same field and width in two rows is one report,
+  another word and another width are each reported, and a valid word is not.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`): `{gap:20pt:right}` and `{group:right}` are each one `PM0016` warning
+  about the width, the gap is left out and the label is plain text, and every signer is printed.
+- `BlockLayouter_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndLeavesChapters`
+  (`PrintMark-BlockLayouter-PartTitleStyles`, in `Layout/BlockLayouterTitleStyleTests.cs`): with `h1` left, blue, and 20
+  points, `toc-title` centered at 14 points, and `revisions-title` centered, bold, and black, the chapter heading is at
+  0, blue, and 20 points, the revision title is centered in the content width, black, and 20 points, the contents title
+  is centered at 14 points, and without the key the revision title is at 0 and blue.
+- `BlockLayouter_TitleStyles_SignatoriesTitle_StylesTheSignatoriesTitleOnly`
+  (`PrintMark-BlockLayouter-PartTitleStyles`): `signatories-title` (right, 11 points) styles the title of the
+  signatories part and not the revision title, and `revisions-title` does not reach the signatories title, which is the
+  row of an ordinary heading.
+- `BlockLayouter_TitleStyles_RevisionsAndSignatories_FallBackToH1RowForRow` (`PrintMark-BlockLayouter-PartTitleStyles`):
+  with neither name the title rows of the revisions and the signatories are those of a level-1 heading with the same
+  text (positions, size, color, space), and restating `h1` in the title styles changes no row.
+- `BlockLayouter_TitleStyles_ListTitles_FallBackToTheContentsTitleStyle` (`PrintMark-BlockLayouter-PartTitleStyles`, a
+  theory of the list of figures and the list of tables): with only `toc-title` set the title row of each list is that
+  of the contents with the same text (centered, 14 points), and `list-title`, the per-list titles, restated as the
+  contents title, change no row.
+- `BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins` (`PrintMark-BlockLayouter-PartTitleStyles`):
+  `list-title` (12 points, right) styles both lists and not the contents title, and `list-of-tables-title` (9 points,
+  left) wins for the list of tables only.
+- `BlockLayouter_TitleStyles_StyledTitle_KeepsTheStructureOfALevelOneHeading`
+  (`PrintMark-BlockLayouter-PartTitleStructure`, a loop over the revisions and the signatories): the row of a title with
+  its own style differs from the one without, while its marker, its entry (kind, destination, label, text, depth), its
+  page start, and its structure element (heading level 1, outline depth 1) are the same.
+- `BlockLayouter_TableAlign_Issue86Repro_CentersTheHeaderCellsAndLeavesTheData`
+  (`PrintMark-BlockLayouter-TableAlignment`, in `Layout/BlockLayouterTableAlignTests.cs`): with a header fill theme and
+  `header-align: center` the header cells of `| Name | Value |` are centered against the widest cell of their columns
+  and the data cells are left; without the key the header cells are left.
+- `BlockLayouter_TableAlign_Precedence_MarkdownThenAlignThenLeft_HeaderAlignOverAll`
+  (`PrintMark-BlockLayouter-TableAlignment`, a theory of nine themes over a table with a centered, a right, an
+  explicitly left, and an unmarked column): the data cells take the marker, then `align`, then left (an explicit left
+  beats `align: center` and `align: right`), `header-align` moves every header cell whatever the marker and `align`, and
+  a header cell without it follows the data cells of its column.
+- `BlockLayouter_TableAlign_NoKeys_RowsAreUnchanged` (`PrintMark-BlockLayouter-TableAlignment`): a table of a theme with
+  no key and the same table with `align: left`, `header-align: left`, or `align: left` alone have the same row heights
+  and the same position of every text.
+- `BlockLayouter_TableAlign_WrappedHeader_IsAlignedLineByLine` (`PrintMark-BlockLayouter-TableAlignment`): a header that
+  wraps in a narrow column starts every line at the left padding without the key, and has the middle of every line on
+  one place with `header-align: center`.
+- `BlockLayouter_TableAlign_SpanningHeaderCell_FollowsItsFirstColumn` (`PrintMark-BlockLayouter-TableAlignment`): the
+  header cell that spans two columns and the cell after it move to the right with `header-align: right`.
+- `BlockLayouter_TableAlign_NoMarkerColumns_FollowTheStyleAlign` (`PrintMark-BlockLayouter-TableAlignment`): with
+  `align: right` the header cells and the data cells of two unmarked columns are right aligned.
+- `BlockLayouter_TableAlign_RevisionColumns_ExplicitAlignWinsAndUnsetFollowsTheStyle`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): with `align: center`, the revision column that states `right` has
+  right aligned cells and the column that states none has centered cells.
+- `BlockLayouter_TableAlign_RevisionColumns_DefaultsAreLeftAndExplicitLeftWins`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): the cells of the built-in revision columns are left aligned, and
+  a column that states `left` stays left under `align: right` while the column that states none is right aligned.
+- `BlockLayouter_TableAlign_RevisionHeader_HeaderAlignAppliesToEveryHeaderCell`
+  (`PrintMark-BlockLayouter-TableAlignmentGenerated`): with `header-align: center` the header of the right aligned
+  column is centered between the padding and the right edge of its cells and the other header moves off the left
+  padding, while the data keep the alignment of their columns.
+- `BlockLayouter_TableAlign_SignerTable_TakesHeaderAlignAndAlign` (`PrintMark-BlockLayouter-TableAlignmentGenerated`):
+  in a signer table with `header-align: center` and `align: center` the header cells move, the column without an
+  alignment is centered, and the column that states `right` keeps its right edge.
+- `BlockLayouter_HeadingSuffix_Issue87Repro_PrintsTheSuffixOnlyAfterItsOwnLevel`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`, in `Layout/BlockLayouterHeadingSuffixTests.cs`): with
+  `format: "{1}.{2}.{3}"` and `suffix: [".", "", ""]` the headings `One`, `Two`, and `Three` read "1. One", "1.1 Two",
+  and "1.1.1 Three".
+- `BlockLayouter_HeadingSuffix_DeeperLevel_IsPrintedAfterThatLevelOnly` (`PrintMark-BlockLayouter-HeadingNumberSuffix`):
+  with `suffix: ["", "", ")"]` only the level 3 numbers end in a parenthesis ("1.1.1)", "1.1.2)"), nothing is put before
+  the next level, and the counters go on.
+- `BlockLayouter_HeadingSuffix_ShortListAndLevelBelowDepth_HaveNoSuffix`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): with one text and `depth: 2` the level 2 number has no suffix and the
+  level 3 heading has neither a number nor a suffix.
+- `BlockLayouter_HeadingSuffix_NumberGap_HoldsTheSuffixInTheNumberColumn`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): with a gap per level the first row of a level 1 heading has the text
+  "1." in the column at the left and the title at the gap of its level.
+- `BlockLayouter_HeadingSuffix_NavigationMark_CarriesTheNumberWithTheSuffix`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): the navigation marks of the three headings have the labels "1.",
+  "1.1", and "1.1.1" and the titles as their texts, which is what the contents and the bookmarks print.
+- `BlockLayouter_HeadingSuffix_CrossReference_ShowsTheBareNumber` (`PrintMark-BlockLayouter-HeadingNumberSuffix`): a
+  reference to the first and to the second heading reads "Section 1" and "Section 1.1" while the heading reads "1. One",
+  and the list of numbered headings has the bare numbers as its plain numbers and the printed numbers as its text.
+- `BlockLayouter_HeadingSuffix_Appendix_IsPrintedAfterTheNumberOfItsLevel`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): the appendix headings read "Appendix A. Alpha", "A.1 Sub", "A.1.1
+  Deep", and "Appendix B. Beta", the plain numbers are the letters without the prefix and the suffix, and the labels of
+  the navigation marks have the suffix.
+- `BlockLayouter_HeadingSuffix_NoSuffix_LaysOutLikeATextWithoutTheKey` (`PrintMark-BlockLayouter-HeadingNumberSuffix`):
+  a theme without the key, with `suffix: []`, and with a list of empty texts lay out the same text and the same
+  positions.
 - `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
   (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
   repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,

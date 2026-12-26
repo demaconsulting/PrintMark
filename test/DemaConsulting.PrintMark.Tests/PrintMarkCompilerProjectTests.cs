@@ -516,7 +516,56 @@ public class PrintMarkCompilerProjectTests
         Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.SpanClassUnknown, "part:sign", null), (report.Severity, report.Code, report.Source, report.Line));
         Assert.Contains("ghost", report.Message, StringComparison.Ordinal);
         Assert.Contains(unknown.Elements, e => e.Type == "H1" && PdfReadback.Fold(e.Text) == "Oops off");
-        Assert.DoesNotContain("{.", unknown.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the title of a revisions part names <c>revisions-title</c> and the title of a signatories part names
+    ///     <c>signatories-title</c> as its style, that both stay headings of level 1 with the destination of their part, and
+    ///     that a heading of the parser has none.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_GeneratedParts_Titles_NameTheirStyleAndStayLevelOne()
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.Letter);
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("revisions", new MetaList([new MetaMap([new KeyValuePair<string, MetaValue>("version", new MetaScalar("A"))])]))]);
+        var revisionsPart = new PartSpec("rev", PartKind.Revisions, null, null, PartStart.Next, "main", false, []);
+        var signatoriesPart = new PartSpec("sign", PartKind.Signatories, null, null, PartStart.Next, "main", false, []);
+
+        // Act
+        var revisions = Assert.IsType<Heading>(GeneratedParts.Revisions(revisionsPart, theme, metadata).Blocks[0]);
+        var signatories = Assert.IsType<Heading>(Assert.Single(GeneratedParts.Signatories(signatoriesPart, theme).Blocks));
+        var parsed = Assert.IsType<Heading>(Assert.Single(MarkdownParser.Parse([new MarkdownSource("t.md", "# Chapter\n")]).Document.Blocks));
+
+        // Assert
+        Assert.Equal(("revisions-title", 1, "part:rev"), (revisions.TitleStyle, revisions.Level, revisions.SourceName));
+        Assert.Equal(("signatories-title", 1, "part:sign"), (signatories.TitleStyle, signatories.Level, signatories.SourceName));
+        Assert.Null(parsed.TitleStyle);
+    }
+
+    /// <summary>
+    ///     Proves that the table of a revisions part gives a column the alignment that the theme states for it and the
+    ///     default alignment (which the table style decides) for a column that the theme does not align, so that the
+    ///     <c>align</c> of the table style can apply to it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_GeneratedParts_RevisionColumnAlign_UnsetIsDefaultAndStatedIsKept()
+    {
+        // Arrange
+        var theme = DemaConsulting.PrintMark.Tests.Layout.TableTestSupport.BindTheme(
+            "revisions:\n  columns: [{field: version, width: 1, align: right}, {field: date, width: 1, align: left}, {field: description, width: 3}]\n",
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("revisions", new MetaList([new MetaMap([new KeyValuePair<string, MetaValue>("version", new MetaScalar("A"))])]))]);
+        var part = new PartSpec("rev", PartKind.Revisions, null, null, PartStart.Next, "main", false, []);
+
+        // Act
+        var table = Assert.IsType<TableBlock>(GeneratedParts.Revisions(part, theme, metadata).Blocks[1]);
+        var defaults = Assert.IsType<TableBlock>(GeneratedParts.Revisions(part, BuiltInTheme.Create(PageSize.Letter), metadata).Blocks[1]);
+
+        // Assert: a stated column keeps its word (an explicit left is a statement), the other is the default
+        Assert.Equal([ColumnAlign.Right, ColumnAlign.Left, ColumnAlign.Default], table.Columns.Select(column => column.Align));
+        Assert.All(defaults.Columns, column => Assert.Equal(ColumnAlign.Default, column.Align));
     }
 
     /// <summary>

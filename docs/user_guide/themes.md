@@ -39,7 +39,7 @@ page-templates:
 | `fonts` | Custom font families |
 | `constants` | Fixed texts of the theme that fields read as `{theme.name}`, see *Constants* |
 | `typography` | Kerning, justification, widow lines, and orphan lines |
-| `heading-numbers` | The format and depth of section numbers |
+| `heading-numbers` | The format, depth, gap, suffix, and appendix style of section numbers |
 | `navigation` | The bookmarks of the PDF file and the table of contents, see *Links, Contents, and Bookmarks* |
 | `signatories` | The signature blocks, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
@@ -428,6 +428,24 @@ and by a search, and the bookmarks are unchanged. The gap applies to the heading
 has its own key, `number-gap`, see *Links, Contents, and Bookmarks*. A gap of a percentage or in `em`, below 0 or above
 200 points, an empty list, or a list of more than six is an error (`PM0012`) with the file and the line.
 
+`suffix` is text that is printed after the number of a level. The text after `{1}` in `format` is the separator before
+the next level, so it cannot end the number of level 1; `suffix` can. It is a list with one entry for each level (an
+empty entry is quoted), and the entry of a level is printed after the number of that level only:
+
+```yaml
+heading-numbers: {enabled: true, depth: 3, format: "{1}.{2}.{3}", suffix: [".", "", ""]}
+```
+
+This gives the numbers `1.`, `1.1`, and `1.1.1`: the point of level 1 is not put before the next number. A list that is
+shorter than `depth` gives no suffix to the missing levels, so `["", "", ")"]` ends only the numbers of level 3 and an
+empty list is the same as no `suffix`. The suffix is printed in the heading, in the entry of the table of contents, and
+in the bookmark, which show the heading as it is printed ("1. Introduction"). A reference to a section shows the bare
+number ("Section 1"), so that no punctuation is doubled in running text. The number of an appendix takes the suffix of
+its level too ("Appendix A.", "A.1"), and the fields `{section}` and `{section-number}` of a running header show the
+number as the heading prints it. The key belongs to a theme: the `heading-numbers` of a project has `enabled` and
+`depth` only. A `suffix` that is not a list of at most six texts, or that has an entry that is not text, is an error
+(`PM0012`) with the file and the line, and the key is ignored.
+
 ### Appendices
 
 Appendices are lettered instead of numbered. A part with `appendix: true`, or a level-1 heading that ends in
@@ -595,9 +613,44 @@ and contents entries, the page labels, the leader, and the markers of lists are 
 | `spans` | Character styles, one for each class | None, see *Character Styles* |
 | `furn` | The text of headers and footers | Liberation Sans 9 pt, color `#4B5563` |
 | `toc-title`, `toc-1` to `toc-6` | The table of contents | See *Links, Contents, and Bookmarks* |
+| `revisions-title`, `signatories-title` | The titles of those parts | Those of `h1`, see below |
+| `list-title` | The titles of the lists | Those of `toc-title`, see below |
 
 The `toc-1` to `toc-6` styles also take `indent`, the offset of the entries of that level from the left edge in points
 (0 to 400); the connector and the page labels of the contents are keys of `navigation.toc`.
+
+### The Title of a Generated Part
+
+The title of a revision history, of a signatories part, and of a list of figures or tables is a level-1 heading, and
+until a theme says otherwise it is drawn like one: with `h1` (the contents title has `toc-title`, and the lists use the
+same style). Five more styles give these titles a look of their own, so that a house style can center the title of the
+revision history while the chapters stay left and colored. Each takes the keys of a block style (see above), and a theme
+states only what differs, because a style starts from the style it falls back to:
+
+| Style | Title of | Starts from, and applies when the theme sets nothing |
+| --- | --- | --- |
+| `revisions-title` | A `revisions` part | `h1` |
+| `signatories-title` | A `signatories` part | `h1` |
+| `list-title` | A `list-of-figures` and a `list-of-tables` part | `toc-title` |
+| `list-of-figures-title` | A `list-of-figures` part | `list-title` |
+| `list-of-tables-title` | A `list-of-tables` part | `list-title` |
+
+The chain of a list title is its own style, then `list-title`, then `toc-title`, then the `h1`-based contents title. The
+lists have always been drawn with the style of the contents title, so a theme that sets only `toc-title` still styles
+its lists with it, and a theme that sets none of the five styles gives the same file as before.
+
+```yaml
+styles:
+  h1: {size: 20, color: "#0858A8", align: left}
+  toc-title: {size: 14, bold: true, align: center}
+  revisions-title: {align: center, bold: true, color: "#000000"}
+  list-of-tables-title: {size: 11, align: left}
+```
+
+With this theme the chapters are left and blue, the contents title is centered, and the title of the revision history is
+centered, bold, and black at 20 points (from `h1`). Only the look changes: the title stays a level-1 heading, so its tag
+in the PDF file, its bookmark, and its entry in the contents are the same as before. The styles can also be set in the
+`styles` of a page template.
 
 The built-in palette is `ink` `#1F2328`, `muted` `#3F4752`, `running` `#4B5563`, `link` `#0B57D0`, `panel` `#F3F4F6`,
 `hairline` `#C9CED6`, and `bar` `#9CA3AF`. All text colors keep a contrast of at least 4.5 to 1 against white paper.
@@ -681,6 +734,7 @@ styles:
     header-fill: $accent
     header-color: "#FFFFFF"
     header-bold: true
+    header-align: center
     stripe-fill: "#EAF0F7"
     borders: horizontal
     border-color: "#B8C4D4"
@@ -698,6 +752,8 @@ styles:
 | `header-color` | The color of the header text | The text color |
 | `header-bold` | Whether the header text is bold | `true` |
 | `header-size` | The size of the header text | The cell size |
+| `header-align` | `left`, `center`, or `right` for every header cell | Follows its column |
+| `align` | `left`, `center`, or `right` for columns without an alignment | `left` |
 | `stripe-fill` | The fill of every second body row; `none` for none | `#F6F7F9` |
 | `stripe-start` | `even` shades the second, fourth, ... body row; `odd` the first, third, ... | `even` |
 | `borders` | `horizontal`, `grid`, `box`, `vertical`, or `none` | `horizontal` |
@@ -719,6 +775,18 @@ styles:
 | `text-transform` | `none`, `uppercase`, or `lowercase` for the text of the cells | `none` |
 | `font-variant` | `normal` or `small-caps` for the text of the cells (see *Small Capitals*) | `normal` |
 | `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
+
+`header-align` and `align` let a theme align the cells of every table, so that a house style does not need an alignment
+marker in each column of each document. A column that the Markdown aligns (`:---`, `---:`, `:---:`, and the alignment
+that a Pandoc table takes from its dashes) keeps that alignment in its data cells, an explicit `:---` (left) included.
+The data cells of every other column take `align`, and are left when the theme does not set it. `header-align` aligns
+every header cell, including the header of a column that the Markdown aligns; a header cell without `header-align`
+follows the data cells of its column. So `header-align: center` with the Markdown above centers every header over data
+that stays where the column puts it, and `align: right` right aligns the header and the cells of the columns without a
+marker. Both keys apply to the revision history and the signer table, where the `align` of a column (see *Signatories,
+Revisions, and Attachments*) counts like a Markdown marker: a column that states it keeps it, and a column without one
+takes `align`. Wrapped text is aligned line by line. A word other than `left`, `center`, or `right` (such as `justify`)
+is a project file problem (`PM0012`). A theme that sets neither key lays out every table as before.
 
 `break-tokens` decides what a word that is wider than its column does. `true` goes down a ladder, each word only as far
 as it needs: the word stays whole while it fits; then it breaks at the hints that you wrote (`<wbr>`, a zero-width

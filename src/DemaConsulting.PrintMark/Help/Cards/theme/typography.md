@@ -115,7 +115,7 @@ have their own switch.
 | --- | --- |
 | `body`, `h1` to `h6` | Paragraphs, and the headings. Built in: Liberation Sans 11 points, headings 26 to 11. |
 | `furn` | Headers, footers, and layer text: 9 points, `#4B5563`. |
-| `toc-title`, `toc-1` to `toc-6` | The title and the entries of a contents page. |
+| `toc-title`, `toc-1` to `toc-6` | Title and entries of a contents; other titles: [[theme/headings]]. |
 | `table`, `code`, `quote`, `list` | The blocks; `code`, `quote`, and `list` have keys of their own. |
 | `definitions` | Definition lists. |
 | `rule`, `link`, `caption`, `figure` | Rules, links, the table caption, and figures. |

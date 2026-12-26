@@ -127,16 +127,23 @@ is a failure.
   conditional groups, while literal braces, the opener and the end of a group, a character style marker, an expression
   the caller accepts as not a field, and an unclosed brace list nothing; an empty template lists nothing and a null
   template is rejected.
-- `FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth` (`PrintMark-FieldTemplate-Widths`): with widths on, the
-  fields `{group:60pt}`, `{role:30pt}` inside a group, `{x:5pt|d}`, `{y:|}` (an empty width), and `{a.b:12ch | none}`
-  are listed without the width, each with the text of the width, while a gap, a line token, and a doubled brace list
-  nothing; with widths off `{a:b}` and `{c:d|e}` are fields named `a:b` and `c:d`.
-- `FieldTemplate_SplitWidth_SplitsAtTheLastColon` (`PrintMark-FieldTemplate-Widths`): `group:60pt` splits into `group`
-  and `60pt`, white space is trimmed, `a:b:c` splits at the last colon, `name:` has an empty width, `name` has none,
-  and a null name is rejected.
+- `FieldTemplate_FieldNames_Widths_ListsTheNameTheWidthAndTheAlignment` (`PrintMark-FieldTemplate-Widths`,
+  `PrintMark-FieldTemplate-WidthAlign`): with widths on, the fields `{group:60pt}`, `{role:30pt}` inside a group,
+  `{x:5pt|d}`, `{y:|}` (an empty width), and `{a.b:12ch | none}` are listed without the width, each with the text of
+  the width, `{c:20pt:right}`, `{d:20pt:Center|e}`, and `{e:20pt:}` are listed with the text of the alignment
+  (`right`, `Center`, and an empty one), while a gap, a line token, and a doubled brace list nothing; with widths off
+  `{a:b}`, `{c:d|e}`, and `{f:g:h}` are fields named `a:b`, `c:d`, and `f:g:h`.
+- `FieldTemplate_SplitWidth_SplitsAtTheFirstColon` (`PrintMark-FieldTemplate-Widths`,
+  `PrintMark-FieldTemplate-WidthAlign`): `group:60pt` splits into `group` and `60pt`, white space is trimmed,
+  `group:80pt:right` splits into `group`, `80pt`, and `right`, `a:b:c` splits into `a`, `b`, and `c` and `a:b:c:d` keeps
+  `c:d` as the alignment, `name:80pt:` has an empty alignment, `name:` has an empty width and no alignment,
+  `name::right` has an empty width, `name` has none, and a null name is rejected.
 - `FieldTemplate_Expand_Widths_StripTheWidthFromTheName` (`PrintMark-FieldTemplate-Widths`): with widths on
   `{title:60pt}`, `{missing:5pt|d}`, and a group with `{author:10ch}` expand as the fields without the widths and a
   group with an unset field is left out; with widths off `{title:60pt}` is a missing field of that name.
+- `FieldTemplate_Expand_Widths_StripTheAlignmentFromTheName` (`PrintMark-FieldTemplate-WidthAlign`): with widths on
+  `{title:80pt:right}`, `{missing:5pt:center|d}`, a group with `{author:10ch:left}`, and `{title:80pt:bogus}` expand as
+  the fields without the widths and the alignments, with no report (the word is checked by the layout of the row).
 - `FieldTemplate_ResolveGroups_Widths_DecideByTheNameWithoutTheWidth` (`PrintMark-FieldTemplate-Widths`): a group with
   `{role:40pt}` stays when `role` has a value and goes when `company` has none, a group of a gap and a line token has
   no field and stays, and without the option the width makes a different, unset field and the group goes.

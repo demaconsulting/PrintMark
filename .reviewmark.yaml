@@ -111,6 +111,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySignatoryRowTests.cs"  # integration tests (signatory rows)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTitleStyleTests.cs"  # integration tests (title styles)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableAlignTests.cs"  # integration tests (table alignment)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHeadingSuffixTests.cs"  # integration (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
@@ -541,6 +544,9 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs"                           # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderWeightTests.cs"       # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTitleStyleTests.cs"   # unit tests (title styles)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTableAlignTests.cs"   # unit tests (table alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
@@ -694,6 +700,10 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryAlignTests.cs"  # unit tests (row alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTitleStyleTests.cs"  # unit tests (title styles)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests

@@ -155,7 +155,10 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   than 0 and at most 2000, with `pt`, `mm`, `cm`, `in`, or no unit) or a whole number of characters (1 to 200, with
   `ch`; `ToPoints` multiplies by the width of "0" in the font of the row), and gives a problem text for anything else
   (`em` and `%` too). `SignatoryRowToken.IsGap` tells a gap (`gap` and a colon) from a field, and `IsNotAField` is true
-  for a gap and for a line token.
+  for a gap and for a line token. `SignatoryRowAlign.TryParse` reads the alignment word that may follow the width
+  (`{group:80pt:right}`): exactly `left`, `center`, or `right` in lower case (with white space around it ignored), no
+  word as left, and a problem text for anything else (an empty word, another case, `justify`), so that the layout
+  reports it.
 - **Character styles**: none (`Spans` is empty), so a span names a class that is not defined unless a theme defines it.
   A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
   span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text
@@ -210,6 +213,18 @@ follows the first heading style (with room below and no page start) and the body
 above). `DefaultTocStyle(name)` gives the style that a named table of contents style starts from. A level outside 1 to 6
 uses the nearest level.
 
+##### Theme.GetTitleStyle(name) and the titles of the generated parts
+
+`GetTitleStyle(name)` returns the style of the title of a generated part by the name of its style: the style the theme
+holds under that name, else `DefaultTitleStyle(name)`. The chain, which is also the starting point of a style that the
+binder reads: `revisions-title` and `signatories-title` fall back to the level-1 heading style (`GetHeading(1)`, so a
+page start and the room above of `h1` apply); `list-of-figures-title` and `list-of-tables-title` fall back to the
+effective `list-title`; `list-title` (and every other name) falls back to the effective `toc-title`. The lists fall back
+to `toc-title` and not to `h1` because they have always been drawn with `TocTitleStyle`: a theme that sets only
+`toc-title` keeps the look of its lists, and a theme that sets none of the five names has the same output as before. The
+binder stores a style only when the theme sets it, so the equality of themes (which compares the styles) is unchanged
+for a theme that does not use the names.
+
 ##### TextTransforms.Apply(text, transform)
 
 Changes the letters of a text: `ToUpperInvariant` for `Uppercase`, `ToLowerInvariant` for `Lowercase`, and the text
@@ -239,11 +254,15 @@ its color; the sizes and the line height are their own), so that a theme that st
 spacing on the body gets it in its tables and captions.
 
 The table style gains its options as trailing `init` properties, so that the positional constructor that signatory
-tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style
-that existed before. `TableBorders.Vertical` is the mode with a frame and lines between the columns but none between
-the rows. `CellPadding` holds the four sides (top, right, bottom, left) only when they are not the symmetric pair; the
-four read-only accessors `PadTop`, `PadRight`, `PadBottom`, and `PadLeft` are what layout reads, so that both forms are
-used the same way, and `OuterColor` is the frame color or the color of the lines.
+tables, tests, and `TableStyle.For` use keeps its shape and a style that states none of them is equal to the style that
+existed before. `HeaderAlign` and `Align` are optional alignments (null unless the theme sets them): `HeaderAlign`
+aligns every header cell, and `Align` is the alignment of the cells of a column that states none itself. The `Align` of
+a `SignatoryColumn` and of a `RevisionColumn` is optional for the same reason: null means that the theme gave none, so
+that the `Align` of the table style can apply, and an alignment that the theme gives wins like a Markdown marker.
+`TableBorders.Vertical` is the mode with a frame and lines between the columns but none between the rows. `CellPadding`
+holds the four sides (top, right, bottom, left) only when they are not the symmetric pair; the four read-only accessors
+`PadTop`, `PadRight`, `PadBottom`, and `PadLeft` are what layout reads, so that both forms are used the same way, and
+`OuterColor` is the frame color or the color of the lines.
 
 ##### Theme.FindAdmonition(kind, style)
 

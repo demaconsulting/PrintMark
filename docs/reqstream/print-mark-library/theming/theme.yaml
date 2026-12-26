@@ -670,3 +670,43 @@ sections:
                   - Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit
                   - Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem
                   - Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon
+
+              - id: PrintMark-Theme-SignatoryRowAlign
+                title: >-
+                  The Theme shall read the alignment word after the width of a field of a signatory row (`left`,
+                  `center`, or `right`, in lower case, with white space around it) as an alignment, take no word as
+                  left, and report anything else (an empty word, another case, `justify`, a misspelling) as a problem
+                  that names the three words, leaving the alignment at left.
+                justification: |
+                  Every alignment must be one word with one meaning, the same words as the align keys of a theme, and
+                  a misspelling must be told and not guessed.
+                tests:
+                  - Theme_SignatoryRowAlign_TryParse_ReadsLeftCenterRight
+                  - Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem
+
+              - id: PrintMark-Theme-PartTitleStyles
+                title: >-
+                  The Theme shall give the style of the title of a generated part by its style name: the style the theme
+                  holds under that name, else the first heading level for `revisions-title` and `signatories-title`,
+                  else for `list-of-figures-title` and `list-of-tables-title` the effective `list-title`, else the
+                  effective `toc-title` (which is also the answer for `list-title`), and shall compare the styles of two
+                  themes.
+                justification: |
+                  Layout asks one question for every title, and every title must have an answer that is the look it had
+                  before the theme named it.
+                tests:
+                  - ThemeBinder_TitleStyles_NoneSet_FallBackToH1AndTocTitle
+                  - ThemeBinder_TitleStyles_ListChain_PerListThenListTitleThenTocTitle
+                  - ThemeBinder_TitleStyles_ThemeEquality_ComparesTheStyles
+
+              - id: PrintMark-Theme-TableAlignment
+                title: >-
+                  The Theme shall hold the optional `header-align` and `align` of the table style and the optional
+                  alignment of a column of the revision table and of the signer table (all unset by default), and shall
+                  compare the table styles of two themes by them.
+                justification: |
+                  Layout must tell an alignment that the theme gives from one that it does not, and styles that differ
+                  by a key must not be equal.
+                tests:
+                  - ThemeBinder_TableAlign_Equality_ComparesTheKeys
+                  - ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne

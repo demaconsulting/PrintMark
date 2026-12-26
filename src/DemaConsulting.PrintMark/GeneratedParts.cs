@@ -20,7 +20,7 @@ internal static class GeneratedParts
     /// <param name="theme">The theme that gives the default title.</param>
     /// <returns>The document.</returns>
     public static Document Signatories(PartSpec part, Theme theme) =>
-        new([], [TitleHeading(part, part.Title ?? theme.Signatories.Title, true)]);
+        new([], [TitleHeading(part, part.Title ?? theme.Signatories.Title, ThemeKeys.StyleSignatoriesTitle, true)]);
 
     /// <summary>
     ///     Tells whether the metadata lists at least one revision (a missing key and an empty list both have none).
@@ -42,7 +42,7 @@ internal static class GeneratedParts
     {
         var style = theme.Revisions;
         var name = $"part:{part.Id}";
-        var blocks = new List<Block> { TitleHeading(part, part.Title ?? style.Title) };
+        var blocks = new List<Block> { TitleHeading(part, part.Title ?? style.Title, ThemeKeys.StyleRevisionsTitle) };
 
         IReadOnlyList<MetaValue> entries = [];
         if (metadata.TryGet(style.Key, out var value))
@@ -80,11 +80,15 @@ internal static class GeneratedParts
     /// </summary>
     /// <param name="part">The part.</param>
     /// <param name="title">The title as written.</param>
+    /// <param name="titleStyle">
+    ///     The name of the style that draws the title (<c>revisions-title</c> or <c>signatories-title</c>); the level and
+    ///     the structure stay those of a level-1 heading.
+    /// </param>
     /// <param name="spans">
     ///     Whether the title may hold character styles <c>[text]{.class}</c>, which become <see cref="Span"/> inlines that
     ///     layout styles with the theme; a title without one is a single text run, as before.
     /// </param>
-    private static Heading TitleHeading(PartSpec part, string title, bool spans = false)
+    private static Heading TitleHeading(PartSpec part, string title, string titleStyle, bool spans = false)
     {
         List<IInline> content = [];
         foreach (var piece in spans ? FieldTemplate.SplitSpans(title) : [])
@@ -95,7 +99,7 @@ internal static class GeneratedParts
             }
         }
 
-        return new Heading(1, content.Count > 0 ? content : [new TextRun(title)], string.Empty, $"part:{part.Id}", 0);
+        return new Heading(1, content.Count > 0 ? content : [new TextRun(title)], string.Empty, $"part:{part.Id}", 0) { TitleStyle = titleStyle };
     }
 
     /// <summary>
@@ -146,13 +150,16 @@ internal static class GeneratedParts
     }
 
     /// <summary>
-    ///     Converts the alignment of a theme column to the alignment of a table column.
+    ///     Converts the alignment of a theme column to the alignment of a table column; a column without one has the
+    ///     <see cref="ColumnAlign.Default"/> alignment, like a Markdown column with no marker, so the <c>align</c> of the
+    ///     table style applies to it.
     /// </summary>
-    private static ColumnAlign ToAlign(TextAlignment alignment) =>
+    private static ColumnAlign ToAlign(TextAlignment? alignment) =>
         alignment switch
         {
             TextAlignment.Center => ColumnAlign.Center,
             TextAlignment.Right => ColumnAlign.Right,
-            _ => ColumnAlign.Left
+            TextAlignment.Left => ColumnAlign.Left,
+            _ => ColumnAlign.Default
         };
 }

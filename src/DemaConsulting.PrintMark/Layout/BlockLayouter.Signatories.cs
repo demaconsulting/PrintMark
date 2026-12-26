@@ -643,11 +643,12 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Reports each width of a row template that is malformed (<c>{group:60xx}</c>, <c>{name:0pt}</c>, <c>{gap:-5pt}</c>):
-    ///     the field is then written without a width and a malformed gap is left out, so nothing a signer has is dropped.
+    ///     Reports each width and each alignment word of a row template that is malformed (<c>{group:60xx}</c>,
+    ///     <c>{name:0pt}</c>, <c>{gap:-5pt}</c>, <c>{group:60pt:middle}</c>): the field is then written without a width, or
+    ///     aligned left, and a malformed gap is left out, so nothing a signer has is dropped.
     /// </summary>
     /// <remarks>
-    ///     Each distinct width of each template is reported once, with the code of the field template family
+    ///     Each distinct width and alignment of each template is reported once, with the code of the field template family
     ///     (<see cref="DiagnosticCodes.BadField"/>): a warning, and an error when the surface is strict. The scan reads the
     ///     templates without values, also inside a conditional group.
     /// </remarks>
@@ -679,8 +680,30 @@ internal sealed partial class BlockLayouter
             foreach (var field in fields.Where(field => field.Width is not null))
             {
                 ReportBadRowWidth(field.Name, field.Width!, "the field is written without a width", reported, request);
+                if (field.Align is not null && SignatoryRowWidth.TryParse(field.Width, out _, out _))
+                {
+                    ReportBadRowAlign(field.Name, field.Width!, field.Align, reported, request);
+                }
             }
         }
+    }
+
+    /// <summary>
+    ///     Reports one alignment word when it is not <c>left</c>, <c>center</c>, or <c>right</c> and was not reported before.
+    /// </summary>
+    private void ReportBadRowAlign(string name, string width, string align, HashSet<string> reported, SignatoryRequest request)
+    {
+        if (SignatoryRowAlign.TryParse(align, out _, out var problem) || !reported.Add(name + ":" + width + ":" + align))
+        {
+            return;
+        }
+
+        _diagnostics.Add(new Diagnostic(
+            request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+            DiagnosticCodes.BadField,
+            $"The alignment '{align}' of '{{{name}:{width}:{align}}}' in a signatory row {problem}; the field is aligned left.",
+            "signatories",
+            null));
     }
 
     /// <summary>
@@ -821,6 +844,11 @@ internal sealed partial class BlockLayouter
         public double? Width { get; init; }
 
         /// <summary>
+        ///     Gets the alignment of the text inside <see cref="Width"/> (<c>{group:60pt:right}</c>); left when none is given.
+        /// </summary>
+        public TextAlignment Align { get; init; }
+
+        /// <summary>
         ///     Gets a value indicating whether the atom is a gap (<c>{gap:60pt}</c>): empty space of <see cref="Width"/>.
         /// </summary>
         public bool IsGap { get; init; }
@@ -846,6 +874,8 @@ internal sealed partial class BlockLayouter
         /// </summary>
         public IReadOnlyList<TextLine>? Lines { get; set; }
 
+        /// <summary>Gets or sets the alignment of each line of a text field inside <see cref="Width"/>; left for the other pieces.</summary>
+        public TextAlignment Align { get; set; }
         /// <summary>Gets or sets the line token of a line; <see langword="null"/> for a gap or text.</summary>
         public SignatoryLineToken? Token { get; set; }
 
@@ -1047,12 +1077,15 @@ internal sealed partial class BlockLayouter
                         // A field with a width is a cell of that width (also when it is empty, so that the columns stay in
                         // place); a malformed width is reported once for the template and the field has none
                         var bar = expression.IndexOf('|', StringComparison.Ordinal);
-                        _ = FieldTemplate.SplitWidth(bar < 0 ? expression : expression[..bar], out var widthText);
+                        _ = FieldTemplate.SplitWidth(bar < 0 ? expression : expression[..bar], out var widthText, out var alignText);
                         if (widthText is not null && SignatoryRowWidth.TryParse(widthText, out var cellWidth, out _))
                         {
                             AddAtom(atoms, literal, style);
                             var shown = MakeShowable(style.Face, TextTransforms.Apply(value, style.Transform), null, null);
-                            atoms.Add(new RowAtom(shown, style, null) { Width = cellWidth.ToPoints(style.Measure("0")) });
+
+                            // A bad alignment word is reported once for the template and the field is aligned left
+                            _ = SignatoryRowAlign.TryParse(alignText, out var cellAlign, out _);
+                            atoms.Add(new RowAtom(shown, style, null) { Width = cellWidth.ToPoints(style.Measure("0")), Align = cellAlign });
                         }
                         else
                         {
@@ -1182,7 +1215,8 @@ internal sealed partial class BlockLayouter
             {
                 for (var i = 0; i < part.Lines.Count; i++)
                 {
-                    items.Add(new RowText(x, pad + (i * lineHeight), lineHeight, baseline, part.Lines[i], node));
+                    // Each line stands inside the width of the field by the alignment of the field; the width alone moves the next piece
+                    items.Add(new RowText(x + AlignmentOffset(part.Align, part.Width, part.Lines[i].Width), pad + (i * lineHeight), lineHeight, baseline, part.Lines[i], node));
                 }
             }
             else if (part.Segments is not null)
@@ -1392,7 +1426,7 @@ internal sealed partial class BlockLayouter
                 var cellLines = atom.Text.Length == 0
                     ? []
                     : LineBreaker.Break([new TextItem(atom.Text, atom.Style)], Math.Max(cellWidth, 1), false);
-                parts.Add(new RowPart { Width = cellWidth, Lines = cellLines });
+                parts.Add(new RowPart { Width = cellWidth, Lines = cellLines, Align = atom.Align });
                 continue;
             }
 
@@ -1471,6 +1505,20 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     Gets the alignment of a cell of a signer table, which is a generated table that takes the same alignment keys
+    ///     of the table style as a Markdown table.
+    /// </summary>
+    /// <remarks>
+    ///     A header cell takes the <c>header-align</c> of the style when it has one; every other cell, and a header cell
+    ///     without it, takes the <c>align</c> of its column, then the <c>align</c> of the style, then left.
+    /// </remarks>
+    /// <param name="style">The table style of the signer table.</param>
+    /// <param name="column">The alignment the theme gives the column, or <see langword="null"/>.</param>
+    /// <param name="isHeader">Whether the cell is a header cell.</param>
+    private static TextAlignment SignatoryAlignment(TableStyle style, TextAlignment? column, bool isHeader) =>
+        (isHeader ? style.HeaderAlign : null) ?? column ?? style.Align ?? TextAlignment.Left;
+
+    /// <summary>
     ///     Builds the header row of a signer table.
     /// </summary>
     private FlowRow BuildHeaderRow(
@@ -1519,7 +1567,7 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                var x = cellX + style.PadLeft + AlignmentOffset(SignatoryAlignment(style, columns[c].Align, true), cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
                 items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }
@@ -1618,7 +1666,7 @@ internal sealed partial class BlockLayouter
 
             for (var l = 0; l < wrapped[c].Count; l++)
             {
-                var x = cellX + style.PadLeft + AlignmentOffset(columns[c].Align, cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
+                var x = cellX + style.PadLeft + AlignmentOffset(SignatoryAlignment(style, columns[c].Align, false), cellWidth - (style.PadLeft + style.PadRight), wrapped[c][l].Width);
                 items.Add(new RowText(x, style.PadTop + (l * lineHeight), lineHeight, baseline, wrapped[c][l], cells[c]));
             }
         }

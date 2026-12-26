@@ -273,6 +273,19 @@ sections:
                 tests:
                   - PageTemplate_LevelGaps_OneToSixLengths_AreAcceptedAndOtherCountsRejected
 
+              - id: PrintMark-PageTemplate-HeadingNumberSuffix
+                title: >-
+                  The PageTemplate shall let the heading numbering carry a text for each level (at most six, an empty
+                  text for a level beyond the list) that is unset unless a theme gives it, compare it by content with
+                  a private copy of its texts, reject more than six texts, and return the bare number from the format
+                  whether a suffix is given or not.
+                justification: |
+                  The numbering is compared with the numbering of other themes; a suffix must not change what the
+                  number says, because a cross-reference shows the bare number.
+                tests:
+                  - PageTemplate_HeadingNumbering_Suffix_DefaultsToNullAndComparesByContent
+                  - PageTemplate_LevelSuffixes_AtMostSixTexts_AreAcceptedAndMoreRejected
+
               - id: PrintMark-PageTemplate-RuleContentGap
                 title: >-
                   The PageTemplate shall let a rule carry the gap to the content, which is unset unless a theme gives

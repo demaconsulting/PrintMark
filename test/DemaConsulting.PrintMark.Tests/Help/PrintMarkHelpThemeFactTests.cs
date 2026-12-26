@@ -285,6 +285,159 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the alignment after the width of a row field as the signatory cards state it: the details card shows
+    ///     <c>{group:80pt:right}</c>, names the three words, says that the text is aligned line by line, and names
+    ///     <c>PM0016</c> for another word; every valid alignment compiles in strict mode without a diagnostic, and a word that
+    ///     is not valid is one <c>PM0016</c>, a warning that becomes an error with <c>strict</c>, while the signer is still
+    ///     printed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_SignatoryRowAlign_ValidWordsCompileAndBadOnesArePM0016()
+    {
+        // Arrange
+        var body = Flat("theme/signatories-details");
+        string[] valid = ["{group:50pt:right}", "{group:50pt:center}", "{name:10ch:left}", "{role:1in:right|n/a}"];
+        string[] malformed = ["{group:80pt:middle}", "{group:80pt:justify}", "{group:80pt:}"];
+
+        // Act
+        var good = CompileRows(string.Concat(valid), strict: true);
+        var bad = malformed.Select(word => (Word: word, Lax: CompileRows(word, strict: false), Strict: CompileRows(word, strict: true))).ToList();
+
+        // Assert: the cards state the syntax, the words, the line by line rule, and the diagnostic
+        Assert.Contains("`{group:80pt:right}`", body, StringComparison.Ordinal);
+        Assert.Contains("`{group:80pt:middle}`", body, StringComparison.Ordinal);
+        Assert.Contains("`left`, `center`, or `right`", body, StringComparison.Ordinal);
+        Assert.Contains("`center` centers it, and `left` is the default", body, StringComparison.Ordinal);
+        Assert.Contains("aligned line by line", body, StringComparison.Ordinal);
+        Assert.Contains("an alignment word that is not `left`, `center`, or `right`", body, StringComparison.Ordinal);
+
+        // Assert: the valid alignments are accepted, so the strict build reports nothing and prints the signer
+        Assert.DoesNotContain(good.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Ada Quill", good.Text, StringComparison.Ordinal);
+
+        // Assert: each malformed word is one PM0016, a warning that is an error with strict, and no signer is lost
+        Assert.All(bad, build =>
+        {
+            var warning = Assert.Single(build.Lax.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+            var error = Assert.Single(build.Strict.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+            Assert.Contains("Ada Quill", build.Lax.Text, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    ///     Test the styles of the titles of the generated parts as the headings card states them: the card names the five
+    ///     styles and the chains (<c>revisions-title</c> and <c>signatories-title</c> start from <c>h1</c>; the titles of the
+    ///     lists from <c>list-title</c>, which starts from <c>toc-title</c>), the theme binder reads every name without a
+    ///     diagnostic, a style starts from the one it falls back to, and a theme that sets only <c>toc-title</c> styles the
+    ///     titles of the lists with it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TitleStyles_ChainsAreAsTheCardsState()
+    {
+        // Arrange
+        var body = Flat("theme/headings");
+        var theme = Bind(
+            "styles:\n  h1: {size: 22}\n  toc-title: {size: 15}\n  revisions-title: {align: center}\n  signatories-title: {align: right}\n"
+            + "  list-title: {align: right}\n  list-of-tables-title: {italic: true}\n",
+            out var diagnostics);
+        var onlyToc = Bind("styles:\n  toc-title: {size: 15}\n", out var onlyTocDiagnostics);
+
+        // Assert: the card names the styles and the chains
+        foreach (var name in new[] { "revisions-title", "signatories-title", "list-title", "list-of-figures-title", "list-of-tables-title" })
+        {
+            Assert.Contains($"`{name}`", body, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("`revisions-title` and `signatories-title`: start from `h1`", body, StringComparison.Ordinal);
+        Assert.Contains("starts from `toc-title`", body, StringComparison.Ordinal);
+        Assert.Contains("`list-of-figures-title` and `list-of-tables-title`: one list; start from `list-title`", body, StringComparison.Ordinal);
+        Assert.Contains("a theme that sets only `toc-title` styles them too", body, StringComparison.Ordinal);
+        Assert.Contains("The title stays a level-1 heading", body, StringComparison.Ordinal);
+
+        // Assert: every name is accepted, and each starts from the style it falls back to
+        Assert.Empty(diagnostics);
+        Assert.Equal((22.0, TextAlignment.Center), (theme.GetTitleStyle("revisions-title").Text.Size, theme.GetTitleStyle("revisions-title").Alignment));
+        Assert.Equal((22.0, TextAlignment.Right), (theme.GetTitleStyle("signatories-title").Text.Size, theme.GetTitleStyle("signatories-title").Alignment));
+        Assert.Equal((15.0, TextAlignment.Right), (theme.GetTitleStyle("list-title").Text.Size, theme.GetTitleStyle("list-title").Alignment));
+        Assert.Equal((15.0, TextAlignment.Right, false), (theme.GetTitleStyle("list-of-figures-title").Text.Size, theme.GetTitleStyle("list-of-figures-title").Alignment, theme.GetTitleStyle("list-of-figures-title").Text.Italic));
+        Assert.Equal((15.0, TextAlignment.Right, true), (theme.GetTitleStyle("list-of-tables-title").Text.Size, theme.GetTitleStyle("list-of-tables-title").Alignment, theme.GetTitleStyle("list-of-tables-title").Text.Italic));
+
+        // Assert: a theme that sets only toc-title styles the lists with it
+        Assert.Empty(onlyTocDiagnostics);
+        Assert.Equal(onlyToc.TocTitleStyle, onlyToc.GetTitleStyle("list-of-figures-title"));
+        Assert.Equal(onlyToc.TocTitleStyle, onlyToc.GetTitleStyle("list-of-tables-title"));
+    }
+
+    /// <summary>
+    ///     Test the suffix of the heading numbers as the headings card states it: the card names <c>suffix</c>, one entry for
+    ///     each level, where it is printed and where it is not (a reference shows the bare number), and the shorter list;
+    ///     the theme binder reads the list without a diagnostic, leaves it unset by default, and reports a text instead of a
+    ///     list as <c>PM0012</c>.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_HeadingSuffix_KeyAndReachAreAsTheCardStates()
+    {
+        // Arrange
+        var body = Flat("theme/headings");
+        var plain = Bind("heading-numbers: {enabled: true}\n", out var plainDiagnostics);
+        var set = Bind("heading-numbers: {enabled: true, depth: 3, format: \"{1}.{2}.{3}\", suffix: [\".\", \"\", \"\"]}\n", out var setDiagnostics);
+        _ = Bind("heading-numbers: {enabled: true, suffix: \".\"}\n", out var badDiagnostics);
+
+        // Assert: the card states the key, the shape, and the reach
+        Assert.Contains("`suffix`: a list of text, one entry for each level, printed after the number of that level", body, StringComparison.Ordinal);
+        Assert.Contains("`[\".\", \"\", \"\"]`", body, StringComparison.Ordinal);
+        Assert.Contains("It is never put before the next number", body, StringComparison.Ordinal);
+        Assert.Contains("A shorter list gives no text to the missing levels", body, StringComparison.Ordinal);
+        Assert.Contains("It shows in the heading, the contents entry, and the bookmark", body, StringComparison.Ordinal);
+        Assert.Contains("\"Section 1\" shows the bare number", body, StringComparison.Ordinal);
+        Assert.Contains("Appendix numbers take it too", body, StringComparison.Ordinal);
+
+        // Assert: unset by default, the list binds, a text instead of a list is PM0012
+        Assert.Empty(plainDiagnostics);
+        Assert.Null(plain.HeadingNumbers.Suffix);
+        Assert.Empty(setDiagnostics);
+        Assert.Equal([".", string.Empty, string.Empty], set.HeadingNumbers.Suffix!.Values);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, Assert.Single(badDiagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Test the alignment keys of the table style as the tables card states them: the card names <c>header-align</c> and
+    ///     <c>align</c>, the three words, the order of the Markdown alignment, <c>align</c>, and left, the reach of
+    ///     <c>header-align</c>, and the generated tables; the theme binder reads the words without a diagnostic, leaves both
+    ///     keys unset by default, and reports another word as <c>PM0012</c>.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TableAlignment_KeysAndPrecedenceAreAsTheCardStates()
+    {
+        // Arrange
+        var body = Flat("theme/tables");
+        var plain = Bind("styles:\n  table: {header-bold: true}\n", out var plainDiagnostics);
+        var set = Bind("styles:\n  table: {header-align: center, align: right}\n", out var setDiagnostics);
+        _ = Bind("styles:\n  table: {align: justify}\n", out var badDiagnostics);
+
+        // Assert: the card states the keys, the words, and the precedence
+        Assert.Contains("`header-align`, `align` | `left`, `center`, or `right`; neither is set by default", body, StringComparison.Ordinal);
+        Assert.Contains("keeps that alignment in its data cells", body, StringComparison.Ordinal);
+        Assert.Contains("`align` aligns the data cells of the other columns; without it they are left", body, StringComparison.Ordinal);
+        Assert.Contains("`header-align` aligns every header cell, also in a column the Markdown aligns", body, StringComparison.Ordinal);
+        Assert.Contains("a header cell without it follows the cells of its column", body, StringComparison.Ordinal);
+        Assert.Contains("The revision history and the signer table take both keys", body, StringComparison.Ordinal);
+        Assert.Contains("`align: justify`", body, StringComparison.Ordinal);
+
+        // Assert: neither key is set by default, and the words bind
+        Assert.Empty(plainDiagnostics);
+        Assert.Null(plain.EffectiveTable.HeaderAlign);
+        Assert.Null(plain.EffectiveTable.Align);
+        Assert.Empty(setDiagnostics);
+        Assert.Equal((TextAlignment.Center, TextAlignment.Right), (set.EffectiveTable.HeaderAlign, set.EffectiveTable.Align));
+
+        // Assert: another word is PM0012
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, Assert.Single(badDiagnostics).Code);
+    }
+
+    /// <summary>
     ///     Test the widths of the rows of the stacked layout as the signatory cards state them: the details card names the
     ///     units, the limits of the width parser, the wrapping, and <c>PM0016</c>, and the signatories card points to it;
     ///     every width the card shows as valid compiles in strict mode without a diagnostic, and every width it shows as not

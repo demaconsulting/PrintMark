@@ -32,6 +32,8 @@ examples:
           header-color: "#FFFFFF"
           header-bold: true
           header-size: 10
+          header-align: center
+          align: left
           stripe-fill: "#F6F7F9"
           stripe-start: odd
           borders: grid
@@ -96,6 +98,7 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 | --- | --- |
 | `header-fill`, `stripe-fill` | A color or `none`; defaults `#E8ECF1` and `#F6F7F9`. |
 | `header-color`, `header-bold`, `header-size` | The header text: the text color, `true`, and the cell size. |
+| `header-align`, `align` | `left`, `center`, or `right`; neither is set by default, see Alignment below. |
 | `stripe-start` | `even` (default) or `odd`: the first striped row. |
 | `borders` | `horizontal` (default), `grid`, `box`, `vertical`, or `none`. |
 | `border-color`, `border-width` | `#C9CED6` and 0.5 points (0 to 20). |
@@ -107,6 +110,14 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 | `space-before`, `space-after` | 0 to 1000 points; default 8 and 12. |
 | `repeat-header` | `true`: the header row is repeated on each page. |
 | `caption`, `number`, `label` | `above` (default) or `below`; `true`; the label, default `Table {n}: `. |
+
+## Alignment
+
+A column that the Markdown aligns (`:--`, `--:`, `:-:`, see [[markdown/tables]]) keeps that alignment in its data
+cells. `align` aligns the data cells of the other columns; without it they are left. `header-align` aligns every
+header cell, also in a column the Markdown aligns; a header cell without it follows the cells of its column. The
+revision history and the signer table take both keys, and the `align` of one of their columns counts like a Markdown
+marker.
 
 ## Long words
 
@@ -134,7 +145,7 @@ The caption text is styled by the `caption` style, see [[theme/figures]]. A tabl
 
 ## Diagnostics
 
-- `PM0012`: a value outside its range or set, such as `borders: lines` or a `width` above 100%.
+- `PM0012`: a value outside its range or set, such as `borders: lines`, `align: justify`, or a `width` above 100%.
 - `PM0027` (warning): words in a table are broken between characters, or the table has so many columns that its text
   is scaled down ("cannot fit one character per line in every column"); shorten the text, use fewer columns, or a
   landscape part.

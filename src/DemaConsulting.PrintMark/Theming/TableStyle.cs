@@ -131,6 +131,19 @@ internal sealed record TableStyle(
     public double? WidthFraction { get; init; }
 
     /// <summary>
+    ///     Gets the alignment of the text of every header cell, including the cells of a column that the Markdown aligns;
+    ///     <see langword="null"/> lets a header cell follow the alignment of the cells of its column
+    ///     (see <see cref="Align"/>).
+    /// </summary>
+    public TextAlignment? HeaderAlign { get; init; }
+
+    /// <summary>
+    ///     Gets the alignment of the cells of a column that states none itself (no Markdown alignment marker and no
+    ///     <c>align</c> of a generated column); <see langword="null"/> means left.
+    /// </summary>
+    public TextAlignment? Align { get; init; }
+
+    /// <summary>
     ///     Gets the color of the frame of the table.
     /// </summary>
     public Rgb OuterColor => OuterBorderColor ?? BorderColor;

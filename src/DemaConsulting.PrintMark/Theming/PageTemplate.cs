@@ -799,6 +799,19 @@ internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth, 
     public AppendixNumbering Appendix { get; init; } = AppendixNumbering.Default;
 
     /// <summary>
+    ///     Gets the text that is printed after the number of each level (<c>heading-numbers.suffix</c>), or
+    ///     <see langword="null"/> for no text after any number.
+    /// </summary>
+    public LevelSuffixes? Suffix { get; init; }
+
+    /// <summary>
+    ///     Gets the text that is printed after the number of a heading of a depth.
+    /// </summary>
+    /// <param name="depth">The depth of the heading, 1 for the outermost.</param>
+    /// <returns>The suffix, or an empty text when the depth has none.</returns>
+    public string SuffixFor(int depth) => Suffix?.For(depth) ?? string.Empty;
+
+    /// <summary>
     ///     Formats the number of a heading.
     /// </summary>
     /// <param name="counters">The section counters by depth, outermost first.</param>
@@ -899,6 +912,64 @@ internal sealed record LevelGaps
 
     /// <summary>
     ///     Gets a hash code that agrees with <see cref="Equals(LevelGaps?)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => Values.Aggregate(0, (hash, value) => HashCode.Combine(hash, value));
+}
+
+/// <summary>
+///     Texts by level: one text per level of a list (at most six), where a level beyond the list has an empty text.
+/// </summary>
+/// <remarks>
+///     The record keeps its own read-only copy of the texts and compares by content, so that two themes read from the
+///     same text are equal.
+/// </remarks>
+internal sealed record LevelSuffixes
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="LevelSuffixes"/> record.
+    /// </summary>
+    /// <param name="values">The texts for the levels in order, at most six. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="values"/> has more than six texts.</exception>
+    public LevelSuffixes(IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var copy = values.ToArray();
+        if (copy.Length > MaxLevels)
+        {
+            throw new ArgumentException($"At most {MaxLevels} texts are allowed but {copy.Length} were given.", nameof(values));
+        }
+
+        Values = Array.AsReadOnly(copy);
+    }
+
+    /// <summary>
+    ///     The most levels that a list of texts may name.
+    /// </summary>
+    public const int MaxLevels = 6;
+
+    /// <summary>
+    ///     Gets the texts for the levels in order: a read-only copy of what the record was made with.
+    /// </summary>
+    public IReadOnlyList<string> Values { get; }
+
+    /// <summary>
+    ///     Gets the text of a level.
+    /// </summary>
+    /// <param name="level">The level, 1 for the outermost.</param>
+    /// <returns>The text, or an empty text for a level beyond the list.</returns>
+    public string For(int level) => level >= 1 && level <= Values.Count ? Values[level - 1] : string.Empty;
+
+    /// <summary>
+    ///     Determines whether another list has the same texts in the same order.
+    /// </summary>
+    /// <param name="other">The list to compare with.</param>
+    /// <returns><see langword="true"/> when the texts are equal.</returns>
+    public bool Equals(LevelSuffixes? other) => other is not null && Values.SequenceEqual(other.Values, StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets a hash code that agrees with <see cref="Equals(LevelSuffixes?)"/>.
     /// </summary>
     /// <returns>The hash code.</returns>
     public override int GetHashCode() => Values.Aggregate(0, (hash, value) => HashCode.Combine(hash, value));

@@ -25,8 +25,11 @@ internal sealed record SignatoryGroup(string Id, string Key, string Heading, str
 /// </param>
 /// <param name="Header">The text of the column header.</param>
 /// <param name="Weight">The relative width of the column.</param>
-/// <param name="Align">The alignment of the text of the column.</param>
-internal sealed record SignatoryColumn(string Field, string Header, double Weight, TextAlignment Align = TextAlignment.Left)
+/// <param name="Align">
+///     The alignment of the text of the column, or <see langword="null"/> when the theme gives none (the <c>align</c> of the
+///     style <c>table</c> applies, then left).
+/// </param>
+internal sealed record SignatoryColumn(string Field, string Header, double Weight, TextAlignment? Align = null)
 {
     /// <summary>
     ///     Gets a value indicating whether the column holds a line to write on instead of text.
@@ -329,6 +332,50 @@ internal readonly record struct SignatoryRowWidth(double? Points, int? Character
     /// <param name="characterWidth">The width of the digit "0" in the font of the row, in points; what <c>ch</c> counts.</param>
     /// <returns>The width in points.</returns>
     public double ToPoints(double characterWidth) => Points ?? ((Characters ?? 0) * characterWidth);
+}
+
+/// <summary>
+///     The alignment word after the width of a text field in a row template of the stacked layout:
+///     <c>{group:80pt:right}</c>.
+/// </summary>
+/// <remarks>
+///     The word is <c>left</c>, <c>center</c>, or <c>right</c> in lower case (as the <c>align</c> keys of a theme); no word
+///     means <c>left</c>. The alignment places the text inside the width of the field, line by line when the text wraps;
+///     it needs a width.
+/// </remarks>
+internal static class SignatoryRowAlign
+{
+    /// <summary>
+    ///     Tries to read the text after the width of a field as an alignment.
+    /// </summary>
+    /// <param name="text">The text (surrounding white space is ignored); <see langword="null"/> is no alignment given, which is left.</param>
+    /// <param name="align">Receives the alignment; left when the text is null or not an alignment.</param>
+    /// <param name="problem">Receives what is wrong with the text; <see langword="null"/> when it is an alignment.</param>
+    /// <returns><see langword="true"/> when the text is null or an alignment.</returns>
+    public static bool TryParse(string? text, out TextAlignment align, out string? problem)
+    {
+        align = TextAlignment.Left;
+        problem = null;
+        if (text is null)
+        {
+            return true;
+        }
+
+        switch (text.Trim())
+        {
+            case "left":
+                return true;
+            case "center":
+                align = TextAlignment.Center;
+                return true;
+            case "right":
+                align = TextAlignment.Right;
+                return true;
+            default:
+                problem = "must be left, center, or right";
+                return false;
+        }
+    }
 }
 
 /// <summary>
@@ -645,8 +692,11 @@ internal sealed record SignatoryStyle
 /// <param name="Field">The key of the revision entry in the metadata (<c>version</c>, <c>date</c>, <c>description</c>, <c>author</c>, or any other).</param>
 /// <param name="Header">The text of the column header.</param>
 /// <param name="Weight">The relative width of the column.</param>
-/// <param name="Align">The alignment of the text of the column.</param>
-internal sealed record RevisionColumn(string Field, string Header, double Weight, TextAlignment Align = TextAlignment.Left);
+/// <param name="Align">
+///     The alignment of the text of the column, or <see langword="null"/> when the theme gives none (the <c>align</c> of the
+///     style <c>table</c> applies, then left).
+/// </param>
+internal sealed record RevisionColumn(string Field, string Header, double Weight, TextAlignment? Align = null);
 
 /// <summary>
 ///     How the revision history of a <c>kind: revisions</c> part looks and what it contains.

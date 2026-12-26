@@ -2060,6 +2060,61 @@ sections:
               - PrintMark-BlockLayouter-SignatoryRowWidths
               - PrintMark-BlockLayouter-SignatoryBadRowWidth
 
+          - id: PrintMark-Layout-SignatoryRowAlign
+            title: >-
+              The Layout subsystem shall align the text of a stacked signatory row field that has a width inside that
+              width as the row says (left, center, or right), line by line when the text wraps, without moving the
+              signing lines, the anchors, or the signature fields that follow it, shall report an alignment word that
+              is not one of the three, and shall lay out a row without an alignment as before.
+            justification: |
+              Forms that right-align their labels before the signing line must line up whatever the text, and a
+              misspelled word must be told.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowAlign
+              - PrintMark-BlockLayouter-SignatoryBadRowAlign
+
+          - id: PrintMark-Layout-PartTitleStyles
+            title: >-
+              The Layout subsystem shall draw the title of a revision history, of a signatories part, and of a list of
+              figures or tables with the style the theme gives that title (`revisions-title`, `signatories-title`,
+              `list-of-figures-title`, `list-of-tables-title`, `list-title`) or with the style it falls back to, shall
+              leave the title of the contents with `toc-title` and every other heading with the style of its level, and
+              shall keep these titles level-1 headings in the structure, the outline, the entry of the contents, and the
+              marker of the page furniture.
+            justification: |
+              The look of a title and its place in the structure are independent: a house style changes the first, and
+              accessibility and navigation depend on the second.
+            children:
+              - PrintMark-BlockLayouter-PartTitleStyles
+              - PrintMark-BlockLayouter-PartTitleStructure
+
+          - id: PrintMark-Layout-TableAlignment
+            title: >-
+              The Layout subsystem shall align the text of a table cell by the keys `header-align` and `align` of the
+              table style: a header cell takes `header-align` when the theme has it, every other cell (and a header cell
+              without it) takes the alignment that the source gives its column, then `align`, then left, line by line
+              for text that wraps, for the cells of a Markdown table, the revision history, and the signer table alike,
+              and shall lay out a table that no key touches as before.
+            justification: |
+              The look of the header and of the columns without a marker belongs to the theme, so a document is written
+              once and every house style is applied to it.
+            children:
+              - PrintMark-BlockLayouter-TableAlignment
+              - PrintMark-BlockLayouter-TableAlignmentGenerated
+
+          - id: PrintMark-Layout-HeadingNumberSuffix
+            title: >-
+              The Layout subsystem shall print the text that the theme gives for a level after the number of a heading
+              of that level (and after an appendix number), and never before the number of a deeper level, in the
+              heading and in the contents entry and the bookmark that mirror it, show the bare number in the label of a
+              cross-reference, give no text to a level the list does not name or that has no number, and lay out a theme
+              without the key as before.
+            justification: |
+              The heading, the contents entry, and the bookmark are the list that a reader compares, so they say the
+              same; running text that names a section must not double the punctuation.
+            children:
+              - PrintMark-BlockLayouter-HeadingNumberSuffix
+
           - id: PrintMark-Layout-SignatoryContinuationTitle
             title: >-
               The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every

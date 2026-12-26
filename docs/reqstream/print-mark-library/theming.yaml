@@ -1418,3 +1418,58 @@ sections:
             children:
               - PrintMark-Theme-SignatoryRowWidth
               - PrintMark-FieldTemplate-Widths
+
+          - id: PrintMark-Theming-SignatoryRowAlign
+            title: >-
+              The Theming subsystem shall read the alignment word that may follow the width of a field of a signatory
+              row (`{group:80pt:right}`: `left`, `center`, or `right`) and tell any other word as a problem, and shall
+              let a template that opts in to widths carry it, so that the name that decides a conditional group and a
+              missing field is the name without the width and the alignment.
+            justification: |
+              The alignment syntax extends the width syntax of the rows; headers, footers, and file names must not
+              change.
+            children:
+              - PrintMark-Theme-SignatoryRowAlign
+              - PrintMark-FieldTemplate-WidthAlign
+
+          - id: PrintMark-Theming-PartTitleStyles
+            title: >-
+              The Theming subsystem shall read the styles `revisions-title`, `signatories-title`, `list-title`,
+              `list-of-figures-title`, and `list-of-tables-title` of the `styles` section of a theme and of a page
+              template like any block style, each starting from the style it falls back to, and shall give the style of
+              a title that the theme does not set: the first heading level for the revisions and the signatories, and
+              for the lists their own title, then `list-title`, then `toc-title`.
+            justification: |
+              A style that does not start from its fallback would make a theme that sets one key of it restate all the
+              others, and a fallback that skips `toc-title` would change the lists of every theme that exists.
+            children:
+              - PrintMark-ThemeBinder-PartTitleStyles
+              - PrintMark-Theme-PartTitleStyles
+
+          - id: PrintMark-Theming-TableAlignment
+            title: >-
+              The Theming subsystem shall read `header-align` and `align` of the style `table` (in `styles` and in the
+              `styles` of a page template), each `left`, `center`, or `right` and unset when the theme does not give it,
+              report any other word as a project file problem (PM0012) and keep the previous state of the key, and keep
+              the `align` of a column of the revision table and of the signer table unset when the theme gives none, so
+              that the style can apply to it.
+            justification: |
+              An alignment that is unset lets the source decide, and a column that the theme does not align must be told
+              from one that the theme aligns left.
+            children:
+              - PrintMark-ThemeBinder-TableAlignment
+              - PrintMark-Theme-TableAlignment
+
+          - id: PrintMark-Theming-HeadingNumberSuffix
+            title: >-
+              The Theming subsystem shall read the key `suffix` of `heading-numbers` as a list of at most six texts, one
+              for each level, keep it unset when the theme does not give it (so that a theme without it is unchanged),
+              replace the whole list when a later layer gives one, report any other shape (a text, a map, an entry that
+              is not text, more than six entries) as a project file problem (PM0012) and ignore the key, and hold the
+              list so that it compares by content and gives an empty text to a level the list does not name.
+            justification: |
+              A numbered controlled document that prints "1." for chapters and "1.1" for the levels below needs text
+              after the number of one level without changing the separator before the next level.
+            children:
+              - PrintMark-ThemeBinder-HeadingNumberSuffix
+              - PrintMark-PageTemplate-HeadingNumberSuffix

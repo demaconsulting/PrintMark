@@ -66,6 +66,7 @@ public class SampleProjectTests
     [InlineData("book-chapters", false, 0, 0, false)]
     [InlineData("formal-report", false, 0, 0, false)]
     [InlineData("maintenance-procedure", true, 2, 0, true)]
+    [InlineData("controlled-form", true, 2, 1, false)]
     public void NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable(string sample, bool hasContents, int notInContents, int textLinks, bool contentsInCapitals)
     {
         // Arrange
@@ -551,6 +552,82 @@ public class SampleProjectTests
         Assert.Equal(13 + 4, name - role, 0.05);
         Assert.Equal(13 + 4, role - company, 0.05);
     }
+
+    /// <summary>
+    ///     Proves that the controlled form sample compiles strict-clean into an accessible file that shows the house look of a
+    ///     controlled document: the chapter numbers read "1." (and "1.1", "1.1.1" below) in the headings, the contents, and
+    ///     the outline while a reference says "Section 4"; the chapter headings are left aligned and the titles of the
+    ///     contents, the revision history, and the signatures are centered and bold; the header of a table is centered over
+    ///     a column whose data are right aligned; and the labels of the signers end at one place, left of the signing lines.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_ControlledForm_ShowsTheHouseLook()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "controlled-form", "printmark.yaml"), new ProjectOverrides { Strict = true });
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: strict-clean and accessible, with an outline
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: the numbers read "1." for a chapter and "1.1", "1.1.1" below it, left aligned, in the heading, the contents,
+        // and the outline; the reference to the last chapter says "Section 4" without a point
+        var body = Enumerable.Range(2, pdf.PageCount - 2).SelectMany(page => pdf.Lines(page)).ToList();
+        Assert.Equal(72, body.First(line => line.Text == "1. Purpose").Left, 1);
+        Assert.Contains(body, line => line.Text == "1.1 Scope");
+        Assert.Contains(body, line => line.Text == "1.1.1 What counts as a change");
+        Assert.Contains(body, line => line.Text.Contains("see Section 4 for how", StringComparison.Ordinal));
+        var contents = pdf.FoldedText(1);
+        Assert.Contains("1.", contents, StringComparison.Ordinal);
+        Assert.Contains("4.", contents, StringComparison.Ordinal);
+        Assert.DoesNotContain("1..", contents, StringComparison.Ordinal);
+        var titles = pdf.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        Assert.Contains("1. Purpose", titles);
+        Assert.Contains("1.1 Scope", titles);
+        Assert.Contains("1.1.1 What counts as a change", titles);
+        Assert.Contains("4. Records", titles);
+
+        // Assert: the titles of the generated parts are centered and bold, the chapter heading is left aligned
+        const double pageCenter = 306;
+        var chapter = body.First(line => line.Text == "1. Purpose");
+        Assert.Equal(72, chapter.Left, 1);
+        foreach (var (page, title) in new[] { (1, "Contents"), (Page(pdf, "Revision History"), "Revision History"), (Page(pdf, "Signatures"), "Signatures") })
+        {
+            var line = pdf.Lines(page).Single(candidate => candidate.Text == title);
+            Assert.Equal(pageCenter, (line.Left + line.Right) / 2, 1);
+            Assert.Contains("Bold", line.FontName, StringComparison.Ordinal);
+        }
+
+        // Assert: the header cells of the table are centered over their columns while the data of the last column are right
+        // aligned: "Changes" ends before the end of its data, and "Role" starts after the start of its data
+        var tablePage = Page(pdf, "Roles and the changes they handled last year");
+        var cells = pdf.Letters(tablePage);
+        Assert.True(Find(cells, "Changes")[^1].Bounds.Right < Find(cells, "14")[^1].Bounds.Right - 5, "the header is centered over the data of the column");
+        Assert.True(Find(cells, "Role")[0].Bounds.Left > Find(cells, "Process engineer")[0].Bounds.Left + 10);
+
+        // Assert: the labels of the three groups end at one place and the signing lines start after it
+        var letters = pdf.Letters(Page(pdf, "Signatures"));
+        var ends = new[] { "Prepared by:", "Reviewed by:", "Approved by:" }.Select(label => Find(letters, label)[^1].Bounds.Right).ToList();
+        Assert.All(ends, end => Assert.Equal(ends[0], end, 1.5));
+        Assert.True(ends[0] < 72 + 90 + 0.01, "the labels end inside the width of their field");
+        Assert.True(ends[0] > 72 + 90 - 8, "the labels end at the right edge of their field");
+    }
+
+    /// <summary>
+    ///     Finds the first page of a file that has a line of exactly the given text or a line that starts with it.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="text">The text of the line.</param>
+    /// <returns>The zero-based page index.</returns>
+    private static int Page(PdfReadback pdf, string text) =>
+        Enumerable.Range(0, pdf.PageCount).First(page => pdf.Lines(page).Any(line => line.Text.Contains(text, StringComparison.Ordinal)) && page > 1);
 
     /// <summary>
     ///     Finds the glyphs of the first occurrence of a text on a page.

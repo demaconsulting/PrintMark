@@ -232,6 +232,27 @@ failure.
 - `Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon` (`PrintMark-Theme-SignatoryRowWidth`, a theory): `gap:60pt`,
   `gap : 5mm`, `gap:`, and `gap:bad` are gaps with the text after the colon, `gap`, `gaps:60pt`, and `name:60pt` are
   not, a line token is not a field, `group:60pt` is, and a null expression is rejected.
+- `Theme_SignatoryRowAlign_TryParse_ReadsLeftCenterRight` (`PrintMark-Theme-SignatoryRowAlign`, a theory): `left`,
+  `center`, `right`, and `right` with white space around it are alignments, and no word (null) is left, with no
+  problem.
+- `Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem` (`PrintMark-Theme-SignatoryRowAlign`, a theory): nothing,
+  white space, `Right`, `CENTER`, `justify`, `middle`, and `80pt` are not alignments, leave the alignment at left, and
+  have a problem that names the three words.
+- `ThemeBinder_TitleStyles_NoneSet_FallBackToH1AndTocTitle` (`PrintMark-Theme-PartTitleStyles`, a theory of no styles,
+  `h1` only, and `h1` with `toc-title`; in `Theming/ThemeBinderTitleStyleTests.cs`): no title style is stored, the style
+  of `revisions-title` and `signatories-title` is the first heading level, and that of `list-title`, the two per-list
+  titles, and `toc-title` is the contents title.
+- `ThemeBinder_TitleStyles_ListChain_PerListThenListTitleThenTocTitle` (`PrintMark-Theme-PartTitleStyles`): with only
+  `toc-title` both list titles have its size, with `list-title` they have its size, and with `list-of-tables-title` that
+  list has its own size while the figures keep the one of `list-title`.
+- `ThemeBinder_TitleStyles_ThemeEquality_ComparesTheStyles` (`PrintMark-Theme-PartTitleStyles`): themes with the same
+  styles are equal with the same hash code, and a theme with a title style differs from one without it.
+- `ThemeBinder_TableAlign_Equality_ComparesTheKeys` (`PrintMark-Theme-TableAlignment`; in
+  `Theming/ThemeBinderTableAlignTests.cs`): table styles with the same keys are equal with the same hash code, a key
+  makes them differ, and a theme with the other table style is another theme.
+- `ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne` (`PrintMark-Theme-TableAlignment`): a column
+  of `revisions` and of `signatories` has no alignment unless the theme gives one, in the built-in theme and in a custom
+  one.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

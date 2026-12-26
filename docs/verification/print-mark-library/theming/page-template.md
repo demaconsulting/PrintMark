@@ -100,6 +100,14 @@ documented one is a failure.
   (`PrintMark-PageTemplate-HeadingNumberGap-Levels`): a list of one length and a list of six lengths are accepted (the
   sixth also serves a seventh level), a list of seven lengths and one of twenty are rejected with `ArgumentException`
   that names the argument, and so is an empty list.
+- `PageTemplate_HeadingNumbering_Suffix_DefaultsToNullAndComparesByContent`
+  (`PrintMark-PageTemplate-HeadingNumberSuffix`): the numbering has no suffix by default and an empty text for every
+  level, the number from the format is bare with and without a suffix, the suffix of a level is its entry and an empty
+  text beyond the list and for level 0, the list is a private copy, two lists with the same texts are equal with the
+  same hash code and differ from a shorter list, and the numbering with a suffix differs from the default.
+- `PageTemplate_LevelSuffixes_AtMostSixTexts_AreAcceptedAndMoreRejected` (`PrintMark-PageTemplate-HeadingNumberSuffix`):
+  an empty list and a list of six texts are accepted (the seventh level has an empty text), a list of seven is rejected
+  with `ArgumentException` that names the argument, and a null list with `ArgumentNullException`.
 - `PageTemplate_RuleSpec_ContentGap_DefaultsToNull` (`PrintMark-PageTemplate-RuleContentGap`): a rule has no content gap
   unless given, a gap of zero is a gap and makes the rule unequal to one without, and a rule built with the original
   members equals one with a null gap.

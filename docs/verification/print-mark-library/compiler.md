@@ -619,6 +619,14 @@ others, or a diagnostic out of the order of the stages is a failure.
   `[Sign]{.label} off`, and the title of the theme when the part has none; compiled, a defined class is not reported
   and the heading reads "Sign off" without the markers, and an undefined class is one `PM0036` warning that names the
   part (`part:sign`) and has no line while the text is drawn plain.
+- `PrintMarkCompiler_GeneratedParts_Titles_NameTheirStyleAndStayLevelOne` (`PrintMark-Compiler-GeneratedTitleStyle`):
+  the heading of a revisions part names `revisions-title` and that of a signatories part names `signatories-title`, both
+  are level-1 headings with the source name of their part (`part:rev`, `part:sign`), and a heading of the parser names
+  no style.
+- `PrintMarkCompiler_GeneratedParts_RevisionColumnAlign_UnsetIsDefaultAndStatedIsKept`
+  (`PrintMark-Compiler-RevisionColumnAlign`): the table of a revisions part has the stated alignment for a column that
+  states `right` or `left` and the default alignment for a column that states none, and every column has the default
+  alignment with the built-in theme.
 
 #### Diagnostics and accessibility
 

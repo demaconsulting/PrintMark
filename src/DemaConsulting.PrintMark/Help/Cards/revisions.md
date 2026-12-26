@@ -63,7 +63,8 @@ entries, the theme [[#theme]] shapes the table, and [[#manual]] is the document.
 ## The part
 
 The keys are the page keys of [[project/parts]], `title` (default `Revision History`), `toc`, and `show-empty`.
-The heading is a destination of the document, so it appears in the contents and the bookmarks.
+The heading is a destination of the document, so it appears in the contents and the bookmarks. It is a level-1
+heading drawn with `h1`; the style `revisions-title` gives it its own look, see [[theme/headings]].
 
 `show-empty: false` leaves the part out when the document has no revisions (no key, or an empty list at the metadata
 key): the part then has no page, heading, contents entry, or bookmark, and the page count, `{pages}`, and the page
@@ -88,6 +89,7 @@ line breaks (`\n`) becomes lines in its cell.
 | `title` | The heading, default `Revision History`. |
 | `key` | The metadata key of the list, default `revisions`. |
 | `columns` | Entries of `field` (required), `header`, `width` (a weight), `align`; default: the four fields. |
+| `align` of a column | Without it the `align` of the `table` style applies, then `left`. |
 | `empty` | The paragraph for no entry, default `No revisions recorded.`; no table is written then. |
 | `newest-first` | `true` reverses the list; default `false`. |
 

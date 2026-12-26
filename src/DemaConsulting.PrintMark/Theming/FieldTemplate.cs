@@ -96,7 +96,8 @@ internal class FieldContext
 ///         <c>{name|default}</c> uses the default when the field is missing or empty (<c>{edition|}</c> is "empty is fine").
 ///         <c>{{</c> and <c>}}</c> are literal braces. A list or map value expands to all its text values joined with ", ".
 ///         The rows of a stacked signatory block opt in to widths: <c>{group:60pt}</c> is the field <c>group</c> with a width
-///         (the text after the last colon of the name), which the layout of the row reads and this class ignores.
+///         (the text after the first colon of the name) and, after a second colon, an alignment word
+///         (<c>{group:60pt:right}</c>), which the layout of the row reads and this class ignores.
 ///     </para>
 ///     <para>
 ///         <c>{? ...}</c> is a conditional group: the whole group, literal text included, is left out when every field in it
@@ -139,8 +140,9 @@ internal static class FieldTemplate
     ///     A function applied to each field value (not to the literal text), such as a file name sanitizer; or null.
     /// </param>
     /// <param name="widths">
-    ///     Whether a field may carry a width (<c>{name:60pt}</c>, <c>{name:12ch|default}</c>): the part after the last colon of
-    ///     the name is then a width and not part of the name, and is ignored here (the caller reads it with
+    ///     Whether a field may carry a width and an alignment (<c>{name:60pt}</c>, <c>{name:12ch:right|default}</c>): the part
+    ///     after the first colon of the name is then a width (and, after a second colon, an alignment) and not part of the name,
+    ///     and is ignored here (the caller reads it with
     ///     <see cref="SplitWidth"/>). Off by default, so a colon stays part of a name everywhere but in a signatory row.
     /// </param>
     /// <returns>The expanded text.</returns>
@@ -385,29 +387,44 @@ internal static class FieldTemplate
     }
 
     /// <summary>
-    ///     Splits the name part of a field expression (the text before the <c>|</c>) into the field name and the text of its
-    ///     width: <c>group:60pt</c> is the field <c>group</c> with the width <c>60pt</c>. The split is at the last colon.
+    ///     Splits the name part of a field expression (the text before the <c>|</c>) into the field name, the text of its
+    ///     width, and the text of its alignment: <c>group:60pt:right</c> is the field <c>group</c> with the width
+    ///     <c>60pt</c> and the alignment <c>right</c>. The split is at the first colon and at the next one.
     /// </summary>
     /// <remarks>
     ///     Only callers that opt in to widths (the rows of the stacked signatory layout) use it; everywhere else a colon is
-    ///     part of the name. The text of the width is not checked here.
+    ///     part of the name. The texts of the width and of the alignment are not checked here.
     /// </remarks>
     /// <param name="namePart">The expression up to the <c>|</c>. Must not be null.</param>
-    /// <param name="width">Receives the trimmed text after the colon (empty for <c>name:</c>); <see langword="null"/> when there is no colon.</param>
-    /// <returns>The trimmed field name without the width.</returns>
+    /// <param name="width">Receives the trimmed text between the first and the second colon, or after the first one when there is no second (empty for <c>name:</c>); <see langword="null"/> when there is no colon.</param>
+    /// <param name="align">Receives the trimmed text after the second colon (empty for <c>name:60pt:</c>); <see langword="null"/> when there is no second colon.</param>
+    /// <returns>The trimmed field name without the width and the alignment.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="namePart"/> is null.</exception>
-    public static string SplitWidth(string namePart, out string? width)
+    public static string SplitWidth(string namePart, out string? width, out string? align)
     {
         ArgumentNullException.ThrowIfNull(namePart);
 
-        var colon = namePart.LastIndexOf(':');
+        var colon = namePart.IndexOf(':', StringComparison.Ordinal);
         if (colon < 0)
         {
             width = null;
+            align = null;
             return namePart.Trim();
         }
 
-        width = namePart[(colon + 1)..].Trim();
+        var rest = namePart[(colon + 1)..];
+        var second = rest.IndexOf(':', StringComparison.Ordinal);
+        if (second < 0)
+        {
+            width = rest.Trim();
+            align = null;
+        }
+        else
+        {
+            width = rest[..second].Trim();
+            align = rest[(second + 1)..].Trim();
+        }
+
         return namePart[..colon].Trim();
     }
 
@@ -420,7 +437,7 @@ internal static class FieldTemplate
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="source">The file name for diagnostics.</param>
     /// <param name="line">The line for diagnostics.</param>
-    /// <param name="widths">Whether a width suffix (<c>name:60pt</c>) is cut off the name.</param>
+    /// <param name="widths">Whether a width and alignment suffix (<c>name:60pt:right</c>) is cut off the name.</param>
     /// <returns>The value.</returns>
     private static string ExpandField(
         string expression,
@@ -435,7 +452,7 @@ internal static class FieldTemplate
         var name = (bar < 0 ? expression : expression[..bar]).Trim();
         if (widths)
         {
-            name = SplitWidth(name, out _);
+            name = SplitWidth(name, out _, out _);
         }
 
         var fallback = bar < 0 ? null : expression[(bar + 1)..];
@@ -755,7 +772,7 @@ internal static class FieldTemplate
     ///     A predicate for the text between the braces of an expression that is not a field (the line tokens of a signatory
     ///     row); or null when every expression is a field.
     /// </param>
-    /// <param name="widths">Whether a field may carry a width (see <see cref="Expand"/>): the names are then listed without it, and the text of the width is in <see cref="TemplateField.Width"/>.</param>
+    /// <param name="widths">Whether a field may carry a width (see <see cref="Expand"/>): the names are then listed without it, and the texts of the width and the alignment are in <see cref="TemplateField.Width"/> and <see cref="TemplateField.Align"/>.</param>
     /// <returns>The fields in order of appearance, with duplicates; empty when there is none.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="template"/> is null.</exception>
     public static IReadOnlyList<TemplateField> FieldNames(string template, Func<string, bool>? isNotAField = null, bool widths = false)
@@ -791,12 +808,13 @@ internal static class FieldTemplate
                     var bar = expression.IndexOf('|', StringComparison.Ordinal);
                     var name = (bar < 0 ? expression : expression[..bar]).Trim();
                     string? width = null;
+                    string? align = null;
                     if (widths)
                     {
-                        name = SplitWidth(name, out width);
+                        name = SplitWidth(name, out width, out align);
                     }
 
-                    fields.Add(new TemplateField(name, bar >= 0, width));
+                    fields.Add(new TemplateField(name, bar >= 0, width, align));
                 }
 
                 index = end + 1;
@@ -825,4 +843,5 @@ internal readonly record struct TemplateSpan(string Text, string? Class);
 /// <param name="Name">The name of the field, trimmed, without the default.</param>
 /// <param name="HasDefault">Whether a default follows the name (<c>{name|default}</c>, and <c>{name|}</c> for an empty one).</param>
 /// <param name="Width">The text of the width after the colon (<c>{name:60pt}</c>), unchecked; <see langword="null"/> when the field has none or widths were not asked for.</param>
-internal readonly record struct TemplateField(string Name, bool HasDefault, string? Width = null);
+/// <param name="Align">The text of the alignment after the width (<c>{name:60pt:right}</c>), unchecked; <see langword="null"/> when the field has none or widths were not asked for.</param>
+internal readonly record struct TemplateField(string Name, bool HasDefault, string? Width = null, string? Align = null);

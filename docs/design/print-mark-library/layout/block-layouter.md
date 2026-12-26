@@ -71,9 +71,9 @@ tested without blocks.
   it; plus the inline content and the block of a title that holds TeX math, which the contents draw) and
   **`HeadingMark`** (level, text, number): the destination and section information that a row carries; the label of a
   heading is its printed number, a letter for an appendix.
-- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
-  number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
-  line).
+- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text with the
+  suffix of its level, plain number without it, appendix flag) and one entry of the list of numbered headings (anchor,
+  destination, number, depth, source, line).
 - **`LabelRegistry`**, **`LabelEntry`**, **`ReferenceTarget`**, **`ReferencePiece`**, and **`CrossReferenceFormatter`**
   (`CrossReferences.cs`): the labels of the targets that a numbered reference can name (kind, name, printed number,
   destination, title, appendix flag, depth, place), the registry that keeps them in two generations (this run, and the
@@ -145,6 +145,12 @@ of the body, and the table and the caption have a weight of their own (400 unles
 
 ##### Heading numbers and outline depth
 
+A heading that has a `TitleStyle` (the title of a revisions or signatories part) is drawn with the style that the theme
+gives that name (`Theme.GetTitleStyle`: `revisions-title`, `signatories-title`, each falling back to the first heading
+level) in place of the style of its level; nothing else about it differs. Its structure element, outline depth, number,
+`HeadingMark`, and `NavMark` are made from its level as for every heading, so the tag, the bookmark, and the entry of
+the contents of the title are those of a level-1 heading.
+
 For every heading the outline depth is computed: open sections that are not a parent of the heading are closed (written
 level at least as large), and the depth is the number of open sections after opening this one. The first heading is at
 depth 1 whatever its level, equal levels are siblings, and a deeper level is one level below the nearest earlier heading
@@ -160,6 +166,27 @@ title, on the first row of the heading, on the same heading structure element, s
 renderer ends a line of running text with a blank glyph, which keeps "1.1 Title" extractable). A heading without a title
 has only the number. The outline, the destinations, and the `{section}` field are made from the same number and text as
 without a gap.
+
+##### Suffix of a number
+
+`HeadingNumbering.Suffix` (`heading-numbers.suffix`, a text for each level) is added in the one place that makes
+numbers, `NextBodyNumber` and `NextAppendixNumber` of `BlockLayouter.Appendices.cs`: the `Text` of the `HeadingNumber`
+is the bare number followed by `SuffixFor(depth)` (for an appendix: the prefix, the letter or number, then the suffix),
+and the `Plain` is the bare number. The suffix of a level therefore follows the number of that level only and is never
+put before the number of a deeper level ("1." then "1.1", "1.1.1"); a level beyond the list, and a level below the
+`depth` of the numbers (which has no number), has none. Because `Text` is what the heading prints, what the number
+column measures (`heading-numbers.gap`), and what the `NavMark` carries as `Label`, the heading, the contents entry (its
+number column and its text), and the outline of the bookmarks (`label + " " + text`) show the suffix without a change of
+their own. Bookmarks match the heading as printed ("1. Intro") by design: the outline is the list that a reader compares
+with the heading and with the contents entry, and one label for the three keeps them identical. A cross-reference label
+reads `Plain` (see the registration of heading labels under the cross-references), so running text says "Section 1", not
+"Section 1.", the decision of the issue; the label of an appendix reference ("Appendix A") is bare as well.
+
+The page furniture fields `{section}` and `{section-number}` take the number from the `HeadingMark` of the heading,
+which carries `Text`: a running header such as `{section-number} {section}` reads like the heading as printed ("1.
+Intro", "Appendix A. Limits"). This follows the rule that the furniture mirrors the heading (it already shows the prefix
+"Appendix A" of an appendix); the bare number is only for the label of a reference. A theme that does not want the point
+in a header leaves `suffix` out of the levels that the header shows.
 
 ##### Appendix numbering
 
@@ -442,45 +469,50 @@ short row does not reach, so that the structure is regular. Second it measures e
 `LineBreaker.NaturalWidthsLadder` (plus the padding) and asks `TableLayouter` for the widths of every column at the five
 rungs of the break ladder (`MeasureColumnTiers`) and for the widths that fit the frame (`Fit`: the relative widths of
 the source when they cover every column and the table can keep its whole words in them, otherwise the content; a
-full-width style fills the frame). The cell text has the `table.break-tokens`
-flag. When the fit is at the character rung (some word has to be broken between characters) a warning (`PM0027`) is
-reported with the message that words are broken between characters. When even one character per line does not fit in
-every column (rung 6) the layout scales the text of the table by the scale of the fit (the size of the text and of the
-header text, letter spacing, rise, inline pictures, and the cell padding: `ScaleTableStyle` and `ScaleItems` on the
-already flattened items, so the structure is not planned twice), measures and fits again, at most four passes (the scale
-is applied with a margin of 0.1 percent so that rounding never leaves the floors wider than the table), and reports
-`PM0027` once with the distinct message that the table cannot fit one character per line in every column, that text is
-scaled, and that a landscape part or fewer columns help. A table whose floors fit is never scaled. The code spans of a
-cell take the `inline-code.break-tokens` flag, other text of a paragraph, heading, or caption the
-`typography.break-tokens` flag (`CreateRunStyle`). Third it places the caption above or below as the style says. A style
-that gives a percentage width makes the frame passed to the column allocation that share of the frame width (the table
-stays at the left edge and its columns fill that width); every other style passes the whole frame. Then it builds the
-rows of every table row: each cell is wrapped to its width less the padding on its left and right, the table row gets
-one row per line of its tallest cell, and every line carries the fills (header fill, stripe on every second body row,
-starting with the second row or, for `stripe-start: odd`, with the first), the lines of the border mode (along the rows,
-frame, grid, or vertical; no vertical line across a spanning cell; header rule and outer border of their own widths; the
-top, bottom, and side lines of the frame in the frame color of the style, which is the color of the lines unless the
-style gives one), and the text of every cell on that line aligned in its column inside the padding. The vertical mode
-draws the lines of the frame and a line between every two columns on every row and the lines along the top, under the
-header, and along the bottom, but none between body rows. The padding of a cell is read by side (`PadTop`, `PadRight`,
-`PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the style has four sides of
-its own): the first line of a row adds the top padding and the last line the bottom padding to its height. A line that
-holds an equation is as high as the equation needs (see *TeX math*), so the height of a line of a table row is the line
-height plus the largest growth of the equations of the cells in it, and the text of the cells of that line shares one
-baseline. A cell with fewer lines than its row is moved down for the middle and bottom alignment by half or all of the
-missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that starts in a line
-of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`), because nothing
-clips the text of a row; a row that holds equations is shifted by whole lines (the shift is rounded down to a whole
-line), so that every line of a cell stays in its own line of the row. The alignment is the same for header and body
-cells, and the text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on the first
-line so that it exists in the structure. A table row is kept whole (all lines but the last keep with the next, so a page
-break falls between table rows), the header stays with the first body row, a last row stays with a caption below, and
-the last line of a body row carries the body index and the body row count as its group position. When the style repeats
-the header, an artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the
-table share, for the paginator to draw at the top of a page that continues the table. Every option of the table style
-that is not written has the value of the old behavior (the same arithmetic, so that the output of an unchanged theme is
-byte for byte the same), which the tests state by comparing the rows of a style that states every default with those of
-a style that states none.
+full-width style fills the frame). The cell text has the `table.break-tokens` flag. When the fit is at the character
+rung (some word has to be broken between characters) a warning (`PM0027`) is reported with the message that words are
+broken between characters. When even one character per line does not fit in every column (rung 6) the layout scales the
+text of the table by the scale of the fit (the size of the text and of the header text, letter spacing, rise, inline
+pictures, and the cell padding: `ScaleTableStyle` and `ScaleItems` on the already flattened items, so the structure is
+not planned twice), measures and fits again, at most four passes (the scale is applied with a margin of 0.1 percent so
+that rounding never leaves the floors wider than the table), and reports `PM0027` once with the distinct message that
+the table cannot fit one character per line in every column, that text is scaled, and that a landscape part or fewer
+columns help. A table whose floors fit is never scaled. The code spans of a cell take the `inline-code.break-tokens`
+flag, other text of a paragraph, heading, or caption the `typography.break-tokens` flag (`CreateRunStyle`). Third it
+places the caption above or below as the style says. A style that gives a percentage width makes the frame passed to the
+column allocation that share of the frame width (the table stays at the left edge and its columns fill that width);
+every other style passes the whole frame. Then it builds the rows of every table row: each cell is wrapped to its width
+less the padding on its left and right, the table row gets one row per line of its tallest cell, and every line carries
+the fills (header fill, stripe on every second body row, starting with the second row or, for `stripe-start: odd`, with
+the first), the lines of the border mode (along the rows, frame, grid, or vertical; no vertical line across a spanning
+cell; header rule and outer border of their own widths; the top, bottom, and side lines of the frame in the frame color
+of the style, which is the color of the lines unless the style gives one), and the text of every cell on that line
+aligned in its column inside the padding. The vertical mode draws the lines of the frame and a line between every two
+columns on every row and the lines along the top, under the header, and along the bottom, but none between body rows.
+The padding of a cell is read by side (`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the style, which are the vertical
+and horizontal padding unless the style has four sides of its own): the first line of a row adds the top padding and the
+last line the bottom padding to its height. A line that holds an equation is as high as the equation needs (see *TeX
+math*), so the height of a line of a table row is the line height plus the largest growth of the equations of the cells
+in it, and the text of the cells of that line shares one baseline. A cell with fewer lines than its row is moved down
+for the middle and bottom alignment by half or all of the missing lines, counted in half lines (an integer, so that no
+rounding error builds up): the line that starts in a line of the row is found from the shift, and a half line is a
+distance inside that line (`RowText.Top`), because nothing clips the text of a row; a row that holds equations is
+shifted by whole lines (the shift is rounded down to a whole line), so that every line of a cell stays in its own line
+of the row. The alignment of a cell (`CellAlignment`) is the `header-align` of the table style for a header cell when
+the style has one; otherwise it is the alignment that the source gives the column of the cell (`ColumnAlign` of the
+table: a Markdown marker, which includes an explicit left, or the alignment of a column of a generated table), then the
+`align` of the table style, then left. A column with no marker is `ColumnAlign.Default`, and a cell beyond the declared
+columns has the default alignment too. A header cell without `header-align` therefore follows the data cells of its
+column, and a table of a theme that has neither key is placed as it always was. Wrapped text is aligned line by line.
+The text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on the first line so that
+it exists in the structure. A table row is kept whole (all lines but the last keep with the next, so a page break falls
+between table rows), the header stays with the first body row, a last row stays with a caption below, and the last line
+of a body row carries the body index and the body row count as its group position. When the style repeats the header, an
+artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share,
+for the paginator to draw at the top of a page that continues the table. Every option of the table style that is not
+written has the value of the old behavior (the same arithmetic, so that the output of an unchanged theme is byte for
+byte the same), which the tests state by comparing the rows of a style that states every default with those of a style
+that states none.
 
 ##### Figures
 
@@ -631,27 +663,28 @@ remain: a signer is shown when its first row is shown (its rows stay together), 
 only those, with their document numbers, a group that was started is marked in `ContinuedGroups`, a group without
 signers remains when its heading was not shown, the groups of the whole are kept in `MeasureGroups` (so that the widths
 of the columns of a continuation are those of the first page), and nothing is returned when every signer is shown. An
-optional title is laid out first. Groups without signers are left out
-unless the group is shown when empty or the surface names its groups; they are then a heading and the empty text with
-its fields expanded. For each group the heading is laid out, then, when the theme has column headers, a header row, then
-one row per signer. The columns are measured over `MeasureGroups`, else all groups drawn (`ColumnPositions`: header and
-text widths through
-`TableLayouter`, with the weights of the columns as relative widths, always filling the width), so that the groups of
-one surface line up; a squeeze reports `PM0027`. A signer row is as high as the least row height or its tallest cell; a
-line column draws a signature or date line (a `RowBox`) and an empty cell anchor; the text columns show the values of
-the signer. When anchors are on an invisible `RowText` marked as decoration is placed on every signature and date line
-with the pattern expanded by `SignatoryModel.Expand`, and when signature fields are on a `RowSignatureField` named from
-the pattern is placed above the signature line. The heading (and, for a table, the header row) of a group are repeated
-as artifact copies in the `TableFlow` of the group, unless the theme turns repeating off, so that a group that rolls
-over to the next page is labeled. The text of the repeated heading is the heading followed by the continued marker of
-the theme (`SignatoryStyle.ContinuedMarker`, default `(continued)`, after a space; an empty marker adds nothing); the
-heading that a request marks as continued has it too, and a heading that already has it is not marked again. The style
-of a heading or empty text is found by name (`h1` to `h6`, `body`, or a custom style); a
-name the theme does not define gives the body style and is reported once (`PM0032`). The signer tables share the table
-style with the tables of the text: they read the sides of its padding (`PadTop` to `PadLeft`, which are the symmetric
-padding unless the style has four sides) and the color of its frame, so that the rows of an unchanged theme are the
-same, while `valign`, `stripe-start`, and a percentage `width` apply to the tables of the text only (a signer table
-always fills its width and has no stripes).
+optional title is laid out first. Groups without signers are left out unless the group is shown when empty or the
+surface names its groups; they are then a heading and the empty text with its fields expanded. For each group the
+heading is laid out, then, when the theme has column headers, a header row, then one row per signer. The columns are
+measured over `MeasureGroups`, else all groups drawn (`ColumnPositions`: header and text widths through `TableLayouter`,
+with the weights of the columns as relative widths, always filling the width), so that the groups of one surface line
+up; a squeeze reports `PM0027`. A signer row is as high as the least row height or its tallest cell; a line column draws
+a signature or date line (a `RowBox`) and an empty cell anchor; the text columns show the values of the signer. When
+anchors are on an invisible `RowText` marked as decoration is placed on every signature and date line with the pattern
+expanded by `SignatoryModel.Expand`, and when signature fields are on a `RowSignatureField` named from the pattern is
+placed above the signature line. The heading (and, for a table, the header row) of a group are repeated as artifact
+copies in the `TableFlow` of the group, unless the theme turns repeating off, so that a group that rolls over to the
+next page is labeled. The text of the repeated heading is the heading followed by the continued marker of the theme
+(`SignatoryStyle.ContinuedMarker`, default `(continued)`, after a space; an empty marker adds nothing); the heading that
+a request marks as continued has it too, and a heading that already has it is not marked again. The style of a heading
+or empty text is found by name (`h1` to `h6`, `body`, or a custom style); a name the theme does not define gives the
+body style and is reported once (`PM0032`). The signer tables share the table style with the tables of the text: they
+read the sides of its padding (`PadTop` to `PadLeft`, which are the symmetric padding unless the style has four sides)
+and the color of its frame, so that the rows of an unchanged theme are the same, while `valign`, `stripe-start`, and a
+percentage `width` apply to the tables of the text only (a signer table always fills its width and has no stripes). The
+signer table takes `header-align` and `align` too (`SignatoryAlignment`: a header cell takes `header-align` when the
+style has it; every other cell, and a header cell without it, takes the `align` of its column when the theme gives one,
+then the `align` of the style, then left), as the revision history does through `ColumnAlign` of its table.
 
 A group whose heading is hidden (`SignatoryStyle.ShowsHeading` is false: `signatories.group-headings: false`, or the
 `show-heading` of the group) has no heading block at all: `BuildSignatoryLayout` adds no heading row, makes no repeated
@@ -735,6 +768,17 @@ the field `group`. A malformed width is not an atom: the field is written withou
 nothing is dropped, and `ReportBadRowWidths` (the same once-for-each-template pass as the unknown fields) reports each
 distinct malformed width of each template once with `PM0016`, a warning, and an error when the surface is strict.
 
+A cell can carry an alignment word after its width (`{group:80pt:right}`): `ReadRowAtoms` reads it with
+`SignatoryRowAlign.TryParse` (left, center, or right; no word is left) into `RowAtom.Align`, and `CutRow` copies it to
+the `RowPart`. `BuildLineRow` places each line of the cell at `x + AlignmentOffset(part.Align, part.Width, line width)`,
+so wrapped text is aligned line by line inside the width, while the piece still advances by its width: the lines, the
+anchors, and the signature fields that follow start at the same x in every row, and the offset of the whole row by the
+alignment of the row style is unchanged. A word that is not one of the three is not an alignment: the field is aligned
+left, and `ReportBadRowAlign` (the same pass as `ReportBadRowWidths`, for a field whose width is valid) reports each
+distinct field, width, and word of each template once with `PM0016`, a warning, and an error when the surface is strict.
+An alignment without a width (`{group:right}`) is read as the malformed width `right`, and a gap has no alignment
+(`{gap:20pt:right}` is a malformed gap width), so both are reported by `ReportBadRowWidths`.
+
 A row that has a cell or a gap is laid out in columns by `BuildLineRow` (a row that has a line and neither keeps the
 natural widths of the texts, the proportional shortening of the lines, and `PM0032` of before, and a row with neither is
 a paragraph). `CutRow` cuts the atoms into the pieces from left to right: a gap and a cell take exactly their width; the
@@ -783,7 +827,10 @@ width is used. A theme without the key gives the area and the alignment it alway
 ##### Generated parts (contents and lists)
 
 `LayoutGenerated(kind, title, depth, items, labels, width)` lays out a table of contents or a list of figures or tables:
-a title heading (not a destination), then one entry per destination of the kind (headings up to the depth for a table of
+a title heading (not a destination, drawn with `Theme.TocTitleStyle` for a table of contents, and for a list with
+`Theme.GetTitleStyle` of `list-of-figures-title` or `list-of-tables-title`, which fall back to `list-title` and then to
+the contents title, so that a theme that names none of them draws its lists as it always has), then one entry per
+destination of the kind (headings up to the depth for a table of
 contents, captions for the lists). Every entry is one `TOCI` structure element holding one link to the destination whose
 text is the whole line (number, title, leader, page label), so that the line is one clickable area. The number column of
 each level is as wide as the widest number of the level plus 0.6 em (or, when the contents style states a `NumberGap`,

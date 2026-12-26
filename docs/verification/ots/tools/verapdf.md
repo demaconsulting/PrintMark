@@ -12,8 +12,8 @@ PDF/UA-1 output of PrintMark.
 ### Verification Approach
 
 veraPDF has no self-validation, so it is verified by the evidence of its CI run in the `pdfa-validation` job. The job
-compiles the eight sample projects with the packaged `printmark` tool at the levels `a3a` (three samples), `a3b` (two),
-and `a3u` (three), validates each file against its PDF/A-3 profile and against PDF/UA-1, and compiles a sample without
+compiles the nine sample projects with the packaged `printmark` tool at the levels `a3a` (three samples), `a3b` (two),
+and `a3u` (four), validates each file against its PDF/A-3 profile and against PDF/UA-1, and compiles a sample without
 PDF/A as a negative control that is validated against PDF/A-3b. The helper `.github/verapdf/validate.ps1` writes one XML
 report per file and profile and fails on an exit code of veraPDF other than 0 or 1. Then
 `dotnet fileassert --results artifacts/fileassert-verapdf-samples.trx verapdf-samples` asserts on the reports, file by
@@ -68,20 +68,20 @@ no failed check, and with no file that failed to parse.
 
 #### VeraPdf_Samples_PdfA3u_Compliant
 
-**Scenario**: veraPDF validates the three samples compiled as PDF/A-3u, one of them with its sources embedded as
+**Scenario**: veraPDF validates the four samples compiled as PDF/A-3u, one of them with its sources embedded as
 attachments and with an SVG figure whose filtered element is an RGB image with a soft mask, against the PDF/A-3u
 profile.
 
-**Expected**: Three reports exist, each for the profile `PDF/A-3u validation profile`, compliant with no failed rule and
+**Expected**: Four reports exist, each for the profile `PDF/A-3u validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
 **Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfA3u`.
 
 #### VeraPdf_Samples_PdfUa1_Compliant
 
-**Scenario**: veraPDF validates all eight samples against the PDF/UA-1 profile.
+**Scenario**: veraPDF validates all nine samples against the PDF/UA-1 profile.
 
-**Expected**: Eight reports exist, each for the profile `PDF/UA-1 validation profile`, compliant with no failed rule and
+**Expected**: Nine reports exist, each for the profile `PDF/UA-1 validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
 **Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfUa1`.

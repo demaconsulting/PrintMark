@@ -1465,6 +1465,55 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of issue 84 (--file-access within --allow-root docs --strict), that
+    ///     the theme of the issue with <c>{group:80pt:right}</c> builds strict clean and gives the same bytes in two runs, and
+    ///     that an unknown alignment word fails a strict build with PM0016 and only warns without --strict, printing every
+    ///     signer.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord()
+    {
+        // Arrange
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]";
+        const string good = "rows: [\"{group:80pt:right}{signature-line:200pt}\"]";
+        const string bad = "rows: [\"{group:80pt:middle}{signature-line:200pt}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: A. Writer}]\n  approver: [{name: B. Boss}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + ", " + good + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + ", " + bad + "}\n");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "strict.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "lenient.pdf");
+
+        // Assert: success without a report, identical rebuilds, and both labels
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("Author", text, StringComparison.Ordinal);
+        Assert.Contains("Approver", text, StringComparison.Ordinal);
+
+        // Assert: an unknown word is an error with --strict and a warning without it, and the build still prints the labels
+        Assert.NotEqual(0, strict);
+        Assert.Contains("PM0016", strictError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0016", lenientError, StringComparison.Ordinal);
+        using var lenientDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Contains("Approver", PdfFile.AllText(lenientDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
     ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
     ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that
@@ -1571,5 +1620,58 @@ public class ProjectIntegrationTests
         Assert.All(order, match => Assert.True(match.Success));
         Assert.Equal(40, Regex.Matches(text, @"Approver \d\d", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
         Assert.Equal(order.Select(match => match.Index).Order(), order.Select(match => match.Index));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that the <c>controlled-form</c> sample of the repository (the house look of a
+    ///     controlled document: "1." chapter numbers, centered titles of the generated parts, centered table headers, and
+    ///     right-aligned signing labels) compiles with <c>--strict</c> and exit code 0 with nothing reported, prints the
+    ///     number with its suffix, and gives the same bytes on a second build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ControlledFormSample_Strict_ExitsZeroAndIsReproducible()
+    {
+        // Arrange: the samples folder of the checkout, found above the test output folder
+        var samples = FindSamples();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = Path.Join(samples, "controlled-form", "printmark.yaml");
+
+        // Act
+        var first = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "--project", project, "--strict", "--output", Path.Join(folder.Path, "one.pdf"));
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "--project", project, "--strict", "--output", Path.Join(folder.Path, "two.pdf"));
+
+        // Assert: success without a report, six pages, and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        Assert.Contains("(6 pages)", output, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "one.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "two.pdf")));
+
+        // Assert: the numbers of the chapters have the suffix in the text and in the outline
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("1. Purpose", text, StringComparison.Ordinal);
+        Assert.Contains("1.1 Scope", text, StringComparison.Ordinal);
+        Assert.Contains("1.1.1 What counts as a change", text, StringComparison.Ordinal);
+        Assert.Contains("1. Purpose", document.Outline.Descendants().Select(item => item.Title));
+    }
+
+    /// <summary>
+    ///     Finds the samples folder of the repository by walking up from the test output folder.
+    /// </summary>
+    /// <returns>The path of the samples folder.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no samples folder is found above the test output folder.</exception>
+    private static string FindSamples()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var candidate = Path.Join(folder.FullName, "samples");
+            if (File.Exists(Path.Join(candidate, "README.md")))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException($"The samples folder of the repository was not found above '{AppContext.BaseDirectory}'.");
     }
 }

@@ -109,8 +109,14 @@ output that differs between two compilations of the same input is a failure.
 - `NavigationSubsystem_TocRendering_Outline_HasNoTocEntry`: the table of contents is not an entry of the outline.
 - `NavigationSubsystem_SampleProject_Compile_IsCleanAndNavigable`: the sample projects compile without warnings,
   pass the accessibility check, have an outline, and those with contents have a link on the contents page for every
-  outline entry that the project does not leave out of the contents (the maintenance procedure leaves out two), and the
+  outline entry that the project does not leave out of the contents (the maintenance procedure and the controlled form
+  leave out two each), and the
   number of links in the text that the sample is known to have.
+- `NavigationSubsystem_SampleProject_ControlledForm_ShowsTheHouseLook`: a regression test of the controlled form sample
+  (the system-level scenario of the sample, `PrintMark-Lib-ControlledFormSample`, cites it): strict-clean and
+  accessible, the chapter numbers "1.", "1.1", and "1.1.1" in the heading, the contents, and the outline, the reference
+  "Section 4", the bold centered titles of the contents, the revision history, and the signatures, a centered table
+  header over right aligned data, and the labels of the signers ending at one place.
 - `NavigationSubsystem_SampleProject_MaintenanceProcedure_ShowsStackedSignatoriesAndCharacterStyles`: a regression test
   of the maintenance procedure sample (no requirement of this subsystem names it; the system-level scenario of the
   sample cites it). The sample compiles with no diagnostic above information and no accessibility finding; its cover has

@@ -28,7 +28,7 @@ file.
 | --- | --- | --- |
 | `Document` | Root | `SourceNames`, `Blocks` |
 | `Block` | Abstract base | `SourceName`, `Line`, `Attributes` |
-| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination`, `Classes`, `Numbered`, `Listed` |
+| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination`, `TitleStyle`, `Classes`, `Numbered`, `Listed` |
 | `Paragraph` | Block | `Content` |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items`, `Numbering`, `Delimiter` |
 | `ListItem` | Block | `Blocks`, `Task` |
@@ -65,7 +65,9 @@ What the fields hold:
   default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`. `Numbered` is
   true unless the heading was written with `{-}` or `{.unnumbered}`
   (it then takes no section number and does not advance the numbers), and `Listed` is true unless it was written with
-  `{.unlisted}` (the table of contents then leaves it out; the outline and the bookmarks keep it).
+  `{.unlisted}` (the table of contents then leaves it out; the outline and the bookmarks keep it). `TitleStyle` is the
+  name of the style that draws the heading in place of the style of its level (`revisions-title` or `signatories-title`
+  for the title of a generated part) and is null for every heading of the parser; it changes no level, number, or entry.
 - `ListBlock.Numbering` (`Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, `UpperRoman`) and `Delimiter` (`Period`,
   `OneParen`, `TwoParens`) say how the markers of a numbered list are written; the defaults, `Decimal` and `Period`,
   are those of an ordinary Markdown list, and `StartNumber` is the value of the first item whatever the numbering.
@@ -74,7 +76,8 @@ What the fields hold:
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
 - `Admonition.Kind` is lower case and `Title` is null for the title of the style.
-- `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column;
+- `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column; the
+  `Default` alignment says that the source gives the column none, so that the table style decides (`align`, then left);
   `Header` and `Body` are lists of `TableRowData`, each a list of `TableCellData` (inline
   content and a `ColumnSpan` of at least one); `Caption` is a list of inlines, or null.
 - `FigureBlock.Picture` is a `PictureRef` (a file `Path` without its fragment, or the inline diagram `Text`; the

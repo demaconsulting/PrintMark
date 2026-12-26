@@ -138,9 +138,42 @@ internal static class ThemeKeys
     public const string StyleTocTitle = "toc-title";
 
     /// <summary>
+    ///     The name of the style of the title of the revision history.
+    /// </summary>
+    public const string StyleRevisionsTitle = "revisions-title";
+
+    /// <summary>
+    ///     The name of the style of the title of the signatories part.
+    /// </summary>
+    public const string StyleSignatoriesTitle = "signatories-title";
+
+    /// <summary>
+    ///     The name of the style of the title of every list of figures and list of tables.
+    /// </summary>
+    public const string StyleListTitle = "list-title";
+
+    /// <summary>
+    ///     The name of the style of the title of a list of figures.
+    /// </summary>
+    public const string StyleListOfFiguresTitle = "list-of-figures-title";
+
+    /// <summary>
+    ///     The name of the style of the title of a list of tables.
+    /// </summary>
+    public const string StyleListOfTablesTitle = "list-of-tables-title";
+
+    /// <summary>
     ///     The names of the six heading styles, in level order.
     /// </summary>
     public static readonly ImmutableArray<string> HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
+
+    /// <summary>
+    ///     The names of the styles of the titles of the generated parts other than the table of contents (which has
+    ///     <c>toc-title</c>): the revision history, the signatories, and the lists of figures and tables, in the order in
+    ///     which the binder reads them (each name falls back to one that is read before it).
+    /// </summary>
+    public static readonly ImmutableArray<string> TitleStyleNames =
+        [StyleListTitle, StyleListOfFiguresTitle, StyleListOfTablesTitle, StyleRevisionsTitle, StyleSignatoriesTitle];
 
     /// <summary>
     ///     The names of the table-of-contents styles: the title and one for each of the six levels.
@@ -210,7 +243,7 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
     /// </summary>
-    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "appendix"]);
+    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "suffix", "appendix"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers.appendix</c> section.
@@ -301,7 +334,7 @@ internal static class ThemeKeys
         Styles,
         [
             StyleBody, StyleCode, StyleQuote, StyleList, StyleRule, StyleLink, StyleTable, StyleCaption, StyleAdmonitions,
-            StyleInlineCode, StyleSpans, StyleFigure, StyleDefinitions, .. HeadingNames, .. TocStyleNames
+            StyleInlineCode, StyleSpans, StyleFigure, StyleDefinitions, .. HeadingNames, .. TocStyleNames, .. TitleStyleNames
         ],
         Open: true);
 
@@ -328,7 +361,8 @@ internal static class ThemeKeys
             .. TextKeys,
             "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
             "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens"
+            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens",
+            "header-align", "align"
         ]);
 
     /// <summary>

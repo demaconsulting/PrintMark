@@ -365,7 +365,7 @@ sections:
               - id: PrintMark-FieldTemplate-Widths
                 title: >-
                   The FieldTemplate shall, for a caller that opts in (the rows of a stacked signatory block), read the
-                  part of a field name after its last colon as a width and not as part of the name: expansion, the
+                  part of a field name after its first colon as a width and not as part of the name: expansion, the
                   decision of a conditional group, and the list of fields use the name without the width (also with a
                   default), the list gives the text of the width unchecked, and a caller can split a name from its
                   width; and shall leave a colon in a name for every caller that does not opt in.
@@ -373,7 +373,23 @@ sections:
                   A width must never change which field a name is or whether a group stays, and headers, footers, and
                   output names must read their names as before.
                 tests:
-                  - FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth
-                  - FieldTemplate_SplitWidth_SplitsAtTheLastColon
+                  - FieldTemplate_FieldNames_Widths_ListsTheNameTheWidthAndTheAlignment
+                  - FieldTemplate_SplitWidth_SplitsAtTheFirstColon
                   - FieldTemplate_Expand_Widths_StripTheWidthFromTheName
                   - FieldTemplate_ResolveGroups_Widths_DecideByTheNameWithoutTheWidth
+
+              - id: PrintMark-FieldTemplate-WidthAlign
+                title: >-
+                  The FieldTemplate shall, for a caller that opts in to widths, read the part of a field name after the
+                  colon that follows the width as an alignment (`{group:80pt:right}`) and not as part of the name or the
+                  width: expansion, the decision of a conditional group, and the list of fields use the name without
+                  the width and the alignment (also with a default), the list gives the text of the alignment
+                  unchecked (empty for a trailing colon, absent when there is none), and a caller can split a name from
+                  its width and its alignment.
+                justification: |
+                  An alignment word must never change which field a name is or whether a group stays, and the word must
+                  reach the layout of the row unchanged so that it can be checked there.
+                tests:
+                  - FieldTemplate_FieldNames_Widths_ListsTheNameTheWidthAndTheAlignment
+                  - FieldTemplate_SplitWidth_SplitsAtTheFirstColon
+                  - FieldTemplate_Expand_Widths_StripTheAlignmentFromTheName

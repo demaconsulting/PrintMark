@@ -924,6 +924,83 @@ reads the PDF file back.
   nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
   role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
   exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
+- `PrintMarkLibrary_Signatories_Issue84Repro_RightAlignsLabelsAndKeepsLinesAligned` (`PrintMark-Lib-SignatoryRowAlign`):
+  the project of issue 64 (one author and two approvers) with the theme of issue 84 (`{group:80pt:right}` before a
+  signing line of 200 points), built with strict, has no diagnostic; the three signing lines start at the same x, the
+  labels `Author` and `Approver` (read as the ink of the body size, without the invisible anchors) all end at that x
+  although the first starts further right than the second, and there is no accessibility finding.
+- `PrintMarkLibrary_Signatories_RowAlign_CenterAndDefault_PlaceTheLabelInItsWidth` (`PrintMark-Lib-SignatoryRowAlign`, a
+  theory of `:center`, `:left`, and no word): the three lines start at the same x and each label stands in the 80 points
+  before it with its middle in the middle (center) or at the left edge (left and no word), with no diagnostic.
+- `PrintMarkLibrary_Signatories_RowAlign_WrappedLabel_IsAlignedLineByLine` (`PrintMark-Lib-SignatoryRowAlign`): a group
+  label of four words in 60 points with `right` is in the file twice with every word in order, on at least four lines
+  that all end at the x of the signing line, and there is no diagnostic.
+- `PrintMarkLibrary_Signatories_BadAlignment_IsWarningWithoutStrictAndErrorWithStrict`
+  (`PrintMark-Lib-SignatoryRowAlign`): the row `{group:80pt:middle}...` gives one `PM0016` warning and a successful
+  build without `--strict`, with the three labels at the left edge of their width and the lines at the same x and no
+  `PM0015`, and one error and a failed build with it.
+- `PrintMarkLibrary_Signatories_RowAlign_AreDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryRowAlign`, a theory of
+  the three PDF/A levels): rows with `{group:80pt:right}`, a gap, and `{name:100pt:center}`, with strict and a PDF/A
+  level, give a valid file with four signing lines, no PDF/A or accessibility finding and no warning, and the same bytes
+  on a second run.
+- `PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord` (`PrintMark-Lib-SignatoryRowAlign`):
+  the tool run with the command of issue 84 (`--file-access within --allow-root docs --strict`) exits with 0 and reports
+  nothing for the theme with `{group:80pt:right}`, writes the same bytes twice, and has both labels; with
+  `{group:80pt:middle}` it exits with a non-zero code and reports `PM0016` with `--strict`, and exits with 0 with a
+  warning that names `PM0016` and the labels without it.
+- `PrintMarkLibrary_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndKeepsItAHeading`
+  (`PrintMark-Lib-PartTitleStyles`): the project of issue 85 (contents, figures, tables, a chapter, signatures, and
+  revisions) with `h1` left, blue, and 20 points, `toc-title` centered and 14 points, and `revisions-title` centered,
+  bold, and black, built with strict, has no diagnostic and six pages; the chapter is at the left margin at 20 points,
+  the revision title is centered on the page at 20 points (from `h1`), the contents title is centered at 14 points, and
+  without `revisions-title` the revision title is at the left margin; the title is an `H1` element, a bookmark, and an
+  entry of the contents, the `H1` elements, the bookmarks, and the text of the contents page are those of the build
+  without the key, and there is no accessibility finding.
+- `PrintMarkLibrary_TitleStyles_NewNames_StyleTheirOwnPart` (`PrintMark-Lib-PartTitleStyles`): with `list-title` (12
+  points, right), `list-of-tables-title` (9 points, left), and `signatories-title` (11 points, right), the list of
+  figures title is at 12 points and ends at the right margin, the list of tables title is at 9 points at the left
+  margin, the signatures title is at 11 points at the right margin, the revision title is still at 20 points on the
+  left, the contents title is still at 14 points, the signatures title is an `H1` element, and there is no diagnostic
+  and no accessibility finding.
+- `PrintMarkLibrary_TitleStyles_FallbackRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-PartTitleStyles`): a theme
+  with only `h1` and `toc-title` and the same theme with the five names stated at the style they fall back to give the
+  same bytes, and the titles of both lists are centered at 14 points like the contents title, and the titles of the
+  signatures and the revisions are at 20 points.
+- `PrintMarkLibrary_TableAlign_Issue86Repro_CentersTheHeaderCells` (`PrintMark-Lib-TableAlignment`): the table
+  `| Name | Value |` with a header fill theme, built with strict, has no diagnostic; with `header-align: center` the
+  header cells are centered over their columns (against the widest cell of each column) while the data cells stay left,
+  without the key the header cells are left, and there is no accessibility finding.
+- `PrintMarkLibrary_TableAlign_Precedence_MarkdownWinsForDataAndHeaderAlignForHeaders` (`PrintMark-Lib-TableAlignment`):
+  for a table with a centered, a right, an explicitly left, and an unmarked column and the theme `align: right` with
+  `header-align: center`, the data cells are centered, right, left, and right, and all four header cells are centered;
+  with `align: right` only the header cells follow their columns (centered, right, left, right).
+- `PrintMarkLibrary_TableAlign_RevisionTable_ColumnAlignWinsAndUnsetFollowsTheStyle` (`PrintMark-Lib-TableAlignment`):
+  the revision history of a project with columns `version` (right) and `description` (no alignment), `align: center`,
+  and `header-align: left` has the version cells right aligned and the description cells centered, and both header
+  cells at the left of their column.
+- `PrintMarkLibrary_TableAlign_DefaultsRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-TableAlignment`): a table
+  without a marker gives the same bytes with and without `align: left` and `header-align: left`.
+- `PrintMarkLibrary_TableAlign_BadWord_IsPM0012AndFailsStrict` (`PrintMark-Lib-TableAlignment`, a theory of a lax and a
+  strict load): `header-align: justify` is one `PM0012` error that names the key, and the project has errors.
+- `PrintMarkLibrary_HeadingSuffix_Issue87Repro_ShowsTheSuffixInHeadingContentsAndBookmark`
+  (`PrintMark-Lib-HeadingNumberSuffix`): the project of issue 87 (a table of contents and a body of `# One`, `## Two`,
+  `### Three` with `format: "{1}.{2}.{3}"` and `suffix: [".", "", ""]`) built with strict has no diagnostic; the
+  headings read "1. One", "1.1 Two", and "1.1.1 Three", the contents page shows "1.", "1.1", and "1.1.1" without a
+  doubled point, the outline has the titles "1. One", "1.1 Two", and "1.1.1 Three", the heading elements of the tag tree
+  have the same text, a reference reads "Section 1" and "Section 1.1", and there is no accessibility finding.
+- `PrintMarkLibrary_HeadingSuffix_ShorterListAndDeeperLevel_StandAfterTheirOwnNumber`
+  (`PrintMark-Lib-HeadingNumberSuffix`): a list of one text gives the point to level 1 only, `["", "", ")"]` gives a
+  parenthesis to level 3 only, in the outline, the heading, and the contents, and the references stay bare.
+- `PrintMarkLibrary_HeadingSuffix_Appendices_TakeTheSuffixOfTheirLevel` (`PrintMark-Lib-HeadingNumberSuffix`): with an
+  appendix part the heading reads "Appendix A. Limits" and "A.1 Channel" and the outline has the same titles after the
+  body titles.
+- `PrintMarkLibrary_HeadingSuffix_NoSuffix_IsByteIdenticalToNoKey` (`PrintMark-Lib-HeadingNumberSuffix`): the theme
+  without the key, with `suffix: []`, and with a list of empty texts give the same bytes, and the heading reads "1 One".
+- `PrintMarkLibrary_HeadingSuffix_Output_IsDeterministic` (`PrintMark-Lib-HeadingNumberSuffix`): two builds of the same
+  project give the same bytes.
+- `PrintMarkLibrary_HeadingSuffix_WrongShape_IsAProjectFileProblem` (`PrintMark-Lib-HeadingNumberSuffix`, a theory of a
+  text, a map, a list with a nested list, and seven entries): the project has errors and one `PM0012` error that names
+  the key.
 - `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
   the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
   author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the
@@ -1068,6 +1145,18 @@ reads the PDF file back.
   the footer of each of the seven pages, a first heading 18 to 21 points under the rule of the header (the space before
   the heading, with a content gap of 0), and the titles of the contents entries 30, 14 plus 40, and 28 plus 50 points
   from the left margin for the levels 1, 2, and 3.
+- `NavigationSubsystem_SampleProject_ControlledForm_ShowsTheHouseLook` (`PrintMark-Lib-ControlledFormSample`; in
+  `Navigation/SampleProjectTests.cs`): The project `samples/controlled-form` of the repository, compiled with strict
+  rules, gives no diagnostic above information and no accessibility finding; the chapter "Purpose" reads "1. Purpose" at
+  the left margin, "1.1 Scope" and "1.1.1 What counts as a change" follow, the reference reads "see Section 4", the
+  contents and the outline show "1." and "4. Records" without a doubled point, the titles "Contents", "Revision
+  History", and "Signatures" are bold and centered on the page, the header "Changes" of the table ends before the right
+  aligned numbers of its column and "Role" starts after the start of its data, and the labels "Prepared by:",
+  "Reviewed by:", and "Approved by:" end at one place inside the 90 point field before the signing lines.
+- `PrintMarkTool_ControlledFormSample_Strict_ExitsZeroAndIsReproducible` (`PrintMark-Lib-ControlledFormSample`; in the
+  tool tests): The command line tool compiles `samples/controlled-form/printmark.yaml` with `--strict` to a file of six
+  pages with exit code 0 and no diagnostic on standard error, two builds give the same bytes, and the text and the
+  outline show "1. Purpose", "1.1 Scope", and "1.1.1 What counts as a change".
 - `PrintMarkLibrary_TocConnectorLine_Contents_DrawHairlinesAndNoGlyph` (`PrintMark-Lib-TocConnectorLine`): With a
   connector of the style line, 1 point wide and 10 points long, for the second level, a contents of one chapter, two
   sections, and one subsection has two ticks of 10 by 1 point and two stems 1 point wide, all at the left edge of the

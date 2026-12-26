@@ -101,7 +101,8 @@ destinations.
 ## Table of Contents
 
 A part with `kind: toc` is a generated table of contents. It lists the headings of the whole document, with their
-section numbers when headings are numbered, a leader, and the page label of the page that the heading is on:
+section numbers when headings are numbered, a leader, and the page label of the page that the heading is on (a number
+that the theme gives a `suffix`, such as the point of "1.", is printed in the entry as in the heading):
 
 ```yaml
 parts:
@@ -122,7 +123,9 @@ listed. A contents part that finds no heading is reported as a note (`PM0030`) a
 ### The Look of a Table of Contents
 
 The theme styles the entries. Level `n` uses the style `toc-n` (`toc-1` to `toc-6`), and the title uses `toc-title`;
-without them, level 1 is the body style in bold and the title is the `h1` style. The `navigation.toc` key of the theme
+without them, level 1 is the body style in bold and the title is the `h1` style. The titles of a list of figures and a
+list of tables use `toc-title` too, unless `list-title` (or `list-of-figures-title` or `list-of-tables-title`) styles
+them, see *The Title of a Generated Part* in *Themes*. The `navigation.toc` key of the theme
 sets the rest:
 
 | Key | Meaning |

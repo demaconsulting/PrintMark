@@ -1775,6 +1775,124 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth
                   - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs
 
+              - id: PrintMark-BlockLayouter-SignatoryRowAlign
+                title: >-
+                  The BlockLayouter shall place the text of a stacked row field that has a width and an alignment
+                  (`{name:W:left}`, `{name:W:center}`, `{name:W:right}`, with a default, inside a conditional group, and
+                  for every kind of field) inside its width by that alignment: right ends the text at the right edge of
+                  the width, center puts its middle in the middle of the width, left (the default, also with no word)
+                  starts it at the left edge; text that wraps inside the width is aligned line by line; the alignment
+                  never changes the width of the field, so the signing and date lines, the anchors, and the signature
+                  fields start at the same x in every row; and a row without an alignment is laid out as before.
+                justification: |
+                  Labels that end in a colon must line up on the right of their column whatever the font and the text,
+                  and the alignment must not move anything that follows the field.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RightAlign_EndsEveryLabelAtTheSameX
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_CenterAlign_CentersTheTextInItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LeftOrNoAlign_IsTheDefault
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WrappedText_IsAlignedLineByLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Align_NeverMovesTheSigningLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Align_WorksInAGroupAndWithADefault
+
+              - id: PrintMark-BlockLayouter-SignatoryBadRowAlign
+                title: >-
+                  The BlockLayouter shall report an alignment word of a field of a stacked row that is not left, center,
+                  or right (a misspelling, another case, justify, nothing) with PM0016, once for each field, width, and
+                  word of a template, as a warning and as an error when the run is strict; shall write the field
+                  aligned left so that nothing a signer has is dropped; and shall treat an alignment without a width
+                  (`{group:right}`) and an alignment on a gap (`{gap:20pt:right}`) as the malformed width that they
+                  are, with the same code.
+                justification: |
+                  A misspelled alignment must not silently change a form, and an alignment must not be taken for a
+                  width that was left out.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsWarningOrStrictErrorPM0016ThenAlignedLeft
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsReportedOncePerDistinctField
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016
+
+              - id: PrintMark-BlockLayouter-PartTitleStyles
+                title: >-
+                  The BlockLayouter shall draw the title of a revisions part and of a signatories part with the style
+                  `revisions-title` or `signatories-title` of the theme (the style of the first heading level when the
+                  theme gives none, row for row as an ordinary level-1 heading with the same text), and the title of a
+                  list of figures or tables with the title style of that list, else `list-title`, else the style of the
+                  contents title (so a theme that sets only `toc-title` draws its lists as before), while the title of
+                  the contents and every heading of the document keep their own styles.
+                justification: |
+                  A house style that centers the revision title while the chapters stay left needs a style per title,
+                  and a theme that does not use the new names must not see any change.
+                tests:
+                  - BlockLayouter_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndLeavesChapters
+                  - BlockLayouter_TitleStyles_SignatoriesTitle_StylesTheSignatoriesTitleOnly
+                  - BlockLayouter_TitleStyles_RevisionsAndSignatories_FallBackToH1RowForRow
+                  - BlockLayouter_TitleStyles_ListTitles_FallBackToTheContentsTitleStyle
+                  - BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins
+
+              - id: PrintMark-BlockLayouter-PartTitleStructure
+                title: >-
+                  The BlockLayouter shall lay out a title that has a style of its own as the level-1 heading that it is:
+                  its structure element has heading level 1 and outline depth 1, its marker for the page furniture, its
+                  entry for the contents and the outline (kind, destination, label, text, depth), and its page start are
+                  those of a title without a style of its own.
+                justification: |
+                  Tagged structure, bookmarks, and the contents depend on the level of the heading, and a style must
+                  only change the look.
+                tests:
+                  - BlockLayouter_TitleStyles_StyledTitle_KeepsTheStructureOfALevelOneHeading
+
+              - id: PrintMark-BlockLayouter-TableAlignment
+                title: >-
+                  The BlockLayouter shall place the text of a cell of a Markdown table by `header-align` for a header
+                  cell when the table style has it, else by the alignment that the table gives the column of the cell (a
+                  marker, including an explicit left), else by `align` of the table style, else left, line by line for
+                  wrapped text, and shall place every cell as before when the table style has neither key.
+                justification: |
+                  The marker of a column is the author's decision for that column and wins for the data; the header is
+                  the theme's, and a theme that sets nothing must see no change.
+                tests:
+                  - BlockLayouter_TableAlign_Issue86Repro_CentersTheHeaderCellsAndLeavesTheData
+                  - BlockLayouter_TableAlign_Precedence_MarkdownThenAlignThenLeft_HeaderAlignOverAll
+                  - BlockLayouter_TableAlign_NoKeys_RowsAreUnchanged
+                  - BlockLayouter_TableAlign_WrappedHeader_IsAlignedLineByLine
+                  - BlockLayouter_TableAlign_SpanningHeaderCell_FollowsItsFirstColumn
+                  - BlockLayouter_TableAlign_NoMarkerColumns_FollowTheStyleAlign
+
+              - id: PrintMark-BlockLayouter-TableAlignmentGenerated
+                title: >-
+                  The BlockLayouter shall place the cells of the revision history and of the signer table by the same
+                  rules, where the `align` of a column of the theme acts like a Markdown marker (a column that states it
+                  keeps it, a column without one takes `align` of the table style, then left) and `header-align` aligns
+                  every header cell.
+                justification: |
+                  A generated table is a table of the document; a theme that aligns the tables must align it too, and a
+                  column that a theme aligns by name must stay as the theme says.
+                tests:
+                  - BlockLayouter_TableAlign_RevisionColumns_ExplicitAlignWinsAndUnsetFollowsTheStyle
+                  - BlockLayouter_TableAlign_RevisionColumns_DefaultsAreLeftAndExplicitLeftWins
+                  - BlockLayouter_TableAlign_RevisionHeader_HeaderAlignAppliesToEveryHeaderCell
+                  - BlockLayouter_TableAlign_SignerTable_TakesHeaderAlignAndAlign
+
+              - id: PrintMark-BlockLayouter-HeadingNumberSuffix
+                title: >-
+                  The BlockLayouter shall make the printed number of a heading (and of an appendix) the bare number
+                  followed by the suffix of its level, so that the heading, the number column of a gap, the contents
+                  entry, and the bookmark show it, keep the bare number for the label of a cross-reference and the list
+                  of numbered headings, put the suffix of a level only after the number of that level, and give no
+                  suffix to a level beyond the list or below the depth of the numbers.
+                justification: |
+                  One place makes the number text, so the heading, the contents, and the outline cannot disagree, and
+                  the bare number keeps references free of doubled punctuation.
+                tests:
+                  - BlockLayouter_HeadingSuffix_Issue87Repro_PrintsTheSuffixOnlyAfterItsOwnLevel
+                  - BlockLayouter_HeadingSuffix_DeeperLevel_IsPrintedAfterThatLevelOnly
+                  - BlockLayouter_HeadingSuffix_ShortListAndLevelBelowDepth_HaveNoSuffix
+                  - BlockLayouter_HeadingSuffix_NumberGap_HoldsTheSuffixInTheNumberColumn
+                  - BlockLayouter_HeadingSuffix_NavigationMark_CarriesTheNumberWithTheSuffix
+                  - BlockLayouter_HeadingSuffix_CrossReference_ShowsTheBareNumber
+                  - BlockLayouter_HeadingSuffix_Appendix_IsPrintedAfterTheNumberOfItsLevel
+                  - BlockLayouter_HeadingSuffix_NoSuffix_LaysOutLikeATextWithoutTheKey
+
               - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
                 title: >-
                   The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that

@@ -397,6 +397,210 @@ public class PrintMarkLibrarySignatoryRowTests
     }
 
     /// <summary>
+    ///     Reads the lines of text of the body size (not the invisible anchors of the signing lines, which stand on the line of
+    ///     their label in a small size) of every page, in order, with the left and the right edge of the ink.
+    /// </summary>
+    private static List<(string Text, double Left, double Right)> InkLines(PdfReadback pdf)
+    {
+        var result = new List<(string Text, double Left, double Right)>();
+        foreach (var page in Enumerable.Range(0, pdf.PageCount))
+        {
+            var text = new StringBuilder();
+            double left = 0, right = 0, bottom = 0;
+            var any = false;
+
+            void Flush()
+            {
+                if (any)
+                {
+                    result.Add((text.ToString().Trim(), left, right));
+                }
+
+                text.Clear();
+                any = false;
+            }
+
+            foreach (var letter in pdf.Letters(page).Where(letter => letter.FontSize >= 6))
+            {
+                if (any && Math.Abs(letter.Bounds.Bottom - bottom) > 1)
+                {
+                    Flush();
+                }
+
+                if (!any)
+                {
+                    bottom = letter.Bounds.Bottom;
+                    left = letter.Bounds.Left;
+                    right = letter.Bounds.Right;
+                    any = true;
+                }
+
+                text.Append(letter.Text);
+                if (!string.IsNullOrWhiteSpace(letter.Text))
+                {
+                    left = Math.Min(left, letter.Bounds.Left);
+                    right = Math.Max(right, letter.Bounds.Right);
+                }
+            }
+
+            Flush();
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of issue 84 (the project of issue 64 with two approvers, the theme of the issue with
+    ///     <c>{group:80pt:right}</c>, strict): the build is clean, "Author" and "Approver" end at the same place, which is the
+    ///     start of the signing line, and the signing line of the author and of both approvers starts at the same place.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_Issue84Repro_RightAlignsLabelsAndKeepsLinesAligned()
+    {
+        // Arrange
+        const string signatories = "group-headings: false\n" + Groups + "\nrows: [\"{group:80pt:right}{signature-line:200pt}\"]";
+
+        // Act
+        var bytes = BuildIssue64(signatories, 2, out var result);
+
+        // Assert: strict clean (the alignment is no unknown field and no malformed width)
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
+
+        // Assert: both labels end at the start of the signing line, although "Author" is shorter than "Approver"
+        var labels = InkLines(pdf).Where(line => line.Text is "Author" or "Approver").ToList();
+        Assert.Equal(3, labels.Count);
+        Assert.All(labels, label => Assert.InRange(label.Right, lines[0] - 0.5, lines[0] + 0.5));
+        Assert.True(labels[0].Left > labels[1].Left, "the shorter label starts further right");
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that <c>center</c> puts the label in the middle of its width, and that <c>left</c> and no word keep the label
+    ///     at the left edge of the width as before, with the signing lines at the same place in all three.
+    /// </summary>
+    /// <param name="align">The alignment suffix of the field.</param>
+    /// <param name="shift">Where the middle of the label stands in the 80 points: 0.5 for center, 0 for the left edge.</param>
+    [Theory]
+    [InlineData(":center", 0.5)]
+    [InlineData(":left", 0.0)]
+    [InlineData("", 0.0)]
+    public void PrintMarkLibrary_Signatories_RowAlign_CenterAndDefault_PlaceTheLabelInItsWidth(string align, double shift)
+    {
+        // Arrange
+        var signatories = "group-headings: false\n" + Groups + "\nrows: [\"{group:80pt" + align + "}{signature-line:200pt}\"]";
+
+        // Act
+        var bytes = BuildIssue64(signatories, 2, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
+        var labels = InkLines(pdf).Where(line => line.Text is "Author" or "Approver").ToList();
+        Assert.Equal(3, labels.Count);
+        Assert.All(labels, label =>
+        {
+            var width = label.Right - label.Left;
+            Assert.InRange(label.Left, (lines[0] - 80) + (shift * (80 - width)) - 0.5, (lines[0] - 80) + (shift * (80 - width)) + 0.5);
+        });
+    }
+
+    /// <summary>
+    ///     Proves that a label that wraps inside its width is aligned line by line: with a 60-point width and
+    ///     <c>right</c> every line of the long label ends at the start of the signing line, and every word is in the file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_RowAlign_WrappedLabel_IsAlignedLineByLine()
+    {
+        // Arrange
+        const string label = "Chief Approving Officer Group";
+        var groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: " + label + "}]";
+        const string rows = "rows: [\"{group:60pt:right}{signature-line:200pt}\"]";
+
+        // Act
+        var bytes = BuildIssue64("group-headings: false\n" + groups + "\n" + rows, 2, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(2, Count(pdf.FoldedAllText, label));
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        var wrapped = InkLines(pdf)
+            .Where(line => line.Text is "Chief" or "Approving" or "Officer" or "Group" or "Chief Approving")
+            .ToList();
+        Assert.True(wrapped.Count >= 4, "each long label takes more than one line");
+        Assert.All(wrapped, line => Assert.InRange(line.Right, lines[0] - 0.5, lines[0] + 0.5));
+    }
+
+    /// <summary>
+    ///     Proves that an alignment word that is not <c>left</c>, <c>center</c>, or <c>right</c> gives PM0016: a warning that
+    ///     leaves the build successful without --strict, an error with --strict, and that without --strict every label is
+    ///     printed at the left edge of its width, so nothing is dropped.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_BadAlignment_IsWarningWithoutStrictAndErrorWithStrict()
+    {
+        // Arrange
+        const string signatories = "group-headings: false\n" + Groups + "\nrows: [\"{group:80pt:middle}{signature-line:200pt}\"]";
+
+        // Act
+        var lenient = BuildIssue64(signatories, 2, out var warned, strict: false);
+        _ = BuildIssue64(signatories, 2, out var strict);
+
+        // Assert
+        Assert.True(warned.Success, string.Join("; ", warned.Diagnostics.Select(d => d.Message)));
+        var warning = Assert.Single(warned.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("middle", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(warned.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        using var pdf = PdfReadback.Open(lenient);
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        var labels = InkLines(pdf).Where(line => line.Text is "Author" or "Approver").ToList();
+        Assert.Equal(3, labels.Count);
+        Assert.All(labels, text => Assert.InRange(text.Left, (lines[0] - 80) - 0.5, (lines[0] - 80) + 0.5));
+        Assert.False(strict.Success);
+        Assert.Single(strict.Diagnostics, d => d.Code == DiagnosticCodes.BadField && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that the rows with aligned fields give valid PDF/A-3 files at every level, an empty report of accessibility
+    ///     findings, and the same bytes for the same input.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Signatories_RowAlign_AreDeterministicPdfAAndPdfUA(PdfALevel level)
+    {
+        // Arrange
+        const string signatories = "group-headings: false\n" + Groups + "\nrows: [\"{group:80pt:right}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:80pt}{name:100pt:center}\"]";
+
+        // Act
+        var first = BuildIssue64(signatories, 3, out var result, level);
+        var second = BuildIssue64(signatories, 3, out _, level);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding || d.Severity >= DiagnosticSeverity.Warning);
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        Assert.Equal(4, SigningLineLefts(pdf).Count);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Writes the project of issue 66 (a cover whose approvals box holds one author and many approvers, then a body part)
     ///     and compiles it as the command of the issue does, with --strict.
     /// </summary>

@@ -58,7 +58,14 @@ The keys that are honored are listed per section of the theme file:
   percentage or `em` is an error), and an `empty-text.columns` list has two names. A `signatories` layer reads `layout`
   and `rows` of its own, with the classes of its template.
 - **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `inline-code`, `spans`, `quote`, `list`, `rule`, `link`,
-  `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
+  `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, the title styles of the generated parts
+  (`revisions-title`, `signatories-title`, `list-title`, `list-of-figures-title`, `list-of-tables-title`), and any other
+  name as a custom style. `ReadStyles` collects the table of contents styles and the title styles and reads them once
+  the body and the headings are final: first the table of contents styles, then the title styles in the order of
+  `ThemeKeys.TitleStyleNames` (`list-title`, the two per-list titles, `revisions-title`, `signatories-title`), each as a
+  block style (`ThemeKeys.Block`) that starts key by key from the style it falls back to (`Theme.DefaultTitleStyle`)
+  unless an earlier layer already set it, so a per-list title starts from the effective `list-title` whatever the order
+  of the keys in the file. A page template reads them the same way for its scoped theme.
 - **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
 - **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background, and
   layers. A header or footer has `style`, `rule`, `valign`, `inset`, the rows `all`, `odd`, `even`, and `first`, and the
@@ -189,6 +196,14 @@ unknown key), and `PM0017` is now reported for `content.columns` only.
 to 200 points, stored as a `LevelGaps` that keeps its own copy and compares by content. A percentage, an `em`, a length
 out of range, text, an empty list, a list of more than six, and every wrong member are `PM0012` at the node, and the
 gap that was in effect (none) stays.
+
+`ReadHeadingNumbers` also reads the list `heading-numbers.suffix` with `ReadLevelSuffixes`: a list of at most six
+scalars (an empty entry must be quoted in YAML), stored as a `LevelSuffixes` that keeps its own copy and compares by
+content. A value that is not a list (a text or a map), an entry that is not text (a map or a nested list), and a list of
+more than six are `PM0012` at the node, naming `'suffix' of 'heading-numbers'`, and the key is ignored as a whole, so
+the suffix that was in effect (none) stays. A later layer that names the key replaces the whole list. The key belongs to
+the theme only: the `heading-numbers` of a project file has `enabled` and `depth`, and the heading numbers are not a
+key of a page template.
 
 `ReadHeadingNumbers` also reads the map `heading-numbers.appendix` with `ReadAppendixNumbering` (in
 `ThemeBinder.Markdown.cs`, the keys of `ThemeKeys.HeadingNumbersAppendix`): `prefix` is any text, an empty one included,
@@ -336,18 +351,22 @@ and a cycle (a depth-first walk in the order of the layers, so the message, `a -
 as `PM0012`.
 
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
-or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all
-five). `outer-border-color` is read like every color and is stored as an optional color; the style answers with the
-color of the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell alignment of a
-header or footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding` reads one, two, or
-four finite numbers from 0 to 100 points (a NaN or an infinity is refused like any other number out of the range), as a
-list or as text ("3 5"), and returns the four sides; when they are the same on top and bottom and on the left and right
-(the one and two number forms, or four numbers that say the same) the binder stores them as the vertical and horizontal
-padding the style always had and clears any padding of four sides, so that a restated default equals the style that does
-not state it, and only different sides are kept as `CellPadding`. `width` is `full` (the full width), `auto`, or a
-percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
-is stored as a share of the width of the content and the table is full width at that share); a unit other than a
-percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+or is wrong. `header-align` and `align` are read by `ReadAlign` (`left`, `center`, or `right`; any other word is
+`PM0012` that names the key, and the key keeps the state of the baseline, unset by default); the same method reads the
+`align` of a column of `revisions` and `signatories` (`ReadColumns`), which is now unset when the theme gives none or a
+wrong word instead of left, so that the `align` of the table style can apply to it. The style `table` of a page template
+is read by the same method. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the
+message names all five). `outer-border-color` is read like every color and is stored as an optional color; the style
+answers with the color of the lines (`OuterColor`) until one is stated. `valign` is read by the same helper as the cell
+alignment of a header or footer (`top`, `middle`, or `bottom`), and `stripe-start` is `even` or `odd`. `ReadPadding`
+reads one, two, or four finite numbers from 0 to 100 points (a NaN or an infinity is refused like any other number out
+of the range), as a list or as text ("3 5"), and returns the four sides; when they are the same on top and bottom and on
+the left and right (the one and two number forms, or four numbers that say the same) the binder stores them as the
+vertical and horizontal padding the style always had and clears any padding of four sides, so that a restated default
+equals the style that does not state it, and only different sides are kept as `CellPadding`. `width` is `full` (the full
+width), `auto`, or a percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as
+`full`; another percentage is stored as a share of the width of the content and the table is full width at that share);
+a unit other than a percentage, 0%, and a share above 100% are `PM0012` errors at the node.
 
 ##### Where a face was asked for: FaceOrigins and FaceOriginIndex
 

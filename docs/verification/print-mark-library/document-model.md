@@ -94,3 +94,6 @@ or any list that changes after the producer changed its own is a failure.
   span, or a link (also inside two of them), and does not hold math for text, code, or a link that spells `$x$` as text
   or code; empty content has none; the plain text of text and a link with an equation is `a $x$` (the math as typed);
   and a null list throws `ArgumentNullException`.
+- `DocumentModel_Heading_TitleStyle_IsAbsentByDefaultAndKeptWhenSet` (`PrintMark-DocumentModel-HeadingTitleStyle`): a
+  heading has no title style unless one is set, a heading with one keeps its level and the name through a copy with
+  another change, and differs from a heading without it.

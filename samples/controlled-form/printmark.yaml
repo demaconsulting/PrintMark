@@ -1,0 +1,32 @@
+---
+printmark: 1
+output: controlled-form.pdf
+language: en-US
+metadata:
+  title: Pump Station Change Control Procedure
+  subtitle: How a change to a pump station is requested, reviewed, and approved
+  docnumber: PS-CC-031
+  version: "1.2"
+  docrev: B
+  company: Northlight Water Works
+  date: 2026-12-10
+  status: Released for use
+  author:
+    - {name: L. Okonkwo, role: Process engineer, company: Northlight Water Works}
+  reviewer:
+    - {name: D. Papadakis, role: Operations lead, company: Northlight Water Works}
+    - {name: H. Lindgren, role: Safety officer, company: Northlight Water Works}
+  approver:
+    - {name: K. Castellanos, role: Plant manager, company: Northlight Water Works}
+  revisions:
+    - {version: "1.0", date: 2026-02-09, description: First issue., author: L. Okonkwo}
+    - {version: "1.1", date: 2026-07-21, description: Adds the safety review for changes to the electrical supply.,
+       author: L. Okonkwo}
+    - {version: "1.2", date: 2026-12-10, description: Moves the record to the plant register., author: L. Okonkwo}
+theme: [controlled-form.theme.yaml]
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - {id: procedure, files: [procedure.md], start: next}
+  - {id: revisions, kind: revisions, start: next, toc: false}
+  - {id: signatures, kind: signatories, start: next, toc: false}

@@ -37,7 +37,8 @@ scalar), see *Fields* in *Metadata and Fields*.
 ### The Signatories Part
 
 A project prints the blocks with a part of `kind: signatories`. The part prints a level-1 heading, which is a
-destination for the table of contents and the bookmarks, and then one table per group:
+destination for the table of contents and the bookmarks (and takes the style `signatories-title`, which starts from
+`h1`, see *The Title of a Generated Part* in *Themes*), and then one table per group:
 
 ```yaml
 parts:
@@ -62,7 +63,7 @@ The `signatories` key of a theme decides the groups, the columns, and the look. 
 header fill, the borders (including `vertical` and the frame color), the padding of each side, and the text size, is the
 style `table`, so the signature blocks match the other tables of the document. The table keys `valign`, `stripe-start`,
 and a percentage `width` apply to the tables of your text only: a signatory table fills the width and keeps its text at
-the top.
+the top. The keys `header-align` and `align` of the style `table` apply to it as to every table: see below.
 
 ```yaml
 signatories:
@@ -113,10 +114,11 @@ A group has an `id`, which parts and layers use to select it, and these optional
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
 write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
-(`name`, `role`, `company`, or any other). The `width` is a
-relative weight, so `{width: 26}` and `{width: 26%}` are equal, and the `header` defaults to the field with a capital
-letter. `align` is `left`, `center`, or `right`. When the columns cannot all be given the width of their longest word,
-a warning says that words are broken between characters (`PM0027`).
+(`name`, `role`, `company`, or any other). The `width` is a relative weight, so `{width: 26}` and `{width: 26%}` are
+equal, and the `header` defaults to the field with a capital letter. `align` is `left`, `center`, or `right`; a column
+without one takes the `align` of the style `table`, then `left`, and the `header-align` of that style aligns every
+header. When the columns cannot all be given the width of their longest word, a warning says that words are broken
+between characters (`PM0027`).
 
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.
@@ -385,6 +387,44 @@ A width that is not a width (`{group:60xx}`, `{gap:0pt}`, `{name:-5pt}`, `{group
 `{name:1.5ch}`, or `{group:}`) is reported with `PM0016`, once for each row template: a warning, and an error in a
 strict build. The field is then written without a width and a malformed gap is left out, so that no signer is lost.
 
+#### Aligning a Field in Its Width
+
+A field with a width can also say where its text stands inside that width, with a second colon and a word after the
+width: `{group:80pt:right}`. The words are `left` (the default, the same as no word), `center`, and `right`, in lower
+case. The alignment needs a width, and it comes before a default: `{role:60pt:right|n/a}`.
+
+| Written | Meaning |
+| ------- | ------- |
+| `{group:80pt}` | The text starts at the left edge of the 80 points (the same as `{group:80pt:left}`) |
+| `{group:80pt:center}` | The middle of the text is in the middle of the 80 points |
+| `{group:80pt:right}` | The text ends at the right edge of the 80 points |
+
+This lines up labels that end in a colon, whatever the font and the text, which a gap cannot do because the width of a
+label depends on the font:
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups: [{id: authors, key: author, heading: "Author:"}, {id: approvers, key: approver, heading: "Approver:"}]
+  rows:
+    - "{group:80pt:right}{signature-line:160pt}"
+```
+
+"Author:" and "Approver:" both end at 80 points, so their colons line up, and the signing lines start at the same
+place as before. The alignment moves the text inside its width only. A text that wraps inside the width is aligned line
+by line (every line ends at the right edge with `right`), and the width, so the place of the signing line, the anchors,
+and the signature fields that follow, does not change. The alignment of the row style (`row-style`) still moves the
+whole row.
+
+A word that is not `left`, `center`, or `right` (`{group:80pt:middle}`, `{group:80pt:Right}`, `{group:80pt:justify}`, or
+`{group:80pt:}`) is reported with `PM0016`, once for each row template: a warning, and an error in a strict build. The
+field is then aligned left. An alignment without a width (`{group:right}`) is a width that is not one, and a gap has no
+alignment (`{gap:20pt:right}`), so both are reported as a bad width.
+
+A name is cut at its first colon. A row such as `{a:b:c}` was read as the field `a:b` with the width `c` before; it is
+now the field `a` with the width `b` and the alignment `c`.
+
 ### Row Fields
 
 Three fields are built in, so that a row can say which group and which place a signer has:
@@ -525,6 +565,11 @@ parts:
 The heading of the part ("Revision History" by default) is listed in the table of contents like any heading. With
 `toc: false` on the part it is left out of the contents, while the part is still in the document, with its place in the
 bookmarks. The same key works on a `signatories` part and on a `content` part.
+
+The heading is a level-1 heading drawn with `h1`. The style `revisions-title` gives it a look of its own, for example
+centered and black while the chapters stay left and colored; it starts from `h1`, so a theme states only what differs
+(see *The Title of a Generated Part* in *Themes*). The heading keeps its place in the tags, the bookmarks, and the
+contents.
 
 A document that has no revisions yet prints the heading and the text of the `empty` key on a page of its own. To leave
 that page out, write `show-empty: false` on the part:

@@ -1855,6 +1855,53 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that the alignment word after a row width is read: <c>left</c>, <c>center</c>, <c>right</c>, with white space
+    ///     around it ignored, and no word at all as left without a problem.
+    /// </summary>
+    /// <param name="text">The alignment text, or null for none.</param>
+    /// <param name="expected">The expected alignment.</param>
+    [Theory]
+    [InlineData(null, "Left")]
+    [InlineData("left", "Left")]
+    [InlineData("center", "Center")]
+    [InlineData("right", "Right")]
+    [InlineData(" right ", "Right")]
+    public void Theme_SignatoryRowAlign_TryParse_ReadsLeftCenterRight(string? text, string expected)
+    {
+        // Act
+        var parsed = SignatoryRowAlign.TryParse(text, out var align, out var problem);
+
+        // Assert
+        Assert.True(parsed);
+        Assert.Equal(expected, align.ToString());
+        Assert.Null(problem);
+    }
+
+    /// <summary>
+    ///     Proves that any other word is a problem that names the three words and leaves the alignment at left: an empty
+    ///     word, another case, <c>justify</c>, and a misspelling.
+    /// </summary>
+    /// <param name="text">The malformed alignment text.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Right")]
+    [InlineData("CENTER")]
+    [InlineData("justify")]
+    [InlineData("middle")]
+    [InlineData("80pt")]
+    public void Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem(string text)
+    {
+        // Act
+        var parsed = SignatoryRowAlign.TryParse(text, out var align, out var problem);
+
+        // Assert
+        Assert.False(parsed);
+        Assert.Equal("Left", align.ToString());
+        Assert.Equal("must be left, center, or right", problem);
+    }
+
+    /// <summary>
     ///     Proves how the brace expressions of a row that are not fields are told apart: a gap needs the name <c>gap</c> and a
     ///     colon (a bare <c>{gap}</c> is a field), a line token (also with a length) is not a field, and an ordinary name with
     ///     a width is a field.

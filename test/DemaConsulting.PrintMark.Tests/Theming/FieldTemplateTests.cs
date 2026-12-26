@@ -1045,20 +1045,21 @@ public class FieldTemplateTests
     }
 
     /// <summary>
-    ///     Proves that the names of a template with widths are listed without the width and that the text of the width is
-    ///     kept: the colon splits at the last one, a default follows the width, a gap and a line token are not fields, and
-    ///     a field inside a conditional group is listed with its width; without the option a colon stays in the name.
+    ///     Proves that the names of a template with widths are listed without the width and the alignment and that the texts
+    ///     of both are kept: the colon splits at the first one and at the next, a default follows the width or the alignment,
+    ///     a gap and a line token are not fields, and a field inside a conditional group is listed with its width; without the
+    ///     option a colon stays in the name.
     /// </summary>
     [Fact]
-    public void FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth()
+    public void FieldTemplate_FieldNames_Widths_ListsTheNameTheWidthAndTheAlignment()
     {
         // Arrange
-        const string template = "{group:60pt}{gap:5mm}{signature-line:100pt}{name}{?, {role:30pt}}{x:5pt|d}{y:|}{{z:1}} {a.b:12ch | none}";
+        const string template = "{group:60pt}{gap:5mm}{signature-line:100pt}{name}{?, {role:30pt}}{x:5pt|d}{y:|}{{z:1}} {a.b:12ch | none}{c:20pt:right}{d:20pt:Center|e}{e:20pt:}";
         static bool NotAField(string expression) => SignatoryRowToken.IsNotAField(expression);
 
         // Act
         var withWidths = FieldTemplate.FieldNames(template, NotAField, widths: true);
-        var without = FieldTemplate.FieldNames("{a:b} {c:d|e}", null);
+        var without = FieldTemplate.FieldNames("{a:b} {c:d|e} {f:g:h}", null);
 
         // Assert
         Assert.Equal(
@@ -1068,32 +1069,41 @@ public class FieldTemplateTests
                 new TemplateField("role", false, "30pt"),
                 new TemplateField("x", true, "5pt"),
                 new TemplateField("y", true, string.Empty),
-                new TemplateField("a.b", true, "12ch")
+                new TemplateField("a.b", true, "12ch"),
+                new TemplateField("c", false, "20pt", "right"),
+                new TemplateField("d", true, "20pt", "Center"),
+                new TemplateField("e", false, "20pt", string.Empty)
             ],
             withWidths);
-        Assert.Equal([new TemplateField("a:b", false), new TemplateField("c:d", true)], without);
+        Assert.Equal([new TemplateField("a:b", false), new TemplateField("c:d", true), new TemplateField("f:g:h", false)], without);
     }
 
     /// <summary>
-    ///     Proves how a name is split from its width: at the last colon, trimmed, with an empty width for a trailing colon and
-    ///     none for no colon.
+    ///     Proves how a name is split from its width and its alignment: at the first colon and at the next one, trimmed, with
+    ///     an empty width for a trailing colon, an empty alignment for a second trailing colon, and none for no colon.
     /// </summary>
     [Theory]
-    [InlineData("group:60pt", "group", "60pt")]
-    [InlineData(" group : 60pt ", "group", "60pt")]
-    [InlineData("a:b:c", "a:b", "c")]
-    [InlineData("name:", "name", "")]
-    [InlineData("name", "name", null)]
-    [InlineData(":60pt", "", "60pt")]
-    public void FieldTemplate_SplitWidth_SplitsAtTheLastColon(string namePart, string name, string? width)
+    [InlineData("group:60pt", "group", "60pt", null)]
+    [InlineData(" group : 60pt ", "group", "60pt", null)]
+    [InlineData("a:b:c", "a", "b", "c")]
+    [InlineData("group:80pt:right", "group", "80pt", "right")]
+    [InlineData(" group : 80pt : right ", "group", "80pt", "right")]
+    [InlineData("name:80pt:", "name", "80pt", "")]
+    [InlineData("a:b:c:d", "a", "b", "c:d")]
+    [InlineData("name:", "name", "", null)]
+    [InlineData("name::right", "name", "", "right")]
+    [InlineData("name", "name", null, null)]
+    [InlineData(":60pt", "", "60pt", null)]
+    public void FieldTemplate_SplitWidth_SplitsAtTheFirstColon(string namePart, string name, string? width, string? align)
     {
         // Act
-        var split = FieldTemplate.SplitWidth(namePart, out var text);
+        var split = FieldTemplate.SplitWidth(namePart, out var text, out var alignText);
 
         // Assert
         Assert.Equal(name, split);
         Assert.Equal(width, text);
-        Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitWidth(null!, out _));
+        Assert.Equal(align, alignText);
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.SplitWidth(null!, out _, out _));
     }
 
     /// <summary>
@@ -1117,6 +1127,25 @@ public class FieldTemplateTests
         Assert.Equal("|", kept);
         Assert.Single(diagnostics);
         Assert.Contains("title:60pt", diagnostics[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the alignment after the width is cut off the name as the width is: the template expands to the value
+    ///     of the name, also with a default and inside a conditional group.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_Widths_StripTheAlignmentFromTheName()
+    {
+        // Arrange
+        var context = new FieldContext(Load("title: T\nauthor: A\n"));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var text = FieldTemplate.Expand("{title:80pt:right}|{missing:5pt:center|d}|{?x{author:10ch:left}}|{title:80pt:bogus}", context, diagnostics, widths: true);
+
+        // Assert
+        Assert.Equal("T|d|xA|T", text);
+        Assert.Empty(diagnostics);
     }
 
     /// <summary>

@@ -63,7 +63,8 @@ block. The project [[#project]] shows the part and the signers, [[#theme]] style
 ## The part
 
 The keys are the page keys of [[project/parts]], `title` (default `Signatures`), `groups`, `anchors`,
-`signature-fields`, and `toc`; the heading has the destination `part:<id>`. `groups` names groups of the theme, and
+`signature-fields`, and `toc`; the heading has the destination `part:<id>` and the style `signatories-title` (see
+[[theme/headings]]). `groups` names groups of the theme, and
 a group that it names is printed even when it has no signer. Without `groups` the groups of the theme are used,
 and the default groups are:
 

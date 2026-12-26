@@ -73,7 +73,7 @@ the stacked layout, and the page layer are in [[theme/signatories]].
 - `header`: the header text; the default is the field with a capital first letter.
 - `width`: a relative weight, 0.1 to 1000 (a number, or a number with `%`), default 1. The columns share the width
   of the block in proportion to their weights.
-- `align`: `left` (default), `center`, or `right`.
+- `align`: `left`, `center`, or `right`; without it the column takes the `align` of the `table` style, then `left`.
 
 The built-in columns are `name` (26), `role` (20), `company` (20), `signature` (24), and `date` (10). Two more keys
 belong to the table:
@@ -115,9 +115,15 @@ longer text wraps inside it, between words or characters, and is never cut, so t
 not one (`{group:60xx}`, `{gap:0pt}`, `{group:2em}`, `{group:10%}`, `{name:3000pt}`, `{name:1.5ch}`) is `PM0016`:
 the field is written without it, and a bad gap is left out.
 
+A second colon after the width aligns the text inside it: `{group:80pt:right}` ends every label at the same place,
+`center` centers it, and `left` is the default. Wrapped text is aligned line by line, and the signing line that follows
+starts at the same place in every row. A word that is not `left`, `center`, or `right` (`{group:80pt:middle}`) is
+`PM0016`, and the field stays at the left. The alignment needs a width, and a gap takes none.
+
 ## Diagnostics
 
 `PM0012`: a column without a `field`, an `align` or `style` that is not one of the choices, a number outside its
 range, an `empty-text` with `columns` that are not two names, or a `%` or `em` where only an absolute length is
 accepted. A wrong value is ignored and the earlier value stays. `PM0016` (an error with `strict`): a row width or gap
-that is not a width. `PM0032` (a warning): a row wider than the block even without its lines; it is still printed.
+that is not a width, or an alignment word that is not `left`, `center`, or `right`. `PM0032` (a warning): a row wider
+than the block even without its lines; it is still printed.

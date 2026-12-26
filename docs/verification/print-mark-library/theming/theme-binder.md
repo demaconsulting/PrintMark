@@ -532,6 +532,53 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `show-heading` of a group makes no choice by default; `false` and
   `true` are bound; layers behave as for the theme switch; a list, a map, `maybe`, and `5` are each one `PM0012` error
   at the line of the value and leave the group without a choice.
+- `ThemeBinder_TitleStyles_EachName_Binds` (`PrintMark-ThemeBinder-PartTitleStyles`, a theory of the five names; in
+  `Theming/ThemeBinderTitleStyleTests.cs`): the theme keeps the style under its name with the alignment, size, weight,
+  and color that were set, without a report.
+- `ThemeBinder_TitleStyles_RevisionsAndSignatories_StartFromH1` (`PrintMark-ThemeBinder-PartTitleStyles`, a theory of
+  the two names): with the title written before `h1`, the style is the final `h1` with the alignment that was set.
+- `ThemeBinder_TitleStyles_ListTitles_StartFromTheStyleTheyFallBackTo` (`PrintMark-ThemeBinder-PartTitleStyles`):
+  `list-title` is `toc-title` with its size set, and a per-list title is `list-title` with its italic set, whatever the
+  order of the keys.
+- `ThemeBinder_TitleStyles_UnknownKey_IsReportedAsPM0013` (`PrintMark-ThemeBinder-PartTitleStyles`): a key that a block
+  style does not take is one `PM0013` warning that names it, and the other keys are read.
+- `ThemeBinder_TitleStyles_PageTemplateStyles_AreScopedToTheTemplate` (`PrintMark-ThemeBinder-PartTitleStyles`): the
+  `styles` of a page template give the scoped theme of the template its title styles, and the theme itself has none.
+- `ThemeBinder_TableAlign_NeitherKey_LeavesBothUnset` (`PrintMark-ThemeBinder-TableAlignment`, a theory of a theme that
+  says nothing and one that sets other table keys; in `Theming/ThemeBinderTableAlignTests.cs`): `header-align` and
+  `align` are unset, without a report.
+- `ThemeBinder_TableAlign_EachWord_Binds` (`PrintMark-ThemeBinder-TableAlignment`, a theory of `left`, `center`, and
+  `right`): each word binds for each key, independently of the other key.
+- `ThemeBinder_TableAlign_BothKeys_BindTogetherWithOtherKeys` (`PrintMark-ThemeBinder-TableAlignment`): both keys bind
+  next to `header-bold` and `border-width`, which are still read.
+- `ThemeBinder_TableAlign_WrongWord_IsPM0012AndKeepsTheKeyUnset` (`PrintMark-ThemeBinder-TableAlignment`, a theory of
+  `justify`, `Center`, `middle`, `diagonal`, and a list): each is one `PM0012` error that names the key, and both keys
+  stay unset.
+- `ThemeBinder_TableAlign_PageTemplateStyles_AreScopedToTheTemplate` (`PrintMark-ThemeBinder-TableAlignment`): the
+  `styles.table` of a page template gives its scoped theme both keys and the theme itself none.
+- `ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne` (`PrintMark-ThemeBinder-TableAlignment`): the
+  `align` of a column of `revisions` and of `signatories` is the word that was set, and unset for a column without one.
+- `ThemeBinder_TableAlign_GeneratedColumnWrongWord_IsPM0012AndUnset` (`PrintMark-ThemeBinder-TableAlignment`):
+  `align: justify` in a revision column is one `PM0012` error and the column is unset.
+- `ThemeBinder_HeadingSuffix_NotSet_HasNoSuffix` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a theory of a theme that
+  says nothing and one that numbers headings without the key; in `Theming/ThemeBinderHeadingSuffixTests.cs`): the
+  suffix is unset and every level has an empty text, without a report.
+- `ThemeBinder_HeadingSuffix_ListOfThree_BindsEachLevel` (`PrintMark-ThemeBinder-HeadingNumberSuffix`):
+  `suffix: [".", "", ""]` binds a point for level 1 and an empty text for the levels 2 and 3 and beyond, next to
+  `enabled`, `depth`, and `format`.
+- `ThemeBinder_HeadingSuffix_ShorterListsAndOtherShapes_BindAsWritten` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a
+  theory of eleven lists): a list of one text gives no text to the levels 2 and 3, `["", "", ")"]` gives a parenthesis
+  to level 3 only, an empty list gives none, the unquoted `[., "", ""]` binds, six entries are accepted, and a text with
+  a space and a dash binds as written.
+- `ThemeBinder_HeadingSuffix_WrongShape_IsPM0012AndIgnoresTheKey` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a theory
+  of a text, a map, a nested list, a list with a map, and seven entries): each is one `PM0012` error that names the key,
+  the suffix stays unset, and `enabled` and `depth` are still read.
+- `ThemeBinder_HeadingSuffix_LaterLayer_ReplacesTheWholeListOrKeepsIt` (`PrintMark-ThemeBinder-HeadingNumberSuffix`): a
+  later theme layer with `suffix: [")"]` replaces a list of three points as a whole, and a layer that names only
+  `depth` keeps the list.
+- `ThemeBinder_HeadingSuffix_Equality_ComparesTheContent` (`PrintMark-ThemeBinder-HeadingNumberSuffix`): the numbering
+  of two themes read from the same list is equal with the same hash code, and it differs from one with another list and
+  from one without a list.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

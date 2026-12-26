@@ -682,6 +682,59 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a heading numbering has no suffix unless one is given, that the suffix of a level is the entry of the
+    ///     list for that level and an empty text beyond the list, that the bare number is unchanged by a suffix, that the
+    ///     suffixes compare by content with a private copy of the texts, and that the list holds at most six texts.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_HeadingNumbering_Suffix_DefaultsToNullAndComparesByContent()
+    {
+        // Arrange
+        var suffixes = new LevelSuffixes([".", string.Empty, ")"]);
+        var source = new List<string> { ".", string.Empty, ")" };
+        var copy = new LevelSuffixes(source);
+        source[0] = "!";
+
+        // Assert: no suffix by default; the bare number is the same with and without
+        Assert.Null(HeadingNumbering.Default.Suffix);
+        Assert.Equal(string.Empty, HeadingNumbering.Default.SuffixFor(1));
+        var suffixed = HeadingNumbering.Default with { Enabled = true, Suffix = suffixes };
+        Assert.Equal("1.2.3", suffixed.FormatNumber([1, 2, 3, 0, 0, 0], 3));
+        Assert.Equal([".", string.Empty, ")", string.Empty, string.Empty], Enumerable.Range(1, 5).Select(suffixed.SuffixFor));
+        Assert.Equal(string.Empty, suffixed.SuffixFor(0));
+
+        // Assert: a private copy, equality by content
+        Assert.Equal([".", string.Empty, ")"], copy.Values);
+        Assert.Equal(suffixes, copy);
+        Assert.Equal(suffixes.GetHashCode(), copy.GetHashCode());
+        Assert.NotEqual(suffixes, new LevelSuffixes(["."]));
+        Assert.NotEqual(HeadingNumbering.Default, HeadingNumbering.Default with { Suffix = suffixes });
+        Assert.Equal(HeadingNumbering.Default with { Suffix = suffixes }, HeadingNumbering.Default with { Suffix = new LevelSuffixes([".", string.Empty, ")"]) });
+    }
+
+    /// <summary>
+    ///     Proves that a list of level suffixes holds at most six texts: none and six are accepted, seven and a missing list
+    ///     are rejected.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_LevelSuffixes_AtMostSixTexts_AreAcceptedAndMoreRejected()
+    {
+        // Act
+        var none = new LevelSuffixes([]);
+        var six = new LevelSuffixes([".", ".", ".", ".", ".", "."]);
+
+        // Assert
+        Assert.Equal(6, LevelSuffixes.MaxLevels);
+        Assert.Empty(none.Values);
+        Assert.Equal(string.Empty, none.For(1));
+        Assert.Equal(".", six.For(6));
+        Assert.Equal(string.Empty, six.For(7));
+        var seven = Assert.Throws<ArgumentException>(() => new LevelSuffixes(Enumerable.Repeat(".", 7)));
+        Assert.Equal("values", seven.ParamName);
+        Assert.Throws<ArgumentNullException>(() => new LevelSuffixes(null!));
+    }
+
+    /// <summary>
     ///     Proves that a list of level gaps holds one to six lengths: six are accepted (and the last serves a seventh level),
     ///     seven are rejected, and an empty list is rejected.
     /// </summary>
