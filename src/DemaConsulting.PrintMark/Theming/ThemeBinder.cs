@@ -48,6 +48,12 @@ internal sealed partial class ThemeBinder
     private readonly List<Diagnostic> _diagnostics;
 
     /// <summary>
+    ///     Receives the faces that the styles ask for, with the place of the key in the theme file (for <c>PM0052</c>), or
+    ///     <see langword="null"/> when the caller keeps none.
+    /// </summary>
+    private readonly FaceOrigins? _origins;
+
+    /// <summary>
     ///     Reads typed values from the YAML tree and reports values of the wrong shape or an unknown key.
     /// </summary>
     private readonly YamlBinder _binder;
@@ -84,9 +90,11 @@ internal sealed partial class ThemeBinder
     ///     Initializes a new instance of the <see cref="ThemeBinder"/> class.
     /// </summary>
     /// <param name="diagnostics">Receives the problems.</param>
-    private ThemeBinder(List<Diagnostic> diagnostics)
+    /// <param name="origins">Receives the faces that the styles ask for and where, or <see langword="null"/> to keep none.</param>
+    private ThemeBinder(List<Diagnostic> diagnostics, FaceOrigins? origins)
     {
         _diagnostics = diagnostics;
+        _origins = origins;
         _binder = new YamlBinder(diagnostics) { OncePerNode = true };
     }
 
@@ -108,13 +116,17 @@ internal sealed partial class ThemeBinder
     /// </summary>
     /// <param name="tree">The merged tree.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
+    /// <param name="origins">
+    ///     Receives each face that a style asks for with the place of its key, so that the report of a face that a family
+    ///     lacks can name the style; <see langword="null"/> (the default) keeps none.
+    /// </param>
     /// <returns>The theme.</returns>
-    public static Theme Bind(YamlMap tree, List<Diagnostic> diagnostics)
+    public static Theme Bind(YamlMap tree, List<Diagnostic> diagnostics, FaceOrigins? origins = null)
     {
         // A template that inherits another one binds the layers of its parent again; the binder reports a problem of one
         // node of the tree once, so the repeat is dropped while two problems that merely look alike (two texts on one line
         // that use the same undefined class) are both reported, each at its own node.
-        return new ThemeBinder(diagnostics).BindRoot(tree);
+        return new ThemeBinder(diagnostics, origins).BindRoot(tree);
     }
 
     /// <summary>
@@ -1806,13 +1818,48 @@ internal sealed partial class ThemeBinder
             family = CheckFamily(name, font.Value, baseline.Family);
         }
 
+        var weight = ReadFontWeight(map, $"'{place}'") ?? baseline.Weight;
+        var italic = map.Find("italic") is { } italicEntry ? _binder.AsBool(italicEntry.Value, "'italic'") ?? baseline.Italic : baseline.Italic;
+        RecordFaceAsk(map, $"style '{place}'", family, weight, italic, ["weight", "bold", "italic", "font"]);
         return new TextStyle(
             family,
             map.Find("size") is { } size ? Number(size.Value, "'size'", 1, 400) ?? baseline.Size : baseline.Size,
-            ReadFontWeight(map, $"'{place}'") ?? baseline.Weight,
-            map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
+            weight,
+            italic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             map.Find("line-height") is { } height ? Number(height.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
+    }
+
+    /// <summary>
+    ///     Notes the face that a style asks for, with the place of the key that asks, so that a face that the family lacks
+    ///     can be reported with the style that asked for it (<c>PM0052</c>).
+    /// </summary>
+    /// <remarks>
+    ///     A style that has none of the keys asks for nothing of its own (it keeps what it inherits, and the style that
+    ///     stated that is the one that asked). The key that is named is the first of <paramref name="keys"/> that the style
+    ///     has.
+    /// </remarks>
+    /// <param name="map">The map that holds the style.</param>
+    /// <param name="subject">Names the style in a message.</param>
+    /// <param name="family">The font family of the style, or <see langword="null"/> for the family of the surrounding text.</param>
+    /// <param name="weight">The weight of the style, or <see langword="null"/> for the weight of the surrounding text.</param>
+    /// <param name="italic">The slant of the style, or <see langword="null"/> for the slant of the surrounding text.</param>
+    /// <param name="keys">The keys that ask for a face, the most telling first.</param>
+    private void RecordFaceAsk(YamlMap map, string subject, string? family, int? weight, bool? italic, string[] keys)
+    {
+        if (_origins is null)
+        {
+            return;
+        }
+
+        foreach (var key in keys)
+        {
+            if (map.Find(key) is { } entry)
+            {
+                _origins.Add(new FaceAsk(family, weight, italic, new FaceOrigin(entry.Value.Source, entry.Line, subject, key)));
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -2340,11 +2387,14 @@ internal sealed partial class ThemeBinder
             transform = _diagnostics.Count > before ? baseline.Transform : read;
         }
 
+        var spanWeight = ReadFontWeight(map, $"the span class '{name}'") ?? baseline.Weight;
+        var spanItalic = map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic;
+        RecordFaceAsk(map, $"span class '{name}'", family, spanWeight, spanItalic, ["weight", "bold", "italic"]);
         return new SpanStyle(
             family,
             map.Find("size") is { } size ? ReadSpanLength(size.Value, "size", name, false) ?? baseline.Size : baseline.Size,
-            ReadFontWeight(map, $"the span class '{name}'") ?? baseline.Weight,
-            map.Find("italic") is { } italic ? _binder.AsBool(italic.Value, "'italic'") ?? baseline.Italic : baseline.Italic,
+            spanWeight,
+            spanItalic,
             map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
             background,
             transform,

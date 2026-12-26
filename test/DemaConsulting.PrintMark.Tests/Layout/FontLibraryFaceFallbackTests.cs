@@ -390,19 +390,141 @@ public class FontLibraryFaceFallbackTests
     }
 
     /// <summary>
-    ///     Proves that a CSS family list with no family that is found gives the bundled sans-serif face, and that a weight
-    ///     that face lacks is reported under that family (the one that draws the text).
+    ///     Proves that the text of a picture is never reported: a CSS family list asks as CSS does, and the nearest face
+    ///     (CSS Fonts Level 4) is the defined answer, whether the family is found (monospace in weight 600, Liberation Sans
+    ///     in light, italic in a family without it) or not (a list with no known family gives the bundled sans-serif).
     /// </summary>
     [Fact]
-    public void FontLibrary_FaceFallbackReport_ListWithNoKnownFamily_NamesTheFamilyThatDrawsTheText()
+    public void FontLibrary_FaceFallbackReport_ListRequests_AreNeverReported()
     {
         // Arrange
         var library = new FontLibrary();
 
         // Act
-        _ = library.ResolveList("Segoe UI Light", 300, false);
+        var unknown = library.ResolveList("Segoe UI Light", 300, false);
+        _ = library.ResolveList("sans-serif", 600, false);
+        _ = library.ResolveList("monospace", 600, false);
+        _ = library.ResolveList("monospace", 300, true);
+        _ = library.ResolveList("\"Noto Sans\", sans-serif", 900, true);
+        _ = library.ResolveList("Montserrat", 100, true);
+
+        // Assert: the face is the nearest one, and nothing is reported
+        Assert.NotNull(unknown);
+        Assert.Equal("Liberation Sans", unknown.Family);
+        Assert.Empty(library.FaceFallbackReport());
+    }
+
+    /// <summary>
+    ///     Proves that the text of a picture does not change what a theme style reports: the same face asked for by a
+    ///     list first, and then by a theme style, is one warning for the style, and asking by list again changes nothing.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_FaceFallbackReport_ListRequestNextToStyleRequest_DoesNotChangeTheReport()
+    {
+        // Arrange
+        var styleOnly = new FontLibrary();
+        var both = new FontLibrary();
+
+        // Act: the list asks first and last, the style asks in between
+        _ = both.ResolveList("Liberation Mono", 300, false);
+        _ = both.Resolve("Liberation Mono", 300, false);
+        _ = both.ResolveList("monospace", 300, false);
+        _ = both.ResolveList("Liberation Mono", 600, true);
+        _ = styleOnly.Resolve("Liberation Mono", 300, false);
+
+        // Assert: one warning for the style request, identical with and without the pictures
+        var diagnostic = Assert.Single(both.FaceFallbackReport());
+        Assert.Equal(Assert.Single(styleOnly.FaceFallbackReport()).Message, diagnostic.Message);
+        Assert.Contains("'Liberation Mono' has no Light face", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a library that knows the styles of its theme names the style that asked, with the file and the key in
+    ///     the message and the file and the line of the key as the source and line of the diagnostic, however the request
+    ///     is written (the family as the theme names it, or as the library resolves it).
+    /// </summary>
+    [Fact]
+    public void FontLibrary_FaceFallbackReport_StyleOfTheTheme_IsNamedInTheMessageAndTheLocation()
+    {
+        // Arrange: a style that asks for Light in Arial (a common name of Liberation Sans)
+        var origins = new FaceOrigins();
+        origins.Add(new FaceAsk("Arial", 300, false, new FaceOrigin("brand.theme.yaml", 12, "style 'heading-1'", "weight")));
+        var library = new FontLibrary(faceOrigins: origins);
+
+        // Act
+        _ = library.Resolve("Liberation Sans", 300, false);
+        _ = library.Resolve("Liberation Sans", 300, false);
+        var diagnostic = Assert.Single(library.FaceFallbackReport());
 
         // Assert
-        Assert.Contains("'Liberation Sans' has no Light face", Assert.Single(library.FaceFallbackReport()).Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'brand.theme.yaml', style 'heading-1', key 'weight'). Choose a weight and style that the family has, or declare the face under 'fonts'.",
+            diagnostic.Message);
+        Assert.Equal("brand.theme.yaml", diagnostic.Source);
+        Assert.Equal(12, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that the first style in reading order that asks for a face is the one that is named, whatever the order of
+    ///     the requests, and that the strong or emphasized text of a style is named by the style that it is in.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_FaceFallbackReport_StyleOrder_DecidesWhichStyleIsNamedAndDerivedTextNamesItsStyle()
+    {
+        // Arrange: two styles ask for Light Liberation Mono (the first one is named), and the body asks for Light Noto Sans
+        var origins = new FaceOrigins();
+        origins.Add(new FaceAsk("Liberation Mono", 300, false, new FaceOrigin("a.yaml", 3, "style 'code'", "weight")));
+        origins.Add(new FaceAsk("Liberation Mono", 300, false, new FaceOrigin("a.yaml", 9, "style 'table'", "weight")));
+        origins.Add(new FaceAsk("Noto Sans", 300, false, new FaceOrigin("a.yaml", 5, "style 'body'", "weight")));
+        var forward = new FontLibrary(faceOrigins: origins);
+        var backward = new FontLibrary(faceOrigins: origins);
+
+        // Act: emphasis in the Light body asks for Light Italic, which Noto Sans lacks as well
+        _ = forward.Resolve("Liberation Mono", 300, false);
+        _ = forward.Resolve("Noto Sans", 300, true);
+        _ = forward.Resolve("Noto Sans", 300, false);
+        _ = backward.Resolve("Noto Sans", 300, false);
+        _ = backward.Resolve("Noto Sans", 300, true);
+        _ = backward.Resolve("Liberation Mono", 300, false);
+
+        // Assert
+        var report = forward.FaceFallbackReport();
+        Assert.Equal(backward.FaceFallbackReport().Select(d => d.Message), report.Select(d => d.Message));
+        Assert.Equal(
+            [
+                "The font 'Liberation Mono' has no Light face; its Regular face is used instead (theme 'a.yaml', style 'code', key 'weight').",
+                "The font 'Noto Sans' has no Light face; its Regular face is used instead (theme 'a.yaml', style 'body', key 'weight').",
+                "The font 'Noto Sans' has no Light Italic face; its Italic face is used instead (theme 'a.yaml', style 'body', key 'weight', for its strong or emphasized text)."
+            ],
+            report.Select(d => d.Message.Split(" Choose", StringSplitOptions.None)[0]));
+        Assert.Equal([3, 5, 5], report.Select(d => d.Line!.Value));
+    }
+
+    /// <summary>
+    ///     Proves that a span class that leaves the family to the surrounding text is named for the weight or slant that it
+    ///     asks for, in any family, and that a request that no style states is reported without a place.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_FaceFallbackReport_SpanClassWithoutFamily_IsNamedAndUnknownRequestHasNoPlace()
+    {
+        // Arrange
+        var origins = new FaceOrigins();
+        origins.Add(new FaceAsk(null, 300, null, new FaceOrigin("theme.yaml", 7, "span class 'quiet'", "weight")));
+        var library = new FontLibrary(faceOrigins: origins);
+
+        // Act: the span asks for Light in Noto Sans, and a request that no style states asks for Thin
+        _ = library.Resolve("Noto Sans", 300, false);
+        _ = library.Resolve("Noto Sans", 100, false);
+        var report = library.FaceFallbackReport();
+
+        // Assert
+        Assert.Equal(
+            [
+                "The font 'Noto Sans' has no Thin face; its Regular face is used instead. Choose a weight and style that the family has, or declare the face under 'fonts'.",
+                "The font 'Noto Sans' has no Light face; its Regular face is used instead (theme 'theme.yaml', span class 'quiet', key 'weight'). Choose a weight and style that the family has, or declare the face under 'fonts'."
+            ],
+            report.Select(d => d.Message));
+        Assert.Equal([null, "theme.yaml"], report.Select(d => d.Source));
+        Assert.Equal([null, 7], report.Select(d => d.Line));
     }
 }

@@ -463,7 +463,9 @@ internal sealed class FontFace
 ///     <para>
 ///         <b>A face that the family lacks.</b> A request for a weight or slant that the family has no face of is answered
 ///         with the nearest face (see <see cref="Resolve(string, int, bool)"/>), and <see cref="FaceFallbackReport"/> reports
-///         it once for each family, requested weight, and requested slant. Only a request counts: a character that a face
+///         it once for each family, requested weight, and requested slant. Only a request of a theme style counts
+///         (<see cref="Resolve(string, int, bool)"/>): the text of a picture (<see cref="ResolveList(string, int, bool)"/>)
+///         is answered with the nearest face as CSS Fonts Level 4 defines and is never reported, and a character that a face
 ///         lacks and another family of the chain draws is a fallback of the chain, not a missing face.
 ///     </para>
 ///     <para>
@@ -567,6 +569,18 @@ internal sealed class FontLibrary
     private readonly ConcurrentDictionary<(string Family, int Weight, bool Italic), (int UsedWeight, bool UsedItalic)> _unavailable = new();
 
     /// <summary>
+    ///     The faces that the styles of the theme ask for, with the place of each in the theme file, or
+    ///     <see langword="null"/> when the library does not know the theme (the report then names no place).
+    /// </summary>
+    private readonly FaceOrigins? _origins;
+
+    /// <summary>
+    ///     The styles of the theme by the family, weight, and slant that the library resolved, built when a report first
+    ///     needs it (every request has been made by then), or <see langword="null"/> without <see cref="_origins"/>.
+    /// </summary>
+    private readonly Lazy<FaceOriginIndex?> _originIndex;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all faces registered but none loaded
     ///     yet.
     /// </summary>
@@ -582,15 +596,21 @@ internal sealed class FontLibrary
     ///     the characters that nothing before them has are drawn with them. A name that is not a usable custom family
     ///     contributes nothing.
     /// </param>
-    public FontLibrary(bool kerning = false, CustomFonts? custom = null, SystemFonts? systemFonts = null, IReadOnlyList<string>? fallbackFamilies = null)
+    /// <param name="faceOrigins">
+    ///     The faces that the styles of the theme ask for and where, so that the report of a face that a family lacks names
+    ///     the style, or <see langword="null"/> (the default) for a report without a place.
+    /// </param>
+    public FontLibrary(bool kerning = false, CustomFonts? custom = null, SystemFonts? systemFonts = null, IReadOnlyList<string>? fallbackFamilies = null, FaceOrigins? faceOrigins = null)
     {
         _kerning = kerning;
         _customFonts = custom ?? CustomFonts.None;
         _systemFonts = systemFonts;
+        _origins = faceOrigins;
         _resolver = _customFonts.Faces.Count == 0 ? BundledResolver : CreateResolver(_customFonts.Faces);
         var fallbackFaces = fallbackFamilies is { Count: > 0 } ? _customFonts.FacesOf(fallbackFamilies) : [];
         HasThemeFallbackFonts = fallbackFaces.Count > 0;
         _chain = HasThemeFallbackFonts ? StandardChain.Append(fallbackFaces) : StandardChain;
+        _originIndex = new Lazy<FaceOriginIndex?>(CreateOriginIndex, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
@@ -699,7 +719,8 @@ internal sealed class FontLibrary
     /// <returns>
     ///     The face of the first family of the list that is found (a custom family of the theme, a bundled family, or a
     ///     common name mapped to one), or the bundled sans-serif face when none is; within the family the face nearest to
-    ///     the weight.
+    ///     the weight. The request is never reported as a face that the family lacks (<see cref="FaceFallbackReport"/>): the
+    ///     text of a picture asks as CSS does, and CSS Fonts Level 4 defines the nearest face as the answer.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="familyList"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="weight"/> is less than 1 or more than 1000.</exception>
@@ -707,7 +728,7 @@ internal sealed class FontLibrary
     {
         ArgumentNullException.ThrowIfNull(familyList);
 
-        return Wrap(_resolver.Resolve(familyList, weight, italic, out _), weight, italic);
+        return Wrap(_resolver.Resolve(familyList, weight, italic, out _), weight, italic, report: false);
     }
 
     /// <summary>
@@ -998,16 +1019,21 @@ internal sealed class FontLibrary
     ///     a request that the family could only answer with another face.
     /// </summary>
     /// <remarks>
-    ///     Every request for a face of a family (text of any kind, a layer, a table, a picture) passes through here, so this
-    ///     is the one place that sees a substitution. A request is substituted when the face that was found has another
-    ///     weight or slant than the request: the requested weight is compared with the real weight of the face, so a
-    ///     request that a face satisfies exactly is never noted, whichever way it was written. A character that the face
-    ///     lacks and that another family of the chain draws is not a request for a face and never reaches this method.
+    ///     Every request for a face of a family that a theme style makes (text of any kind, a layer, a table) passes through
+    ///     here with <paramref name="report"/> on, so this is the one place that sees a substitution of a theme. A request
+    ///     is substituted when the face that was found has another weight or slant than the request: the requested weight
+    ///     is compared with the real weight of the face, so a request that a face satisfies exactly is never noted,
+    ///     whichever way it was written. The text of a picture asks with <paramref name="report"/> off: CSS Fonts Level 4
+    ///     defines the nearest face as the answer for such text, so it is no finding. A character that the face lacks and
+    ///     that another family of the chain draws is not a request for a face and never reaches this method.
     /// </remarks>
     /// <param name="resolved">The resolved font.</param>
     /// <param name="weight">The weight that was asked for.</param>
     /// <param name="italic">The slant that was asked for.</param>
-    /// <param name="report">Whether a substitution is noted; <see langword="false"/> for the stand-in of a family that could not be loaded.</param>
+    /// <param name="report">
+    ///     Whether a substitution is noted; <see langword="false"/> for the text of a picture and for the stand-in of a
+    ///     family that could not be loaded.
+    /// </param>
     /// <returns>The shared primary face.</returns>
     private FontFace Wrap(ResolvedFont resolved, int weight, bool italic, bool report = true)
     {
@@ -1030,22 +1056,57 @@ internal sealed class FontLibrary
     /// </summary>
     /// <remarks>
     ///     Call it after the layout and the rendering, when every face has been asked for. The warnings are in the order of
-    ///     the family, the weight, and the slant (upright first), so the same input gives the same warnings.
+    ///     the family, the weight, and the slant (upright first), so the same input gives the same warnings. A library that
+    ///     knows the styles of its theme (<c>faceOrigins</c> of the constructor) names the style that asked in the message
+    ///     (theme file, style, and key) and gives the theme file and the line of the key as the source and line of the
+    ///     diagnostic; the style is found from the family, weight, and slant alone (see <see cref="FaceOriginIndex"/>), so
+    ///     the place does not depend on which request came first. A request that no style of the theme states (for example
+    ///     inline code, or a style that a theme file does not set) is reported without a place.
     /// </remarks>
     /// <returns>One <see cref="DiagnosticCodes.FaceNotAvailable"/> (Warning) for each request that was substituted; empty when none was.</returns>
-    public IReadOnlyList<Diagnostic> FaceFallbackReport() =>
+    public IReadOnlyList<Diagnostic> FaceFallbackReport()
+    {
+        var index = _originIndex.Value;
+        return
         [.. _unavailable
             .OrderBy(entry => entry.Key.Family, StringComparer.OrdinalIgnoreCase)
             .ThenBy(entry => entry.Key.Family, StringComparer.Ordinal)
             .ThenBy(entry => entry.Key.Weight)
             .ThenBy(entry => entry.Key.Italic)
-            .Select(entry => new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.FaceNotAvailable,
-                $"The font '{entry.Key.Family}' has no {FontWeight.FaceName(entry.Key.Weight, entry.Key.Italic)} face; its {FontWeight.FaceName(entry.Value.UsedWeight, entry.Value.UsedItalic)} face is used instead. "
-                    + "Choose a weight and style that the family has, or declare the face under 'fonts'.",
-                null,
-                null))];
+            .Select(entry =>
+            {
+                var found = index?.Find(entry.Key.Family, entry.Key.Weight, entry.Key.Italic);
+                var place = found is { } known ? $" ({known.Origin.Describe(known.Derived)})" : string.Empty;
+                return new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.FaceNotAvailable,
+                    $"The font '{entry.Key.Family}' has no {FontWeight.FaceName(entry.Key.Weight, entry.Key.Italic)} face; its {FontWeight.FaceName(entry.Value.UsedWeight, entry.Value.UsedItalic)} face is used instead{place}. "
+                        + "Choose a weight and style that the family has, or declare the face under 'fonts'.",
+                    found?.Origin.Source,
+                    found?.Origin.Line);
+            })];
+    }
+
+    /// <summary>
+    ///     Builds the index of the styles of the theme by the family that the library resolves each name to.
+    /// </summary>
+    /// <returns>The index, or <see langword="null"/> when the library does not know the styles of its theme.</returns>
+    private FaceOriginIndex? CreateOriginIndex() =>
+        _origins is null
+            ? null
+            : new FaceOriginIndex(
+                _origins.Asks,
+                name =>
+                {
+                    // A family that could not be loaded was reported when it was loaded and is never reported as a missing face
+                    if (_customFonts.IsUnusable(name))
+                    {
+                        return null;
+                    }
+
+                    var resolved = _resolver.Resolve(Quote(name), FontWeight.Regular, false, out var failure);
+                    return failure is null ? resolved.Family : null;
+                });
 
     /// <summary>
     ///     Gets the face that draws the characters of a primary face that it lacks.

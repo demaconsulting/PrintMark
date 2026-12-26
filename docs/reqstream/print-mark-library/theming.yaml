@@ -237,6 +237,18 @@ sections:
               - PrintMark-ThemeLayers-WeightBoldMerge
               - PrintMark-ThemeLayers-FontWeightSlotPaths
 
+          - id: PrintMark-Theming-FaceOrigins
+            title: >-
+              The Theming subsystem shall note where in the theme files each face that a style asks for was asked (the
+              file, the line, the style, and the key), so that the report of a face that a family lacks can name the
+              style, and shall bind the same theme whether or not the places are noted.
+            justification: |
+              The author who is told that a face is missing needs the line to change; only the theme knows it.
+            tests:
+              - ThemingSubsystem_Binder_FaceOrigins_NameTheStylesThatAsk
+            children:
+              - PrintMark-ThemeBinder-FaceOrigins
+
           - id: PrintMark-Theming-FallbackFonts
             title: >-
               The Theming subsystem shall let a theme name, under `typography.fallback-fonts`, the fonts it defines that

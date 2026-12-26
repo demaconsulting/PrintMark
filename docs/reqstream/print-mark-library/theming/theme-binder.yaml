@@ -99,6 +99,28 @@ sections:
                   - ThemeBinder_Bind_BoldAndWeightDisagreeInASpan_WarnsAndNamesTheClass
                   - ThemeBinder_Bind_InvalidWeightWithBold_BoldStillCounts
 
+              - id: PrintMark-ThemeBinder-FaceOrigins
+                title: >-
+                  The ThemeBinder shall note, when it is given a record to fill, each face that a style or a span class
+                  asks for (the family, weight, and slant that it ends up with, and for a span class the ones that it
+                  leaves to the surrounding text) with the name of the theme file, the line of the first of the keys
+                  `weight`, `bold`, `italic`, and `font` that the style states (and the name of that key), and the style
+                  or span class, in the order in which it reads them, for the styles of the built-in theme under its own
+                  name as well, and shall bind the same theme with or without the record; the FaceOriginIndex that the
+                  font library builds from the record shall find the style that asked for a face by the family that the
+                  library resolves (without regard to case), the weight, and the slant: an exact request first, then a
+                  span class that leaves the family or the weight open, then the strong or emphasized text of a style
+                  (marked as derived); the first in reading order wins; and a family that cannot be used is left out.
+                justification: |
+                  The report of a face that a family lacks must tell the author which line of which theme file asked
+                  for it; the binder is the only place that knows the file, the line, and the key, and the result must
+                  not depend on the order in which the layout happens to ask for faces.
+                tests:
+                  - ThemeBinder_Bind_StylesThatAskForAFace_AreNotedWithTheirPlace
+                  - ThemeBinder_Bind_WithoutFaceOrigins_BindsTheSameTheme
+                  - FaceOriginIndex_Find_ChoosesTheStyleThatAsked
+                  - FaceOrigin_Describe_NamesTheFileTheStyleAndTheKey
+
               - id: PrintMark-ThemeBinder-FontWeightSlots
                 title: >-
                   The ThemeBinder shall bind, for a font family of the theme, a file for each weight and slant under the

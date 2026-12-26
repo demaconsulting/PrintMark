@@ -395,10 +395,15 @@ others, or a diagnostic out of the order of the stages is a failure.
   (`PrintMark-Compiler-StrictModeFaces`): a custom family with a regular face only gives `PM0052` for Italic, Bold, and
   Bold Italic under the name of the family, and the same family that names the regular file for the `bold`, `italic`,
   and `bold-italic` keys compiles strict clean with no diagnostic.
-- `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText` (a theory over strict mode) and
-  `PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported`: two SVG labels at the weight 300 in Liberation Sans and a
-  third in bold give one `PM0052` (an Error when strict), and a cover text layer with a Thin title is one finding, so
-  the SVG text and the layers go through the same report.
+- `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsSilent` (a theory over strict mode),
+  `PrintMarkLibrary_ThemeWeightLightOnLiberationMono_IsReportedWithItsPlace` (a theory over strict mode),
+  `PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport`, and
+  `PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported`: SVG labels at the weights 100, 300, and 900 in Liberation
+  Sans give nothing, in strict mode too; a Light Liberation Mono body gives one `PM0052` (an Error when strict) whose
+  message is "The font 'Liberation Mono' has no Light face; its Regular face is used instead (theme 'theme.yaml', style
+  'body', key 'weight')." plus the advice, with `theme.yaml` and line 4 as the source and line; the same document with
+  an SVG that asks Liberation Mono for 300, 600, and Light Italic gives that one finding unchanged; and a cover text
+  layer with a Thin title is one finding, so the layers go through the same report as the body.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder` (issue 79, a theory over a trusted

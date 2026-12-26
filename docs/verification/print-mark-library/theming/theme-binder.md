@@ -370,6 +370,18 @@ baseline check that does not report a doctored set, is a failure too.
   their members and the 14 others in slot order with their weight and slant), `_FontWithoutWeightSlots_HasNoOtherFaces`,
   and `_FontWeightSlotProblems_AreReported` (an unknown slot name is `PM0013`, a list as a file is a `PM0012` error and
   the other slots stay, and a family with only a light slot is not defined).
+- `ThemeBinderWeightTests.cs` (`PrintMark-ThemeBinder-FaceOrigins`):
+  `ThemeBinder_Bind_StylesThatAskForAFace_AreNotedWithTheirPlace` (a theme with a Light Liberation Mono body, a bold
+  italic heading, a heading that states only a size, a table that states only a font, and two span classes gives,
+  besides the notes of the built-in theme, five notes in reading order with the family, weight, and slant, the style or
+  span class, the key (`weight`, `bold`, `font`, `italic`), and the line of the key; the heading with only a size has
+  none and the table, which is read after the other styles, is last),
+  `ThemeBinder_Bind_WithoutFaceOrigins_BindsTheSameTheme` (the body style is equal with and without the record, which
+  holds one note for the file), `FaceOriginIndex_Find_ChoosesTheStyleThatAsked` (an exact note by the family that the
+  library resolves, without regard to case, first in reading order; a span class that leaves the family open for another
+  family; the strong and the emphasized text of a style marked as derived; nothing for an unknown request or a family
+  that cannot be used), and `FaceOrigin_Describe_NamesTheFileTheStyleAndTheKey` (the text of a place, with the derived
+  note and for the built-in theme).
 - `ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing` (`PrintMark-ThemeBinder-SpanStyles`,
   `PrintMark-ThemeBinder-SpanStyles-Background`): six classes bind with their keys: a bold label, a tinted italic class
   with a panel (written as a map), capitals with `0.08em` of spacing, `85%` of the size and a family, a class with `9pt`

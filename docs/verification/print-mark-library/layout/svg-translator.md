@@ -216,7 +216,10 @@ attribute, and from a style sheet class), `SvgTranslator_TryTranslate_ItalicWith
 (italic 300 gives the italic face, 700 and 800 the bold italic face),
 `SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound`, and
 `SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason` (0, 1001, and a word give a reason that names the
-property), and `SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText` (in
+property), `SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace` (Montserrat 300 italic,
+`monospace` and `sans-serif` at 600, and an unknown family at 100 draw the nearest faces, and the font library that
+served the translation reports no missing face), and
+`SvgTranslator_TryTranslate_Filter_TextFace_CanvasNetDrawsTheFaceOfTheVectorText` (in
 `SvgTranslatorFilterRasterTests.cs`, with the real CanvasNet: eight cases of the same Montserrat text with and without a
 filter that changes nothing, namely the weights 300, 400, `bold`, 800, bold italic, `bolder` on a Light parent,
 `lighter` on a bold parent, and a weight inherited from the parent; the stand-alone SVG that the translator hands to the

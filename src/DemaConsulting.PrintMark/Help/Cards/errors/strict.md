@@ -66,8 +66,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0045`: a TeX equation that is shown as its source instead of drawn (a syntax error, an unsupported command, a
   character that no font has, or too much TeX), in any place that lays out text. Math in the bookmarks or the title is
   plain text and reports nothing, and neither does a document with `canvasnet-math: false`.
-- `PM0052`: a weight or slant that the family has no face of, so that the nearest face is drawn (Light in Liberation
-  Sans, or bold text in a custom family with only a regular face), reported once for each family, weight, and slant. The
+- `PM0052`: a weight or slant that a theme style asks for and the family has no face of, so that the nearest face is
+  drawn (Light in Liberation Sans, or bold text in a custom family with only a regular face), reported once for each
+  family, weight, and slant with the theme file, style, and key. Text in pictures is never reported. The
   text is complete but not as designed, so a strict build must not publish it; choose a weight that the family has or
   declare the face under `fonts`, see [[theme/weights]].
 - `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a

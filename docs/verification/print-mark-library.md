@@ -300,7 +300,9 @@ with an independent reader.
 - `PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules` (`PrintMark-Lib-FontWeights`, in
   `PrintMarkLibraryFontWeightTests.cs`): A theme with a Light Montserrat body and table, an ExtraBold heading, a `900`
   heading, and a span class of weight `medium` compiles with exactly three `PM0052` warnings (Montserrat has no Light
-  Italic, no Medium, and no Black face); the body is drawn in Light, the heading and
+  Italic, no Medium, and no Black face), each naming the theme file, the style, and the key that asked (the Light
+  Italic one the `weight` of `body`, for its emphasized text; the Medium one the span class `soft`; the Black one `h2`)
+  and the theme file and line of the key as the source and line; the body is drawn in Light, the heading and
   the strong word in it in ExtraBold, emphasis in the italic face, the strong word of the body in Bold, bold italic in
   Bold Italic, the code in Liberation Mono Regular, the span in Regular (the nearest face), the table header in Bold,
   and the cell in Light.
@@ -332,11 +334,23 @@ with an independent reader.
 - `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsOneWarningForManyRunsOfText`,
   `PrintMarkLibrary_BodyWeightTheFamilyLacks_IsAnErrorInStrictMode`,
   `PrintMarkLibrary_StandardCasesAndExactWeights_ReportNothingInStrictMode`, and
-  `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText` (`PrintMark-Lib-FaceNotAvailable`, in
-  `PrintMarkLibraryFaceFallbackTests.cs`): a face that a family lacks is one `PM0052` warning however much text asks for
-  it, an error with a failed result in a strict project, and nothing in the standard cases, the weights that Montserrat
-  has, derived text, or characters that other families draw; SVG labels at a weight that their family lacks give the
-  same single finding (see *Compiler Verification* for the scenarios).
+  `PrintMarkLibrary_ThemeWeightLightOnLiberationMono_IsReportedWithItsPlace` (`PrintMark-Lib-FaceNotAvailable`, in
+  `PrintMarkLibraryFaceFallbackTests.cs`): a face that a theme style asks for and that a family lacks is one `PM0052`
+  warning however much text asks for it, with the theme file, style, and key in the message and the file and line of the
+  key in the diagnostic, an error with a failed result in a strict project (also `weight: light` on Liberation Mono),
+  and nothing in the standard cases, the weights that Montserrat has, derived text, or characters that other families
+  draw (see *Compiler Verification* for the scenarios).
+- `PrintMarkLibrary_SvgSemiBoldSansAndMono_CompilesStrictWithoutFaceFindings`,
+  `PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsSilent`,
+  `PrintMarkLibrary_SvgTextItalicAndWeightWithNoMatchingFace_IsSilent`,
+  `PrintMarkLibrary_DiagramsAndMath_ReportNoFaceFindingsInStrictMode`, and
+  `PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport` (`PrintMark-Lib-PictureTextFaces`, in
+  `PrintMarkLibraryFaceFallbackTests.cs`): the text of a picture is never a finding: SVG with `font-weight="600"` in
+  `sans-serif` and `monospace` (the reported defect), weights 100, 300, and 900 in Liberation Sans, Light Italic in
+  Montserrat, `oblique`, `lighter`, and `bolder`, and a custom family with a regular face only, a Mermaid diagram, a
+  Vega-Lite chart, and TeX math all compile in a strict project with success and no `PM0052`; and an SVG that asks
+  Liberation Mono for 300, 600, and Light Italic next to a Light Liberation Mono theme body gives the same single
+  finding, message, and place as the document without the picture.
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`

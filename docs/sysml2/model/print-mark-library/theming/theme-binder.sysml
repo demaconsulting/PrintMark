@@ -2,12 +2,13 @@ package PrintMarkLibrary_ThemeBinder {
     private import SoftwareItemMetadata::*;
 
     part def ThemeBinder {
-        doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place, including a layer that is placed against a layer that is not there, against itself, or in a circle. */
+        doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place, including a layer that is placed against a layer that is not there, against itself, or in a circle. When it is given a record to fill, it also notes where in the theme files each style asks for a font, weight, or slant (the file, the line of the key, the style, and the key), so that the font library can name the style when a face is missing. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs",
                 "src/DemaConsulting.PrintMark/Theming/ThemeBinder.Markdown.cs",
+                "src/DemaConsulting.PrintMark/Theming/FaceOrigins.cs",
                 "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",

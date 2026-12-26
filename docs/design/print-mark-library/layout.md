@@ -176,8 +176,8 @@ placed picture; `FontLibrary` uses nothing in the subsystem.
 The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the faces of the font
 packages for the life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation
 adds the custom fonts of its theme, which were read through the file scope when the project was loaded; the library of a
-compilation also holds the requests for a face that its families lack, which the compiler reads once after the
-rendering). The
+compilation also holds the requests of the theme styles for a face that its families lack, which the compiler reads once
+after the rendering; the text of pictures is never held there). The
 `ImageLibrary` of one compilation, which keeps the file scope that pictures are read through and the pictures it
 decoded; it is not shared between compilations. And the state of one `BlockLayouter` run (numbers, reported characters
 and styles, the outline), which `Reset` clears completely. Because pictures are read through the file scope when the

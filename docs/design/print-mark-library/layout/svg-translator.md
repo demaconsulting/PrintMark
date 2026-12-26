@@ -150,7 +150,10 @@ weight is the number of `font-weight` (1 through 1000), and the face is the one 
 weight overload of `FontLibrary.ResolveList` (a relative weight, `bolder` or `lighter`, is worked out from the weight of
 the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold; a numeric weight from 501
 to 599 therefore draws the bold face of a family with a regular and a bold face only, which drew the regular face
-before), and italic from the style `italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile,
+before), and italic from the style `italic` or `oblique`. A weight or slant that the family has no face of is answered
+with the nearest face (CSS Fonts Level 4) and is **never reported**: `ResolveList` does not record the request, so no
+`PM0052` comes from the text of a picture, whatever the weight, slant, or family list (that finding is only for the
+styles of the theme, which the author can change). The faces are the ones of the `FontLibrary` of the compile,
 which are embedded as subsets, so PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map
 of PdfKit. A character that the face lacks (a check mark, an arrow, or a mathematical symbol in a label) is drawn with
 the face of the fallback chain that has it: `VectorText` holds the text and the primary face, the measuring

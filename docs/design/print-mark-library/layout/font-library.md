@@ -141,14 +141,19 @@ asked for, so that one unusable font file does not stop the document; the theme 
 theme defines it, so layout must be able to resolve it. Preconditions: `family` is not null and names a custom, bundled,
 or unusable family. Postcondition: repeated calls with equal arguments return the same instance. `ResolveList` takes a
 CSS `font-family` list as the text of a picture writes it and returns the face of the first family that is found, or the
-bundled sans-serif face when none is; it never fails (the `SvgTranslator` unit uses it, which has no alias tables of its
-own).
+bundled sans-serif face when none is; it never fails and it never records a missing face (see below: the text of a
+picture is not a theme request); the `SvgTranslator` unit uses it, which has no alias tables of its own).
 
 ##### A face that the family lacks: FontLibrary.Wrap and FontLibrary.FaceFallbackReport
 
 `Wrap(resolved, weight, italic, report)` is the one place that every request for a face passes through: `Resolve` and
-`ResolveList` call it, and the body, tables, captions, footnotes, headers, footers, layers, and the text of SVG pictures
-all ask the library of the compilation through those two methods. A request is a **substitution** when the face that the
+`ResolveList` call it. **Only a request of a theme style counts.** `Resolve` (the body, tables, captions, footnotes,
+headers, footers, and layers, and the strong, emphasized, and span text that derives from a style) calls it with
+`report: true`; `ResolveList` (the text of a picture, which only the `SvgTranslator` asks for, and which includes every
+diagram, chart, and piece of math that arrives as SVG) calls it with `report: false`, so a weight or slant that the
+family lacks is answered with the nearest face as CSS Fonts Level 4 defines and is never recorded, not even as
+information (a picture that says `font-weight="600"` in `sans-serif` or `monospace` has to compile in a strict project).
+A request is a **substitution** when the face that the
 resolver found has another weight or another italic flag than the request (`ResolvedFont.Weight` is the real weight of
 the face and `ResolvedFont.Italic` its real slant; the request is the weight and slant that the caller passed, which the
 wrapped face keeps in `FontFace.Weight`). A request that a face satisfies exactly never compares unequal, whichever way
@@ -166,18 +171,39 @@ first entry, and the same key always gives the same value, so the state is indep
 record is made on every request, not in the `_primary` factory: one wrapped face serves several requests (the stand-in
 of an unusable family and the real request for Liberation Sans share it), and the first request must not decide whether
 the others are recorded. Only requests with a mismatch pay for a dictionary operation. The family is the resolved one: a
-theme family is named as the theme names it (`Brand`), a bundled family by its family name (`Liberation Sans`), and a
-list of families (`ResolveList`) by the family that answered it, or the bundled sans-serif family when none was found,
-so the warning names the family that draws the text. A family of the theme whose fonts could not be loaded is not
+theme family is named as the theme names it (`Brand`), a bundled family by its family name (`Liberation Sans`). A family
+of the theme whose fonts could not be loaded is not
 recorded (`report: false`): the problem was reported as `PM0018` when the fonts were loaded and the stand-in is not an
 answer to the request. A glyph that comes from another family of the fallback chain (`Split`, `FallbackFace`) is not a
 request for a face: it never passes through `Wrap` and is never recorded; the characters that no family has are
 `PM0035`.
 
-`FaceFallbackReport()` returns one `PM0052` (Warning, no source, no line) for each recorded key, ordered by family
+**Where the request came from.** The library gets, as the optional `faceOrigins` of its constructor, the `FaceOrigins`
+that the theme binder filled (see the design of the ThemeBinder): each face that a style or span class asks for, with
+the theme file, the line and name of the first of the keys `weight`, `bold`, `italic`, and `font` that the style
+states, and the style. The request does not carry its origin; the origin is looked up **from the key** when the report
+is made: `FaceFallbackReport` builds, once, a `FaceOriginIndex` that maps each name in the record to the family that the
+library resolves it to (a custom family of the theme, a bundled family, or a common name such as `Arial`; a family that
+is unusable or unknown is left out) and finds, for a recorded key (resolved family, weight, slant), the style that asked
+in this order: a style that asks for exactly that family, weight, and slant; a span class that leaves the family or the
+weight open and asks for that weight or slant; and the strong or emphasized text of a style (the weight of strong text
+is at least bold and emphasis flips the slant, so the index also holds, for each style, the three requests that those
+rules derive from it), which names the style that the text is in and says so ("for its strong or emphasized text"),
+because the style does not state that request itself. In each step the first style in the order in which the binder
+read them wins. Because the result is a function of the key and the record alone, the place does not depend on which
+request the layout made first, and the report is the same for the same input. A request that no style states (text that
+a style derives in a way that the index does not know, such as a span inside strong text) is reported without a place.
+The precision for derived text is the style, the key of the style, and the line of that key; the strong word itself has
+no line of its own.
+
+`FaceFallbackReport()` returns one `PM0052` (Warning) for each recorded key, ordered by family
 (ignoring case, then ordinal), weight, and slant (upright first), so the same input gives the same list: "The font 'Noto
-Sans' has no Light face; its Regular face is used instead. Choose a weight and style that the family has, or declare the
-face under 'fonts'." The names of the faces come from `FontWeight.FaceName` (the weight keyword, followed by `Italic`,
+Sans' has no Light face; its Regular face is used instead (theme 'brand.theme.yaml', style 'body', key 'weight'). Choose
+a weight and style that the family has, or declare the face under 'fonts'." The place in parentheses is left out when
+the library has no `faceOrigins` or no style is known for the key, and then the source and line are null; with a place,
+the `Source` of the diagnostic is the theme file and its `Line` the line of the key, which is what the tool prints in
+front of the code (`brand.theme.yaml:12: Warning: PM0052: ...`; the styles of the built-in theme are named "the built-in
+theme"). The names of the faces come from `FontWeight.FaceName` (the weight keyword, followed by `Italic`,
 just `Italic` for the regular italic, and `weight 350` for a weight without a keyword). It is once for each family,
 weight, and slant for the whole compilation because the compiler creates one library for a compilation, and the
 pagination passes and the rendering share it. The compiler calls it after the render, next to `SystemFontReport()`, and
@@ -278,7 +304,8 @@ An unknown or null family is rejected with `ArgumentException` or `ArgumentNullE
 that is not bundled or defined is an error that must surface, not be drawn with a guessed font (the theme binder reports
 it before layout, so this is a defect guard). A family that the theme defines whose fonts failed to load is not unknown:
 it is drawn with the bundled sans-serif face, and the load problem stays reported. A face that the family does not have
-is not an error either: the nearest face is drawn and the request is reported by `FaceFallbackReport` as `PM0052`. A
+is not an error either: the nearest face is drawn and, for a request of a theme style, the request is reported by
+`FaceFallbackReport` as `PM0052` (the text of a picture is never reported). A
 character that no face has is replaced by `?` and reported as `PM0035` by the caller; it never raises. The faces of the
 font packages are embedded resources of the package assemblies; PdfKit validates a font when it is loaded, and the
 packaged fonts are known to pass (see the verification of the Fonts Shared Package). A custom font that cannot be used
@@ -300,7 +327,8 @@ is tolerant of unreadable files and gives an empty list on a machine without fon
 - **FileScope** (Shared Package): the resolver through which custom font files are read; see *FileScope Integration
   Design*.
 - **BuiltInTheme** (Theming): the constants naming the bundled families.
-- **Theme** (Theming): the font specifications of a theme.
+- **Theme** (Theming): the font specifications of a theme, and the `FaceOrigins` and `FaceOriginIndex` types (in the
+  ThemeBinder unit) that say which style of which theme file asked for a face.
 - **Compiler**: the `Diagnostic` type and the codes `PM0018`, `PM0046`, and `PM0052`.
 
 #### Callers
@@ -310,5 +338,6 @@ is tolerant of unreadable files and gives an empty list on a machine without fon
 (header, footer, and layer faces and measuring), `PageLayout` (the type of a run's face), and the renderer and the
 `VectorPainter` (drawing the stretches of a text, each with `FaceRun.Face.Font`). The compiler creates the library of a
 compilation from the kerning switch, the custom fonts of the theme, the names of the theme's fallback fonts
-(`theme.Typography.FallbackFonts`) and, only for `CompileOptions.UseSystemFonts`, the
+(`theme.Typography.FallbackFonts`), the places of the faces that the theme asks for (`FaceOrigins`, filled by the
+binder that bound the same theme) and, only for `CompileOptions.UseSystemFonts`, the
 installed fonts, and asks the library for the report of the installed fonts that were used.

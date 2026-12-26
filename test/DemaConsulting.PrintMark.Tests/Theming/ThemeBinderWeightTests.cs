@@ -407,4 +407,120 @@ public class ThemeBinderWeightTests
         // Assert
         Assert.Empty(diagnostics);
     }
+
+    /// <summary>
+    ///     Proves that the binder notes the face that each style asks for, with the file, the line of the key, the style, and
+    ///     the key (the first of weight, bold, italic, and font that the style has), for the report of a face that the
+    ///     family lacks; a span class leaves the family open when it names none, a style with none of the keys asks for
+    ///     nothing of its own, and the styles of the built-in theme are noted under its own name. The styles are noted in
+    ///     the order in which the binder reads them (the table, which follows the body, is read after the other styles).
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_StylesThatAskForAFace_AreNotedWithTheirPlace()
+    {
+        // Arrange: line 1 is the header that Bind adds
+        const string yaml = """
+            styles:
+              body: {font: Liberation Mono, weight: light}
+              h1: {bold: true, italic: true}
+              h2: {size: 20}
+              table: {font: Noto Sans}
+              spans:
+                quiet: {weight: 300}
+                tilt: {font: Montserrat, italic: true}
+
+            """;
+        var origins = new FaceOrigins();
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.FromText("printmark-theme: 1\n" + yaml, Source, diagnostics)!;
+
+        // Act
+        ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]), diagnostics, origins);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(
+            [
+                ("Liberation Mono", 300, false, "style 'body'", "weight", 3),
+                ("Liberation Sans", 700, true, "style 'h1'", "bold", 4),
+                (null, 300, null, "span class 'quiet'", "weight", 8),
+                ("Montserrat", null, true, "span class 'tilt'", "italic", 9),
+                ("Noto Sans", 400, false, "style 'table'", "font", 6)
+            ],
+            origins.Asks.Where(ask => ask.Origin.Source == Source).Select(ask => (ask.Family, ask.Weight, ask.Italic, ask.Origin.Subject, ask.Origin.Key, ask.Origin.Line)));
+        Assert.Contains(origins.Asks, ask => ask.Origin.Source == "built-in theme");
+    }
+
+    /// <summary>
+    ///     Proves that binding without a record of the asks (the default) works as before and keeps nothing.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_WithoutFaceOrigins_BindsTheSameTheme()
+    {
+        // Act
+        var withOrigins = new FaceOrigins();
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.FromText("printmark-theme: 1\nstyles: {body: {weight: light}}\n", Source, diagnostics)!;
+        var layered = ThemeLayers.Layer([ThemeLayers.BuiltIn(), tree]);
+        var plain = ThemeBinder.Bind(layered, diagnostics);
+        var recorded = ThemeBinder.Bind(layered, diagnostics, withOrigins);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(plain.Body.Text, recorded.Body.Text);
+        Assert.Single(withOrigins.Asks, ask => ask.Origin.Source == Source);
+    }
+
+    /// <summary>
+    ///     Proves how a face that a family lacks finds the style that asked: an exact ask first, then a span class that
+    ///     leaves the family or the weight open, then the strong or emphasized text of a style (reported as derived); the
+    ///     first ask in reading order wins, a family is compared as the library resolves it without regard to case, and a
+    ///     name that is not a usable family is left out.
+    /// </summary>
+    [Fact]
+    public void FaceOriginIndex_Find_ChoosesTheStyleThatAsked()
+    {
+        // Arrange
+        var first = new FaceOrigin("t.yaml", 3, "style 'body'", "weight");
+        var second = new FaceOrigin("t.yaml", 5, "style 'table'", "weight");
+        var span = new FaceOrigin("t.yaml", 8, "span class 'quiet'", "weight");
+        var lost = new FaceOrigin("t.yaml", 9, "style 'lost'", "font");
+        var index = new FaceOriginIndex(
+            [
+                new FaceAsk("Arial", 300, false, first),
+                new FaceAsk("Liberation Sans", 300, false, second),
+                new FaceAsk(null, 500, null, span),
+                new FaceAsk("Gone", 300, false, lost)
+            ],
+            name => name switch
+            {
+                "Arial" or "Liberation Sans" => "Liberation Sans",
+                _ => null
+            });
+
+        // Act and Assert
+        Assert.Equal((first, false), index.Find("liberation sans", 300, false)!.Value);
+        Assert.Equal((span, false), index.Find("Noto Sans", 500, true)!.Value);
+        Assert.Equal((first, true), index.Find("Liberation Sans", 300, true)!.Value);
+        Assert.Equal((first, true), index.Find("Liberation Sans", 700, false)!.Value);
+        Assert.Null(index.Find("Liberation Sans", 100, false));
+        Assert.Null(index.Find("Gone", 300, false));
+    }
+
+    /// <summary>
+    ///     Proves how the place of a style is written: the file, the style, and the key, with a note for derived text, and
+    ///     the built-in theme named as such.
+    /// </summary>
+    [Fact]
+    public void FaceOrigin_Describe_NamesTheFileTheStyleAndTheKey()
+    {
+        // Arrange
+        var origin = new FaceOrigin("brand.theme.yaml", 12, "style 'heading-1'", "weight");
+        var builtIn = new FaceOrigin("built-in theme", 40, "style 'body'", "weight");
+
+        // Assert
+        Assert.Equal("theme 'brand.theme.yaml', style 'heading-1', key 'weight'", origin.Describe());
+        Assert.Equal("theme 'brand.theme.yaml', style 'heading-1', key 'weight', for its strong or emphasized text", origin.Describe(derived: true));
+        Assert.Equal("the built-in theme, style 'body', key 'weight'", builtIn.Describe());
+    }
 }

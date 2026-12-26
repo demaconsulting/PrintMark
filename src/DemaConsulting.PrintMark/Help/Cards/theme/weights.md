@@ -134,12 +134,14 @@ and 900 ExtraBold. Liberation and Noto Sans have a regular and a bold face: 500 
 
 ## A face that the family lacks
 
-When no face has the weight and slant that a style asks for (Light in Liberation Sans, a Light italic in Montserrat,
-bold text in a custom family with only a regular face), the nearest face is drawn and `PM0052` reports it: a warning, an
-error in strict mode. It is reported once for each family, weight, and slant, however much text asks for it, for example
-"Noto Sans has no Light face; its Regular face is used instead". Choose a weight that the family has, or add the face
-under `fonts` (naming the same file again is allowed). A character that another font of the fallback chain draws is not
-a missing face, and inline code never asks its family for a weight that it lacks.
+When no face has the weight and slant that a style of the theme asks for (Light in Liberation Sans, a Light italic in
+Montserrat, bold text in a custom family with only a regular face), the nearest face is drawn and `PM0052` reports it: a
+warning, an error in strict mode. It is reported once for each family, weight, and slant, however much text asks for it,
+and names the theme file, style, and key that asked (the tool adds the line), for example "Noto Sans has no Light face;
+its Regular face is used instead (theme 'brand.theme.yaml', style 'body', key 'weight')". Choose a weight that the
+family has, or add the face under `fonts` (naming the same file again is allowed). A character that another font of the
+fallback chain draws is not a missing face, and inline code never asks its family for a weight that it lacks. The text
+of a picture is never reported, see below.
 
 ## The weight of derived text
 
@@ -161,4 +163,6 @@ family needs only the weights that it uses. The built-in Montserrat needs no ent
 ## Pictures
 
 In an SVG picture drawn as vector graphics, `font-weight` (a number from 1 to 1000, or `normal`, `bold`, `bolder`, and
-`lighter`) chooses the face in the same way, see [[markdown/figures/svg-vector]].
+`lighter`) chooses the face in the same way, see [[markdown/figures/svg-vector]]. A weight or slant that the
+family lacks is answered with the nearest face, as CSS defines, and is never reported: no `PM0052`, not even in strict
+mode, for the text of an SVG, a diagram, a chart, or math.

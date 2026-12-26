@@ -203,6 +203,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   that served the layout, one `PM0052` for Liberation Sans Light, with the Regular face drawn and no `PM0052` in the
   diagnostics of the layout itself (the compiler asks for the report after the render); a Montserrat Light and
   ExtraBold theme, whose faces all exist, reports nothing.
+- `SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace` (`PrintMark-Layout-PictureTextFaces`, in
+  `SvgTranslatorFontWeightTests.cs`): a picture with Montserrat text at 300 in italic, monospace and sans-serif text at
+  600, and a family that does not exist at 100 is drawn with the nearest faces (Montserrat Italic, Liberation Mono
+  Bold, Liberation Sans Bold) and the font library that served the translation reports nothing.
 - `LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing`: kerned text is narrower than plain
   text and each of its runs is as wide as its face measures it, and text in a theme that names a custom family is set in
   that family.

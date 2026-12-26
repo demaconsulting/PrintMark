@@ -29,7 +29,8 @@ Font weights (issue #80) change the output of three existing inputs. A document 
 - A list marker follows the weight of the body text. This is visible only for a body with `bold: true`, where the
   marker was regular.
 
-A requested weight or slant that the family has no face of is also reported now (`PM0052`, an error in a strict build).
+A weight or slant that a theme style asks for and that the family has no face of is also reported now (`PM0052`, an
+error in a strict build), with the theme file, style, and key that asked. The text of pictures is never reported.
 
 ## Generation Source
 

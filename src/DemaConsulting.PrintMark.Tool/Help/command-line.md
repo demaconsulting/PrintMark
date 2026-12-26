@@ -98,7 +98,7 @@ Markdown files form a one-part project.
 (`PM0006`, `PM0028`, `PM0043`); an image that is not drawn (`PM0002`), missing, or unreadable, in a figure or a page
 layer (`PM0019`, `PM0024`, `PM0025`); a diagram that cannot be drawn (`PM0026`) or is drawn as pixels (`PM0038`); a
 picture option that does nothing (`PM0044`); an equation shown as TeX source (`PM0045`); a character that no font has
-(`PM0035`); a weight or style with no font face (`PM0052`); clipped text or a signer block that does not fit
+(`PM0035`); a theme weight or style with no font face (`PM0052`); clipped text or a signer block that does not fit
 (`PM0022`); a cross-reference to nothing (`PM0039`, `PM0040`, `PM0041`); a Pandoc table that fits no form (`PM0050`);
 every warning found while the project, its metadata, and its themes are loaded; a field without a value in the `output`
 file name; and a PDF/A finding (`PM0034`). An error exits 1 and writes no PDF file. Other warnings and raw HTML stay

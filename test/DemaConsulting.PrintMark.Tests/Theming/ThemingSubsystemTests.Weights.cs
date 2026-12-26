@@ -58,4 +58,43 @@ public partial class ThemingSubsystemTests
         Assert.Equal(("r.ttf", null), (brand.Regular, brand.Bold));
         Assert.Equal([("l.ttf", 300, false), ("x.ttf", 800, true)], brand.OtherFaces.Select(face => (face.Path, face.Weight, face.Italic)));
     }
+
+    /// <summary>
+    ///     Proves that the places of the faces that styles ask for are noted from layered theme files: a key that a higher
+    ///     file overrides is noted with the higher file and its line, a key that only the lower file states keeps the lower
+    ///     file, a span class and a style are named as such, and the theme that is bound is the same with and without the
+    ///     record.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Binder_FaceOrigins_NameTheStylesThatAsk()
+    {
+        // Arrange: the lower file asks for Light body and h1 (line 3 and 4), the higher one overrides h1 with Thin (line 3)
+        var lower = ThemeLayers.FromText(
+            "printmark-theme: 1\nstyles:\n  body: {weight: light}\n  h1: {weight: light}\n  spans: {quiet: {weight: light}}\n",
+            "lower.theme.yaml",
+            []) ?? throw new InvalidOperationException("The lower theme is not valid.");
+        var higher = ThemeLayers.FromText(
+            "printmark-theme: 1\nstyles:\n  h1: {weight: thin}\n",
+            "higher.theme.yaml",
+            []) ?? throw new InvalidOperationException("The higher theme is not valid.");
+        var tree = ThemeLayers.Layer([ThemeLayers.BuiltIn(), lower, higher]);
+        var origins = new FaceOrigins();
+
+        // Act
+        var recorded = ThemeBinder.Bind(tree, [], origins);
+        var plain = ThemeBinder.Bind(tree, []);
+
+        // Assert
+        Assert.Equal(plain.Body, recorded.Body);
+        Assert.Equal(plain.Headings[0], recorded.Headings[0]);
+        Assert.Equal(
+            [
+                ("lower.theme.yaml", 3, "style 'body'", 300),
+                ("higher.theme.yaml", 3, "style 'h1'", 100),
+                ("lower.theme.yaml", 5, "span class 'quiet'", 300)
+            ],
+            origins.Asks
+                .Where(ask => ask.Origin.Source != "built-in theme")
+                .Select(ask => (ask.Origin.Source, ask.Origin.Line, ask.Origin.Subject, ask.Weight!.Value)));
+    }
 }

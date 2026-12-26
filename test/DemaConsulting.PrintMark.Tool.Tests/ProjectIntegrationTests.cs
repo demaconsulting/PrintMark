@@ -123,12 +123,42 @@ public class ProjectIntegrationTests
         // Assert: one warning, the file written; with --strict one error, a failed run, and no file
         Assert.Equal(0, warned);
         Assert.Single(Regex.Matches(warnings, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
-        Assert.Contains("Warning: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead.", warnings, StringComparison.Ordinal);
+        Assert.Contains("Warning: light.theme.yaml:2: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'light.theme.yaml', style 'body', key 'weight').", warnings, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Join(folder.Path, "out.pdf")));
         Assert.Equal(1, strict);
         Assert.Single(Regex.Matches(errors, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
-        Assert.Contains("Error: PM0052: The font 'Liberation Sans' has no Light face", errors, StringComparison.Ordinal);
+        Assert.Contains("Error: light.theme.yaml:2: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead (theme 'light.theme.yaml', style 'body', key 'weight').", errors, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a picture whose text asks for the weight 600 in <c>sans-serif</c> and in
+    ///     <c>monospace</c> (Liberation Sans and Liberation Mono have no Semi-Bold face) compiles with <c>--strict</c>,
+    ///     exit code 0, no <c>PM0052</c> on the error stream, and the PDF file: the text of a picture is drawn with the
+    ///     nearest face as CSS defines, and a theme that asks for a weight that the family lacks in the same project is
+    ///     still reported once.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported()
+    {
+        // Arrange: a picture with weight 600 sans-serif and monospace text, in a document with and without a light body
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "sw.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"260\" height=\"90\" viewBox=\"0 0 260 90\"><rect x=\"2\" y=\"2\" width=\"256\" height=\"86\" fill=\"#eef\" stroke=\"#336\"/><text x=\"12\" y=\"30\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"600\">Semi bold sans 600</text><text x=\"12\" y=\"60\" font-family=\"monospace\" font-size=\"14\" font-weight=\"600\">semi bold mono 600</text></svg>\n");
+        Write(folder, "sw.md", "# SVG weight 600\n\nBody text.\n\n![semi](sw.svg)\n");
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Light, date: 2026-01-01}\ntheme: [light.theme.yaml]\nfiles: [sw.md]\n");
+        Write(folder, "light.theme.yaml", "printmark-theme: 1\nstyles: {body: {weight: light}}\n");
+
+        // Act
+        var plain = Runner.RunSeparately(out _, out var plainReport, folder.Path, "dotnet", _dllPath, "sw.md", "--strict", "-o", "plain.pdf");
+        var themed = Runner.RunSeparately(out _, out var themedReport, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "themed.pdf");
+
+        // Assert: the picture alone is silent in strict mode; with the light body the only report is the one of the theme
+        Assert.Equal(0, plain);
+        Assert.DoesNotContain("PM0052", plainReport, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "plain.pdf")));
+        Assert.Equal(0, themed);
+        Assert.Single(Regex.Matches(themedReport, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("(theme 'light.theme.yaml', style 'body', key 'weight')", themedReport, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -154,7 +184,7 @@ public class ProjectIntegrationTests
 
         // Assert
         Assert.Equal(0, missing);
-        Assert.Contains("Warning: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead.", missingReport, StringComparison.Ordinal);
+        Assert.Contains("Warning: brand.theme.yaml:4: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead (theme 'brand.theme.yaml', style 'body', key 'font', for its strong or emphasized text).", missingReport, StringComparison.Ordinal);
         Assert.Equal(0, declared);
         Assert.DoesNotContain("PM0052", declaredReport, StringComparison.Ordinal);
         Assert.DoesNotContain("PM0035", declaredReport, StringComparison.Ordinal);

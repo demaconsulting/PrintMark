@@ -140,16 +140,18 @@ public class PrintMarkLibraryFontWeightTests
         // Act
         var pdf = Compile(WeightTheme, WeightMarkdown, "[{id: a, files: [a.md]}]", "trusted", strict: false, pdfa: null, out var result);
 
-        // Assert: success, and the only findings are the three requests that Montserrat has no face for, each reported once:
-        // light italic (emphasis in the light paragraph), medium (the span class), and black (the 900 heading)
+        // Assert: success, and the only findings are the three requests that Montserrat has no face for, each reported once
+        // with the style that asked: light italic (emphasis in the light body), medium (the span class), and black (the 900
+        // heading)
         Assert.True(result.Success, Describe(result));
         Assert.Equal(
             [
-                ("PM0052", "The font 'Montserrat' has no Light Italic face; its Italic face is used instead."),
-                ("PM0052", "The font 'Montserrat' has no Medium face; its Regular face is used instead."),
-                ("PM0052", "The font 'Montserrat' has no Black face; its Extra-Bold face is used instead.")
+                ("PM0052", "The font 'Montserrat' has no Light Italic face; its Italic face is used instead (theme 'theme.yaml', style 'body', key 'weight', for its strong or emphasized text)."),
+                ("PM0052", "The font 'Montserrat' has no Medium face; its Regular face is used instead (theme 'theme.yaml', span class 'soft', key 'weight')."),
+                ("PM0052", "The font 'Montserrat' has no Black face; its Extra-Bold face is used instead (theme 'theme.yaml', style 'h2', key 'weight').")
             ],
             result.Diagnostics.Select(d => (d.Code, d.Message.Split(" Choose", StringSplitOptions.None)[0])));
+        Assert.Equal([("theme.yaml", 4), ("theme.yaml", 9), ("theme.yaml", 6)], result.Diagnostics.Select(d => (d.Source!, d.Line!.Value)));
         Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         using var readback = PdfReadback.Open(pdf);
 
@@ -347,8 +349,8 @@ public class PrintMarkLibraryFontWeightTests
         Assert.True(result.Success, Describe(result));
         Assert.Equal(
             [
-                "The font 'Brand' has no Light Italic face; its Light face is used instead.",
-                "The font 'Brand' has no Black face; its Extra-Bold face is used instead."
+                "The font 'Brand' has no Light Italic face; its Light face is used instead (theme 'theme.yaml', style 'body', key 'weight', for its strong or emphasized text).",
+                "The font 'Brand' has no Black face; its Extra-Bold face is used instead (theme 'theme.yaml', style 'h2', key 'weight')."
             ],
             result.Diagnostics.Select(d => d.Message.Split(" Choose", StringSplitOptions.None)[0]));
         Assert.All(result.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.FaceNotAvailable), (d.Severity, d.Code)));

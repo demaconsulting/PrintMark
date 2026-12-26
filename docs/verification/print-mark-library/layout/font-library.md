@@ -221,10 +221,10 @@ a real CJK outline, not with a stub.
 - `FontLibraryFaceFallbackTests.cs` (`PrintMark-FontLibrary-FaceNotAvailable`; the bundled families, and custom families
   made from the real Montserrat Regular face or a junk file in a scratch folder):
   `FontLibrary_FaceFallbackReport_NoRequest_IsEmpty`; `_WeightTheFamilyLacks_IsOneWarningThatNamesBothFaces` (Noto Sans
-  at 300 gives one Warning `PM0052` with no source and no line whose text is "The font 'Noto Sans' has no Light face;
-  its Regular face is used instead." plus the advice, and the face that is drawn is the Regular one);
-  `_ItalicTheFamilyLacks_NamesTheItalicFaces` (Montserrat Light italic gives "no Light Italic face; its Italic face",
-  and Extra-Bold italic gives "no Extra-Bold Italic face; its Bold Italic face");
+  at 300 gives one Warning `PM0052` with no source and no line (the library knows no theme) whose text is "The font
+  'Noto Sans' has no Light face; its Regular face is used instead." plus the advice, and the face that is drawn is the
+  Regular one); `_ItalicTheFamilyLacks_NamesTheItalicFaces` (Montserrat Light italic gives "no Light Italic face; its
+  Italic face", and Extra-Bold italic gives "no Extra-Bold Italic face; its Bold Italic face");
   `_WeightWithoutKeyword_IsNamedByItsNumber` (350 upright and italic in Liberation Sans);
   `_SameRequestManyTimes_IsReportedOnce` (500 rounds through a family name and through a family list give one warning);
   `_ExactAndSubstitutedRequestForTheSameFace_OnlyTheSubstituteIsReported`;
@@ -240,9 +240,20 @@ a real CJK outline, not with a stub.
   is drawn and nothing is reported); `_UnusableFamilyThenTheStandIn_StillReportsTheRealRequest` (the stand-in request
   first does not hide the same request for Liberation Sans); `_GlyphsFromAnotherFamilyOfTheChain_ReportNothing` (Greek,
   an arrow, and an emoji in Montserrat Light text are drawn by other families, `Split` gives more than one stretch,
-  nothing is reported); and `_ListWithNoKnownFamily_NamesTheFamilyThatDrawsTheText` (a list of an unknown family at 300
-  is reported as Liberation Sans). `FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace` (in
-  `FontWeightTests.cs`) proves the names of the faces.
+  nothing is reported); `_ListRequests_AreNeverReported` (the text of a picture asks through `ResolveList`: 300 for an
+  unknown list, 600 for `sans-serif` and `monospace`, Light Italic for `monospace`, 900 italic for a Noto Sans list, and
+  Montserrat 100 italic give the nearest faces, the unknown list gives Liberation Sans, and the report is empty);
+  `_ListRequestNextToStyleRequest_DoesNotChangeTheReport` (a list request before, between, and after the request of a
+  style for Liberation Mono Light gives the one warning that the style alone gives, with the same message);
+  `_StyleOfTheTheme_IsNamedInTheMessageAndTheLocation` (a record that names Light `Arial` in `style 'heading-1'`, key
+  `weight`, line 12 of `brand.theme.yaml` makes the request for Liberation Sans 300 report "(theme 'brand.theme.yaml',
+  style 'heading-1', key 'weight')" before the advice, with that file and line as the source and line, once for two
+  requests); `_StyleOrder_DecidesWhichStyleIsNamedAndDerivedTextNamesItsStyle` (the first of two styles that ask for the
+  same face is named, two libraries asked in opposite orders give the same messages, and emphasis in a Light Noto Sans
+  style is named by that style with ", for its strong or emphasized text" and the line of its key); and
+  `_SpanClassWithoutFamily_IsNamedAndUnknownRequestHasNoPlace` (a span class that asks for 300 without a family is named
+  for Noto Sans, and a request that no style states has no place, source, or line).
+  `FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace` (in `FontWeightTests.cs`) proves the names of the faces.
 - `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
   (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
   U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the

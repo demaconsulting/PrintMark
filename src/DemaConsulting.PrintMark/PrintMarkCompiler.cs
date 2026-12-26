@@ -431,7 +431,8 @@ public sealed class PrintMarkCompiler
                     ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
                 ])
             : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
-        var theme = ThemeBinder.Bind(themeTree, themeDiagnostics);
+        var faceOrigins = new FaceOrigins();
+        var theme = ThemeBinder.Bind(themeTree, themeDiagnostics, faceOrigins);
         if (project is null)
         {
             // A project reported the problems of its theme when it was loaded
@@ -456,7 +457,7 @@ public sealed class PrintMarkCompiler
         var themeResolver = themeAssets.In(assets);
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
-        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts(), theme.Typography.FallbackFonts);
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts(), theme.Typography.FallbackFonts, faceOrigins);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
         var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
@@ -493,7 +494,8 @@ public sealed class PrintMarkCompiler
         // The installed fonts that were used (only with UseSystemFonts), reported once each now that every face has been asked for
         diagnostics.AddRange(fonts.SystemFontReport());
 
-        // The faces that a family lacks (a weight or slant it has no face of), reported once for each family, weight, and slant
+        // The faces that a family lacks (a weight or slant it has no face of) for the styles of the theme, reported once for each
+        // family, weight, and slant with the style that asked; the text of pictures asks as CSS does and is never reported
         diagnostics.AddRange(ApplyStrictToLayout(fonts.FaceFallbackReport(), project?.Spec.Strict ?? false));
 
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.

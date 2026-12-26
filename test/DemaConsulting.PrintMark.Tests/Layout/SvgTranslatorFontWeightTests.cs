@@ -188,4 +188,36 @@ public class SvgTranslatorFontWeightTests
         // Assert
         Assert.Contains("font-weight", reason, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that the text of a picture asks for its faces as CSS does and is never a finding: weights and slants that
+    ///     the family has no face of (300 and Light Italic in Montserrat, 600 in Liberation Mono, a family list with no known
+    ///     family) are drawn with the nearest face, and the font library that served the translation reports nothing.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_FontWeightTheFamilyLacks_ReportsNoMissingFace()
+    {
+        // Arrange: a library of its own, so that nothing else has asked it for a face
+        var fonts = new FontLibrary();
+        const string svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+              <text x="0" y="20" font-family="Montserrat" font-weight="300" font-style="italic">One</text>
+              <text x="0" y="40" font-family="monospace" font-weight="600">Two</text>
+              <text x="0" y="60" font-family="sans-serif" font-weight="600">Three</text>
+              <text x="0" y="80" font-family="No Such Family" font-weight="100">Four</text>
+            </svg>
+            """;
+
+        // Act
+        var translated = SvgTranslator.TryTranslate(svg, 200, 100, fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason);
+
+        // Assert: four runs in the nearest faces, and nothing reported by the library
+        Assert.True(translated, reason);
+        var runs = drawing!.Ops.OfType<VectorText>().ToArray();
+        Assert.Equal(4, runs.Length);
+        Assert.Equal(("Montserrat", 400), (runs[0].Face.Family, runs[0].Face.Font.Weight));
+        Assert.Equal(("Liberation Mono", 700), (runs[1].Face.Family, runs[1].Face.Font.Weight));
+        Assert.Equal(("Liberation Sans", 700), (runs[2].Face.Family, runs[2].Face.Font.Weight));
+        Assert.Empty(fonts.FaceFallbackReport());
+    }
 }

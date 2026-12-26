@@ -274,8 +274,9 @@ styles:
 The key decides the weight and slant of its file, whatever the font file says about itself, and a request is met by the
 nearest face of the family, so a family needs files only for the weights that it uses. The paths are read like those of
 the four basic faces. In the text of SVG pictures that PrintMark draws as vector graphics, `font-weight` (a number from
-1 to 1000, or `normal`, `bold`, `bolder`, and `lighter`) chooses the face in the same way, so a `font-weight="300"` in
-Montserrat text is drawn in Light.
+1 to 1000, or `normal`, `bold`, `bolder`, and `lighter`) chooses the face in the same way (the nearest face of the
+family, as CSS defines, so a `font-weight="300"` in Montserrat text is drawn in Light and a `font-weight="600"` in
+Liberation Sans in Bold), and a weight that the family lacks is never reported.
 
 Changes in behavior from this version, for a document that was written before it:
 
@@ -287,13 +288,17 @@ Changes in behavior from this version, for a document that was written before it
 - The markers of a list now follow the weight of the body, which shows only when the body is `bold: true` (the markers
   were regular before).
 
-When a family has no face that the text asks for (Light in Liberation Sans, a Light italic in Montserrat, bold text in a
-`fonts` family that declares only a regular face, an SVG label at a weight that its family lacks), the nearest face is
+When a style of the theme asks for a face that the family does not have (Light in Liberation Sans, a Light italic in
+Montserrat, bold text in a `fonts` family that declares only a regular face), the nearest face is
 drawn and PrintMark reports it once for each family, weight, and slant as `PM0052`: a warning, and an error with
-`--strict`. For example, "The font 'Noto Sans' has no Light face; its Regular face is used instead." Choose a weight
+`--strict`. The message names the theme file, the style, and the key that asked, and the tool prints the line of the key
+in front of the code. For example, "The font 'Noto Sans' has no Light face; its Regular face is used instead (theme
+'brand.theme.yaml', style 'body', key 'weight')." Choose a weight
 that the family has, or declare the face under `fonts` (the same file may be named for several weights). Emphasis in a
-Light Montserrat paragraph asks for a Light italic, which Montserrat does not have, so it is reported once and drawn
-in the Italic face. See *Diagnostics*.
+Light Montserrat paragraph asks for a Light italic, which Montserrat does not have, so it is reported once (for the
+emphasized text of the `body` style) and drawn in the Italic face. Only theme styles are reported: the text in pictures
+(an SVG file, a diagram, a chart, or math) is drawn with the nearest face as CSS defines, in any weight, with no message
+and no error in a strict build. See *Diagnostics*.
 
 ### Fallback Fonts
 

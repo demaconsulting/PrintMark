@@ -907,10 +907,12 @@ sections:
 
           - id: PrintMark-Compiler-StrictModeFaces
             title: >-
-              The Compiler shall report a face that a family does not have (PM0052), found by the font library while the
-              document is laid out and drawn, once for each family, weight, and slant after the document is rendered,
-              as an error when the project is strict, so that the result is not successful, and as a warning otherwise,
-              and shall draw the nearest face of the family in both cases.
+              The Compiler shall pass the styles of the theme (with the file, line, and key of each) to the font
+              library, report a face that a family does not have (PM0052) for a style of the theme, found by the font
+              library while the document is laid out and drawn, once for each family, weight, and slant after the
+              document is rendered, naming the style that asked, as an error when the project is strict, so that the
+              result is not successful, and as a warning otherwise, and shall draw the nearest face of the family in
+              both cases; the text of a picture is never reported.
             justification: |
               A build that publishes controlled documents must not publish a document that is not set in the weights
               and styles of its design without anyone noticing, while an author who is still writing wants the document
@@ -924,7 +926,9 @@ sections:
               - PrintMarkLibrary_BundledFamilyWithTwoWeights_ReportsOnlyTheWeightsItLacks
               - PrintMarkLibrary_InlineCodeInExtraBoldAndLightText_ReportsNothing
               - PrintMarkLibrary_CustomFamilyWithoutBoldAndItalic_IsReportedUntilTheFacesAreDeclared
-              - PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsOneFindingLikeAnyText
+              - PrintMarkLibrary_SvgTextWeightTheFamilyLacks_IsSilent
+              - PrintMarkLibrary_ThemeWeightLightOnLiberationMono_IsReportedWithItsPlace
+              - PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport
               - PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported
 
           - id: PrintMark-Compiler-StrictModeOthersStay

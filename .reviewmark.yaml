@@ -537,6 +537,7 @@ reviews:
       - "docs/verification/print-mark-library/theming/theme-binder.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs"                         # unit source
       - "src/DemaConsulting.PrintMark/Theming/ThemeBinder.Markdown.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Theming/FaceOrigins.cs"                         # unit source (asked faces)
       - "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs"                           # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderWeightTests.cs"       # unit tests

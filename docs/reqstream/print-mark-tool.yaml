@@ -404,18 +404,24 @@ sections:
 
       - id: PrintMark-Tool-FaceNotAvailable
         title: >-
-          The tool shall write one PM0052 warning on the error stream for a weight or style that a font has no face of,
-          however much text asks for it, naming the family and the faces, exit with code 0 and write the PDF file, and
-          with `--strict` write it as an error, exit with code 1, and write no PDF file; a custom family that declares
-          the face (also by naming the same file again) and the characters that the fallback chain draws shall report
-          nothing, also with `--strict`.
+          The tool shall write one PM0052 warning on the error stream for a weight or style that a style of the theme
+          asks for and that a font has no face of, however much text asks for it, naming the family, the faces, and the
+          theme file, style, and key that asked (with the file and line of the key in front of the code), exit with code
+          0 and write the PDF file, and with `--strict` write it as an error, exit with code 1, and write no PDF file; a
+          custom family that declares the face (also by naming the same file again) and the characters that the
+          fallback chain draw shall report nothing, also with `--strict`; and text in a picture (an SVG with
+          `font-weight="600"` in `sans-serif` and `monospace`, for example) shall report nothing, also with `--strict`,
+          and compile with exit code 0.
         tags: [system]
         justification: |
           A documentation build reads the diagnostics from the error stream and the exit code; a face that is missing
           must fail a strict build the same way a missing picture does, and a font that declares its faces must pass.
+          A picture is set as CSS defines (the nearest face) and the author of the document cannot change its fonts, so
+          a strict build that passed with a picture must keep passing.
         tests:
           - PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict
           - PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared
+          - PrintMarkTool_FaceNotAvailable_SvgSemiBoldText_IsSilentInStrictAndThemeRequestIsStillReported
 
       - id: PrintMark-Tool-BreakHints
         title: >-

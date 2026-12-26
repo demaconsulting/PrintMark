@@ -236,6 +236,7 @@ src/DemaConsulting.PrintMark/
 │   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
 │   ├── ThemeAssets.cs          — Resolver of the fonts and images of host themes, by the folder of each theme (ThemeLayers unit)
 │   ├── ThemeBinder.cs          — YAML nodes to theme values with diagnostics (ThemeBinder unit)
+│   ├── FaceOrigins.cs          — Where in a theme file a style asks for a face, for PM0052 (ThemeBinder unit)
 │   ├── ThemeKeys.cs            — The keys that a theme file accepts, by place (ThemeBinder unit)
 │   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)
 │   └── FieldTemplate.cs        — Field substitution in header and footer text (FieldTemplate unit)
