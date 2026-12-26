@@ -1775,6 +1775,42 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth
                   - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs
 
+              - id: PrintMark-BlockLayouter-SignatoryRowAlign
+                title: >-
+                  The BlockLayouter shall place the text of a stacked row field that has a width and an alignment
+                  (`{name:W:left}`, `{name:W:center}`, `{name:W:right}`, with a default, inside a conditional group, and
+                  for every kind of field) inside its width by that alignment: right ends the text at the right edge of
+                  the width, center puts its middle in the middle of the width, left (the default, also with no word)
+                  starts it at the left edge; text that wraps inside the width is aligned line by line; the alignment
+                  never changes the width of the field, so the signing and date lines, the anchors, and the signature
+                  fields start at the same x in every row; and a row without an alignment is laid out as before.
+                justification: |
+                  Labels that end in a colon must line up on the right of their column whatever the font and the text,
+                  and the alignment must not move anything that follows the field.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RightAlign_EndsEveryLabelAtTheSameX
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_CenterAlign_CentersTheTextInItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LeftOrNoAlign_IsTheDefault
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WrappedText_IsAlignedLineByLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Align_NeverMovesTheSigningLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Align_WorksInAGroupAndWithADefault
+
+              - id: PrintMark-BlockLayouter-SignatoryBadRowAlign
+                title: >-
+                  The BlockLayouter shall report an alignment word of a field of a stacked row that is not left, center,
+                  or right (a misspelling, another case, justify, nothing) with PM0016, once for each field, width, and
+                  word of a template, as a warning and as an error when the run is strict; shall write the field
+                  aligned left so that nothing a signer has is dropped; and shall treat an alignment without a width
+                  (`{group:right}`) and an alignment on a gap (`{gap:20pt:right}`) as the malformed width that they
+                  are, with the same code.
+                justification: |
+                  A misspelled alignment must not silently change a form, and an alignment must not be taken for a
+                  width that was left out.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsWarningOrStrictErrorPM0016ThenAlignedLeft
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsReportedOncePerDistinctField
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016
+
               - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
                 title: >-
                   The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that

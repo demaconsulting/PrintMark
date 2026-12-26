@@ -17,6 +17,17 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.7
+
+The alignment of a field in a stacked signatory row (issue #84) changes the output of one existing input. A document
+that does not do this is unchanged.
+
+- A field of a stacked signatory row that has two colons, such as `{a:b:c}`, was read as the field `a:b` with the width
+  `c`. It is now the field `a` with the width `b` and the alignment `c`: the name ends at the first colon. Field names
+  with a colon are not defined, so such a row was reported as a field that nothing defines (`PM0015`) before; it is now
+  checked as the field `a` with that width and alignment (`PM0015` for an unknown `a`, `PM0016` for a bad width or
+  word).
+
 ## Behavior Changes in 0.1.6
 
 Font weights (issue #80) change the output of three existing inputs. A document that does none of these is unchanged.

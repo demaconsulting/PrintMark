@@ -735,6 +735,17 @@ the field `group`. A malformed width is not an atom: the field is written withou
 nothing is dropped, and `ReportBadRowWidths` (the same once-for-each-template pass as the unknown fields) reports each
 distinct malformed width of each template once with `PM0016`, a warning, and an error when the surface is strict.
 
+A cell can carry an alignment word after its width (`{group:80pt:right}`): `ReadRowAtoms` reads it with
+`SignatoryRowAlign.TryParse` (left, center, or right; no word is left) into `RowAtom.Align`, and `CutRow` copies it to
+the `RowPart`. `BuildLineRow` places each line of the cell at `x + AlignmentOffset(part.Align, part.Width, line width)`,
+so wrapped text is aligned line by line inside the width, while the piece still advances by its width: the lines, the
+anchors, and the signature fields that follow start at the same x in every row, and the offset of the whole row by the
+alignment of the row style is unchanged. A word that is not one of the three is not an alignment: the field is aligned
+left, and `ReportBadRowAlign` (the same pass as `ReportBadRowWidths`, for a field whose width is valid) reports each
+distinct field, width, and word of each template once with `PM0016`, a warning, and an error when the surface is strict.
+An alignment without a width (`{group:right}`) is read as the malformed width `right`, and a gap has no alignment
+(`{gap:20pt:right}` is a malformed gap width), so both are reported by `ReportBadRowWidths`.
+
 A row that has a cell or a gap is laid out in columns by `BuildLineRow` (a row that has a line and neither keeps the
 natural widths of the texts, the proportional shortening of the lines, and `PM0032` of before, and a row with neither is
 a paragraph). `CutRow` cuts the atoms into the pieces from left to right: a gap and a cell take exactly their width; the

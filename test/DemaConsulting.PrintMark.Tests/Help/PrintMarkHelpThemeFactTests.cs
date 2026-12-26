@@ -285,6 +285,48 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the alignment after the width of a row field as the signatory cards state it: the details card shows
+    ///     <c>{group:80pt:right}</c>, names the three words, says that the text is aligned line by line, and names
+    ///     <c>PM0016</c> for another word; every valid alignment compiles in strict mode without a diagnostic, and a word that
+    ///     is not valid is one <c>PM0016</c>, a warning that becomes an error with <c>strict</c>, while the signer is still
+    ///     printed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_SignatoryRowAlign_ValidWordsCompileAndBadOnesArePM0016()
+    {
+        // Arrange
+        var body = Flat("theme/signatories-details");
+        string[] valid = ["{group:50pt:right}", "{group:50pt:center}", "{name:10ch:left}", "{role:1in:right|n/a}"];
+        string[] malformed = ["{group:80pt:middle}", "{group:80pt:justify}", "{group:80pt:}"];
+
+        // Act
+        var good = CompileRows(string.Concat(valid), strict: true);
+        var bad = malformed.Select(word => (Word: word, Lax: CompileRows(word, strict: false), Strict: CompileRows(word, strict: true))).ToList();
+
+        // Assert: the cards state the syntax, the words, the line by line rule, and the diagnostic
+        Assert.Contains("`{group:80pt:right}`", body, StringComparison.Ordinal);
+        Assert.Contains("`{group:80pt:middle}`", body, StringComparison.Ordinal);
+        Assert.Contains("`left`, `center`, or `right`", body, StringComparison.Ordinal);
+        Assert.Contains("`center` centers it, and `left` is the default", body, StringComparison.Ordinal);
+        Assert.Contains("aligned line by line", body, StringComparison.Ordinal);
+        Assert.Contains("an alignment word that is not `left`, `center`, or `right`", body, StringComparison.Ordinal);
+
+        // Assert: the valid alignments are accepted, so the strict build reports nothing and prints the signer
+        Assert.DoesNotContain(good.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("Ada Quill", good.Text, StringComparison.Ordinal);
+
+        // Assert: each malformed word is one PM0016, a warning that is an error with strict, and no signer is lost
+        Assert.All(bad, build =>
+        {
+            var warning = Assert.Single(build.Lax.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+            var error = Assert.Single(build.Strict.Diagnostics, d => d.Code == DiagnosticCodes.BadField);
+            Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+            Assert.Contains("Ada Quill", build.Lax.Text, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     ///     Test the widths of the rows of the stacked layout as the signatory cards state them: the details card names the
     ///     units, the limits of the width parser, the wrapping, and <c>PM0016</c>, and the signatories card points to it;
     ///     every width the card shows as valid compiles in strict mode without a diagnostic, and every width it shows as not

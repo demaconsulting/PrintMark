@@ -332,6 +332,50 @@ internal readonly record struct SignatoryRowWidth(double? Points, int? Character
 }
 
 /// <summary>
+///     The alignment word after the width of a text field in a row template of the stacked layout:
+///     <c>{group:80pt:right}</c>.
+/// </summary>
+/// <remarks>
+///     The word is <c>left</c>, <c>center</c>, or <c>right</c> in lower case (as the <c>align</c> keys of a theme); no word
+///     means <c>left</c>. The alignment places the text inside the width of the field, line by line when the text wraps;
+///     it needs a width.
+/// </remarks>
+internal static class SignatoryRowAlign
+{
+    /// <summary>
+    ///     Tries to read the text after the width of a field as an alignment.
+    /// </summary>
+    /// <param name="text">The text (surrounding white space is ignored); <see langword="null"/> is no alignment given, which is left.</param>
+    /// <param name="align">Receives the alignment; left when the text is null or not an alignment.</param>
+    /// <param name="problem">Receives what is wrong with the text; <see langword="null"/> when it is an alignment.</param>
+    /// <returns><see langword="true"/> when the text is null or an alignment.</returns>
+    public static bool TryParse(string? text, out TextAlignment align, out string? problem)
+    {
+        align = TextAlignment.Left;
+        problem = null;
+        if (text is null)
+        {
+            return true;
+        }
+
+        switch (text.Trim())
+        {
+            case "left":
+                return true;
+            case "center":
+                align = TextAlignment.Center;
+                return true;
+            case "right":
+                align = TextAlignment.Right;
+                return true;
+            default:
+                problem = "must be left, center, or right";
+                return false;
+        }
+    }
+}
+
+/// <summary>
 ///     The brace expressions of a row template of the stacked layout that are not fields: the lines
 ///     (<see cref="SignatoryLineToken"/>) and the gap <c>{gap:60pt}</c>.
 /// </summary>

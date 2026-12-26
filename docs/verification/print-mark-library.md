@@ -924,6 +924,30 @@ reads the PDF file back.
   nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
   role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
   exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
+- `PrintMarkLibrary_Signatories_Issue84Repro_RightAlignsLabelsAndKeepsLinesAligned` (`PrintMark-Lib-SignatoryRowAlign`):
+  the project of issue 64 (one author and two approvers) with the theme of issue 84 (`{group:80pt:right}` before a
+  signing line of 200 points), built with strict, has no diagnostic; the three signing lines start at the same x, the
+  labels `Author` and `Approver` (read as the ink of the body size, without the invisible anchors) all end at that x
+  although the first starts further right than the second, and there is no accessibility finding.
+- `PrintMarkLibrary_Signatories_RowAlign_CenterAndDefault_PlaceTheLabelInItsWidth` (`PrintMark-Lib-SignatoryRowAlign`, a
+  theory of `:center`, `:left`, and no word): the three lines start at the same x and each label stands in the 80 points
+  before it with its middle in the middle (center) or at the left edge (left and no word), with no diagnostic.
+- `PrintMarkLibrary_Signatories_RowAlign_WrappedLabel_IsAlignedLineByLine` (`PrintMark-Lib-SignatoryRowAlign`): a group
+  label of four words in 60 points with `right` is in the file twice with every word in order, on at least four lines
+  that all end at the x of the signing line, and there is no diagnostic.
+- `PrintMarkLibrary_Signatories_BadAlignment_IsWarningWithoutStrictAndErrorWithStrict`
+  (`PrintMark-Lib-SignatoryRowAlign`): the row `{group:80pt:middle}...` gives one `PM0016` warning and a successful
+  build without `--strict`, with the three labels at the left edge of their width and the lines at the same x and no
+  `PM0015`, and one error and a failed build with it.
+- `PrintMarkLibrary_Signatories_RowAlign_AreDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryRowAlign`, a theory of
+  the three PDF/A levels): rows with `{group:80pt:right}`, a gap, and `{name:100pt:center}`, with strict and a PDF/A
+  level, give a valid file with four signing lines, no PDF/A or accessibility finding and no warning, and the same bytes
+  on a second run.
+- `PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord` (`PrintMark-Lib-SignatoryRowAlign`):
+  the tool run with the command of issue 84 (`--file-access within --allow-root docs --strict`) exits with 0 and reports
+  nothing for the theme with `{group:80pt:right}`, writes the same bytes twice, and has both labels; with
+  `{group:80pt:middle}` it exits with a non-zero code and reports `PM0016` with `--strict`, and exits with 0 with a
+  warning that names `PM0016` and the labels without it.
 - `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
   the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
   author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the

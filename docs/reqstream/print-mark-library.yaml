@@ -3978,6 +3978,30 @@ sections:
           - PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped
           - PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth
 
+      - id: PrintMark-Lib-SignatoryRowAlign
+        title: >-
+          The library shall let a text field of a stacked signatory row that has a width carry an alignment word after
+          the width (`{group:80pt:right}`: left, the default, center, or right), so that labels such as "Author:" and
+          "Approver:" end at the same place whatever the font; align a text that wraps inside its width line by line;
+          keep the signing lines at the same place in every row; never drop a signer; report an alignment word that
+          is not one of the three (PM0016) as a warning and as an error with --strict, aligning the field left; and
+          give a file that stays PDF/A and accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled form that puts a right-aligned label before the signing line cannot be set with a width that
+          only starts the text at the left edge, because the labels differ in width and the width of a label depends
+          on the font.
+        children:
+          - PrintMark-Layout-SignatoryRowAlign
+          - PrintMark-Theming-SignatoryRowAlign
+        tests:
+          - PrintMarkLibrary_Signatories_Issue84Repro_RightAlignsLabelsAndKeepsLinesAligned
+          - PrintMarkLibrary_Signatories_RowAlign_CenterAndDefault_PlaceTheLabelInItsWidth
+          - PrintMarkLibrary_Signatories_RowAlign_WrappedLabel_IsAlignedLineByLine
+          - PrintMarkLibrary_Signatories_BadAlignment_IsWarningWithoutStrictAndErrorWithStrict
+          - PrintMarkLibrary_Signatories_RowAlign_AreDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord
+
       - id: PrintMark-Lib-SignatoryContinuationTitle
         title: >-
           The library shall start every page that continues a signatories layer (the pages that carry the signers that

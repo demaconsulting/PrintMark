@@ -2060,6 +2060,19 @@ sections:
               - PrintMark-BlockLayouter-SignatoryRowWidths
               - PrintMark-BlockLayouter-SignatoryBadRowWidth
 
+          - id: PrintMark-Layout-SignatoryRowAlign
+            title: >-
+              The Layout subsystem shall align the text of a stacked signatory row field that has a width inside that
+              width as the row says (left, center, or right), line by line when the text wraps, without moving the
+              signing lines, the anchors, or the signature fields that follow it, shall report an alignment word that
+              is not one of the three, and shall lay out a row without an alignment as before.
+            justification: |
+              Forms that right-align their labels before the signing line must line up whatever the text, and a
+              misspelled word must be told.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowAlign
+              - PrintMark-BlockLayouter-SignatoryBadRowAlign
+
           - id: PrintMark-Layout-SignatoryContinuationTitle
             title: >-
               The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every

@@ -155,7 +155,10 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   than 0 and at most 2000, with `pt`, `mm`, `cm`, `in`, or no unit) or a whole number of characters (1 to 200, with
   `ch`; `ToPoints` multiplies by the width of "0" in the font of the row), and gives a problem text for anything else
   (`em` and `%` too). `SignatoryRowToken.IsGap` tells a gap (`gap` and a colon) from a field, and `IsNotAField` is true
-  for a gap and for a line token.
+  for a gap and for a line token. `SignatoryRowAlign.TryParse` reads the alignment word that may follow the width
+  (`{group:80pt:right}`): exactly `left`, `center`, or `right` in lower case (with white space around it ignored), no
+  word as left, and a problem text for anything else (an empty word, another case, `justify`), so that the layout
+  reports it.
 - **Character styles**: none (`Spans` is empty), so a span names a class that is not defined unless a theme defines it.
   A `SpanStyle` that states nothing changes nothing: every value is unset and is inherited from the text around the
   span. A `SizeSpec` is an absolute number of points or a multiple of a reference that layout knows only when the text

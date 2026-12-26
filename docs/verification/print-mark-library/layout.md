@@ -628,6 +628,11 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   inside the width and never cutting, the gap, the units, every kind of field, the last text, the anchors and signature
   fields, and rows without widths as before; `PrintMark-BlockLayouter-SignatoryBadRowWidth`: `PM0016` for a malformed
   width and no `PM0015` for a field with a width).
+- `PrintMark-Layout-SignatoryRowAlign` has no test of its own: it is proved by the tests of its children, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowAlign`: right, center, and left inside the width, line by
+  line for wrapped text, the lines not moved, a group and a default; `PrintMark-BlockLayouter-SignatoryBadRowAlign`:
+  `PM0016` for a word that is not one of the three, once for each, and the malformed widths that an alignment on a gap
+  or without a width is).
 - `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
   `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as

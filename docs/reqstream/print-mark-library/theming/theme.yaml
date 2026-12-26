@@ -670,3 +670,16 @@ sections:
                   - Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit
                   - Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem
                   - Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon
+
+              - id: PrintMark-Theme-SignatoryRowAlign
+                title: >-
+                  The Theme shall read the alignment word after the width of a field of a signatory row (`left`,
+                  `center`, or `right`, in lower case, with white space around it) as an alignment, take no word as
+                  left, and report anything else (an empty word, another case, `justify`, a misspelling) as a problem
+                  that names the three words, leaving the alignment at left.
+                justification: |
+                  Every alignment must be one word with one meaning, the same words as the align keys of a theme, and
+                  a misspelling must be told and not guessed.
+                tests:
+                  - Theme_SignatoryRowAlign_TryParse_ReadsLeftCenterRight
+                  - Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem

@@ -675,6 +675,42 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs`
   (`PrintMark-BlockLayouter-SignatoryBadRowWidth`): `{group:60pt}` and `{name:30pt}` report nothing, and `{bogus:60pt}`
   is reported once with `PM0015` under the name `{bogus}`.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_RightAlign_EndsEveryLabelAtTheSameX`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, in `Layout/BlockLayouterSignatoryAlignTests.cs`): the issue 84 row
+  `{group:80pt:right}{signature-line:160pt}` with the labels `Author:` and `Approver:` gives two rows without a report,
+  the labels differ in width and start at different x, both end at 80 points, and both signing lines start at 80
+  points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_CenterAlign_CentersTheTextInItsWidth`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`): with `{group:80pt:center}` the middle of each label is at 40 points
+  and the line starts at 80.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LeftOrNoAlign_IsTheDefault`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of no word, `:left`, and `: left `): the rows have the same
+  texts at the same x and y, the same lines and the same heights as those of `{group:80pt}`, the label is at 0, and
+  nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_WrappedText_IsAlignedLineByLine`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of `right` and `center`): a label of four words in 60 points
+  wraps in several lines of different widths, each line ends at 60 points (right) or has its middle at 30 (center), the
+  words are in order, the row has the height and the line tops of the left aligned row, and the line starts at 60 points
+  as in it.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_Align_NeverMovesTheSigningLine`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`, a theory of the three words): with a width of `10ch` and a second
+  aligned field after the line, the lines and the text after them are at the same x as in the row without alignments,
+  and nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_Align_WorksInAGroupAndWithADefault`
+  (`PrintMark-BlockLayouter-SignatoryRowAlign`): in `{?{role:50pt:right}}{note:40pt:right|none}|` the role ends at 50
+  points for a signer with a role, the default `none` ends 40 points after it, a signer without a role has the group
+  left out and the default ends at 40 points, and nothing is reported.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsWarningOrStrictErrorPM0016ThenAlignedLeft`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`, a theory of `bogus`, nothing, `justify`, `Right`, and `middle`):
+  `{group:80pt:W}` is reported once with `PM0016` as a warning and as an error in a strict context, with the field and
+  the three words in the message, nothing is reported with `PM0015`, and every row is there with the label at 0 and the
+  line at 80 points.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsReportedOncePerDistinctField`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`): the same word on the same field and width in two rows is one report,
+  another word and another width are each reported, and a valid word is not.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016`
+  (`PrintMark-BlockLayouter-SignatoryBadRowAlign`): `{gap:20pt:right}` and `{group:right}` are each one `PM0016` warning
+  about the width, the gap is left out and the label is plain text, and every signer is printed.
 - `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
   (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
   repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,

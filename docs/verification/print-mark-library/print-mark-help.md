@@ -195,6 +195,12 @@ control of the key check or of the fact check that does not fail are failures.
   parser, the wrapping, and `PM0016`, and the signatories card points to it; a strict stacked signatory part with every
   width that the card shows as valid compiles without a report, and each width that it shows as not valid is one
   `PM0016`, a warning in a lax build and an error in a strict one, with the signer still printed.
+- `PrintMarkHelpThemeFacts_SignatoryRowAlign_ValidWordsCompileAndBadOnesArePM0016`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the signatory details card shows `{group:80pt:right}` and the misspelled
+  `{group:80pt:middle}`, names `left`, `center`, and `right`, that `left` is the default, that wrapped text is aligned
+  line by line, and `PM0016` for another word; a strict stacked signatory part with alignments of every kind compiles
+  without a report, and each word that is not valid (`middle`, `justify`, nothing) is one `PM0016`, a warning in a lax
+  build and an error in a strict one, with the signer still printed.
 
 #### System tests through the public API
 

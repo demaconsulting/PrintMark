@@ -1465,6 +1465,55 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of issue 84 (--file-access within --allow-root docs --strict), that
+    ///     the theme of the issue with <c>{group:80pt:right}</c> builds strict clean and gives the same bytes in two runs, and
+    ///     that an unknown alignment word fails a strict build with PM0016 and only warns without --strict, printing every
+    ///     signer.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord()
+    {
+        // Arrange
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]";
+        const string good = "rows: [\"{group:80pt:right}{signature-line:200pt}\"]";
+        const string bad = "rows: [\"{group:80pt:middle}{signature-line:200pt}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: A. Writer}]\n  approver: [{name: B. Boss}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + ", " + good + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + ", " + bad + "}\n");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "strict.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "lenient.pdf");
+
+        // Assert: success without a report, identical rebuilds, and both labels
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("Author", text, StringComparison.Ordinal);
+        Assert.Contains("Approver", text, StringComparison.Ordinal);
+
+        // Assert: an unknown word is an error with --strict and a warning without it, and the build still prints the labels
+        Assert.NotEqual(0, strict);
+        Assert.Contains("PM0016", strictError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0016", lenientError, StringComparison.Ordinal);
+        using var lenientDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Contains("Approver", PdfFile.AllText(lenientDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
     ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
     ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that

@@ -232,6 +232,12 @@ failure.
 - `Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon` (`PrintMark-Theme-SignatoryRowWidth`, a theory): `gap:60pt`,
   `gap : 5mm`, `gap:`, and `gap:bad` are gaps with the text after the colon, `gap`, `gaps:60pt`, and `name:60pt` are
   not, a line token is not a field, `group:60pt` is, and a null expression is rejected.
+- `Theme_SignatoryRowAlign_TryParse_ReadsLeftCenterRight` (`PrintMark-Theme-SignatoryRowAlign`, a theory): `left`,
+  `center`, `right`, and `right` with white space around it are alignments, and no word (null) is left, with no
+  problem.
+- `Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem` (`PrintMark-Theme-SignatoryRowAlign`, a theory): nothing,
+  white space, `Right`, `CENTER`, `justify`, `middle`, and `80pt` are not alignments, leave the alignment at left, and
+  have a problem that names the three words.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

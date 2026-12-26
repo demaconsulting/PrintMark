@@ -46,9 +46,12 @@ The late fields are `page`, `page.number`, `pages`, `pages.total`, `physical-pag
 - `[text]{.class}` marks `text` with the character style `class` (see *Spans* below). The markers are not fields: they
   are split off with `SplitSpans` before the fields of each piece are expanded.
 - A caller can opt in to widths (`widths: true` on `Expand`, `ResolveGroups`, and `FieldNames`; the rows of a stacked
-  signatory block do): the text after the last colon of the name (before the bar) is a width and not part of the name,
-  so `{group:60pt}` and `{name:12ch|none}` are the fields `group` and `name`, the second with a default. The width is
-  not checked here (`SplitWidth` cuts it off, `TemplateField.Width` carries it, and the caller reads it); a caller that
+  signatory block do): the text after the first colon of the name (before the bar) is a width and not part of the name,
+  so `{group:60pt}` and `{name:12ch|none}` are the fields `group` and `name`, the second with a default. A second colon
+  after the width starts an alignment word (`{group:80pt:right}`); a name that has two colons (`a:b:c`) is therefore the
+  field `a` with the width `b` and the alignment `c`, and an alignment `c:d` is everything after the second colon. The
+  width and the alignment are not checked here (`SplitWidth` cuts them off, `TemplateField.Width` and
+  `TemplateField.Align` carry them, and the caller reads them); a caller that
   does not opt in sees a colon as part of the name, as before, so headers, footers, and file names are unchanged.
 
 #### Key Methods
@@ -138,16 +141,15 @@ as one line (see *PageLayerPainter Design*). A missing (null) template is reject
 ##### FieldTemplate.FieldNames(template, isNotAField, widths)
 
 Lists the fields of a template as `TemplateField` values (the trimmed name before the bar, and whether a bar, and so a
-default, follows; with `widths` the name is without the width, which is in `TemplateField.Width`, unchecked, and null
-when the field has none), in order and with duplicates, without values and without diagnostics. It follows the brace
-rules of
-`ResolveGroups`: a doubled brace is skipped as a pair, the opener `{?` of a group is skipped as two characters, the
-single `}` that ends a group is not a field, a field is `{` up to the next `}`, and a character style marker
-(`]{.class}`) and an expression that `isNotAField` accepts (the line tokens of a signatory row) are not fields. A field
-inside a conditional group is listed whether or not the group would stay, which is what lets a caller check the names
-of a template that depends on the signer. An opening brace that is never closed ends the scan. A null template is
-rejected with `ArgumentNullException`. The signatory rows of the block layouter use it to report a field that nothing
-defines.
+default, follows; with `widths` the name is without the width and the alignment, which are in `TemplateField.Width` and
+`TemplateField.Align`, unchecked, and null when the field has none), in order and with duplicates, without values and
+without diagnostics. It follows the brace rules of `ResolveGroups`: a doubled brace is skipped as a pair, the opener
+`{?` of a group is skipped as two characters, the single `}` that ends a group is not a field, a field is
+`{` up to the next `}`, and a character style marker (`]{.class}`) and an expression that `isNotAField` accepts (the
+line tokens of a signatory row) are not fields. A field inside a conditional group is listed whether or not the group
+would stay, which is what lets a caller check the names of a template that depends on the signer. An opening brace that
+is never closed ends the scan. A null template is rejected with `ArgumentNullException`. The signatory rows of the block
+layouter use it to report a field that nothing defines.
 
 #### Error Handling
 

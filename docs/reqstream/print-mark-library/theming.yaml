@@ -1418,3 +1418,16 @@ sections:
             children:
               - PrintMark-Theme-SignatoryRowWidth
               - PrintMark-FieldTemplate-Widths
+
+          - id: PrintMark-Theming-SignatoryRowAlign
+            title: >-
+              The Theming subsystem shall read the alignment word that may follow the width of a field of a signatory
+              row (`{group:80pt:right}`: `left`, `center`, or `right`) and tell any other word as a problem, and shall
+              let a template that opts in to widths carry it, so that the name that decides a conditional group and a
+              missing field is the name without the width and the alignment.
+            justification: |
+              The alignment syntax extends the width syntax of the rows; headers, footers, and file names must not
+              change.
+            children:
+              - PrintMark-Theme-SignatoryRowAlign
+              - PrintMark-FieldTemplate-WidthAlign
