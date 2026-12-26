@@ -4002,6 +4002,30 @@ sections:
           - PrintMarkLibrary_Signatories_RowAlign_AreDeterministicPdfAAndPdfUA
           - PrintMarkTool_NativeProject_StackedRowAlign_ExitsZeroAndFailsStrictOnBadWord
 
+      - id: PrintMark-Lib-PartTitleStyles
+        title: >-
+          The library shall let a theme give the title of the revision history (`revisions-title`), the title of the
+          signatories (`signatories-title`), and the titles of the lists of figures and tables (`list-title`, and
+          `list-of-figures-title` and `list-of-tables-title` for one list) a style of their own, each starting from
+          the style it falls back to (`h1` for the revisions and the signatories; the list titles from their own list
+          title, then `list-title`, then `toc-title`, because the lists have always been drawn with the style of the
+          contents title); keep every one of these titles a level-1 heading with the same structure tag, bookmark, and
+          contents entry as before; and give a theme that sets none of the names a file that does not change by a byte.
+        tags: [system]
+        justification: |
+          The revision page of a controlled document must be able to look different from a chapter opening, and a small
+          label for a list must be able to differ from a contents title, without changing every chapter or every
+          existing theme.
+        children:
+          - PrintMark-Layout-PartTitleStyles
+          - PrintMark-Theming-PartTitleStyles
+          - PrintMark-Compiler-GeneratedTitleStyle
+          - PrintMark-DocumentModel-HeadingTitleStyle
+        tests:
+          - PrintMarkLibrary_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndKeepsItAHeading
+          - PrintMarkLibrary_TitleStyles_NewNames_StyleTheirOwnPart
+          - PrintMarkLibrary_TitleStyles_FallbackRestated_IsByteIdenticalToNoKeys
+
       - id: PrintMark-Lib-SignatoryContinuationTitle
         title: >-
           The library shall start every page that continues a signatories layer (the pages that carry the signers that

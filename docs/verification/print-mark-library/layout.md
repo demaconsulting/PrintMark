@@ -633,6 +633,10 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   line for wrapped text, the lines not moved, a group and a default; `PrintMark-BlockLayouter-SignatoryBadRowAlign`:
   `PM0016` for a word that is not one of the three, once for each, and the malformed widths that an alignment on a gap
   or without a width is).
+- `PrintMark-Layout-PartTitleStyles` has no test of its own: it is proved by the tests of its children, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-PartTitleStyles`: the style of each title and its fallbacks, row for
+  row as an ordinary level-1 heading; `PrintMark-BlockLayouter-PartTitleStructure`: the level, the outline depth, the
+  marker, and the entry of the contents unchanged).
 - `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
   `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as

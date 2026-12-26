@@ -1352,6 +1352,7 @@ internal sealed partial class ThemeBinder
         YamlMap? inlineCodeMap = null;
         YamlMap? definitionsMap = null;
         var tocMaps = new List<(string Name, YamlMap Map)>();
+        var titleMaps = new List<(string Name, YamlMap Map)>();
         foreach (var entry in styles.Entries)
         {
             if (entry.Value is YamlScalar { IsNone: true } || _binder.AsMap(entry.Value, $"The style '{entry.Key}'") is not { } map)
@@ -1413,6 +1414,11 @@ internal sealed partial class ThemeBinder
                         // Read once the body and headings are final, because these styles follow them
                         tocMaps.Add((entry.Key, map));
                     }
+                    else if (ThemeKeys.TitleStyleNames.Contains(entry.Key))
+                    {
+                        // Read after the table of contents styles, because these follow h1, toc-title, or each other
+                        titleMaps.Add((entry.Key, map));
+                    }
                     else
                     {
                         custom[entry.Key] = ReadBlock(map, custom.TryGetValue(entry.Key, out var existing) ? existing : furnitureBase, entry.Key);
@@ -1442,6 +1448,17 @@ internal sealed partial class ThemeBinder
 
         // The theme keeps its own copy of the styles, so the table of contents styles are added to it afterwards
         withTables = withTables with { Styles = custom };
+
+        // The titles of the other generated parts start from the style they fall back to, which is final by now; each
+        // one is added before the next is read, so that a per-list title starts from the effective list-title
+        foreach (var name in ThemeKeys.TitleStyleNames)
+        {
+            foreach (var (titleName, titleMap) in titleMaps.Where(item => item.Name == name))
+            {
+                custom[titleName] = ReadBlock(titleMap, custom.TryGetValue(titleName, out var existingTitle) ? existingTitle : withTables.DefaultTitleStyle(titleName), titleName);
+                withTables = withTables with { Styles = custom };
+            }
+        }
 
         if (tableMap is not null)
         {

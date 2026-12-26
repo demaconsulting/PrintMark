@@ -58,7 +58,14 @@ The keys that are honored are listed per section of the theme file:
   percentage or `em` is an error), and an `empty-text.columns` list has two names. A `signatories` layer reads `layout`
   and `rows` of its own, with the classes of its template.
 - **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `inline-code`, `spans`, `quote`, `list`, `rule`, `link`,
-  `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, and any other name as a custom style.
+  `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, the title styles of the generated parts
+  (`revisions-title`, `signatories-title`, `list-title`, `list-of-figures-title`, `list-of-tables-title`), and any other
+  name as a custom style. `ReadStyles` collects the table of contents styles and the title styles and reads them once
+  the body and the headings are final: first the table of contents styles, then the title styles in the order of
+  `ThemeKeys.TitleStyleNames` (`list-title`, the two per-list titles, `revisions-title`, `signatories-title`), each as a
+  block style (`ThemeKeys.Block`) that starts key by key from the style it falls back to (`Theme.DefaultTitleStyle`)
+  unless an earlier layer already set it, so a per-list title starts from the effective `list-title` whatever the order
+  of the keys in the file. A page template reads them the same way for its scoped theme.
 - **`defaults`**: `parts` (`content`, `cover`, `back-cover`, `toc`) and `blank-template`.
 - **`page-templates`**: templates with `inherits`, size, margins, distances, content, header and footer, background, and
   layers. A header or footer has `style`, `rule`, `valign`, `inset`, the rows `all`, `odd`, `even`, and `first`, and the

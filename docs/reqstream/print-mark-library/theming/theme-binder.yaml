@@ -1263,3 +1263,20 @@ sections:
                 tests:
                   - ThemeBinder_Bind_SignatoryGroupHeadings_BooleanDefaultLayersAndInvalid
                   - ThemeBinder_Bind_SignatoryGroupShowHeading_BooleanDefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-PartTitleStyles
+                title: >-
+                  The ThemeBinder shall read `revisions-title`, `signatories-title`, `list-title`,
+                  `list-of-figures-title`, and `list-of-tables-title` as block styles (in `styles` and in the `styles`
+                  of a page template), each starting key by key from the final style it falls back to whatever the order
+                  of the keys (`h1`; `toc-title`; `list-title`), store a style only when the theme sets it, and report a
+                  key that a block style does not take as an unknown key (PM0013).
+                justification: |
+                  A theme that sets only the alignment of the revision title must get the size and the color of `h1`,
+                  and a theme that sets no title style must be unchanged.
+                tests:
+                  - ThemeBinder_TitleStyles_EachName_Binds
+                  - ThemeBinder_TitleStyles_RevisionsAndSignatories_StartFromH1
+                  - ThemeBinder_TitleStyles_ListTitles_StartFromTheStyleTheyFallBackTo
+                  - ThemeBinder_TitleStyles_UnknownKey_IsReportedAsPM0013
+                  - ThemeBinder_TitleStyles_PageTemplateStyles_AreScopedToTheTemplate

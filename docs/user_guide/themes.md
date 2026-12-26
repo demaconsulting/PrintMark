@@ -595,9 +595,44 @@ and contents entries, the page labels, the leader, and the markers of lists are 
 | `spans` | Character styles, one for each class | None, see *Character Styles* |
 | `furn` | The text of headers and footers | Liberation Sans 9 pt, color `#4B5563` |
 | `toc-title`, `toc-1` to `toc-6` | The table of contents | See *Links, Contents, and Bookmarks* |
+| `revisions-title`, `signatories-title` | The titles of those parts | Those of `h1`, see below |
+| `list-title` | The titles of the lists | Those of `toc-title`, see below |
 
 The `toc-1` to `toc-6` styles also take `indent`, the offset of the entries of that level from the left edge in points
 (0 to 400); the connector and the page labels of the contents are keys of `navigation.toc`.
+
+### The Title of a Generated Part
+
+The title of a revision history, of a signatories part, and of a list of figures or tables is a level-1 heading, and
+until a theme says otherwise it is drawn like one: with `h1` (the contents title has `toc-title`, and the lists use the
+same style). Five more styles give these titles a look of their own, so that a house style can center the title of the
+revision history while the chapters stay left and colored. Each takes the keys of a block style (see above), and a theme
+states only what differs, because a style starts from the style it falls back to:
+
+| Style | Title of | Starts from, and applies when the theme sets nothing |
+| --- | --- | --- |
+| `revisions-title` | A `revisions` part | `h1` |
+| `signatories-title` | A `signatories` part | `h1` |
+| `list-title` | A `list-of-figures` and a `list-of-tables` part | `toc-title` |
+| `list-of-figures-title` | A `list-of-figures` part | `list-title` |
+| `list-of-tables-title` | A `list-of-tables` part | `list-title` |
+
+The chain of a list title is its own style, then `list-title`, then `toc-title`, then the `h1`-based contents title. The
+lists have always been drawn with the style of the contents title, so a theme that sets only `toc-title` still styles
+its lists with it, and a theme that sets none of the five styles gives the same file as before.
+
+```yaml
+styles:
+  h1: {size: 20, color: "#0858A8", align: left}
+  toc-title: {size: 14, bold: true, align: center}
+  revisions-title: {align: center, bold: true, color: "#000000"}
+  list-of-tables-title: {size: 11, align: left}
+```
+
+With this theme the chapters are left and blue, the contents title is centered, and the title of the revision history is
+centered, bold, and black at 20 points (from `h1`). Only the look changes: the title stays a level-1 heading, so its tag
+in the PDF file, its bookmark, and its entry in the contents are the same as before. The styles can also be set in the
+`styles` of a page template.
 
 The built-in palette is `ink` `#1F2328`, `muted` `#3F4752`, `running` `#4B5563`, `link` `#0B57D0`, `panel` `#F3F4F6`,
 `hairline` `#C9CED6`, and `bar` `#9CA3AF`. All text colors keep a contrast of at least 4.5 to 1 against white paper.

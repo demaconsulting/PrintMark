@@ -711,6 +711,29 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016`
   (`PrintMark-BlockLayouter-SignatoryBadRowAlign`): `{gap:20pt:right}` and `{group:right}` are each one `PM0016` warning
   about the width, the gap is left out and the label is plain text, and every signer is printed.
+- `BlockLayouter_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndLeavesChapters`
+  (`PrintMark-BlockLayouter-PartTitleStyles`, in `Layout/BlockLayouterTitleStyleTests.cs`): with `h1` left, blue, and 20
+  points, `toc-title` centered at 14 points, and `revisions-title` centered, bold, and black, the chapter heading is at
+  0, blue, and 20 points, the revision title is centered in the content width, black, and 20 points, the contents title
+  is centered at 14 points, and without the key the revision title is at 0 and blue.
+- `BlockLayouter_TitleStyles_SignatoriesTitle_StylesTheSignatoriesTitleOnly`
+  (`PrintMark-BlockLayouter-PartTitleStyles`): `signatories-title` (right, 11 points) styles the title of the
+  signatories part and not the revision title, and `revisions-title` does not reach the signatories title, which is the
+  row of an ordinary heading.
+- `BlockLayouter_TitleStyles_RevisionsAndSignatories_FallBackToH1RowForRow` (`PrintMark-BlockLayouter-PartTitleStyles`):
+  with neither name the title rows of the revisions and the signatories are those of a level-1 heading with the same
+  text (positions, size, color, space), and restating `h1` in the title styles changes no row.
+- `BlockLayouter_TitleStyles_ListTitles_FallBackToTheContentsTitleStyle` (`PrintMark-BlockLayouter-PartTitleStyles`, a
+  theory of the list of figures and the list of tables): with only `toc-title` set the title row of each list is that
+  of the contents with the same text (centered, 14 points), and `list-title`, the per-list titles, restated as the
+  contents title, change no row.
+- `BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins` (`PrintMark-BlockLayouter-PartTitleStyles`):
+  `list-title` (12 points, right) styles both lists and not the contents title, and `list-of-tables-title` (9 points,
+  left) wins for the list of tables only.
+- `BlockLayouter_TitleStyles_StyledTitle_KeepsTheStructureOfALevelOneHeading`
+  (`PrintMark-BlockLayouter-PartTitleStructure`, a loop over the revisions and the signatories): the row of a title with
+  its own style differs from the one without, while its marker, its entry (kind, destination, label, text, depth), its
+  page start, and its structure element (heading level 1, outline depth 1) are the same.
 - `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
   (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
   repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,

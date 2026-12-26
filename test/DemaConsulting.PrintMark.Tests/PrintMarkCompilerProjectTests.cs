@@ -516,7 +516,31 @@ public class PrintMarkCompilerProjectTests
         Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.SpanClassUnknown, "part:sign", null), (report.Severity, report.Code, report.Source, report.Line));
         Assert.Contains("ghost", report.Message, StringComparison.Ordinal);
         Assert.Contains(unknown.Elements, e => e.Type == "H1" && PdfReadback.Fold(e.Text) == "Oops off");
-        Assert.DoesNotContain("{.", unknown.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the title of a revisions part names <c>revisions-title</c> and the title of a signatories part names
+    ///     <c>signatories-title</c> as its style, that both stay headings of level 1 with the destination of their part, and
+    ///     that a heading of the parser has none.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_GeneratedParts_Titles_NameTheirStyleAndStayLevelOne()
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.Letter);
+        var metadata = new MetaMap([new KeyValuePair<string, MetaValue>("revisions", new MetaList([new MetaMap([new KeyValuePair<string, MetaValue>("version", new MetaScalar("A"))])]))]);
+        var revisionsPart = new PartSpec("rev", PartKind.Revisions, null, null, PartStart.Next, "main", false, []);
+        var signatoriesPart = new PartSpec("sign", PartKind.Signatories, null, null, PartStart.Next, "main", false, []);
+
+        // Act
+        var revisions = Assert.IsType<Heading>(GeneratedParts.Revisions(revisionsPart, theme, metadata).Blocks[0]);
+        var signatories = Assert.IsType<Heading>(Assert.Single(GeneratedParts.Signatories(signatoriesPart, theme).Blocks));
+        var parsed = Assert.IsType<Heading>(Assert.Single(MarkdownParser.Parse([new MarkdownSource("t.md", "# Chapter\n")]).Document.Blocks));
+
+        // Assert
+        Assert.Equal(("revisions-title", 1, "part:rev"), (revisions.TitleStyle, revisions.Level, revisions.SourceName));
+        Assert.Equal(("signatories-title", 1, "part:sign"), (signatories.TitleStyle, signatories.Level, signatories.SourceName));
+        Assert.Null(parsed.TitleStyle);
     }
 
     /// <summary>

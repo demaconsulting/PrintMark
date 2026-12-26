@@ -397,7 +397,7 @@ internal sealed partial class BlockLayouter
     private void LayoutHeading(Heading heading, Frame frame, StructureNode? parent)
     {
         var level = Math.Clamp(heading.Level, 1, _theme.Headings.Count);
-        var style = _theme.GetHeading(level);
+        var style = heading.TitleStyle is { } titleStyleName ? _theme.GetTitleStyle(titleStyleName) : _theme.GetHeading(level);
         var depth = NextOutlineDepth(level);
         var node = new StructureNode(StructureKind.Heading, parent, heading.Level, outlineLevel: depth);
         var run = CreateRunStyle(style.Text, frame.TextColor);

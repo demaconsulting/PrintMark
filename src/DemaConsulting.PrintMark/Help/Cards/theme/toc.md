@@ -135,7 +135,9 @@ the entries of each level. They take the keys of [[theme/typography]] (`font`, `
 `letter-spacing`, `text-transform`,
 `font-variant`, `small-caps-size`, `keep-space-at-top`), and the entry styles add `indent`: the offset of the entries
 of the level from the left edge, 0 to 400 points (default: the step of the level). By default `toc-title` is `h1`
-with space after 12, and each entry is body text, bold with space before 6 on level 1.
+with space after 12, and each entry is body text, bold with space before 6 on level 1. The titles of a
+`list-of-figures` and a `list-of-tables` part use `toc-title` unless `list-title` styles them, see
+[[theme/headings]].
 
 ## Diagnostics
 

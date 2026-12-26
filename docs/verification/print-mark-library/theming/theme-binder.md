@@ -532,6 +532,18 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `show-heading` of a group makes no choice by default; `false` and
   `true` are bound; layers behave as for the theme switch; a list, a map, `maybe`, and `5` are each one `PM0012` error
   at the line of the value and leave the group without a choice.
+- `ThemeBinder_TitleStyles_EachName_Binds` (`PrintMark-ThemeBinder-PartTitleStyles`, a theory of the five names; in
+  `Theming/ThemeBinderTitleStyleTests.cs`): the theme keeps the style under its name with the alignment, size, weight,
+  and color that were set, without a report.
+- `ThemeBinder_TitleStyles_RevisionsAndSignatories_StartFromH1` (`PrintMark-ThemeBinder-PartTitleStyles`, a theory of
+  the two names): with the title written before `h1`, the style is the final `h1` with the alignment that was set.
+- `ThemeBinder_TitleStyles_ListTitles_StartFromTheStyleTheyFallBackTo` (`PrintMark-ThemeBinder-PartTitleStyles`):
+  `list-title` is `toc-title` with its size set, and a per-list title is `list-title` with its italic set, whatever the
+  order of the keys.
+- `ThemeBinder_TitleStyles_UnknownKey_IsReportedAsPM0013` (`PrintMark-ThemeBinder-PartTitleStyles`): a key that a block
+  style does not take is one `PM0013` warning that names it, and the other keys are read.
+- `ThemeBinder_TitleStyles_PageTemplateStyles_AreScopedToTheTemplate` (`PrintMark-ThemeBinder-PartTitleStyles`): the
+  `styles` of a page template give the scoped theme of the template its title styles, and the theme itself has none.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

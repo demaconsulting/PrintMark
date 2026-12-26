@@ -388,6 +388,25 @@ public class DocumentModelTests
     }
 
     /// <summary>
+    ///     Proves that a heading has no title style unless one is set, that the name of a title style is kept when the heading is
+    ///     copied with other changes, and that it does not change the level of the heading or compare equal to one without it.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_Heading_TitleStyle_IsAbsentByDefaultAndKeptWhenSet()
+    {
+        // Arrange
+        var plain = new Heading(1, [new TextRun("Revision History")], string.Empty, "part:rev", 0);
+        var titled = plain with { TitleStyle = "revisions-title" };
+        var renamed = titled with { Anchor = "rev" };
+
+        // Assert
+        Assert.Null(plain.TitleStyle);
+        Assert.Equal(("revisions-title", 1), (titled.TitleStyle, titled.Level));
+        Assert.Equal("revisions-title", renamed.TitleStyle);
+        Assert.NotEqual(plain, titled);
+    }
+
+    /// <summary>
     ///     Proves that the code options and the admonition copy the lists they are given and the lists that are set later,
     ///     so changing the caller's list afterwards does not change the model (findings DocumentModel#1 and #2).
     /// </summary>

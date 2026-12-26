@@ -948,6 +948,24 @@ reads the PDF file back.
   nothing for the theme with `{group:80pt:right}`, writes the same bytes twice, and has both labels; with
   `{group:80pt:middle}` it exits with a non-zero code and reports `PM0016` with `--strict`, and exits with 0 with a
   warning that names `PM0016` and the labels without it.
+- `PrintMarkLibrary_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndKeepsItAHeading`
+  (`PrintMark-Lib-PartTitleStyles`): the project of issue 85 (contents, figures, tables, a chapter, signatures, and
+  revisions) with `h1` left, blue, and 20 points, `toc-title` centered and 14 points, and `revisions-title` centered,
+  bold, and black, built with strict, has no diagnostic and six pages; the chapter is at the left margin at 20 points,
+  the revision title is centered on the page at 20 points (from `h1`), the contents title is centered at 14 points, and
+  without `revisions-title` the revision title is at the left margin; the title is an `H1` element, a bookmark, and an
+  entry of the contents, the `H1` elements, the bookmarks, and the text of the contents page are those of the build
+  without the key, and there is no accessibility finding.
+- `PrintMarkLibrary_TitleStyles_NewNames_StyleTheirOwnPart` (`PrintMark-Lib-PartTitleStyles`): with `list-title` (12
+  points, right), `list-of-tables-title` (9 points, left), and `signatories-title` (11 points, right), the list of
+  figures title is at 12 points and ends at the right margin, the list of tables title is at 9 points at the left
+  margin, the signatures title is at 11 points at the right margin, the revision title is still at 20 points on the
+  left, the contents title is still at 14 points, the signatures title is an `H1` element, and there is no diagnostic
+  and no accessibility finding.
+- `PrintMarkLibrary_TitleStyles_FallbackRestated_IsByteIdenticalToNoKeys` (`PrintMark-Lib-PartTitleStyles`): a theme
+  with only `h1` and `toc-title` and the same theme with the five names stated at the style they fall back to give the
+  same bytes, and the titles of both lists are centered at 14 points like the contents title, and the titles of the
+  signatures and the revisions are at 20 points.
 - `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
   the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
   author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the

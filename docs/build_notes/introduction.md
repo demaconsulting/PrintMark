@@ -28,6 +28,12 @@ that does not do this is unchanged.
   checked as the field `a` with that width and alignment (`PM0015` for an unknown `a`, `PM0016` for a bad width or
   word).
 
+The styles of the titles of the generated parts (issue #85) change no output: a theme that does not set
+`revisions-title`, `signatories-title`, `list-title`, `list-of-figures-title`, or `list-of-tables-title` gives the same
+file as before, byte for byte. A theme that sets one of these names (it was a custom style that no part used before) now
+styles the title it names. The titles of the lists fall back to `list-title`, then to `toc-title` (not to `h1`), because
+the lists have always been drawn with the style of the contents title.
+
 ## Behavior Changes in 0.1.6
 
 Font weights (issue #80) change the output of three existing inputs. A document that does none of these is unchanged.

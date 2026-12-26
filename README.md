@@ -47,7 +47,8 @@ PrintMark provides:
   (or with a drawn hairline connector and a solid dot leader), `text-transform`, small capitals, `letter-spacing`, font
   weights (`weight: light` to `black`, and SVG `font-weight`, with a file per weight for your own fonts), a
   column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
-  page, character styles for spans of text in a line, and styles
+  page, character styles for spans of text in a line, a style of its own for the title of the revision history, the
+  signatures, and the lists (`revisions-title`, `signatories-title`, `list-title`), and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
   MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a `mathml` fence draws an

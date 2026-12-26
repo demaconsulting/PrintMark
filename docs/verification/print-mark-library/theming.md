@@ -430,6 +430,10 @@ valid value, because the layers are merged before the values are read).
 - `PrintMark-Theming-SignatoryRowAlign` has no test of its own: it is proved by the tests of its children, the `Theme`
   unit (`PrintMark-Theme-SignatoryRowAlign`: the three words, no word as left, and the problem for any other) and the
   `FieldTemplate` unit (`PrintMark-FieldTemplate-WidthAlign`: the alignment cut off the name and kept as text).
+- `PrintMark-Theming-PartTitleStyles` has no test of its own: it is proved by the tests of its children, the
+  `ThemeBinder` unit (`PrintMark-ThemeBinder-PartTitleStyles`: the five styles bind, each starts from the one it falls
+  back to, an unknown key is `PM0013`, a page template has its own) and the `Theme` unit
+  (`PrintMark-Theme-PartTitleStyles`: the chain of every title, and equality).
 - `ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid`
   (`PrintMark-Theming-SignatoryContinuation`): the default style has the marker `(continued)` and no continuation
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a

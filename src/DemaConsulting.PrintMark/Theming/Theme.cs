@@ -931,6 +931,36 @@ internal sealed record Theme(
     public BlockStyle TocTitleStyle => Styles.TryGetValue("toc-title", out var style) ? style : DefaultTocTitle();
 
     /// <summary>
+    ///     Gets the style of the title of a generated part, by the name of its style: the style the theme gives that name,
+    ///     or the style it falls back to (see <see cref="DefaultTitleStyle"/>). The title stays a level-1 heading in the
+    ///     structure; only its look differs.
+    /// </summary>
+    /// <param name="name">
+    ///     The style name: <c>revisions-title</c>, <c>signatories-title</c>, <c>list-title</c>,
+    ///     <c>list-of-figures-title</c>, or <c>list-of-tables-title</c>; any other name (including <c>toc-title</c>) gives
+    ///     <see cref="TocTitleStyle"/>.
+    /// </param>
+    /// <returns>The block style.</returns>
+    public BlockStyle GetTitleStyle(string name) =>
+        Styles.TryGetValue(name, out var style) ? style : DefaultTitleStyle(name);
+
+    /// <summary>
+    ///     Gets the style that a title style starts from when the theme names it, and that applies when it does not: the
+    ///     level-1 heading style for <c>revisions-title</c> and <c>signatories-title</c>; the effective <c>list-title</c>
+    ///     for <c>list-of-figures-title</c> and <c>list-of-tables-title</c>; the effective <c>toc-title</c> for
+    ///     <c>list-title</c> (the lists have always been drawn with the style of the contents title, so a theme that sets
+    ///     only <c>toc-title</c> keeps its lists unchanged) and for any other name.
+    /// </summary>
+    /// <param name="name">The style name; see <see cref="GetTitleStyle"/>.</param>
+    /// <returns>The block style.</returns>
+    public BlockStyle DefaultTitleStyle(string name) => name switch
+    {
+        ThemeKeys.StyleRevisionsTitle or ThemeKeys.StyleSignatoriesTitle => GetHeading(1),
+        ThemeKeys.StyleListOfFiguresTitle or ThemeKeys.StyleListOfTablesTitle => GetTitleStyle(ThemeKeys.StyleListTitle),
+        _ => TocTitleStyle
+    };
+
+    /// <summary>
     ///     Gets the style of the entries of one level of a table of contents: the <c>toc-N</c> style, or the body style
     ///     (level 1 in bold with some room above).
     /// </summary>

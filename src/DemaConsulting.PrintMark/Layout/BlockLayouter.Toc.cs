@@ -78,7 +78,13 @@ internal sealed partial class BlockLayouter
             _ => toc.Title ?? "Contents"
         };
         var titleText = title is { Length: > 0 } ? title : defaultTitle;
-        var titleStyle = _theme.TocTitleStyle;
+        // The lists have their own title styles, which fall back to the style of the contents title
+        var titleStyle = kind switch
+        {
+            PartKind.ListOfFigures => _theme.GetTitleStyle(ThemeKeys.StyleListOfFiguresTitle),
+            PartKind.ListOfTables => _theme.GetTitleStyle(ThemeKeys.StyleListOfTablesTitle),
+            _ => _theme.TocTitleStyle
+        };
         var titleRun = CreateRunStyle(titleStyle.Text, null);
         var titleNode = new StructureNode(StructureKind.Heading, null, 1, outlineLevel: 1);
         AppendText(

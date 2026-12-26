@@ -201,6 +201,12 @@ control of the key check or of the fact check that does not fail are failures.
   line by line, and `PM0016` for another word; a strict stacked signatory part with alignments of every kind compiles
   without a report, and each word that is not valid (`middle`, `justify`, nothing) is one `PM0016`, a warning in a lax
   build and an error in a strict one, with the signer still printed.
+- `PrintMarkHelpThemeFacts_TitleStyles_ChainsAreAsTheCardsState` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the headings
+  card names the five title styles and says that `revisions-title` and `signatories-title` start from `h1`, that
+  `list-title` starts from `toc-title`, that the two per-list titles start from `list-title`, that a theme that sets
+  only `toc-title` styles the lists too, and that the title stays a level-1 heading; the binder reads every name without
+  a report, each style starts from the one the card says, and with only `toc-title` the list titles are the contents
+  title.
 
 #### System tests through the public API
 

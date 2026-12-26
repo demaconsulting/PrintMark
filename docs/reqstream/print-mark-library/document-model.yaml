@@ -211,3 +211,14 @@ sections:
               - DocumentModel_InlineMath_CarriesTexSourceLabelAndLine
               - DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel
               - DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText
+
+          - id: PrintMark-DocumentModel-HeadingTitleStyle
+            title: >-
+              The DocumentModel shall let a heading name the style that draws it in place of the style of its level (the
+              title of a generated part), with no name for every heading that the parser makes, without changing the
+              level of the heading.
+            justification: |
+              Layout reads the style name from the heading, so a title can be drawn by its own style and still be a
+              heading of level 1 for the structure, the bookmarks, and the contents.
+            tests:
+              - DocumentModel_Heading_TitleStyle_IsAbsentByDefaultAndKeptWhenSet

@@ -34,6 +34,11 @@ examples:
         h4: {size: 12.5}
         h5: {size: 11.5, bold: false}
         h6: {size: 11, italic: true, bold: false}
+        revisions-title: {align: center, bold: true, color: "#000000"}
+        signatories-title: {align: center, size: 16}
+        list-title: {size: 14, align: left}
+        list-of-figures-title: {size: 12}
+        list-of-tables-title: {size: 12, italic: true}
   - name: project
     kind: source
     language: yaml
@@ -113,6 +118,18 @@ Each of `h1` to `h6` takes the block keys of [[theme/typography]]. These matter 
 - `keep-space-at-top`: keeps `space-before` when the heading is the first block of a page; by default it is dropped.
 
 The contents page lists the headings with the styles `toc-1` to `toc-6`, see [[theme/toc]].
+
+## Titles of generated parts
+
+The title of a `revisions` or `signatories` part is a level-1 heading drawn with `h1`. These styles give a title its
+own look; they take the block keys of [[theme/typography]], and a theme sets only what differs:
+
+- `revisions-title` and `signatories-title`: start from `h1`.
+- `list-title`: the title of a `list-of-figures` and a `list-of-tables` part; starts from `toc-title`, because the
+  lists have always used it, so a theme that sets only `toc-title` styles them too.
+- `list-of-figures-title` and `list-of-tables-title`: one list; start from `list-title`.
+
+The title stays a level-1 heading: its tag, bookmark, and contents entry do not change.
 
 ## Diagnostics
 

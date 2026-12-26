@@ -1454,3 +1454,13 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven
               - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock
+
+          - id: PrintMark-Compiler-GeneratedTitleStyle
+            title: >-
+              The Compiler shall make the title of a revision history part and of a signatories part a level-1 heading
+              that names its style (`revisions-title`, `signatories-title`), with the destination of its part as before.
+            justification: |
+              The title keeps its place in the structure, the bookmarks, and the contents; only the style that draws it
+              is named, so that the theme can choose it.
+            tests:
+              - PrintMarkCompiler_GeneratedParts_Titles_NameTheirStyleAndStayLevelOne

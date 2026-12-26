@@ -135,6 +135,14 @@ internal sealed record Heading(
     public string? Destination { get; init; }
 
     /// <summary>
+    ///     Gets the name of the style that draws the heading in place of the style of its level (<c>revisions-title</c> or
+    ///     <c>signatories-title</c> for the title of a generated part); <see langword="null"/> for every other heading. Only
+    ///     the look differs: the heading stays a heading of its <see cref="Level"/> in the structure, the outline, and the
+    ///     table of contents.
+    /// </summary>
+    public string? TitleStyle { get; init; }
+
+    /// <summary>
     ///     The class that turns a level-1 heading into the start of the appendices: <c>{.appendix}</c>.
     /// </summary>
     public const string AppendixClass = "appendix";

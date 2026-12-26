@@ -145,6 +145,12 @@ of the body, and the table and the caption have a weight of their own (400 unles
 
 ##### Heading numbers and outline depth
 
+A heading that has a `TitleStyle` (the title of a revisions or signatories part) is drawn with the style that the theme
+gives that name (`Theme.GetTitleStyle`: `revisions-title`, `signatories-title`, each falling back to the first heading
+level) in place of the style of its level; nothing else about it differs. Its structure element, outline depth, number,
+`HeadingMark`, and `NavMark` are made from its level as for every heading, so the tag, the bookmark, and the entry of
+the contents of the title are those of a level-1 heading.
+
 For every heading the outline depth is computed: open sections that are not a parent of the heading are closed (written
 level at least as large), and the depth is the number of open sections after opening this one. The first heading is at
 depth 1 whatever its level, equal levels are siblings, and a deeper level is one level below the nearest earlier heading
@@ -794,7 +800,10 @@ width is used. A theme without the key gives the area and the alignment it alway
 ##### Generated parts (contents and lists)
 
 `LayoutGenerated(kind, title, depth, items, labels, width)` lays out a table of contents or a list of figures or tables:
-a title heading (not a destination), then one entry per destination of the kind (headings up to the depth for a table of
+a title heading (not a destination, drawn with `Theme.TocTitleStyle` for a table of contents, and for a list with
+`Theme.GetTitleStyle` of `list-of-figures-title` or `list-of-tables-title`, which fall back to `list-title` and then to
+the contents title, so that a theme that names none of them draws its lists as it always has), then one entry per
+destination of the kind (headings up to the depth for a table of
 contents, captions for the lists). Every entry is one `TOCI` structure element holding one link to the destination whose
 text is the whole line (number, title, leader, page label), so that the line is one clickable area. The number column of
 each level is as wide as the widest number of the level plus 0.6 em (or, when the contents style states a `NumberGap`,

@@ -1431,3 +1431,17 @@ sections:
             children:
               - PrintMark-Theme-SignatoryRowAlign
               - PrintMark-FieldTemplate-WidthAlign
+
+          - id: PrintMark-Theming-PartTitleStyles
+            title: >-
+              The Theming subsystem shall read the styles `revisions-title`, `signatories-title`, `list-title`,
+              `list-of-figures-title`, and `list-of-tables-title` of the `styles` section of a theme and of a page
+              template like any block style, each starting from the style it falls back to, and shall give the style of
+              a title that the theme does not set: the first heading level for the revisions and the signatories, and
+              for the lists their own title, then `list-title`, then `toc-title`.
+            justification: |
+              A style that does not start from its fallback would make a theme that sets one key of it restate all the
+              others, and a fallback that skips `toc-title` would change the lists of every theme that exists.
+            children:
+              - PrintMark-ThemeBinder-PartTitleStyles
+              - PrintMark-Theme-PartTitleStyles

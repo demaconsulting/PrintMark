@@ -2073,6 +2073,21 @@ sections:
               - PrintMark-BlockLayouter-SignatoryRowAlign
               - PrintMark-BlockLayouter-SignatoryBadRowAlign
 
+          - id: PrintMark-Layout-PartTitleStyles
+            title: >-
+              The Layout subsystem shall draw the title of a revision history, of a signatories part, and of a list of
+              figures or tables with the style the theme gives that title (`revisions-title`, `signatories-title`,
+              `list-of-figures-title`, `list-of-tables-title`, `list-title`) or with the style it falls back to, shall
+              leave the title of the contents with `toc-title` and every other heading with the style of its level, and
+              shall keep these titles level-1 headings in the structure, the outline, the entry of the contents, and the
+              marker of the page furniture.
+            justification: |
+              The look of a title and its place in the structure are independent: a house style changes the first, and
+              accessibility and navigation depend on the second.
+            children:
+              - PrintMark-BlockLayouter-PartTitleStyles
+              - PrintMark-BlockLayouter-PartTitleStructure
+
           - id: PrintMark-Layout-SignatoryContinuationTitle
             title: >-
               The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every

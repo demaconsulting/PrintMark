@@ -1811,6 +1811,36 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_BadAlign_IsReportedOncePerDistinctField
                   - BlockLayouter_BuildSignatoryLayout_Stacked_AlignOnGapOrWithoutWidth_IsMalformedWidthPM0016
 
+              - id: PrintMark-BlockLayouter-PartTitleStyles
+                title: >-
+                  The BlockLayouter shall draw the title of a revisions part and of a signatories part with the style
+                  `revisions-title` or `signatories-title` of the theme (the style of the first heading level when the
+                  theme gives none, row for row as an ordinary level-1 heading with the same text), and the title of a
+                  list of figures or tables with the title style of that list, else `list-title`, else the style of the
+                  contents title (so a theme that sets only `toc-title` draws its lists as before), while the title of
+                  the contents and every heading of the document keep their own styles.
+                justification: |
+                  A house style that centers the revision title while the chapters stay left needs a style per title,
+                  and a theme that does not use the new names must not see any change.
+                tests:
+                  - BlockLayouter_TitleStyles_Issue85Repro_CentersTheRevisionTitleAndLeavesChapters
+                  - BlockLayouter_TitleStyles_SignatoriesTitle_StylesTheSignatoriesTitleOnly
+                  - BlockLayouter_TitleStyles_RevisionsAndSignatories_FallBackToH1RowForRow
+                  - BlockLayouter_TitleStyles_ListTitles_FallBackToTheContentsTitleStyle
+                  - BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins
+
+              - id: PrintMark-BlockLayouter-PartTitleStructure
+                title: >-
+                  The BlockLayouter shall lay out a title that has a style of its own as the level-1 heading that it is:
+                  its structure element has heading level 1 and outline depth 1, its marker for the page furniture, its
+                  entry for the contents and the outline (kind, destination, label, text, depth), and its page start are
+                  those of a title without a style of its own.
+                justification: |
+                  Tagged structure, bookmarks, and the contents depend on the level of the heading, and a style must
+                  only change the look.
+                tests:
+                  - BlockLayouter_TitleStyles_StyledTitle_KeepsTheStructureOfALevelOneHeading
+
               - id: PrintMark-BlockLayouter-SignatoryRepeatTitle
                 title: >-
                   The BlockLayouter shall, for a request with a repeated title, lay the title out as artifact rows that

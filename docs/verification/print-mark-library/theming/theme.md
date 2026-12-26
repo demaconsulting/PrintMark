@@ -238,6 +238,15 @@ failure.
 - `Theme_SignatoryRowAlign_TryParse_Malformed_IsAProblem` (`PrintMark-Theme-SignatoryRowAlign`, a theory): nothing,
   white space, `Right`, `CENTER`, `justify`, `middle`, and `80pt` are not alignments, leave the alignment at left, and
   have a problem that names the three words.
+- `ThemeBinder_TitleStyles_NoneSet_FallBackToH1AndTocTitle` (`PrintMark-Theme-PartTitleStyles`, a theory of no styles,
+  `h1` only, and `h1` with `toc-title`; in `Theming/ThemeBinderTitleStyleTests.cs`): no title style is stored, the style
+  of `revisions-title` and `signatories-title` is the first heading level, and that of `list-title`, the two per-list
+  titles, and `toc-title` is the contents title.
+- `ThemeBinder_TitleStyles_ListChain_PerListThenListTitleThenTocTitle` (`PrintMark-Theme-PartTitleStyles`): with only
+  `toc-title` both list titles have its size, with `list-title` they have its size, and with `list-of-tables-title` that
+  list has its own size while the figures keep the one of `list-title`.
+- `ThemeBinder_TitleStyles_ThemeEquality_ComparesTheStyles` (`PrintMark-Theme-PartTitleStyles`): themes with the same
+  styles are equal with the same hash code, and a theme with a title style differs from one without it.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

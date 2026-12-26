@@ -213,6 +213,18 @@ follows the first heading style (with room below and no page start) and the body
 above). `DefaultTocStyle(name)` gives the style that a named table of contents style starts from. A level outside 1 to 6
 uses the nearest level.
 
+##### Theme.GetTitleStyle(name) and the titles of the generated parts
+
+`GetTitleStyle(name)` returns the style of the title of a generated part by the name of its style: the style the theme
+holds under that name, else `DefaultTitleStyle(name)`. The chain, which is also the starting point of a style that the
+binder reads: `revisions-title` and `signatories-title` fall back to the level-1 heading style (`GetHeading(1)`, so a
+page start and the room above of `h1` apply); `list-of-figures-title` and `list-of-tables-title` fall back to the
+effective `list-title`; `list-title` (and every other name) falls back to the effective `toc-title`. The lists fall back
+to `toc-title` and not to `h1` because they have always been drawn with `TocTitleStyle`: a theme that sets only
+`toc-title` keeps the look of its lists, and a theme that sets none of the five names has the same output as before. The
+binder stores a style only when the theme sets it, so the equality of themes (which compares the styles) is unchanged
+for a theme that does not use the names.
+
 ##### TextTransforms.Apply(text, transform)
 
 Changes the letters of a text: `ToUpperInvariant` for `Uppercase`, `ToLowerInvariant` for `Lowercase`, and the text

@@ -327,6 +327,50 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the styles of the titles of the generated parts as the headings card states them: the card names the five
+    ///     styles and the chains (<c>revisions-title</c> and <c>signatories-title</c> start from <c>h1</c>; the titles of the
+    ///     lists from <c>list-title</c>, which starts from <c>toc-title</c>), the theme binder reads every name without a
+    ///     diagnostic, a style starts from the one it falls back to, and a theme that sets only <c>toc-title</c> styles the
+    ///     titles of the lists with it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TitleStyles_ChainsAreAsTheCardsState()
+    {
+        // Arrange
+        var body = Flat("theme/headings");
+        var theme = Bind(
+            "styles:\n  h1: {size: 22}\n  toc-title: {size: 15}\n  revisions-title: {align: center}\n  signatories-title: {align: right}\n"
+            + "  list-title: {align: right}\n  list-of-tables-title: {italic: true}\n",
+            out var diagnostics);
+        var onlyToc = Bind("styles:\n  toc-title: {size: 15}\n", out var onlyTocDiagnostics);
+
+        // Assert: the card names the styles and the chains
+        foreach (var name in new[] { "revisions-title", "signatories-title", "list-title", "list-of-figures-title", "list-of-tables-title" })
+        {
+            Assert.Contains($"`{name}`", body, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("`revisions-title` and `signatories-title`: start from `h1`", body, StringComparison.Ordinal);
+        Assert.Contains("starts from `toc-title`", body, StringComparison.Ordinal);
+        Assert.Contains("`list-of-figures-title` and `list-of-tables-title`: one list; start from `list-title`", body, StringComparison.Ordinal);
+        Assert.Contains("a theme that sets only `toc-title` styles them too", body, StringComparison.Ordinal);
+        Assert.Contains("The title stays a level-1 heading", body, StringComparison.Ordinal);
+
+        // Assert: every name is accepted, and each starts from the style it falls back to
+        Assert.Empty(diagnostics);
+        Assert.Equal((22.0, TextAlignment.Center), (theme.GetTitleStyle("revisions-title").Text.Size, theme.GetTitleStyle("revisions-title").Alignment));
+        Assert.Equal((22.0, TextAlignment.Right), (theme.GetTitleStyle("signatories-title").Text.Size, theme.GetTitleStyle("signatories-title").Alignment));
+        Assert.Equal((15.0, TextAlignment.Right), (theme.GetTitleStyle("list-title").Text.Size, theme.GetTitleStyle("list-title").Alignment));
+        Assert.Equal((15.0, TextAlignment.Right, false), (theme.GetTitleStyle("list-of-figures-title").Text.Size, theme.GetTitleStyle("list-of-figures-title").Alignment, theme.GetTitleStyle("list-of-figures-title").Text.Italic));
+        Assert.Equal((15.0, TextAlignment.Right, true), (theme.GetTitleStyle("list-of-tables-title").Text.Size, theme.GetTitleStyle("list-of-tables-title").Alignment, theme.GetTitleStyle("list-of-tables-title").Text.Italic));
+
+        // Assert: a theme that sets only toc-title styles the lists with it
+        Assert.Empty(onlyTocDiagnostics);
+        Assert.Equal(onlyToc.TocTitleStyle, onlyToc.GetTitleStyle("list-of-figures-title"));
+        Assert.Equal(onlyToc.TocTitleStyle, onlyToc.GetTitleStyle("list-of-tables-title"));
+    }
+
+    /// <summary>
     ///     Test the widths of the rows of the stacked layout as the signatory cards state them: the details card names the
     ///     units, the limits of the width parser, the wrapping, and <c>PM0016</c>, and the signatories card points to it;
     ///     every width the card shows as valid compiles in strict mode without a diagnostic, and every width it shows as not

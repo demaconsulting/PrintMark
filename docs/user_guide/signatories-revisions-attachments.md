@@ -37,7 +37,8 @@ scalar), see *Fields* in *Metadata and Fields*.
 ### The Signatories Part
 
 A project prints the blocks with a part of `kind: signatories`. The part prints a level-1 heading, which is a
-destination for the table of contents and the bookmarks, and then one table per group:
+destination for the table of contents and the bookmarks (and takes the style `signatories-title`, which starts from
+`h1`, see *The Title of a Generated Part* in *Themes*), and then one table per group:
 
 ```yaml
 parts:
@@ -563,6 +564,11 @@ parts:
 The heading of the part ("Revision History" by default) is listed in the table of contents like any heading. With
 `toc: false` on the part it is left out of the contents, while the part is still in the document, with its place in the
 bookmarks. The same key works on a `signatories` part and on a `content` part.
+
+The heading is a level-1 heading drawn with `h1`. The style `revisions-title` gives it a look of its own, for example
+centered and black while the chapters stay left and colored; it starts from `h1`, so a theme states only what differs
+(see *The Title of a Generated Part* in *Themes*). The heading keeps its place in the tags, the bookmarks, and the
+contents.
 
 A document that has no revisions yet prints the heading and the text of the `empty` key on a page of its own. To leave
 that page out, write `show-empty: false` on the part:
