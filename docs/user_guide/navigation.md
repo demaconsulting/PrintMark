@@ -101,7 +101,8 @@ destinations.
 ## Table of Contents
 
 A part with `kind: toc` is a generated table of contents. It lists the headings of the whole document, with their
-section numbers when headings are numbered, a leader, and the page label of the page that the heading is on:
+section numbers when headings are numbered, a leader, and the page label of the page that the heading is on (a number
+that the theme gives a `suffix`, such as the point of "1.", is printed in the entry as in the heading):
 
 ```yaml
 parts:

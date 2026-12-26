@@ -11,8 +11,8 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     bookmarks and the lists take the <see cref="Text"/> through the navigation mark of the heading, and a registry of
 ///     cross-reference labels takes <see cref="Plain"/> and <see cref="IsAppendix"/> from <see cref="BlockLayouter.NumberedHeadings"/>.
 /// </remarks>
-/// <param name="Text">The number as the heading prints it: <c>2.1</c>, or <c>Appendix A</c> on a level-1 appendix heading and <c>A.1</c> below it.</param>
-/// <param name="Plain">The number without the appendix prefix: <c>2.1</c>, <c>A</c>, <c>A.1</c>. A reference such as "Appendix A" puts its own prefix before this.</param>
+/// <param name="Text">The number as the heading prints it, with the suffix of its level (<c>heading-numbers.suffix</c>): <c>2.1</c>, <c>1.</c>, or <c>Appendix A</c> on a level-1 appendix heading and <c>A.1</c> below it.</param>
+/// <param name="Plain">The number without the appendix prefix and the suffix: <c>2.1</c>, <c>A</c>, <c>A.1</c>. A reference such as "Appendix A" puts its own prefix before this.</param>
 /// <param name="IsAppendix">Whether the heading is an appendix or part of one.</param>
 internal sealed record HeadingNumber(string Text, string Plain, bool IsAppendix);
 
@@ -139,7 +139,8 @@ internal sealed partial class BlockLayouter
             return null;
         }
 
-        return new HeadingNumber(depth == 1 ? appendix.Prefix + plain : plain, plain, true);
+        var suffix = numbering.SuffixFor(depth);
+        return new HeadingNumber((depth == 1 ? appendix.Prefix + plain : plain) + suffix, plain, true);
     }
 
     /// <summary>
@@ -159,7 +160,7 @@ internal sealed partial class BlockLayouter
         // The theme says how the number looks and how deep numbering goes; counting continues past that depth so the
         // numbers of the deeper headings that are numbered stay right
         var numbering = _theme.HeadingNumbers with { Enabled = true };
-        return numbering.FormatNumber(_counters, depth) is { } text ? new HeadingNumber(text, text, false) : null;
+        return numbering.FormatNumber(_counters, depth) is { } text ? new HeadingNumber(text + numbering.SuffixFor(depth), text, false) : null;
     }
 
     /// <summary>

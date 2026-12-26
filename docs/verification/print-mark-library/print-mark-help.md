@@ -213,6 +213,12 @@ control of the key check or of the fact check that does not fail are failures.
   they are left without it, that `header-align` aligns every header cell, that a header cell without it follows its
   column, that the revision history and the signer table take both keys, and that `align: justify` is `PM0012`; the
   binder leaves both keys unset by default, reads the words without a report, and reports another word as `PM0012`.
+- `PrintMarkHelpThemeFacts_HeadingSuffix_KeyAndReachAreAsTheCardStates` (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the
+  headings card names `suffix` as a list of text with one entry for each level printed after the number of that level,
+  says that it is never put before the next number, that a shorter list gives no text to the missing levels, that it
+  shows in the heading, the contents entry, and the bookmark but not in a reference ("Section 1"), and that appendix
+  numbers take it; the binder leaves it unset by default, reads the list of the card without a report, and reports a
+  text instead of a list as `PM0012`.
 
 #### System tests through the public API
 

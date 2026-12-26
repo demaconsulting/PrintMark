@@ -982,6 +982,25 @@ reads the PDF file back.
   without a marker gives the same bytes with and without `align: left` and `header-align: left`.
 - `PrintMarkLibrary_TableAlign_BadWord_IsPM0012AndFailsStrict` (`PrintMark-Lib-TableAlignment`, a theory of a lax and a
   strict load): `header-align: justify` is one `PM0012` error that names the key, and the project has errors.
+- `PrintMarkLibrary_HeadingSuffix_Issue87Repro_ShowsTheSuffixInHeadingContentsAndBookmark`
+  (`PrintMark-Lib-HeadingNumberSuffix`): the project of issue 87 (a table of contents and a body of `# One`, `## Two`,
+  `### Three` with `format: "{1}.{2}.{3}"` and `suffix: [".", "", ""]`) built with strict has no diagnostic; the
+  headings read "1. One", "1.1 Two", and "1.1.1 Three", the contents page shows "1.", "1.1", and "1.1.1" without a
+  doubled point, the outline has the titles "1. One", "1.1 Two", and "1.1.1 Three", the heading elements of the tag tree
+  have the same text, a reference reads "Section 1" and "Section 1.1", and there is no accessibility finding.
+- `PrintMarkLibrary_HeadingSuffix_ShorterListAndDeeperLevel_StandAfterTheirOwnNumber`
+  (`PrintMark-Lib-HeadingNumberSuffix`): a list of one text gives the point to level 1 only, `["", "", ")"]` gives a
+  parenthesis to level 3 only, in the outline, the heading, and the contents, and the references stay bare.
+- `PrintMarkLibrary_HeadingSuffix_Appendices_TakeTheSuffixOfTheirLevel` (`PrintMark-Lib-HeadingNumberSuffix`): with an
+  appendix part the heading reads "Appendix A. Limits" and "A.1 Channel" and the outline has the same titles after the
+  body titles.
+- `PrintMarkLibrary_HeadingSuffix_NoSuffix_IsByteIdenticalToNoKey` (`PrintMark-Lib-HeadingNumberSuffix`): the theme
+  without the key, with `suffix: []`, and with a list of empty texts give the same bytes, and the heading reads "1 One".
+- `PrintMarkLibrary_HeadingSuffix_Output_IsDeterministic` (`PrintMark-Lib-HeadingNumberSuffix`): two builds of the same
+  project give the same bytes.
+- `PrintMarkLibrary_HeadingSuffix_WrongShape_IsAProjectFileProblem` (`PrintMark-Lib-HeadingNumberSuffix`, a theory of a
+  text, a map, a list with a nested list, and seven entries): the project has errors and one `PM0012` error that names
+  the key.
 - `PrintMarkLibrary_Signatories_Issue66Repro_TitleOnEveryContinuationPage` (`PrintMark-Lib-SignatoryContinuationTitle`):
   the project and theme of issue 66 (a cover with the approvals box from 230 points to 66 points above the foot, one
   author and 40 approvers) built with strict has no diagnostic and at least four pages; the cover starts with the

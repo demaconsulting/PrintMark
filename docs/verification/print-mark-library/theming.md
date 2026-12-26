@@ -438,6 +438,10 @@ valid value, because the layers are merged before the values are read).
   `ThemeBinder` unit (`PrintMark-ThemeBinder-TableAlignment`: the words bind for both keys, another word is `PM0012`,
   the page template scope, and the unset column alignments) and the `Theme` unit (`PrintMark-Theme-TableAlignment`:
   equality and the unset alignment of a generated column).
+- `PrintMark-Theming-HeadingNumberSuffix` has no test of its own: it is proved by the tests of its children, the
+  `ThemeBinder` unit (`PrintMark-ThemeBinder-HeadingNumberSuffix`: the list binds, a shorter list and a deeper level, a
+  wrong shape is `PM0012`, a later layer replaces the list) and the `PageTemplate` unit
+  (`PrintMark-PageTemplate-HeadingNumberSuffix`: the texts of a level, the copy, the equality, and the limit of six).
 - `ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid`
   (`PrintMark-Theming-SignatoryContinuation`): the default style has the marker `(continued)` and no continuation
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a

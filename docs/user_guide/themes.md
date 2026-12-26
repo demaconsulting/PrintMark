@@ -39,7 +39,7 @@ page-templates:
 | `fonts` | Custom font families |
 | `constants` | Fixed texts of the theme that fields read as `{theme.name}`, see *Constants* |
 | `typography` | Kerning, justification, widow lines, and orphan lines |
-| `heading-numbers` | The format and depth of section numbers |
+| `heading-numbers` | The format, depth, gap, suffix, and appendix style of section numbers |
 | `navigation` | The bookmarks of the PDF file and the table of contents, see *Links, Contents, and Bookmarks* |
 | `signatories` | The signature blocks, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
@@ -427,6 +427,24 @@ whatever its written level). The number and the title are still read as one head
 and by a search, and the bookmarks are unchanged. The gap applies to the headings of the text; the table of contents
 has its own key, `number-gap`, see *Links, Contents, and Bookmarks*. A gap of a percentage or in `em`, below 0 or above
 200 points, an empty list, or a list of more than six is an error (`PM0012`) with the file and the line.
+
+`suffix` is text that is printed after the number of a level. The text after `{1}` in `format` is the separator before
+the next level, so it cannot end the number of level 1; `suffix` can. It is a list with one entry for each level (an
+empty entry is quoted), and the entry of a level is printed after the number of that level only:
+
+```yaml
+heading-numbers: {enabled: true, depth: 3, format: "{1}.{2}.{3}", suffix: [".", "", ""]}
+```
+
+This gives the numbers `1.`, `1.1`, and `1.1.1`: the point of level 1 is not put before the next number. A list that is
+shorter than `depth` gives no suffix to the missing levels, so `["", "", ")"]` ends only the numbers of level 3 and an
+empty list is the same as no `suffix`. The suffix is printed in the heading, in the entry of the table of contents, and
+in the bookmark, which show the heading as it is printed ("1. Introduction"). A reference to a section shows the bare
+number ("Section 1"), so that no punctuation is doubled in running text. The number of an appendix takes the suffix of
+its level too ("Appendix A.", "A.1"), and the fields `{section}` and `{section-number}` of a running header show the
+number as the heading prints it. The key belongs to a theme: the `heading-numbers` of a project has `enabled` and
+`depth` only. A `suffix` that is not a list of at most six texts, or that has an entry that is not text, is an error
+(`PM0012`) with the file and the line, and the key is ignored.
 
 ### Appendices
 

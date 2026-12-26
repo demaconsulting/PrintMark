@@ -640,6 +640,10 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
 - `PrintMark-Layout-TableAlignment` has no test of its own: it is proved by the tests of its children, the
   `BlockLayouter` unit (`PrintMark-BlockLayouter-TableAlignment`: the cells of a Markdown table by the marker, `align`,
   and `header-align`; `PrintMark-BlockLayouter-TableAlignmentGenerated`: the revision history and the signer table).
+- `PrintMark-Layout-HeadingNumberSuffix` has no test of its own: it is proved by the tests of its child, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-HeadingNumberSuffix`: the suffix after the number of its level in the
+  heading, the number column, the navigation mark, and the appendix numbers, the bare number of a reference, and the
+  unchanged layout without the key).
 - `PrintMark-Layout-SignatoryContinuationTitle` has no test of its own: it is proved by the tests of its children, the
   `Paginator` unit (`PrintMark-Paginator-SignatoryContinuationTitle`: the title on every continuation page, with the
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as

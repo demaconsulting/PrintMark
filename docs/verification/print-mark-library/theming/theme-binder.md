@@ -560,6 +560,25 @@ baseline check that does not report a doctored set, is a failure too.
   `align` of a column of `revisions` and of `signatories` is the word that was set, and unset for a column without one.
 - `ThemeBinder_TableAlign_GeneratedColumnWrongWord_IsPM0012AndUnset` (`PrintMark-ThemeBinder-TableAlignment`):
   `align: justify` in a revision column is one `PM0012` error and the column is unset.
+- `ThemeBinder_HeadingSuffix_NotSet_HasNoSuffix` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a theory of a theme that
+  says nothing and one that numbers headings without the key; in `Theming/ThemeBinderHeadingSuffixTests.cs`): the
+  suffix is unset and every level has an empty text, without a report.
+- `ThemeBinder_HeadingSuffix_ListOfThree_BindsEachLevel` (`PrintMark-ThemeBinder-HeadingNumberSuffix`):
+  `suffix: [".", "", ""]` binds a point for level 1 and an empty text for the levels 2 and 3 and beyond, next to
+  `enabled`, `depth`, and `format`.
+- `ThemeBinder_HeadingSuffix_ShorterListsAndOtherShapes_BindAsWritten` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a
+  theory of eleven lists): a list of one text gives no text to the levels 2 and 3, `["", "", ")"]` gives a parenthesis
+  to level 3 only, an empty list gives none, the unquoted `[., "", ""]` binds, six entries are accepted, and a text with
+  a space and a dash binds as written.
+- `ThemeBinder_HeadingSuffix_WrongShape_IsPM0012AndIgnoresTheKey` (`PrintMark-ThemeBinder-HeadingNumberSuffix`, a theory
+  of a text, a map, a nested list, a list with a map, and seven entries): each is one `PM0012` error that names the key,
+  the suffix stays unset, and `enabled` and `depth` are still read.
+- `ThemeBinder_HeadingSuffix_LaterLayer_ReplacesTheWholeListOrKeepsIt` (`PrintMark-ThemeBinder-HeadingNumberSuffix`): a
+  later theme layer with `suffix: [")"]` replaces a list of three points as a whole, and a layer that names only
+  `depth` keeps the list.
+- `ThemeBinder_HeadingSuffix_Equality_ComparesTheContent` (`PrintMark-ThemeBinder-HeadingNumberSuffix`): the numbering
+  of two themes read from the same list is equal with the same hash code, and it differs from one with another list and
+  from one without a list.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

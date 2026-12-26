@@ -197,6 +197,14 @@ to 200 points, stored as a `LevelGaps` that keeps its own copy and compares by c
 out of range, text, an empty list, a list of more than six, and every wrong member are `PM0012` at the node, and the
 gap that was in effect (none) stays.
 
+`ReadHeadingNumbers` also reads the list `heading-numbers.suffix` with `ReadLevelSuffixes`: a list of at most six
+scalars (an empty entry must be quoted in YAML), stored as a `LevelSuffixes` that keeps its own copy and compares by
+content. A value that is not a list (a text or a map), an entry that is not text (a map or a nested list), and a list of
+more than six are `PM0012` at the node, naming `'suffix' of 'heading-numbers'`, and the key is ignored as a whole, so
+the suffix that was in effect (none) stays. A later layer that names the key replaces the whole list. The key belongs to
+the theme only: the `heading-numbers` of a project file has `enabled` and `depth`, and the heading numbers are not a
+key of a page template.
+
 `ReadHeadingNumbers` also reads the map `heading-numbers.appendix` with `ReadAppendixNumbering` (in
 `ThemeBinder.Markdown.cs`, the keys of `ThemeKeys.HeadingNumbersAppendix`): `prefix` is any text, an empty one included,
 and `style` is `upper-alpha`, `lower-alpha`, or `decimal`; a style that is none of them is a `PM0012` error at the

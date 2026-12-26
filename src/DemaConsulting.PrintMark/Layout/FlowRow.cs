@@ -330,7 +330,7 @@ internal sealed class FootnoteBody
 /// </summary>
 /// <param name="Level">The level of the heading as written.</param>
 /// <param name="Text">The text of the heading without its number.</param>
-/// <param name="Number">The section number printed with the heading, or <see langword="null"/> when headings are not numbered.</param>
+/// <param name="Number">The section number printed with the heading, with the suffix of its level, or <see langword="null"/> when headings are not numbered.</param>
 internal sealed record HeadingMark(int Level, string Text, string? Number);
 
 /// <summary>

@@ -40,6 +40,11 @@ unknown key (`PM0013`); they are now read. The `align` of a column of the revisi
 longer means `left` when it is missing: the column then follows the `align` of the `table` style, which is `left` unless
 the theme sets it, so the layout is the same.
 
+The suffix of the heading numbers (issue #87) changes no output: `suffix` of `heading-numbers` is new, and a theme that
+does not set it gives the same file as before, byte for byte. A theme that had the key was told that it is an unknown
+key (`PM0013`); it is now read as a list with one text for each level, printed after the number of that level in the
+heading, the contents entry, and the bookmark, not in a reference such as "Section 1".
+
 ## Behavior Changes in 0.1.6
 
 Font weights (issue #80) change the output of three existing inputs. A document that does none of these is unchanged.

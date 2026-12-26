@@ -26,6 +26,7 @@ examples:
         depth: 4
         format: "{1}.{2}.{3}.{4}"
         gap: [28, 36, 44, 52]
+        suffix: [".", "", "", ""]
         appendix: {prefix: "Appendix ", style: upper-alpha}
       styles:
         h1: {size: 24, color: $accent, align: left, start: next, keep-space-at-top: true}
@@ -91,6 +92,10 @@ Six heading styles, `h1`, `h2`, `h3`, `h4`, `h5`, and `h6`, are keys of `styles`
   Other separators and text around the numbers are allowed.
 - `gap`: the distance from the start of the number to the start of the heading text, one length or a list of one to
   six (a deeper level takes the last one), each 0 to 200 points. Without it a space follows the number.
+- `suffix`: a list of text, one entry for each level, printed after the number of that level, such as `[".", "", ""]`
+  for "1." then "1.1" and "1.1.1" (quote an empty entry). It is never put before the next number. A shorter list gives
+  no text to the missing levels. It shows in the heading, the contents entry, and the bookmark, but a reference such as
+  "Section 1" shows the bare number. Appendix numbers take it too. It belongs to a theme, not to the project.
 
 ## Appendices
 
@@ -133,6 +138,7 @@ The title stays a level-1 heading: its tag, bookmark, and contents entry do not 
 
 ## Diagnostics
 
-`PM0012`: a `depth` outside 1 to 6, a `gap` that is not a list of one to six absolute lengths, a wrong `start`,
+`PM0012`: a `depth` outside 1 to 6, a `gap` that is not a list of one to six absolute lengths, a `suffix` that is not a
+list of at most six texts, a wrong `start`,
 an `appendix` that is not a map, or an appendix `style` that is none of the three. `PM0013`: an unknown key under
 `appendix`.

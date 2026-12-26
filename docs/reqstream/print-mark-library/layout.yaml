@@ -2102,6 +2102,19 @@ sections:
               - PrintMark-BlockLayouter-TableAlignment
               - PrintMark-BlockLayouter-TableAlignmentGenerated
 
+          - id: PrintMark-Layout-HeadingNumberSuffix
+            title: >-
+              The Layout subsystem shall print the text that the theme gives for a level after the number of a heading
+              of that level (and after an appendix number), and never before the number of a deeper level, in the
+              heading and in the contents entry and the bookmark that mirror it, show the bare number in the label of a
+              cross-reference, give no text to a level the list does not name or that has no number, and lay out a theme
+              without the key as before.
+            justification: |
+              The heading, the contents entry, and the bookmark are the list that a reader compares, so they say the
+              same; running text that names a section must not double the punctuation.
+            children:
+              - PrintMark-BlockLayouter-HeadingNumberSuffix
+
           - id: PrintMark-Layout-SignatoryContinuationTitle
             title: >-
               The Layout subsystem shall put the title of a signatories layer, marked as continued, at the top of every

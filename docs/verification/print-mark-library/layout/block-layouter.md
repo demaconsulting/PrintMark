@@ -766,6 +766,32 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_TableAlign_SignerTable_TakesHeaderAlignAndAlign` (`PrintMark-BlockLayouter-TableAlignmentGenerated`):
   in a signer table with `header-align: center` and `align: center` the header cells move, the column without an
   alignment is centered, and the column that states `right` keeps its right edge.
+- `BlockLayouter_HeadingSuffix_Issue87Repro_PrintsTheSuffixOnlyAfterItsOwnLevel`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`, in `Layout/BlockLayouterHeadingSuffixTests.cs`): with
+  `format: "{1}.{2}.{3}"` and `suffix: [".", "", ""]` the headings `One`, `Two`, and `Three` read "1. One", "1.1 Two",
+  and "1.1.1 Three".
+- `BlockLayouter_HeadingSuffix_DeeperLevel_IsPrintedAfterThatLevelOnly` (`PrintMark-BlockLayouter-HeadingNumberSuffix`):
+  with `suffix: ["", "", ")"]` only the level 3 numbers end in a parenthesis ("1.1.1)", "1.1.2)"), nothing is put before
+  the next level, and the counters go on.
+- `BlockLayouter_HeadingSuffix_ShortListAndLevelBelowDepth_HaveNoSuffix`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): with one text and `depth: 2` the level 2 number has no suffix and the
+  level 3 heading has neither a number nor a suffix.
+- `BlockLayouter_HeadingSuffix_NumberGap_HoldsTheSuffixInTheNumberColumn`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): with a gap per level the first row of a level 1 heading has the text
+  "1." in the column at the left and the title at the gap of its level.
+- `BlockLayouter_HeadingSuffix_NavigationMark_CarriesTheNumberWithTheSuffix`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): the navigation marks of the three headings have the labels "1.",
+  "1.1", and "1.1.1" and the titles as their texts, which is what the contents and the bookmarks print.
+- `BlockLayouter_HeadingSuffix_CrossReference_ShowsTheBareNumber` (`PrintMark-BlockLayouter-HeadingNumberSuffix`): a
+  reference to the first and to the second heading reads "Section 1" and "Section 1.1" while the heading reads "1. One",
+  and the list of numbered headings has the bare numbers as its plain numbers and the printed numbers as its text.
+- `BlockLayouter_HeadingSuffix_Appendix_IsPrintedAfterTheNumberOfItsLevel`
+  (`PrintMark-BlockLayouter-HeadingNumberSuffix`): the appendix headings read "Appendix A. Alpha", "A.1 Sub", "A.1.1
+  Deep", and "Appendix B. Beta", the plain numbers are the letters without the prefix and the suffix, and the labels of
+  the navigation marks have the suffix.
+- `BlockLayouter_HeadingSuffix_NoSuffix_LaysOutLikeATextWithoutTheKey` (`PrintMark-BlockLayouter-HeadingNumberSuffix`):
+  a theme without the key, with `suffix: []`, and with a list of empty texts lay out the same text and the same
+  positions.
 - `BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom`
   (`PrintMark-BlockLayouter-SignatoryRepeatTitle`, in `Layout/BlockLayouterSignatoryTests.cs`): a request with the
   repeated title "Approvals (continued)" has one decoration row of that text (no table flow, keeps with the next row,

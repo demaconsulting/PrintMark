@@ -71,9 +71,9 @@ tested without blocks.
   it; plus the inline content and the block of a title that holds TeX math, which the contents draw) and
   **`HeadingMark`** (level, text, number): the destination and section information that a row carries; the label of a
   heading is its printed number, a letter for an appendix.
-- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
-  number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
-  line).
+- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text with the
+  suffix of its level, plain number without it, appendix flag) and one entry of the list of numbered headings (anchor,
+  destination, number, depth, source, line).
 - **`LabelRegistry`**, **`LabelEntry`**, **`ReferenceTarget`**, **`ReferencePiece`**, and **`CrossReferenceFormatter`**
   (`CrossReferences.cs`): the labels of the targets that a numbered reference can name (kind, name, printed number,
   destination, title, appendix flag, depth, place), the registry that keeps them in two generations (this run, and the
@@ -166,6 +166,27 @@ title, on the first row of the heading, on the same heading structure element, s
 renderer ends a line of running text with a blank glyph, which keeps "1.1 Title" extractable). A heading without a title
 has only the number. The outline, the destinations, and the `{section}` field are made from the same number and text as
 without a gap.
+
+##### Suffix of a number
+
+`HeadingNumbering.Suffix` (`heading-numbers.suffix`, a text for each level) is added in the one place that makes
+numbers, `NextBodyNumber` and `NextAppendixNumber` of `BlockLayouter.Appendices.cs`: the `Text` of the `HeadingNumber`
+is the bare number followed by `SuffixFor(depth)` (for an appendix: the prefix, the letter or number, then the suffix),
+and the `Plain` is the bare number. The suffix of a level therefore follows the number of that level only and is never
+put before the number of a deeper level ("1." then "1.1", "1.1.1"); a level beyond the list, and a level below the
+`depth` of the numbers (which has no number), has none. Because `Text` is what the heading prints, what the number
+column measures (`heading-numbers.gap`), and what the `NavMark` carries as `Label`, the heading, the contents entry (its
+number column and its text), and the outline of the bookmarks (`label + " " + text`) show the suffix without a change of
+their own. Bookmarks match the heading as printed ("1. Intro") by design: the outline is the list that a reader compares
+with the heading and with the contents entry, and one label for the three keeps them identical. A cross-reference label
+reads `Plain` (see the registration of heading labels under the cross-references), so running text says "Section 1", not
+"Section 1.", the decision of the issue; the label of an appendix reference ("Appendix A") is bare as well.
+
+The page furniture fields `{section}` and `{section-number}` take the number from the `HeadingMark` of the heading,
+which carries `Text`: a running header such as `{section-number} {section}` reads like the heading as printed ("1.
+Intro", "Appendix A. Limits"). This follows the rule that the furniture mirrors the heading (it already shows the prefix
+"Appendix A" of an appendix); the bare number is only for the label of a reference. A theme that does not want the point
+in a header leaves `suffix` out of the levels that the header shows.
 
 ##### Appendix numbering
 

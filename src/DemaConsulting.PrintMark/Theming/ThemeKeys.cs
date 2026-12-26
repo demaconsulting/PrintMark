@@ -243,7 +243,7 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
     /// </summary>
-    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "appendix"]);
+    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "suffix", "appendix"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers.appendix</c> section.

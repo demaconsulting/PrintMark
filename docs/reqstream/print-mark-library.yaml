@@ -4050,6 +4050,30 @@ sections:
           - PrintMarkLibrary_TableAlign_DefaultsRestated_IsByteIdenticalToNoKeys
           - PrintMarkLibrary_TableAlign_BadWord_IsPM0012AndFailsStrict
 
+      - id: PrintMark-Lib-HeadingNumberSuffix
+        title: >-
+          The library shall let a theme print text after the number of a heading with the key `suffix` of
+          `heading-numbers`, a list with one text for each level (for example `[".", "", ""]` gives "1.", "1.1",
+          "1.1.1"): the text shall follow the number of its level in the heading, in the contents entry, and in the
+          bookmark, never before the number of a deeper level, the label of a cross-reference shall show the bare
+          number ("Section 1"), a list shorter than the depth shall give no text to the missing levels, an appendix
+          number shall take the text of its level, a shape that is not a list of at most six texts shall be a project
+          file problem (PM0012), and a theme without the key shall give a file that does not change.
+        tags: [system]
+        justification: |
+          Controlled documents print "1." for chapters and "1.1" for the levels below; the format of the numbers cannot
+          end with a separator because the text after a placeholder is the separator before the next one.
+        children:
+          - PrintMark-Layout-HeadingNumberSuffix
+          - PrintMark-Theming-HeadingNumberSuffix
+        tests:
+          - PrintMarkLibrary_HeadingSuffix_Issue87Repro_ShowsTheSuffixInHeadingContentsAndBookmark
+          - PrintMarkLibrary_HeadingSuffix_ShorterListAndDeeperLevel_StandAfterTheirOwnNumber
+          - PrintMarkLibrary_HeadingSuffix_Appendices_TakeTheSuffixOfTheirLevel
+          - PrintMarkLibrary_HeadingSuffix_NoSuffix_IsByteIdenticalToNoKey
+          - PrintMarkLibrary_HeadingSuffix_Output_IsDeterministic
+          - PrintMarkLibrary_HeadingSuffix_WrongShape_IsAProjectFileProblem
+
       - id: PrintMark-Lib-SignatoryContinuationTitle
         title: >-
           The library shall start every page that continues a signatories layer (the pages that carry the signers that

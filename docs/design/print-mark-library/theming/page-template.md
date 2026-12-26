@@ -94,7 +94,8 @@ and drop of superscripts and subscripts, 0.7, 0.35, and 0.15 by default, `BreakT
 of the theme fonts that draw the characters that no bundled font has, in order, empty by default; the list is kept as a
 private read-only copy, `with` copies keep the snapshot, and the record compares and hashes the list by content, so two
 themes read from the same text are equal), `HeadingNumbering` (`Enabled`, `Format`,
-`Depth`, and `Gap`), `LevelGaps` (a distance for each level, see below), `FontSpec` (family and the file of each face of
+`Depth`, `Gap`, `Suffix`, and `Appendix`), `LevelGaps` (a distance for each level) and `LevelSuffixes` (a text for each
+level), both described below, `FontSpec` (family and the file of each face of
 a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and back cover parts, and an
 optional master for inserted blank pages).
 
@@ -105,6 +106,16 @@ model, whatever created it. It keeps a private read-only copy of the lengths it 
 content, so two themes read from the same text are equal and `HeadingNumbering` and `TocStyle` (which carry it as an
 optional member, null by default) keep their value equality. The heading numbering gap is the distance from the start of
 the number to the start of the title; it does not change the number that `FormatNumber` returns.
+
+`LevelSuffixes` holds at most six texts, one for each level in order (`LevelSuffixes.MaxLevels` is six), and is the
+value of `HeadingNumbering.Suffix` (null by default: no text after any number). `For(level)` is the text of the level
+and an empty text for a level beyond the list, so a list shorter than the depth gives no suffix to the missing levels
+(and an empty list is the same as no list). The constructor rejects a missing list and a list of more than six texts,
+keeps a private read-only copy, and compares and hashes by content, like `LevelGaps`.
+`HeadingNumbering.SuffixFor(depth)` is the text that the layout prints after the number of a heading of that depth. The
+suffix is not part of the number: `FormatNumber` still returns the bare number ("1", "1.1"), which is what a
+cross-reference label shows, so a suffix such as the point of "1." never doubles the punctuation of running text and is
+never put before the number of the next level.
 
 Invariants: opacity is from 0 to 1 and a margin or distance is not negative. The unit does not check them; theme data is
 validated when the binder reads it. The page label style (roman or arabic page numbers) and the policy for blank pages
@@ -136,7 +147,8 @@ template can have a header on one side only.
 Formats the number of a heading from the section counters (outermost first). It returns null when numbering is off or
 the depth is more than `Depth`. Otherwise it cuts the format after the placeholder of the depth (so a heading of depth 2
 shows `{1}.{2}` of `{1}.{2}.{3}`), and replaces each placeholder `{n}` with the counter of level n. When the format has
-no placeholder for the depth, the number is the counters up to the depth joined with dots.
+no placeholder for the depth, the number is the counters up to the depth joined with dots. The result never carries the
+suffix of the level (`HeadingNumbering.SuffixFor`): the layout appends it for the printed text only.
 
 #### Error Handling
 

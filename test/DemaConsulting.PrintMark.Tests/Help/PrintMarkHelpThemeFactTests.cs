@@ -371,6 +371,38 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test the suffix of the heading numbers as the headings card states it: the card names <c>suffix</c>, one entry for
+    ///     each level, where it is printed and where it is not (a reference shows the bare number), and the shorter list;
+    ///     the theme binder reads the list without a diagnostic, leaves it unset by default, and reports a text instead of a
+    ///     list as <c>PM0012</c>.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_HeadingSuffix_KeyAndReachAreAsTheCardStates()
+    {
+        // Arrange
+        var body = Flat("theme/headings");
+        var plain = Bind("heading-numbers: {enabled: true}\n", out var plainDiagnostics);
+        var set = Bind("heading-numbers: {enabled: true, depth: 3, format: \"{1}.{2}.{3}\", suffix: [\".\", \"\", \"\"]}\n", out var setDiagnostics);
+        _ = Bind("heading-numbers: {enabled: true, suffix: \".\"}\n", out var badDiagnostics);
+
+        // Assert: the card states the key, the shape, and the reach
+        Assert.Contains("`suffix`: a list of text, one entry for each level, printed after the number of that level", body, StringComparison.Ordinal);
+        Assert.Contains("`[\".\", \"\", \"\"]`", body, StringComparison.Ordinal);
+        Assert.Contains("It is never put before the next number", body, StringComparison.Ordinal);
+        Assert.Contains("A shorter list gives no text to the missing levels", body, StringComparison.Ordinal);
+        Assert.Contains("It shows in the heading, the contents entry, and the bookmark", body, StringComparison.Ordinal);
+        Assert.Contains("\"Section 1\" shows the bare number", body, StringComparison.Ordinal);
+        Assert.Contains("Appendix numbers take it too", body, StringComparison.Ordinal);
+
+        // Assert: unset by default, the list binds, a text instead of a list is PM0012
+        Assert.Empty(plainDiagnostics);
+        Assert.Null(plain.HeadingNumbers.Suffix);
+        Assert.Empty(setDiagnostics);
+        Assert.Equal([".", string.Empty, string.Empty], set.HeadingNumbers.Suffix!.Values);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, Assert.Single(badDiagnostics).Code);
+    }
+
+    /// <summary>
     ///     Test the alignment keys of the table style as the tables card states them: the card names <c>header-align</c> and
     ///     <c>align</c>, the three words, the order of the Markdown alignment, <c>align</c>, and left, the reach of
     ///     <c>header-align</c>, and the generated tables; the theme binder reads the words without a diagnostic, leaves both

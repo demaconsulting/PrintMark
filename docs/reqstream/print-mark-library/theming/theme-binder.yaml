@@ -1298,3 +1298,20 @@ sections:
                   - ThemeBinder_TableAlign_PageTemplateStyles_AreScopedToTheTemplate
                   - ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne
                   - ThemeBinder_TableAlign_GeneratedColumnWrongWord_IsPM0012AndUnset
+
+              - id: PrintMark-ThemeBinder-HeadingNumberSuffix
+                title: >-
+                  The ThemeBinder shall read `suffix` of `heading-numbers` as a list of at most six texts (an empty
+                  list and a list shorter than the depth included), leave it unset when it is absent, replace the whole
+                  list with the list of a later layer, and report a value that is not a list, an entry that is not
+                  text, and a list of more than six as PM0012 naming the key and keep the key unset.
+                justification: |
+                  A theme that does not use the key must be unchanged, and a wrong shape must be found where it is
+                  written instead of printing a wrong number.
+                tests:
+                  - ThemeBinder_HeadingSuffix_NotSet_HasNoSuffix
+                  - ThemeBinder_HeadingSuffix_ListOfThree_BindsEachLevel
+                  - ThemeBinder_HeadingSuffix_ShorterListsAndOtherShapes_BindAsWritten
+                  - ThemeBinder_HeadingSuffix_WrongShape_IsPM0012AndIgnoresTheKey
+                  - ThemeBinder_HeadingSuffix_LaterLayer_ReplacesTheWholeListOrKeepsIt
+                  - ThemeBinder_HeadingSuffix_Equality_ComparesTheContent

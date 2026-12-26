@@ -398,8 +398,49 @@ internal sealed partial class ThemeBinder
         {
             Appendix = map.Find("appendix")?.Value is { } appendixNode && _binder.AsMap(appendixNode, "'appendix' of 'heading-numbers'") is { } appendixMap
                 ? ReadAppendixNumbering(appendixMap, result.Appendix)
-                : result.Appendix
+                : result.Appendix,
+            Suffix = map.Find("suffix") is { } suffix ? ReadLevelSuffixes(suffix.Value) ?? result.Suffix : result.Suffix
         };
+    }
+
+    /// <summary>
+    ///     Reads the text after the number of each level: a list of at most six texts, one for each level.
+    /// </summary>
+    /// <remarks>
+    ///     A text, a map, an entry that is not text, and a list of more than six are each reported with file and line;
+    ///     the whole key is then ignored. A list shorter than the depth gives no text for the levels it does not name.
+    /// </remarks>
+    /// <param name="node">The value of the key.</param>
+    /// <returns>The texts, or <see langword="null"/> after a problem was reported.</returns>
+    private LevelSuffixes? ReadLevelSuffixes(YamlNode node)
+    {
+        if (node is not YamlSequence sequence)
+        {
+            _binder.Error(node, "'suffix' of 'heading-numbers' must be a list of text, one for each level.");
+            return null;
+        }
+
+        if (sequence.Items.Count > LevelSuffixes.MaxLevels)
+        {
+            _binder.Error(node, $"'suffix' of 'heading-numbers' must have at most {LevelSuffixes.MaxLevels} entries, one for each level.");
+            return null;
+        }
+
+        var values = new List<string>();
+        var valid = true;
+        foreach (var item in sequence.Items)
+        {
+            if (_binder.AsText(item, "An entry of 'suffix' of 'heading-numbers'") is { } text)
+            {
+                values.Add(text);
+            }
+            else
+            {
+                valid = false;
+            }
+        }
+
+        return valid ? new LevelSuffixes(values) : null;
     }
 
     /// <summary>
