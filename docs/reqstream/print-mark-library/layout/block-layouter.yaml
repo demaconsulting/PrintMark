@@ -1164,9 +1164,9 @@ sections:
                   shall lay out a group that is left out by show-empty, the table layout, and a theme without empty-rows
                   as before.
                 justification: |
-                  A group with nobody to sign still has a label and a reason, and a form reads best when the label stands
-                  in the label column and the reason where the signing lines start; the text of the group must never be
-                  able to ask for a signature, and every other layout must stay as it was.
+                  A group with nobody to sign still has a label and a reason, and a form reads best when the label
+                  stands in the label column and the reason where the signing lines start; the text of the group must
+                  never be able to ask for a signature, and every other layout must stay as it was.
                 tests:
                   - BlockLayouter_BuildSignatoryLayout_EmptyRows_LabelEndsInTheColumnAndTextStartsAtTheSigningLine
                   - BlockLayouter_BuildSignatoryLayout_NoEmptyRows_IsOneParagraphAtTheLeftEdge

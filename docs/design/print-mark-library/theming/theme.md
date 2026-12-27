@@ -57,7 +57,7 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | `NavigationStyle.cs` | `TocConnector` (`Glyph`, `Color`, `Levels`, `Style`, `Width`, `Length`), `TocConnectorStyle` |
 | `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, and `AnchorStyle` |
 | `SignatoryStyle.cs` | `SignatoryStyle.RowGap` (the space between the row templates of one signer, stacked layout) |
-| `SignatoryStyle.cs` | `SignatoryStyle.EmptyRows` (the row templates of a group without signers, stacked layout; null by default) |
+| `SignatoryStyle.cs` | `SignatoryStyle.EmptyRows` (row templates of a group without signers; null by default) |
 | `SignatoryStyle.cs` | `SignatoryStyle.ContinuedMarker` and `SignatoryStyle.ContinuationTemplate` (continued pages) |
 | `SignatoryStyle.cs` | `SignatoryLayout`, `SignatoryLineStyle`, and `SignatoryEmptyText` |
 | `SignatoryStyle.cs` | `SignatoryLineToken` (the line token of a row template) and `SignatoryLineKind` |

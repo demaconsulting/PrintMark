@@ -578,8 +578,9 @@ sections:
                   first row on every page after the first of those pages, as on the first; and shall leave the spacing
                   of the page of the layer, and of a layer without a repeated title, as it was.
                 justification: |
-                  A reader sees one title and one box repeated page after page; a box that starts lower on the third page
-                  than on the second, by an amount that depends on a setting for another distance, looks like a defect.
+                  A reader sees one title and one box repeated page after page; a box that starts lower on the third
+                  page than on the second, by an amount that depends on a setting for another distance, looks like a
+                  defect.
                 tests:
                   - Paginator_Paginate_TitleAboveTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
                   - Paginator_Paginate_TitleAboveTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
@@ -595,8 +596,8 @@ sections:
                   next page when it does not fit and is never split), and shall make a layer without the key keep the
                   empty text as one paragraph.
                 justification: |
-                  An approval block whose last group says "N/A: reason" must not lose its box, its alignment, or its text
-                  when the block runs over onto another page.
+                  An approval block whose last group says "N/A: reason" must not lose its box, its alignment, or its
+                  text when the block runs over onto another page.
                 tests:
                   - Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer
                   - Paginator_Paginate_NoLayerEmptyRows_EmptyTextIsOneParagraph

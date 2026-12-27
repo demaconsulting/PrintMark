@@ -96,7 +96,7 @@ signatories:
 | `repeat-headings` | Whether the heading (marked as continued) and column header repeat on a continued page | `true` |
 | `anchors` | The e-signature anchors, see below | on |
 | `signature-fields` | The empty signature fields, see below | off |
-| `layout`, `rows`, `empty-rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see *Stacked Signature Blocks* and *Text Without Signers* | table |
+| `layout`, `rows`, `empty-rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see below | table |
 | `continued-marker`, `continuation-template` | The continuation of a layer, see below | `(continued)`, `body` |
 | `empty-text` | Where the text of a group without signers is placed, see *Text Without Signers* | whole width |
 

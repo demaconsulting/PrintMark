@@ -1102,9 +1102,9 @@ sections:
                   empty list, more than eight rows, a row that is missing or empty, a value that is not a list, and an
                   unknown span class as an error (PM0012) with the file and line of the value.
                 justification: |
-                  The row templates of a group without signers are text that the layout expands; a wrong template must be
-                  found when the theme is read, and the part of a document needs the key in the theme because it has no
-                  layer.
+                  The row templates of a group without signers are text that the layout expands; a wrong template must
+                  be found when the theme is read, and the part of a document needs the key in the theme because it has
+                  no layer.
                 tests:
                   - ThemeBinder_Bind_NoEmptyRows_GivesNull
                   - ThemeBinder_Bind_ThemeEmptyRows_ReadsTheTemplates
