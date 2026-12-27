@@ -149,31 +149,58 @@ chosen (the `continuation-template` of the layer, else of the `signatories` of t
 used) and copied by `PageLayerPainter.ForContinuation` without its signatories layers, so a continuation page never
 continues again, and without the relative edges (`top: {below: id}`, `bottom: {above: id}`) of the other layers that
 named one of the removed layers: such a layer is placed as if the edge was not written and nothing is reported (the
-target is absent by design; an id that never existed is refused at bind time). The rest request is laid
-out by `BuildSignatoryLayout` in the styles of the page of the layer at the content width of the continuation template,
-with the title (the `continuation-title` of the layer, else the `title` followed by the continued marker; the plain
-`title` when nothing was drawn on the first page, as the headings then do not continue anything), the same text as
-`RepeatTitle` (the plain `title` when the marker is empty, nothing when there is no title), and the height of the
-content area as `PageHeight`. `BuildSignatoryLayout` lays out the repeated title as artifact rows
-(`SignatoryRowSet.RepeatTitle`, with the space `RepeatTitleGap` that the title style leaves below it) and takes their
-height off the page height that `ReportOversizedBlocks` measures. The rows are split into pages by the ordinary
-`SplitIntoPages` (so a group that spans three pages repeats its heading and column header as artifacts), which is given
-the repeated title as the page lead: every page after the first starts with it, then what the page repeats of a table,
-then the rows, and the first row below the lead keeps at least `RepeatTitleGap` above it. The lead is not a flow
-header, so it is on every page after the first, whether or not the page starts inside a group, and whether the group
-heading is hidden (`group-headings: false`) or repeated. It takes its room before any row of the page is placed, so no
-signer is dropped (the first row of a page is always placed), and a call without a lead (the pages of the document, the
-part) is laid out exactly as before. The title of the first of these pages is the tagged row of the request `Title`; the
-repeats are artifacts, so the structure has it once. One `PageBuild` for each page is added straight
-after the page of the layer, with the role `Body`, and the part and run of that page, without a restart. They are
-therefore numbered in that run by pass 1c, count in `{pages}`, in the blank page arithmetic of later parts, in the PDF
-page labels (a run that continues keeps one label range), and in the destinations of the contents and the bookmarks,
-while the runs of the parts that follow are not changed. Several layers on one page add their pages one after the other,
-in the order of the layers. A blank page does not roll over. Pass 2 draws the signers that fit on the page of the layer
-from the same plan (see *PageLayerPainter Design*). A layer whose box is placed against another layer
-(`bottom: {above: id}`) is placed by the same resolution of edges in both passes, from the same frame, fields, and
-fonts, so the plan and the paint give the same box; a layer that another layer is placed against, and that reads a late
-field, is settled by the same comparison of what continues.
+target is absent by design; an id that never existed is refused at bind time). The rest request is laid out by
+`BuildSignatoryLayout` in the styles of the page of the layer at the inner width of the box of the layer on the
+continuation template (see *The box of a continued layer* below), with the title (the `continuation-title` of the layer,
+else the `title` followed by the continued marker; the plain `title` when nothing was drawn on the first page, as the
+headings then do not continue anything), the same text as `RepeatTitle` (the plain `title` when the marker is empty,
+nothing when there is no title), and the height of the content area less the vertical padding as `PageHeight`.
+`BuildSignatoryLayout` lays out the repeated title as artifact rows (`SignatoryRowSet.RepeatTitle`, with the space
+`RepeatTitleGap` that the title style leaves below it) and takes their height off the page height that
+`ReportOversizedBlocks` measures. The rows are split into pages by the ordinary `SplitIntoPages` (so a group that spans
+three pages repeats its heading and column header as artifacts), which is given the repeated title as the page lead:
+every page after the first starts with it, then what the page repeats of a table, then the rows, and the first row below
+the lead keeps at least `RepeatTitleGap` above it. The lead is not a flow header, so it is on every page after the
+first, whether or not the page starts inside a group, and whether the group heading is hidden (`group-headings: false`)
+or repeated. It takes its room before any row of the page is placed, so no signer is dropped (the first row of a page is
+always placed), and a call without a lead (the pages of the document, the part) is laid out exactly as before. The title
+of the first of these pages is the tagged row of the request `Title`; the repeats are artifacts, so the structure has it
+once. One `PageBuild` for each page is added straight after the page of the layer, with the role `Body`, and the part
+and run of that page, without a restart. They are therefore numbered in that run by pass 1c, count in `{pages}`, in the
+blank page arithmetic of later parts, in the PDF page labels (a run that continues keeps one label range), and in the
+destinations of the contents and the bookmarks, while the runs of the parts that follow are not changed. Several layers
+on one page add their pages one after the other, in the order of the layers. A blank page does not roll over. Pass 2
+draws the signers that fit on the page of the layer from the same plan (see *PageLayerPainter Design*). A layer whose
+box is placed against another layer (`bottom: {above: id}`) is placed by the same resolution of edges in both passes,
+from the same frame, fields, and fonts, so the plan and the paint give the same box; a layer that another layer is
+placed against, and that reads a late field, is settled by the same comparison of what continues.
+
+###### The box of a continued layer
+
+The rows of a continuation page stand in the box of the layer, as the rows of its own page do (this changed in 0.1.8,
+issue #90; before, they were placed as body content at the content frame). Pass 1 resolves the box of the layer with
+`PageLayerPainter.ContinuationBox` against the page and the content frame of the continuation template, on the side of
+the first continuation page, and takes the request `Width` from it: the box width less `padding.Left` and
+`padding.Right`, so the columns of a `table` layout re-wrap exactly as on the page of the layer and the fields of a
+`stacked` layout stand at the same place. `SplitIntoPages` and `PageHeight` use the content area less `padding.Top` and
+`padding.Bottom` as the room of each page. Each continuation `PageBuild` carries a `ContinuationFrame` (the layer, the
+`em` of its theme, and how many rows at the top are the title: the title rows of the request on the first page, the
+repeated lead on the later ones). When the inner width is zero or less on the continuation template (its geometry may
+differ from that of the page of the layer), the paginator reports the error `PM0032` (the signers would not be dropped,
+but the author is told) and continues at the width of the content frame with no padding and no border, as before.
+
+Pass 2 calls `PlaceContinuation` for such a page: the box is resolved again for the side of that page (so a verso page
+uses the verso frame and its own x), the rows are placed at `box.X + padding.Left`, the `valign` of the template is
+applied inside the room less the padding, and the border (`PageLayerPainter.ContinuationBorderOf`: the
+`continuation-border` of the layer, `none` for no border, else its `border`) is added to the `under` or `over`
+decoration of the page as the layer is, with its opacity, around the rows that the page carries: from the top of the
+block to the last row plus `padding.Top` and `padding.Bottom`, at the box X and width. The border is made by
+`PageLayerPainter.BorderShape`, as the border of the layer's own page is. The title stands inside the box as the first
+rows by default; with `continuation-title-position: above` the title rows are placed first at the left edge of the box
+(outside the padding and the border, laid out at the inner width), the box starts below them after the space that the
+title leaves (the `GapBefore` of the first row of the box), and the first row of the box stands under the top padding.
+A layer with no padding, no border, and a box that is the content frame gives the same places as before. The vertical
+place of the box is the content area of the continuation template, not the vertical place of the box of the layer.
 
 ##### Settling the page numbers of generated parts
 

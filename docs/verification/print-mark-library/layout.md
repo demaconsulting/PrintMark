@@ -662,6 +662,15 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as
   decoration that takes its room) and the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRepeatTitle`: the
   artifact rows of the title and the page height of the oversized-block report).
+- `LayoutSubsystem_SignatoryContinuation_BoxedLayer_RowsStandInTheBoxOnEveryPage`
+  (`PrintMark-Layout-SignatoryContinuationBox`): a cover whose layer is 40 points in from the left of the content frame,
+  padded by 12 points, bordered, with the title above the box and thirty signers has every signer once and in order at
+  124 points (72 + 40 + 12) on every page, a border at 112 points on the cover and on each continuation page and none
+  on the body page, the title at 112 points above the border on each continuation page, and nothing reported.
+  `PrintMark-Layout-SignatoryContinuationBox` is also proved by its children, the `Paginator` unit
+  (`PrintMark-Paginator-SignatoryContinuationBox`, `PrintMark-Paginator-SignatoryContinuationBorder`, and
+  `PrintMark-Paginator-SignatoryContinuationTitlePosition`) and the `PageLayerPainter` unit
+  (`PrintMark-PageLayerPainter-ContinuationBox`).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not

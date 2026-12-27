@@ -57,6 +57,8 @@ examples:
               anchors: false
               padding: 6
               border: {color: "#9CA3AF", width: 0.75}
+              continuation-border: {color: "#2F6B3A", width: 1}
+              continuation-title-position: above
             - id: stacked-block
               kind: signatories
               box: {left: 1in, right: 1in, bottom: 1in, height: 1.4in}
@@ -139,7 +141,7 @@ that every layer has, it takes the settings below; everything else (columns, row
 spacing, and styles) comes from the `signatories` section of the theme, which a layer cannot change. It writes no
 signature fields.
 
-Signers that do not fit the box continue, whole, on the pages that follow (see
+Signers that do not fit the box continue, whole, on the pages that follow, in the box (see
 [[signatures]]). A box without a `height` takes the height of its signers and stays in the content area (a box
 fixed at its `bottom` grows up to the top of the area). `min-height` and `max-height` bound it, and `top` or `bottom`
 may be placed against another layer; see [[theme/layers]].
@@ -150,7 +152,7 @@ may be placed against another layer; see [[theme/layers]].
   alignment; any other name gets a capitalized header, weight 1, and `left`.
 - `title` and `title-style`: a text above the groups (character classes allowed) and the name of its style; the
   default style is that of the group headings.
-- `continuation-title`: the whole title, repeated on every continuation page; default the `title` and the marker.
+- `continuation-title`, `continuation-title-position`, `continuation-border`: see [[theme/signatories-details]].
 - `continuation-template`: the page template of the continuation pages of this layer.
 - `anchors`: `true` or `false`; by default the `anchors` setting of the theme (on).
 - `padding`: one, two, or four lengths, each 0 to 1000 points, default 0.

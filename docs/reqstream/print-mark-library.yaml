@@ -4119,3 +4119,22 @@ sections:
           - PrintMarkLibrary_Signatories_Issue66Repro_HiddenGroupHeadings_TitleStillOnEveryContinuationPage
           - PrintMarkLibrary_Signatories_TitleRepeat_IsDeterministicPdfAAndPdfUA
           - PrintMarkTool_NativeProject_CoverApprovalsRollover_RepeatsContinuationTitleOnEveryPage
+
+      - id: PrintMark-Lib-SignatoryContinuationBox
+        title: >-
+          The library shall continue the signers of a signatories layer that do not fit its box on the pages after it in
+          the box of the layer (at its width less its padding and at its left edge plus the padding, with the border of
+          the layer, or its own continuation-border, around the rows of each page, and the repeated title inside the
+          box or above it as the layer says), so that the rows line up with those of the page of the layer; shall
+          report a wrong value of the keys as a project file problem (PM0012); and shall give a file that is accessible.
+        tags: [system]
+        justification: |
+          A reader who turns to the next page of a boxed approval block expects the same block, not rows that start at
+          the page margin; a theme must be able to choose how the continued rows are boxed.
+        children:
+          - PrintMark-Layout-SignatoryContinuationBox
+          - PrintMark-Theming-SignatoryContinuationBox
+        tests:
+          - PrintMarkLibrary_SignatoryContinuation_BoxedLayer_SignersStandAtTheSameXOnEveryPage
+          - PrintMarkLibrary_SignatoryContinuation_BorderAndTitlePosition_AreInTheFile
+          - PrintMarkLibrary_SignatoryContinuation_InvalidTitlePosition_IsReported

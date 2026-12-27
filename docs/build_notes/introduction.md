@@ -19,8 +19,9 @@ This build notes report covers:
 
 ## Behavior Changes in 0.1.8
 
-Two fixes change the structure of the PDF file or the text of a message for existing input. The pages of every
-document, and everything that is drawn, are unchanged.
+Three fixes change the structure of the PDF file, the text of a message, or the pages that carry the rest of a
+signatories layer for existing input. The pages of every other document, and everything else that is drawn, are
+unchanged.
 
 - A table row that a page break cuts (issue #77) is tagged with one cell for each column. Before, such a row got an
   extra cell element for the text that continued on the next page, and `PM0011` ("A table row spans 3 column(s) but an
@@ -42,6 +43,24 @@ document, and everything that is drawn, are unchanged.
   to resolve paths against the defaults file (`x-printmark: {base: defaults-file}` and `--pandoc-base defaults-file`).
   An input that is really outside the allowed roots, also one whose twin beside the defaults file is outside them, is
   still reported as `outside the allowed roots`.
+- The pages that carry the signers that do not fit the box of a `signatories` layer (issue #90) now stand in the box of
+  the layer. Before, the continued rows were placed as plain rows at the left edge of the content frame and at its
+  full width: the `padding` of the layer was not applied (the fields were shifted left by the padding, and the columns
+  of a `table` layout got other widths), the `border` was not drawn, and the vertical padding was not taken out of the
+  room of the page. Now the rows are laid out at the width of the box less its padding and start at the left edge of the
+  box plus the left padding (on a verso page too, with its own frame), the top and bottom padding come out of the room
+  of each page, and the `border` of the layer is drawn around the rows that each continuation page carries. Two new
+  optional keys of a `signatories` layer control it: `continuation-border` (left out, the `border` of the layer;
+  `none`, no border on the continuation pages; `{color, width}`, its own) and `continuation-title-position` (`inside`,
+  the default and the place of the repeated title until now, or `above` the box). A theme that has a `padding` or a
+  `border` on an overflowing `signatories` layer, or whose box is not the content frame in x or width (a layer without a
+  `box` is as wide as the page), changes on those continuation pages; this is the fix. A layer whose box is the content
+  frame and that has no padding and no border gives the same file. To keep the continuation pages without a frame, write
+  `continuation-border: none`; there is no switch for the old placement of the rows, which was the defect. When the box
+  leaves no room for a signer on the page template of the continuation pages (that template has other margins), the
+  rows continue at the width of the content frame without padding and border, and `PM0032` is reported. Of the samples,
+  `maintenance-procedure` (a padded and bordered approvals box on its cover that continues on the next page) changes
+  on that page; the others give the same file.
 
 ## Behavior Changes in 0.1.7
 

@@ -507,6 +507,19 @@ sections:
                   - PageLayerPainter_SignatoriesLayerBox_NoRoomForASigner_IsAnErrorInEveryMode
                   - PageLayerPainter_SignatoriesLayerBox_LowerThanOneSigner_ContinuesEverySignerOnce
 
+              - id: PrintMark-PageLayerPainter-ContinuationBox
+                title: >-
+                  The PageLayerPainter shall resolve the box of a signatories layer on a page that continues it against
+                  the page and the content frame of that page's side, and give the border of such a page (the
+                  `continuation-border` of the layer, else its `border`, none for no color or a width of zero), and
+                  shall make the border shape of the layer's own page and of its continuation pages the same way.
+                justification: |
+                  The rows of the continued pages must stand in the same box, and look the same, as the rows of the
+                  page of the layer, on a recto and on a verso page.
+                tests:
+                  - PageLayerPainter_ContinuationBox_ResolvesTheBoxOnTheSideOfThePage
+                  - PageLayerPainter_ContinuationBorderOf_OwnElseTheBorderOfTheLayer_NoneForNoColorOrWidth
+
               - id: PrintMark-PageLayerPainter-ContinuationEdges
                 title: >-
                   The PageLayerPainter shall make the template of the continuation pages of a signatories layer without

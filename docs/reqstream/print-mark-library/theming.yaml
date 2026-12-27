@@ -1262,6 +1262,20 @@ sections:
               - PrintMark-ThemeBinder-SignatoryContinuation
               - PrintMark-PageTemplate-SignatoriesLayerContinuation
 
+          - id: PrintMark-Theming-SignatoryContinuationBox
+            title: >-
+              The Theming subsystem shall let a signatories layer choose whether the continued rows are boxed (its own
+              continuation-border, none, or the border of the layer) and where the repeated title stands (inside the box
+              or above it), take the border and the title inside when it states none, and report a wrong value with its
+              file and line as an error (PM0012).
+            justification: |
+              How the continued pages of an approval block look belongs to the theme, and a typing mistake in it must
+              be found when the theme is read.
+            tests:
+              - ThemingSubsystem_SignatoryContinuation_BoxKeys_AreReadDefaultAndReportInvalid
+            children:
+              - PrintMark-ThemeBinder-SignatoryContinuationBox
+              - PrintMark-PageTemplate-SignatoriesLayerContinuationBox
           - id: PrintMark-Theming-SignatoryLayout-Layer
             title: >-
               The Theming subsystem shall let a signatories layer of a page template choose its own layout and row

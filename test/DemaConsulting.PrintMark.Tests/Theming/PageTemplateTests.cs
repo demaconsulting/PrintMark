@@ -583,6 +583,31 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a signatories layer carries the border of its continuation pages (unset, so that the border of the layer
+    ///     is used) and the place of the repeated title (inside the box), unless a theme gives them, and that both take part
+    ///     in the equality of the layer.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SignatoriesLayer_ContinuationBox_DefaultToInheritAndInsideAndTakePartInEquality()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var plain = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+
+        // Act
+        var own = plain with { ContinuationBorder = new ContinuationBorder(new Rgb(1, 2, 3), 0.5), ContinuationTitlePosition = ContinuationTitlePosition.Above };
+
+        // Assert
+        Assert.Null(plain.ContinuationBorder);
+        Assert.Equal(ContinuationTitlePosition.Inside, plain.ContinuationTitlePosition);
+        Assert.Equal((new Rgb(1, 2, 3), 0.5), (own.ContinuationBorder.Color.GetValueOrDefault(), own.ContinuationBorder.Width));
+        Assert.NotEqual(plain, own);
+        Assert.NotEqual(own, own with { ContinuationBorder = new ContinuationBorder(null, 0) });
+        Assert.NotEqual(own, own with { ContinuationTitlePosition = ContinuationTitlePosition.Inside });
+        Assert.Equal(own, own with { });
+    }
+
+    /// <summary>
     ///     Proves that heading numbers follow the format up to the depth of the heading and that deeper headings are not
     ///     numbered.
     /// </summary>

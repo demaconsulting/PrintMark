@@ -82,12 +82,12 @@ A part that has many signers rolls over to the next pages like a table: the head
 column header, repeat on the next page as page decoration with the continued marker (`Approvers (continued)`), and a
 signer is never split between pages. A hidden group heading (`group-headings: false`) is not repeated either.
 
-The signatories layer of a cover continues the same way, so every signer always appears. The `height` of its box is
-the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not fit
-continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box has
-its heading marked as continued on the next page; the title (`Approvals (continued)`) stands on every one of those
-pages, also when the headings are hidden. A box without a `height` is limited by the content area (see
-[[theme/layers]]), and a layer that is not shown on a page adds no page. The continuation pages belong to the
+The signatories layer of a cover continues the same way. The `height` of its box is the room on the page of the
+layer: the blocks that fit are drawn there, whole, and the rest continue on the pages that follow in its box (see
+[[theme/signatories-details]]), with the same layout, columns, and order. A group that was started in the box has
+its heading marked as continued; the title (`Approvals (continued)`) stands on every one of those pages, also when
+the headings are hidden. A box without a `height` is limited by the content area (see [[theme/layers]]), and a
+layer that is not shown on a page adds no page. The continuation pages belong to the
 same part and page run as the page of the layer, so they count in `{page}`, `{pages}`, the contents, and the page
 labels, and later page runs are not disturbed. They use the page template `continuation-template` (see
 [[theme/signatories]]) without its signatories layers, so a continuation page never continues again. The anchors

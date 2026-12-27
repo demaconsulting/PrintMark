@@ -505,6 +505,51 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the Layout subsystem continues the signers of a boxed, padded, bordered signatories layer in its box on
+    ///     every page that follows: at the left edge and width of the box less the padding, inside the border of the layer,
+    ///     with the title above the box when the theme says so, and every signer once.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_SignatoryContinuation_BoxedLayer_RowsStandInTheBoxOnEveryPage()
+    {
+        // Arrange: a cover whose layer is 40 points in from the frame on the left, padded by 12, and bordered
+        var theme = TemplateTheme(
+            StackedKeys + "  rows: [\"{name}\", \"{signature-line:20ch}\"]\n"
+            + "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n"
+            + "  cover:\n    inherits: default\n    layers:\n      - {id: sign, kind: signatories, title: Approvals, padding: 12, border: {color: \"#336699\"}, continuation-title-position: above, box: {of: content, left: 40, right: 0, bottom: 0, height: auto, max-height: 200}}\n");
+        var metadata = SignerMetadata(Enumerable.Range(1, 30).Select(n => new[] { $"name=Signer {n:00}" }).ToArray());
+        PartInput[] parts =
+        [
+            new("cover", 0, "cover", false, new Document([], [])) { Kind = PartKind.Cover },
+            new("body", 1, null, false, Doc(Para("Body."))) { Start = PartStart.Next }
+        ];
+
+        // Act
+        var layout = Paginator.Paginate(parts, theme, FontLibrary.Default, metadata);
+
+        // Assert: every signer once and in order, every page that has some at the same left edge (72 + 40 + 12)
+        var signers = layout.Pages.SelectMany(ContentOf).Where(text => text.Text.StartsWith("Signer ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(Enumerable.Range(1, 30).Select(n => $"Signer {n:00}"), signers.Select(text => text.Text));
+        Assert.All(signers, text => Assert.Equal(124, text.Bounds.X, 0.01));
+        Assert.True(layout.PageCount >= 4, $"{layout.PageCount} pages");
+
+        // Assert: the border is on every page of the layer, from the left edge of the box, and not on the body page
+        var layerPages = Enumerable.Range(0, layout.PageCount - 1).ToList();
+        Assert.All(layerPages, page => Assert.Equal(112, layout.Pages[page].Items.OfType<PlacedShape>().Single(shape => shape.Stroke is not null).Bounds.X, 0.01));
+        Assert.DoesNotContain(layout.Pages[^1].Items, item => item is PlacedShape { Stroke: not null });
+
+        // Assert: the title above the box stands at the left edge of the box, above the border
+        foreach (var page in layerPages.Skip(1))
+        {
+            var title = layout.Pages[page].Items.OfType<PlacedText>().First(text => text.Text.StartsWith("Approvals", StringComparison.Ordinal));
+            Assert.Equal(112, title.Bounds.X, 0.01);
+            Assert.True(title.Bounds.Bottom <= layout.Pages[page].Items.OfType<PlacedShape>().Single(shape => shape.Stroke is not null).Bounds.Y + 0.01);
+        }
+
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Compares numbers to a thousandth, so that the lengths of lines compare as lists.
     /// </summary>
     private sealed class DoubleComparer : IEqualityComparer<double>

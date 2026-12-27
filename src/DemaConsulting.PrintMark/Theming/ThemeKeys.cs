@@ -656,7 +656,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet LayerSignatories = new(
         LayerPlace,
-        [.. LayerCommonKeys, "groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows", "continuation-template", "continuation-title"],
+        [.. LayerCommonKeys, "groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows", "continuation-template", "continuation-title", "continuation-title-position", "continuation-border"],
         "signatories");
 
     /// <summary>

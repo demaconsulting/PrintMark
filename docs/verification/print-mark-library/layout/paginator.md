@@ -245,6 +245,57 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   (`PrintMark-Paginator-SignatoryContinuationTitle`): two layouts have the same texts and positions, and the title is
   at the same distance from the top on every continuation page.
 
+The scenarios of the box of a continued layer are in `Layout/PaginatorSignatoryContinuationBoxTests.cs`; each is a cover
+whose layer has a box 30 points in from the left and 50 from the right of the content frame (a bottom-anchored box with
+`height: auto`), a padding of 16 points, a border of 2 points, and sixty signers, so that it continues on more than one
+page:
+
+- `Paginator_Paginate_StackedLayerContinuation_SignersStandAtTheSameXOnEveryPage`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): the names of the signers stand at 118 points (72 + 30 + 16) on the
+  cover and on every continuation page, the lines to sign on start at the same places on all of them, and each of the
+  sixty signers is there once.
+- `Paginator_Paginate_TableLayerContinuation_ColumnsHaveTheSameXAndWidthsOnEveryPage`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): with the table layout the headers of the columns stand at the same x
+  on the cover and every continuation page, the lines to sign on are as wide, and nothing is wider than the inner width
+  of the box.
+- `Paginator_Paginate_LayerContinuation_VerticalPaddingReducesTheRoomOfThePage`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): with a padding of 60 points a full continuation page carries fewer
+  signers than without padding, there are more pages, everything with its padding stays in the content area (72 to 720
+  points), and no signer is lost.
+- `Paginator_Paginate_LayerContinuation_NoPaddingNoBorderBoxIsTheFrame_IsUnchanged`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): a layer with no padding and no border whose box is the content frame
+  has its signers at 72 points on every page, no border, and the first row at the top of the content area, as before.
+- `Paginator_Paginate_LayerContinuation_VersoPageUsesTheVersoFrame`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): with mirrored margins the signers and the border of a verso page
+  follow the verso frame and those of a recto page the recto frame.
+- `Paginator_Paginate_LayerContinuation_BoxWithoutRoomOnTheContinuationTemplate_ReportsAndFallsBack`
+  (`PrintMark-Paginator-SignatoryContinuationBox`): a continuation template whose content frame is 112 points wide gives
+  the box no room for a signer inside its padding; the error `PM0032` ("has no room") is reported, all sixty signers are
+  there, and the continuation pages have no border.
+- `Paginator_Paginate_LayerContinuation_IsDeterministic` (`PrintMark-Paginator-SignatoryContinuationBox`): two layouts
+  have the same pages and the same bounds of every item.
+- `Paginator_Paginate_BorderedLayerContinuation_DrawsTheBorderAroundTheRowsOfEachPage`
+  (`PrintMark-Paginator-SignatoryContinuationBorder`): one border on the cover and on each continuation page, none on
+  the body page, at x 102 and 388 points wide in the color and width of the layer, from the top of the content area,
+  with the rows and the padding inside it, as high as the rows and not as the page, and lower on the last page than on
+  the first.
+- `Paginator_Paginate_ContinuationBorder_InheritsNoneOrOwnColorAndWidth`
+  (`PrintMark-Paginator-SignatoryContinuationBorder`): without `continuation-border` the continuation pages have the
+  color and width of the layer; with `none` they have no border and the cover keeps its own; with a map they have its
+  color and width (0.75 points when no width is given) and the cover is unchanged; a layer without a border has none
+  anywhere, and one that has only a `continuation-border` has it on the continuation pages only.
+- `Paginator_Paginate_ContinuationBorder_FollowsTheLayerPositionAndOpacity`
+  (`PrintMark-Paginator-SignatoryContinuationBorder`): the border is under the content with opacity 1 for a layer under
+  the content, and over it with the opacity of the layer (0.5) for a layer that is over.
+- `Paginator_Paginate_ContinuationTitlePosition_InsideOrAboveTheBox`
+  (`PrintMark-Paginator-SignatoryContinuationTitlePosition`): by default (and with `inside`) the title is the first row
+  of the box, at the padded edge and below the top padding; with `above` it stands at the left edge of the box and ends
+  at or above the top of the border, the signers stay at the padded edge below the top padding, the title is drawn once
+  on each page, and no signer is lost.
+- `Paginator_Paginate_ContinuationTitlePositionAbove_WithoutTitle_StartsTheBoxAtTheTop`
+  (`PrintMark-Paginator-SignatoryContinuationTitlePosition`): a layer with no title and an empty `continuation-title`
+  starts its border at the top of the content area on every continuation page.
+
 The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
 
 - `Paginator_Footnotes_NotesStandAtTheBottomUnderARule`, `Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement`, and

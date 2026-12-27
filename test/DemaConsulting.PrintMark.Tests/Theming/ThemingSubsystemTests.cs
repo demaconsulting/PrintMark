@@ -3295,6 +3295,50 @@ public partial class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the Theming subsystem reads the keys that give the continuation pages of a signatories layer a border and
+    ///     a place for the repeated title from a theme file (the border of the layer, none, or its own; the title inside the
+    ///     box or above it), that a layer without them has none, and that a wrong value is an error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryContinuation_BoxKeys_AreReadDefaultAndReportInvalid()
+    {
+        // Arrange
+        const string good = """
+            page-templates:
+              cover:
+                layers:
+                  - {id: a, kind: signatories, box: {of: content, left: 0, right: 0, top: 10}, border: {color: "#cc0000"}}
+                  - {id: b, kind: signatories, box: {of: content, left: 0, right: 0, top: 10}, border: {color: "#cc0000"}, continuation-border: none, continuation-title-position: above}
+                  - {id: c, kind: signatories, box: {of: content, left: 0, right: 0, top: 10}, continuation-border: {color: "#0000cc", width: 1.5}}
+
+            """;
+        const string bad = """
+            page-templates:
+              cover:
+                layers:
+                  - {kind: signatories, box: {of: content, left: 0, right: 0, top: 10}, continuation-border: 3, continuation-title-position: below}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var problems = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(good, diagnostics);
+        BindOverBuiltIn(bad, problems);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().ToList();
+        Assert.Equal((null, ContinuationTitlePosition.Inside), (layers[0].ContinuationBorder, layers[0].ContinuationTitlePosition));
+        Assert.Equal((new ContinuationBorder(null, 0), ContinuationTitlePosition.Above), (layers[1].ContinuationBorder, layers[1].ContinuationTitlePosition));
+        Assert.Equal(new ContinuationBorder(new Rgb(0, 0, 204), 1.5), layers[2].ContinuationBorder);
+        Assert.Equal(2, problems.Count);
+        Assert.All(problems, d => Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml", 5), (d.Severity, d.Source, d.Line)));
+        Assert.Contains(problems, d => d.Message.Contains("'continuation-border'", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Message.Contains("'continuation-title-position'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the Theming subsystem reads the limits and the layer-relative edges of a layer box from a theme file
     ///     (<c>min-height</c>, <c>max-height</c>, <c>height: auto</c>, <c>top: {below}</c>, <c>bottom: {above}</c> with
     ///     <c>gap</c>) into the page template, and that a theme without them has none.

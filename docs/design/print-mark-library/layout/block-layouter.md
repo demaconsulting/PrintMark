@@ -720,7 +720,8 @@ space the title style leaves below it as `RepeatTitleGap`. It is not a `TableFlo
 on a page that starts inside a group, while the title belongs on every page whatever its first row is (a new group, a
 signer of a group whose heading is hidden). The height of the rows and the gap are taken off the page height that the
 oversized-block report measures, since every page after the first holds them. The layer's first page and the part do not
-set it.
+set it. `SignatoryRowSet.TitleRowCount` is the number of rows at the start of `Rows` that are the `Title` (none without
+a title), so that the paginator can set the title apart from the blocks when a layer puts the title above its box.
 
 ###### Stacked signatory blocks
 

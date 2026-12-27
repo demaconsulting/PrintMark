@@ -40,6 +40,25 @@ internal enum LayerZ
 }
 
 /// <summary>
+///     Where the repeated title of a signatories layer stands on its continuation pages.
+/// </summary>
+internal enum ContinuationTitlePosition
+{
+    /// <summary>Inside the box, as the first rows of the block (the default, and where the title of the layer's own page is).</summary>
+    Inside,
+
+    /// <summary>Above the box, outside its border and padding, for a theme that draws the label of the box outside of it.</summary>
+    Above
+}
+
+/// <summary>
+///     The border that a signatories layer draws around the rows of a continuation page, when it is not the border of the layer.
+/// </summary>
+/// <param name="Color">The color of the border, or <see langword="null"/> for no border on the continuation pages.</param>
+/// <param name="Width">The width of the border in points.</param>
+internal sealed record ContinuationBorder(Rgb? Color, double Width);
+
+/// <summary>
 ///     The look of a rule.
 /// </summary>
 internal enum RuleLineStyle
@@ -580,6 +599,12 @@ internal sealed record TextLayer(
 /// <param name="Rows">The row templates of the stacked layout of this layer, or <see langword="null"/> for those of the theme.</param>
 /// <param name="ContinuationTemplate">The name of the page template of the continuation pages, or <see langword="null"/> for the template of the theme.</param>
 /// <param name="ContinuationTitle">The full text of the heading of the continuation pages, or <see langword="null"/> for the title followed by the continued marker.</param>
+/// <param name="ContinuationBorder">The border of the rows of a continuation page, or <see langword="null"/> for the border of the layer.</param>
+/// <param name="ContinuationTitlePosition">Whether the repeated title stands inside the box or above it on the continuation pages.</param>
+/// <remarks>
+///     The continuation pages carry the rows of the layer in the box of the layer: at its width less the padding, at its
+///     left edge plus the left padding, inside the border that the rows of the page are drawn in.
+/// </remarks>
 /// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/>, <paramref name="Columns"/> or <paramref name="Rows"/> contains null.</exception>
 internal sealed record SignatoriesLayer(
     string? Id,
@@ -599,7 +624,9 @@ internal sealed record SignatoriesLayer(
     SignatoryLayout? Layout = null,
     IReadOnlyList<string>? Rows = null,
     string? ContinuationTemplate = null,
-    string? ContinuationTitle = null) : Layer(Id, Z, On, When, Opacity, Box)
+    string? ContinuationTitle = null,
+    ContinuationBorder? ContinuationBorder = null,
+    ContinuationTitlePosition ContinuationTitlePosition = ContinuationTitlePosition.Inside) : Layer(Id, Z, On, When, Opacity, Box)
 {
     /// <summary>
     ///     Gets the row templates of the stacked layout of this layer: a private, read-only copy of the collection that was

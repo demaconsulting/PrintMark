@@ -111,6 +111,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySignatoryRowTests.cs"  # integration tests (signatory rows)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySignatoryContinuationTests.cs"  # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTitleStyleTests.cs"  # integration tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableAlignTests.cs"  # integration tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs"  # integration tests
@@ -549,6 +550,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTitleStyleTests.cs"   # unit tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTableAlignTests.cs"   # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderHeadingSuffixTests.cs"  # unit (number suffix)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderContinuationBorderTests.cs"  # unit (continued box)
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
@@ -850,12 +852,14 @@ reviews:
       - "docs/verification/print-mark-library/layout/paginator.md"                    # unit verification
       - "src/DemaConsulting.PrintMark/Layout/Paginator.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/Layout/Paginator.Notes.cs"                      # unit source
+      - "src/DemaConsulting.PrintMark/Layout/Paginator.Continuation.cs"               # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs"                # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs"     # unit tests (diagnostics)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleTests.cs"  # unit tests (signatory title)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
@@ -893,6 +897,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs"                # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerBoxTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
 
   # PrintMarkLibrary-Layout-BoxMath Review (one per unit)
   - id: PrintMarkLibrary-Layout-BoxMath

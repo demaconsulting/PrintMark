@@ -247,6 +247,12 @@ internal static partial class Paginator
         ///     after it); empty when nothing was planned or nothing continues.
         /// </summary>
         public string PlannedRollover { get; set; } = string.Empty;
+
+        /// <summary>
+        ///     Gets what the page continues when it carries the signers that did not fit the box of a signatories layer;
+        ///     <see langword="null"/> for any other page, whose rows stand in the content frame.
+        /// </summary>
+        public ContinuationFrame? Continuation { get; init; }
     }
 
     /// <summary>
@@ -589,6 +595,27 @@ internal static partial class Paginator
                 var title = layer.Title;
                 var continuationTitle = layer.ContinuationTitle ?? (title is { Length: > 0 } && marker.Length > 0 ? title + " " + marker : title);
 
+                // The rows stand in the box of the layer, as on its own page: at its width less the padding, with the vertical
+                // padding taken out of the room of the page. A box with no room for a signer on this template (its geometry may
+                // differ from that of the page of the layer) falls back to the content frame, without padding and border
+                var em = rollover.Theme.Body.Text.Size;
+                var box = PageLayerPainter.ContinuationBox(layer, continuation, SideOf(builds.Count + 1, options.FirstPageSide), em);
+                var padding = layer.Padding;
+                var boxed = box.Width - padding.Left - padding.Right > 0;
+                var width = box.Width - padding.Left - padding.Right;
+                if (!boxed)
+                {
+                    width = continuation.Margins.Frame(continuation.Geometry, PageSide.Recto).Width;
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticSeverity.Error,
+                        DiagnosticCodes.SignatoryProblem,
+                        $"The signatories layer '{layer.Id ?? "(unnamed)"}' has no room for the signers that continue on the page template '{continuation.Name}': its box is {box.Width:0.##} points wide there with {padding.Left + padding.Right:0.##} points of padding, so the signers continue at the width of the content frame without the padding and the border. Widen the box or reduce the padding.",
+                        null,
+                        null));
+                }
+
+                var verticalPadding = boxed ? padding.Top + padding.Bottom : 0;
+
                 // The first of these pages says that it continues the layer only when the layer's own page showed signers; every
                 // page after it always does, and repeats the title at its top
                 if (rollover.PlacedAny)
@@ -597,13 +624,13 @@ internal static partial class Paginator
                 }
                 var request = rollover.Rest with
                 {
-                    Width = continuation.Margins.Frame(continuation.Geometry, PageSide.Recto).Width,
+                    Width = width,
                     Title = title,
                     RepeatTitle = continuationTitle,
-                    PageHeight = Math.Max(bottom - top, 1)
+                    PageHeight = Math.Max(bottom - top - verticalPadding, 1)
                 };
 
-                // The blocks are laid out in the styles of the page of the layer, at the width of the continuation page, with
+                // The blocks are laid out in the styles of the page of the layer, at the width of the box, with
                 // the columns of the first page so that the signers look the same
                 var known = layouter.Diagnostics.Count;
                 layouter.UseTheme(rollover.Theme);
@@ -611,9 +638,41 @@ internal static partial class Paginator
                 diagnostics.AddRange(layouter.Diagnostics.Skip(known));
                 var entries = layout.Rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
                 var lead = layout.RepeatTitle.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
-                foreach (var split in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography, theme.Markdown.Footnotes, lead, layout.RepeatTitleGap))
+                var splits = SplitIntoPages(
+                    entries,
+                    entry =>
+                    {
+                        var (entryTop, entryBottom) = ContentArea(entry.Template, context);
+                        return (entryTop + (boxed ? padding.Top : 0), entryBottom - (boxed ? padding.Bottom : 0));
+                    },
+                    theme.Typography,
+                    theme.Markdown.Footnotes,
+                    lead,
+                    layout.RepeatTitleGap);
+                for (var i = 0; i < splits.Count; i++)
                 {
-                    builds.Add(new PageBuild { Rows = split.Rows, Template = continuation, Part = part, Role = PageRole.Body, Run = build.Run });
+                    var split = splits[i];
+
+                    // The title of the layer is the first rows of the first page and the repeated lead of every page after it
+                    var titleRows = 0;
+                    if (i == 0)
+                    {
+                        titleRows = Math.Min(layout.TitleRowCount, split.Rows.Count);
+                    }
+                    else if (lead.Count > 0 && split.Rows.Count > 0 && ReferenceEquals(split.Rows[0], lead[0]))
+                    {
+                        titleRows = lead.Count;
+                    }
+
+                    builds.Add(new PageBuild
+                    {
+                        Rows = split.Rows,
+                        Template = continuation,
+                        Part = part,
+                        Role = PageRole.Body,
+                        Run = build.Run,
+                        Continuation = boxed ? new ContinuationFrame(layer, em, titleRows) : null
+                    });
                 }
             }
         }
@@ -797,10 +856,26 @@ internal static partial class Paginator
             var area = ContentArea(template, context);
             var contentRows = build.Rows.Select(entry => entry.Row).ToList();
 
+            // Decoration of the layers goes before and after the content; the furniture follows the content
+            var under = new List<PlacedItem>();
+            var over = new List<PlacedItem>();
+
             // The notes of the page stand at the bottom of the content area; the content above them is placed in what is left
             var noteRows = NoteRows(build.Notes, frame.Width, theme.Markdown.Footnotes);
             var noteHeight = noteRows.Count == 0 ? 0 : NotesHeight(build.Notes, theme.Markdown.Footnotes);
-            var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, (area.Top, area.Bottom - noteHeight)));
+
+            // The rows that continue a signatories layer stand in its box (its left edge plus the padding, inside its border);
+            // any other page places its rows in the content frame
+            List<PlacedItem> items;
+            if (build.Continuation is { } continued)
+            {
+                items = PlaceContinuation(continued, template, identity.Side, contentRows, area, noteHeight, under, over);
+            }
+            else
+            {
+                items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, (area.Top, area.Bottom - noteHeight)));
+            }
+
             if (noteRows.Count > 0)
             {
                 items.AddRange(PlaceRows(noteRows, frame.X, area.Bottom - noteHeight));
@@ -822,9 +897,6 @@ internal static partial class Paginator
             var fields = FieldsOf(build, state, metadata, strict, theme);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
 
-            // Decoration of the layers goes before and after the content; the furniture follows the content
-            var under = new List<PlacedItem>();
-            var over = new List<PlacedItem>();
             PageLayerPainter.Paint(template, template.Geometry, frame, identity.Side, fields, context, under, over);
             items.AddRange(LayerPainters.Paint(layers, template, frame, fields, context));
             items.InsertRange(0, under);

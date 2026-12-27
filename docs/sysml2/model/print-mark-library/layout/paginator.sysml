@@ -2,12 +2,13 @@ package PrintMarkLibrary_Paginator {
     private import SoftwareItemMetadata::*;
 
     part def Paginator {
-        doc /* The entry point of the layout subsystem: lays out the parts of a document with the page template of each part, splits the rows over pages with keep-with-next and widow and orphan control, starts parts on the pages their start rules ask for (with blank pages), inserts the continuation pages that carry the signers that do not fit the box of a signatories layer (each of them starts with the continued title of the layer), numbers the pages in runs and gives the page labels, places the rows and the link rectangles, adds the header, footer, and layers of the template, gives the destinations and bookmarks (a heading marked as unlisted is left out of the contents only), settles the page numbers of generated parts, and returns the page layout with the diagnostics (a diagnostic is dropped only when it is the same as an earlier one in severity, code, message, source, and line, so that the problem of the running furniture that is found on every page is reported once and the same problem at several places of the content is reported for each place). */
+        doc /* The entry point of the layout subsystem: lays out the parts of a document with the page template of each part, splits the rows over pages with keep-with-next and widow and orphan control, starts parts on the pages their start rules ask for (with blank pages), inserts the continuation pages that carry the signers that do not fit the box of a signatories layer (each of them starts with the continued title of the layer, and carries the rows in the box of the layer: at its width less its padding, at its left edge plus the padding, inside the border of the layer or its continuation border, with the title inside the box or above it as the layer says), numbers the pages in runs and gives the page labels, places the rows and the link rectangles, adds the header, footer, and layers of the template, gives the destinations and bookmarks (a heading marked as unlisted is left out of the contents only), settles the page numbers of generated parts, and returns the page layout with the diagnostics (a diagnostic is dropped only when it is the same as an earlier one in severity, code, message, source, and line, so that the problem of the running furniture that is found on every page is reported once and the same problem at several places of the content is reported for each place). */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/Paginator.cs",
-                "src/DemaConsulting.PrintMark/Layout/Paginator.Notes.cs");
+                "src/DemaConsulting.PrintMark/Layout/Paginator.Notes.cs",
+                "src/DemaConsulting.PrintMark/Layout/Paginator.Continuation.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs",
@@ -15,6 +16,7 @@ package PrintMarkLibrary_Paginator {
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/paginator.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/paginator.md");

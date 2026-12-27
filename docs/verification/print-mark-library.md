@@ -1031,6 +1031,19 @@ reads the PDF file back.
   (`--file-access within --allow-root docs --strict`) exits with 0 and reports nothing, writes the same bytes twice,
   has "Approvals: (continued)" at the start of every page between the cover and the body, none on the cover and none
   on the body page, and has the 40 approvers once each and in order.
+- `PrintMarkLibrary_SignatoryContinuation_BoxedLayer_SignersStandAtTheSameXOnEveryPage`
+  (`PrintMark-Lib-SignatoryContinuationBox`, in `PrintMarkLibrarySignatoryContinuationTests.cs`): a cover whose theme
+  has a bordered, padded, bottom-anchored layer (30 points in from the left, 16 points of padding, a
+  `continuation-title`) and 20 signers compiles strictly with no diagnostic and no accessibility finding, has the 20
+  names once and in order at 118 points on every page, and the repeated title on every page between the cover and the
+  body.
+- `PrintMarkLibrary_SignatoryContinuation_BorderAndTitlePosition_AreInTheFile`
+  (`PrintMark-Lib-SignatoryContinuationBox`): one stroked rectangle at the left edge of the box (102 points) is in the
+  file on the cover and on every continuation page and not on the body page; with `continuation-border: none` it is on
+  the cover only; with `continuation-title-position: above` the title stands at 102 points and inside the box at 118.
+- `PrintMarkLibrary_SignatoryContinuation_InvalidTitlePosition_IsReported`
+  (`PrintMark-Lib-SignatoryContinuationBox`): a `continuation-title-position` of `sideways` is an error that names the
+  key, the theme file, and its line, and the project has errors.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore
