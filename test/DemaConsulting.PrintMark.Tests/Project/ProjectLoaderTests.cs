@@ -222,6 +222,101 @@ public class ProjectLoaderTests
         Assert.Equal(["docs/x/title.txt"], withKey.InputFiles);
     }
 
+    private static PrintMarkProject LoadConfined(ScratchDirectory scratch, string project, string root, ProjectOverrides? overrides = null)
+    {
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = scratch.Path,
+            LinkMode = LinkMode.Within,
+            Roots = [root]
+        });
+        return PrintMarkProject.Load(scope, project, overrides);
+    }
+
+    /// <summary>
+    ///     Proves that under a confined file scope a Pandoc input file that is not under the working folder's roots but is
+    ///     beside the defaults file, inside the roots, gets the same hint as without confinement, not the outside-the-roots
+    ///     message, and that the base makes the same project load.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ConfinedScopeInputBesideDefaults_MessageHasHint()
+    {
+        // Arrange: bare names beside the defaults file, run from the working folder with the roots set to docs
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a/definition.yaml", "input-files: [title.txt]\n");
+        Write(scratch, "docs/a/title.txt", "---\ntitle: Beside\n---\n\nText\n");
+
+        // Act
+        var plain = LoadConfined(scratch, "docs/a/definition.yaml", "docs");
+        var withBase = LoadConfined(scratch, "docs/a/definition.yaml", "docs", new ProjectOverrides { DefaultsFileBase = true });
+
+        // Assert: the hint of the unconfined case, exactly, and nothing about the roots
+        var hinted = Assert.Single(plain.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.StartsWith("Input file 'title.txt' was not found. It was found beside the defaults file as 'docs/a/title.txt'", hinted.Message, StringComparison.Ordinal);
+        Assert.Contains("--pandoc-base defaults-file", hinted.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("outside the allowed roots", hinted.Message, StringComparison.Ordinal);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, hinted.Code);
+
+        // Assert: the base loads it under the same scope
+        Assert.False(withBase.HasErrors, string.Join("; ", withBase.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["docs/a/title.txt"], withBase.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that under a confined file scope a Pandoc input file that is really outside the roots (it exists in the
+    ///     working folder, and there is no twin beside the defaults file) keeps the outside-the-roots message and gets
+    ///     no hint, and so does a file that is no input file of the defaults file.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ConfinedScopeInputReallyOutside_KeepsOutsideRootsMessage()
+    {
+        // Arrange: the defaults file is in the roots (docs/a); the input file and the metadata file are outside them
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a/definition.yaml", "input-files: [top.md]\nmetadata-files: [meta.yaml]\n");
+        Write(scratch, "top.md", "Outside the roots\n");
+        Write(scratch, "meta.yaml", "title: Meta\n");
+        Write(scratch, "docs/a/meta.yaml", "title: Beside\n");
+
+        // Act
+        var project = LoadConfined(scratch, "docs/a/definition.yaml", "docs");
+
+        // Assert: refused as outside the roots, with no hint
+        var top = Assert.Single(project.Diagnostics, d => d.Message.Contains("'top.md'", StringComparison.Ordinal));
+        Assert.Contains("cannot be read", top.Message, StringComparison.Ordinal);
+        Assert.Contains("outside the allowed roots", top.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("beside the defaults file", top.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(project.Diagnostics, d => d.Message.Contains("beside the defaults file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that under a confined file scope a Pandoc input file whose twin beside the defaults file is outside the
+    ///     roots too keeps the outside-the-roots message and gets no hint, since the base would not help.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ConfinedScopeBesideAlsoOutside_KeepsOutsideRootsMessage()
+    {
+        // Arrange: the defaults file is read as a host input; the content roots hold docs/b only
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a/definition.yaml", "input-files: [twin.md]\n");
+        Write(scratch, "docs/a/twin.md", "Beside, outside the roots\n");
+        Write(scratch, "docs/b/other.md", "Inside\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = scratch.Path,
+            LinkMode = LinkMode.Within,
+            Roots = ["docs/b"]
+        });
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "docs/a/definition.yaml");
+
+        // Assert
+        var twin = Assert.Single(project.Diagnostics, d => d.Message.Contains("'twin.md'", StringComparison.Ordinal));
+        Assert.Contains("outside the allowed roots", twin.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("beside the defaults file", twin.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Proves that the key <c>base: defaults-file</c> makes a defaults file load from a parent working folder, and that
     ///     the host can switch it back to the working folder.

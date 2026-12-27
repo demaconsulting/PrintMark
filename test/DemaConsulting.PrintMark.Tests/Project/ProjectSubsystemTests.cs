@@ -139,6 +139,48 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves through the subsystem that a confined file scope keeps the base hint for a Pandoc input file beside the
+    ///     defaults file, that the base loads the project under the same scope, and that a file that is really outside the
+    ///     roots is still reported as outside.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PandocDefaultsUnderConfinedScope_KeepsBaseHintAndOutsideMessage()
+    {
+        // Arrange: bare names beside the defaults file, loaded from the folder above with the roots set to docs
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, a.md]\n");
+        Write(scratch, "docs/x/outside.yaml", "input-files: [top.md]\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n");
+        Write(scratch, "docs/x/a.md", "# Chapter\n\nText\n");
+        Write(scratch, "top.md", "Outside the roots\n");
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = scratch.Path,
+            LinkMode = LinkMode.Within,
+            Roots = ["docs"]
+        });
+
+        // Act
+        var plain = PrintMarkProject.Load(scope, "docs/x/definition.yaml");
+        var byHost = PrintMarkProject.Load(scope, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true });
+        var outside = PrintMarkProject.Load(scope, "docs/x/outside.yaml");
+
+        // Assert: the working folder is the base, so the names are not found there, and the hint says so
+        Assert.True(plain.HasErrors);
+        Assert.Contains(plain.Diagnostics, d => d.Message.Contains("found beside the defaults file as 'docs/x/title.txt'", StringComparison.Ordinal));
+        Assert.DoesNotContain(plain.Diagnostics, d => d.Message.Contains("outside the allowed roots", StringComparison.Ordinal));
+
+        // Assert: the base loads the same project under the same scope
+        Assert.False(byHost.HasErrors, string.Join("; ", byHost.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["docs/x/title.txt", "docs/x/a.md"], byHost.InputFiles);
+
+        // Assert: a file that is really outside the roots keeps the outside message and no hint
+        var refused = Assert.Single(outside.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("outside the allowed roots", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("beside the defaults file", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves the frame of a Pandoc defaults file through the subsystem: inline native keys give the theme, the parts and
     ///     the output of a project, the input goes where the token is, the metadata levels merge, and a project file named
     ///     by the frame is loaded through the scope.

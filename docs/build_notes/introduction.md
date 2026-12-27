@@ -17,6 +17,20 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.8
+
+The message for a Pandoc input file under `--file-access within` (issue #78) changes the text of one existing error. A
+document that builds, and an error of any other kind, are unchanged.
+
+- A Pandoc defaults file with bare input names (`title.txt`) that is run from a folder above it with
+  `--file-access within` (or `--allow-root`) reported `PM0012 Input file 'title.txt' cannot be read: Path 'title.txt'
+  is outside the allowed roots`, because the working folder puts the name outside the roots. When the file exists
+  beside the defaults file, inside the roots, the message is now the one that the same run without confinement gives:
+  `Input file 'title.txt' was not found. It was found beside the defaults file as 'docs/x/title.txt'`, with the two ways
+  to resolve paths against the defaults file (`x-printmark: {base: defaults-file}` and `--pandoc-base defaults-file`).
+  An input that is really outside the allowed roots, also one whose twin beside the defaults file is outside them, is
+  still reported as `outside the allowed roots`.
+
 ## Behavior Changes in 0.1.7
 
 The alignment of a field in a stacked signatory row (issue #84) changes the output of one existing input. A document

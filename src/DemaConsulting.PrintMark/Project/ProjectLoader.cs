@@ -229,8 +229,9 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Makes the hint for an input file of a Pandoc defaults file that was not found against the working folder but
-    ///     exists beside the defaults file, where bare names put it.
+    ///     Makes the hint for an input file of a Pandoc defaults file that was not found against the working folder (or that
+    ///     a confined scope refuses there as outside the roots) but exists beside the defaults file, where bare names put it.
+    ///     The file beside the defaults file must itself be readable through the scope, so one outside the roots gives no hint.
     /// </summary>
     /// <param name="scope">The file scope.</param>
     /// <param name="model">The project.</param>
@@ -563,7 +564,7 @@ internal static class ProjectLoader
     /// <param name="path">The path.</param>
     /// <param name="diagnostics">Receives the problem.</param>
     /// <param name="what">Names the kind of file in the message.</param>
-    /// <param name="notFoundHint">Gives text that is added to the message when the file is not found, or null for none.</param>
+    /// <param name="notFoundHint">Gives text that is added to the message when the file is not found, or when a confined scope refuses it as outside the roots, or null for none.</param>
     /// <returns>The text, or null.</returns>
     private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null)
     {
@@ -571,6 +572,14 @@ internal static class ProjectLoader
         {
             if (!scope.TryFileExists(path, out var exists, out var decision))
             {
+                // A confined scope refuses a name that the working folder resolves outside the roots; when the name is
+                // really the base's doing (the file is beside the defaults file, inside the roots), say that instead.
+                if (decision.Fault == PathFault.OutsideRoots && notFoundHint?.Invoke(path) is { } hint)
+                {
+                    diagnostics.Add(Problem($"{what} '{path}' was not found.{hint}", FsPathText(path)));
+                    return null;
+                }
+
                 diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", FsPathText(path)));
                 return null;
             }

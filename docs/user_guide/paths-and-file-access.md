@@ -118,6 +118,12 @@ is read:
 Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
 ```
 
+When the content is a Pandoc defaults file whose bare input names are meant to be relative to the defaults file, the
+working folder can put such a name outside the allowed roots. The error is then the one that names the file found
+beside the defaults file and the `defaults-file` base (see *Where Relative Paths Start* in
+[Pandoc Import](pandoc-import.md)), not `outside the allowed roots`; a name that is really outside the roots keeps that
+message.
+
 Whatever the mode, the tool never overwrites an input. The output file, the log file, and the results file must not be
 the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
 file must not be the output file or the log file. The files are written as a whole, to a temporary

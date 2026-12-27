@@ -43,6 +43,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint`: bare names beside a defaults file loaded from the folder
   above are an error with the hint that names the file found, and load with the key `base: defaults-file` and with the
   choice of the host.
+- `ProjectSubsystem_Load_PandocDefaultsUnderConfinedScope_KeepsBaseHintAndOutsideMessage`: under a scope confined to
+  `docs`, bare names beside a defaults file loaded from the folder above are an error with the same hint and no word
+  about the roots, load with the choice of the host, and an input that is really outside the roots is reported as
+  outside the allowed roots with no hint.
 - `ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject`: a frame gives the parts (cover, contents, body at the
   token, signatories), the theme, and the output; the metadata of the frame beats the metadata of the defaults; a frame
   that names a project file takes its structure from that file and the input from the defaults.
