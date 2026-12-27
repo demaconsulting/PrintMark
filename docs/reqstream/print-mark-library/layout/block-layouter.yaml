@@ -1149,6 +1149,44 @@ sections:
                 tests:
                   - BlockLayouter_BuildSignatoryRows_EmptyText_AlignInsetAndColumns_PlaceTheText
 
+              - id: PrintMark-BlockLayouter-SignatoryEmptyRows
+                title: >-
+                  The BlockLayouter shall, in the stacked layout, lay out a group that has no signers by the row
+                  templates of empty-rows when the request or the theme has them (those of the request first), by the
+                  machinery of the rows of a signer (the row style, the row gap, the widths, gaps, and alignment of the
+                  fields, kept together with the heading, with the space above and below of a signer) so that its label
+                  and its text line up with the rows of the signers, with the field `{empty}` as the empty text of the
+                  group with its fields and conditional groups expanded and its character styles taken off and never
+                  read again as a template; shall never write a signature or date line, an anchor, or a signature field
+                  for such a group, report a signature or date line in the templates (PM0032) and leave it out, report a
+                  field that only a signer has (PM0015) and `{empty}` in the rows of a signer (PM0015), and a bad width
+                  or alignment (PM0016); shall report a group of such rows that is taller than a page like a signer;
+                  shall lay out a group that is left out by show-empty, the table layout, and a theme without empty-rows
+                  as before.
+                justification: |
+                  A group with nobody to sign still has a label and a reason, and a form reads best when the label stands
+                  in the label column and the reason where the signing lines start; the text of the group must never be
+                  able to ask for a signature, and every other layout must stay as it was.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRows_LabelEndsInTheColumnAndTextStartsAtTheSigningLine
+                  - BlockLayouter_BuildSignatoryLayout_NoEmptyRows_IsOneParagraphAtTheLeftEdge
+                  - BlockLayouter_BuildSignatoryLayout_TableLayout_IgnoresEmptyRows
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRows_LongTextWrapsUnderItsOwnStart
+                  - BlockLayouter_BuildSignatoryLayout_RequestEmptyRows_WinOverTheTheme
+                  - BlockLayouter_BuildSignatoryLayout_TwoEmptyRows_AreKeptTogetherWithTheRowGap
+                  - BlockLayouter_BuildSignatoryLayout_EmptyField_IsTheExpandedPlainEmptyText
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRows_NeverWriteLinesAnchorsOrSignatureFields
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRowsWithSignerFields_ReportsMissingFieldOnce
+                  - BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRows_IsReportedWithAHint
+                  - BlockLayouter_BuildSignatoryLayout_LineInEmptyRows_IsReportedAndLeftOut
+                  - BlockLayouter_BuildSignatoryLayout_BadWidthInEmptyRows_IsReported
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRowsAndShowEmptyFalse_LeavesTheGroupOut
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRows_SpaceAboveIsThatOfASigner
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRowsWithHeading_HeadingStaysWithTheRows
+                  - BlockLayouter_BuildSignatoryLayout_OversizedEmptyRows_AreReported
+                  - BlockLayouter_RestAfter_EmptyGroupWithoutRows_HasNothingToContinue
+                  - BlockLayouter_BuildSignatoryLayout_EmptyRows_IsDeterministic
+
               - id: PrintMark-BlockLayouter-StackedRowGap
                 title: >-
                   The BlockLayouter shall put the row gap of the theme above the first row of every row template of a

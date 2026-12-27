@@ -2153,7 +2153,8 @@ sections:
               the layer: at the width of the box less its padding and at its left edge plus the left padding, so that
               the fields and the columns stand where they stand on the page of the layer, with the vertical padding
               taken out of the room of each page, with the border of the layer (or of its continuation-border) around
-              the rows that each page carries, and with the repeated title inside the box or above it as the layer says.
+              the rows that each page carries, and with the repeated title inside the box or above it as the layer says,
+              leaving the space after of its style below it on every page.
             justification: |
               A theme with a boxed approval block must not lose the box, the padding, or the column widths on the pages
               that carry the signers that did not fit.
@@ -2163,4 +2164,22 @@ sections:
               - PrintMark-Paginator-SignatoryContinuationBox
               - PrintMark-Paginator-SignatoryContinuationBorder
               - PrintMark-Paginator-SignatoryContinuationTitlePosition
+              - PrintMark-Paginator-SignatoryContinuationTitleGap
               - PrintMark-PageLayerPainter-ContinuationBox
+
+          - id: PrintMark-Layout-SignatoryEmptyRows
+            title: >-
+              The Layout subsystem shall lay out a group without signers in the stacked layout by the row templates of
+              empty-rows of the theme or of a signatories layer (the layer's first), so that the label and the text of
+              the group line up with the rows of the signers on the page of the layer and on the pages that continue it,
+              with the group whole in the box, never write a line, an anchor, or a signature field for it, and keep the
+              table layout and a theme without the key as they were.
+            justification: |
+              An approval block reads as a form when the group that nobody signs for has its label in the label column
+              and its reason at the place where the signing lines start.
+            tests:
+              - LayoutSubsystem_StackedSignatories_EmptyRows_LineUpAnEmptyGroupWithTheSignersAndTheTableIgnoresThem
+            children:
+              - PrintMark-BlockLayouter-SignatoryEmptyRows
+              - PrintMark-Paginator-SignatoryContinuationEmptyRows
+              - PrintMark-PageLayerPainter-SignatoryEmptyRows

@@ -56,7 +56,7 @@ used). See *Command-Line Reference*.
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
-| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
+| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row, or only a signer has it) |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
@@ -204,7 +204,8 @@ used). See *Command-Line Reference*.
   `inline-code` that states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a
   character style (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class
   that a header or footer cell, a text layer, or a signatory text (also a row template) names and that no style defines,
-  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` that is empty, longer
+  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` or `empty-rows` that is
+  empty, longer
   than eight, or holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200
   or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is
   relative or out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than
@@ -227,7 +228,9 @@ used). See *Command-Line Reference*.
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
   (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
-  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*).
+  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*). The same
+  holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and
+  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -357,7 +360,8 @@ used). See *Command-Line Reference*.
 
 - `PM0032` covers the signature blocks and the attachments: a signer entry that is neither a name nor a map, a style
   name that the theme does not define (also the `row-style` of the stacked layout), a signature field name that is used
-  twice, a row of the stacked layout whose texts are wider than the block, columns of `empty-text` that are not two of
+  twice, a row of the stacked layout whose texts are wider than the block, a `{signature-line}` or `{date-line}` in
+  `empty-rows` (it is left out), columns of `empty-text` that are not two of
   the columns drawn, and an attachment whose name another attachment already has. Empty signature fields in a PDF/A file
   are an error, because the fields cannot conform: turn off `pdfa` or the fields. A signatories layer whose box has
   signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without

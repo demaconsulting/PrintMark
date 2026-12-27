@@ -1499,6 +1499,34 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that a signatory style has no row templates for a group without signers unless a theme gives them, keeps its
+    ///     own read-only copy of those it is given, rejects a null row, and counts them in the equality and the hash code.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_EmptyRows_DefaultToNullAreCopiedAndTakePartInEqualityAndHash()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        string[] source = ["{group}{empty}"];
+        var set = plain with { EmptyRows = source };
+        var same = plain with { EmptyRows = ["{group}{empty}"] };
+
+        // Act
+        source[0] = "changed";
+
+        // Assert
+        Assert.Null(plain.EmptyRows);
+        Assert.Equal(["{group}{empty}"], set.EmptyRows);
+        Assert.Equal(set, same);
+        Assert.Equal(set.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(plain, set);
+        Assert.NotEqual(set, plain with { EmptyRows = ["{empty}"] });
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)set.EmptyRows)[0] = "x");
+        Assert.Throws<ArgumentException>(() => plain with { EmptyRows = [null!] });
+        Assert.Null((plain with { EmptyRows = null }).EmptyRows);
+    }
+
+    /// <summary>
     ///     Proves that a text style has no small capitals unless one is given, with a size of 80 percent when it has them, that
     ///     the variant and the size are members of its value, that a character style leaves both unset, and that the default
     ///     table, caption, and contents styles follow the small capitals of the body style as they follow its transform.

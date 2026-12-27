@@ -96,7 +96,7 @@ signatories:
 | `repeat-headings` | Whether the heading (marked as continued) and column header repeat on a continued page | `true` |
 | `anchors` | The e-signature anchors, see below | on |
 | `signature-fields` | The empty signature fields, see below | off |
-| `layout`, `rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see *Stacked Signature Blocks* | table |
+| `layout`, `rows`, `empty-rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see *Stacked Signature Blocks* and *Text Without Signers* | table |
 | `continued-marker`, `continuation-template` | The continuation of a layer, see below | `(continued)`, `body` |
 | `empty-text` | Where the text of a group without signers is placed, see *Text Without Signers* | whole width |
 
@@ -211,7 +211,9 @@ draws no border there (the layer's own page keeps its border); `{color, width}` 
 defaults as `border`. `continuation-title-position` chooses where the repeated title stands: `inside` (the default, as
 before) puts it in the box as the first rows, under the top padding; `above` puts it above the box, outside the border
 and the padding, at the left edge of the box, which suits a cover that draws its label as a layer of its own outside
-the box. Any other value is a `PM0012` error with the line of the key.
+the box. Any other value is a `PM0012` error with the line of the key. The title leaves the `space-after` of its style
+below it on every continuation page, whatever the `signer-gap`, so the box (or the first signer, when the title is
+inside) starts at the same distance from the title on the second page and on every page after it.
 A box without a
 `height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
 over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
@@ -256,10 +258,11 @@ when a single signer block is taller than a whole page, so that it cannot be pla
 (`PM0022`) reported, and the signer is still placed, split between its rows and never dropped; in a strict build it is
 an error.
 
-A layer may also choose how its signers are arranged: `layout: stacked` (or `table`) and its own `rows`, see *Stacked
-Signature Blocks*. A cover can then show a short stacked block while the signatories part of the same document stays a
-table, or the other way round. The `layout` and `rows` of a layer are the only settings of the stacked layout that a
-layer states; the rest (row style, signer gap, lines) is read from the theme.
+A layer may also choose how its signers are arranged: `layout: stacked` (or `table`), its own `rows`, and its own
+`empty-rows`, see *Stacked Signature Blocks* and *Text Without Signers*. A cover can then show a short stacked block
+while the signatories part of the same document stays a
+table, or the other way round. The `layout`, `rows`, and `empty-rows` of a layer are the only settings of the stacked
+layout that a layer states; the rest (row style, signer gap, lines) is read from the theme.
 
 ## Stacked Signature Blocks
 
@@ -498,12 +501,46 @@ signatories:
 | --------- | ------------------------------------------------------------------------------------------ | ----------- |
 | `align` | `left`, `center`, or `right` inside the area | the alignment of `empty-style` |
 | `inset` | How far the area is narrowed on each side: one absolute length, or `{left, right}`, 0 to 400 points | 0 |
-| `columns` | The first and the last column of the area (table layout): `[name, role]` | the whole width |
+| `columns` | The first and the last column of the area (table layout only): `[name, role]` | the whole width |
 
 The area is the width of the block, or in the table layout the span from the text of the first named column to the text
 of the last. Columns that are not both columns of the table, in this order, are reported (`PM0032`) and the whole width
-is used. The stacked layout has no columns, so it ignores `columns`. A theme that writes none of the keys places the
-text as it always was placed.
+is used. The stacked layout has no columns, so it ignores `columns`: the key belongs to the table layout only. A theme
+that writes none of the keys places the text as it always was placed.
+
+#### Laying Out an Empty Group Like a Signer
+
+In the stacked layout the `empty-rows` key lays out a group that has no signers by row templates, as the rows of a signer
+are laid out, so that the label of the group and its text line up with the rows of the signers. It is a list of one to
+eight templates in the `signatories` of the theme and in a `signatories` layer (the layer's own list wins over the
+theme's, so a layer can have its own look, and the part, which has no layer, reads the theme):
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups:
+    - {id: authors, key: author, heading: "Author:"}
+    - {id: approvers, key: approver, heading: "Approver:", empty: "N/A: {justification|none}"}
+  rows: ["{group:99pt:right}{gap:20pt}{signature-line:160pt}", "{gap:119pt}{name}"]
+  empty-rows: ["{group:99pt:right}{gap:20pt}{empty}"]
+```
+
+A template has the syntax and the fields of `rows`: widths and alignment words (`{group:99pt:right}`), `{gap:20pt}`,
+conditional groups, character styles, and the fields of the metadata, `{part.x}`, and `{theme.x}`. `{group}` is the
+heading of the group and the new field `{empty}` is its `empty` text, with its own fields filled in and its character
+styles taken off. The example prints `Approver:` ending in the label column of the signers and `N/A: none` at the
+column where their signing lines start, in the row style, with the `row-gap` between two templates, and the group stays
+whole on one page (and on the continuation pages of a layer it stands in the box, like a signer). A group with
+`show-empty: false` is still left out.
+
+An empty group is never asked for a signature: a `{signature-line}` or `{date-line}` in `empty-rows` is left out and
+reported (`PM0032`), and no anchor and no PDF signature field is written for the group. A field that only a signer has
+(`{name}`, `{role}`, `{company}`, `{index}`, `{n}`) has no value there and is reported (`PM0015`: a warning, and an error
+in a strict build; write `{name|}` for an optional field), and `{empty}` in the `rows` of a signer is reported with
+`PM0015`, because it is a field of `empty-rows` only. A malformed width or alignment word is `PM0016`, as in `rows`.
+The key is ignored by the table layout, and a theme without it (and a layer without it) prints the empty text as one
+paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`.
 
 ## E-Signature Anchors
 

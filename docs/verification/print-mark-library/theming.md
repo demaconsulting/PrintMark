@@ -453,6 +453,10 @@ valid value, because the layers are merged before the values are read).
   `continuation-title-position: above` has a border without a color and the title above, and one with a map has its
   color and width of 1.5 points; a number for `continuation-border` and `below` for the position are two errors at their
   line of the project theme file.
+- `ThemingSubsystem_SignatoryEmptyRows_ThemeAndLayer_AreReadAndInvalidReported` (`PrintMark-Theming-SignatoryEmptyRows`):
+  a theme with `empty-rows` in its `signatories` and a layer with its own list has both lists (the layer's own for the
+  layer), a layer that says nothing has none (the theme's applies at layout), and an empty list in a layer is one error
+  at its line of the project theme file.
 
 #### Markdown Styles
 

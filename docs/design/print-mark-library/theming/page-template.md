@@ -29,7 +29,7 @@ the `HeaderDistance` and `FooterDistance` from the page edges in points, the `La
 first), and an optional `ScopedTheme`, the theme with the styles that the template defines for itself.
 
 The records are immutable all the way down: every collection that one of them is given (the `Lines` of a `SlotCell`, the
-`Entries` of a `TextLayer`, the `Groups`, `Columns`, and `Rows` of a `SignatoriesLayer`, and the `Layers` of a
+`Entries` of a `TextLayer`, the `Groups`, `Columns`, `Rows`, and `EmptyRows` of a `SignatoriesLayer`, and the `Layers` of a
 `PageTemplate`) is copied into a private read-only snapshot, in the constructor and in the `init` accessor that a `with`
 expression uses, so that a caller that changes its list afterwards, or a consumer that casts the list it reads, cannot
 change a master that pages were already laid out with. An absent group, column, or row list of a signatories layer stays
@@ -102,6 +102,10 @@ so that a layer written without them is the layer it was:
 - `ContinuationTitlePosition` (`ContinuationTitlePosition`, default `Inside`): where the repeated title stands,
   `Inside` the box as its first rows (the position of the title on the layer's own page), or `Above` the box, outside
   its border and padding.
+- `EmptyRows` (`IReadOnlyList<string>?`, default null): the row templates of the stacked layout for a group without
+  signers (with the extra field `{empty}`); null is the empty-row templates of the theme (and, when it has none, the
+  empty text of the group stays one paragraph). It is copied like `Rows` and takes part in the equality and hash code of
+  the layer.
 
 `ContinuationBorder` is a sealed record of `Color` (`Rgb?`) and `Width` (points) and has three states for the layer. A
 null member is *inherit*: the continuation pages draw the border of the layer, so a layer written before this member

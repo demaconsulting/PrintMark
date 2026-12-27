@@ -1276,6 +1276,22 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoryContinuationBox
               - PrintMark-PageTemplate-SignatoriesLayerContinuationBox
+
+          - id: PrintMark-Theming-SignatoryEmptyRows
+            title: >-
+              The Theming subsystem shall let the signatories of a theme and a signatories layer of a page template give
+              row templates for a group without signers (the layer's winning), leave them unset when none is written,
+              and report a wrong list with its file and line as an error (PM0012).
+            justification: |
+              How a group that nobody signs for is laid out belongs to the theme, for the part and for a layer, and a
+              typing mistake in it must be found when the theme is read.
+            tests:
+              - ThemingSubsystem_SignatoryEmptyRows_ThemeAndLayer_AreReadAndInvalidReported
+            children:
+              - PrintMark-ThemeBinder-SignatoryEmptyRows
+              - PrintMark-Theme-SignatoryEmptyRows
+              - PrintMark-PageTemplate-SignatoryEmptyRows
+
           - id: PrintMark-Theming-SignatoryLayout-Layer
             title: >-
               The Theming subsystem shall let a signatories layer of a page template choose its own layout and row

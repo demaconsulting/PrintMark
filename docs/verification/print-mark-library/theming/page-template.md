@@ -115,6 +115,10 @@ documented one is a failure.
   (`PrintMark-PageTemplate-SignatoriesLayerLayout`): a signatories layer has no layout and no rows unless given, copies
   the rows it is given (a row added later is not in the layer), keeps the rows of a `with` expression as a copy, cannot
   be changed through its list interface, and rejects a list that holds a null row.
+- `PageTemplate_SignatoriesLayer_EmptyRows_DefaultToNullAndAreCopied` (`PrintMark-PageTemplate-SignatoryEmptyRows`): a
+  signatories layer has no empty rows unless given, copies the rows it is given, keeps an absent list absent through a
+  `with` expression, cannot be changed through its list interface, rejects a list that holds a null row, and is unequal
+  to a layer without them.
 - `PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality`
   (`PrintMark-PageTemplate-SignatoriesLayerContinuation`): a signatories layer has no continuation template and title
   unless given, a `with` expression sets them, and two layers that differ in either are not equal.

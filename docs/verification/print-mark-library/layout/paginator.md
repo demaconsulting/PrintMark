@@ -296,6 +296,39 @@ page:
   (`PrintMark-Paginator-SignatoryContinuationTitlePosition`): a layer with no title and an empty `continuation-title`
   starts its border at the top of the content area on every continuation page.
 
+The scenarios of the gap under the repeated title are in `Layout/PaginatorSignatoryTitleGapTests.cs`; each is a cover
+whose layer is boxed, padded by 16 points, and bordered, titled "Approvals" in a style with a `space-after` of 0, 6, or 20
+points, with a `signer-gap` of 14 and sixty signers, so that it continues on at least three pages:
+
+- `Paginator_Paginate_TitleAboveTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): with `continuation-title-position: above` and hidden group
+  headings, the border starts 0, 6, or 20 points below the title on the first, the second, and the third (and every
+  later) continuation page (before the fix 0, 6, and 20 on the first page and 14, 14, and 20 on the later ones).
+- `Paginator_Paginate_TitleAboveTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): the same with the group headings shown, where the first
+  continuation page used to leave the larger of the `space-after` and the 16 points above the heading.
+- `Paginator_Paginate_TitleInsideTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): with the title inside the box the first signer is as far below
+  the title on every continuation page as on the first.
+- `Paginator_Paginate_TitleGap_KeepsTheSignerGapBetweenSignersAndAllSigners`
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): the distance between two signers is the same one on every
+  continuation page and every signer is drawn once.
+- `Paginator_Paginate_TitleGap_IsDeterministic` (`PrintMark-Paginator-SignatoryContinuationTitleGap`): two layouts have
+  the same texts and positions.
+
+The scenarios of the empty rows of a layer are in `Layout/PaginatorSignatoryEmptyRowsTests.cs`; each is a cover whose
+layer is boxed, padded by 16 points, and bordered, with a group of signers (the label right-aligned in 99 points, a gap
+of 20 points, and the name) and a group without signers whose text is "N/A: reason":
+
+- `Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer` (`PrintMark-Paginator-SignatoryContinuationEmptyRows`):
+  with `empty-rows` on the layer, "Approver:" ends at 217 points (72 + 30 + 16 + 99) on the page of the layer, and "N/A:
+  reason" stands on the same line at the x of the name of the signer.
+- `Paginator_Paginate_NoLayerEmptyRows_EmptyTextIsOneParagraph` (`PrintMark-Paginator-SignatoryContinuationEmptyRows`):
+  without the key there is no label and the text stands at the padded left edge (118 points).
+- `Paginator_Paginate_EmptyGroupAtTheCut_MovesWholeToTheContinuationPageInTheBox`
+  (`PrintMark-Paginator-SignatoryContinuationEmptyRows`): with the number of signers at which the group is the first
+  thing that no longer fits the box, its label and its text are together on a continuation page, on the same line, with
+  the label ending at 217 points and the text at the x of the names, inside the border of the page.
 The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
 
 - `Paginator_Footnotes_NotesStandAtTheBottomUnderARule`, `Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement`, and

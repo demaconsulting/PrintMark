@@ -17,6 +17,34 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.9
+
+One fix changes the spacing of the pages that carry the rest of a `signatories` layer for existing input, and one new
+optional key changes nothing until a theme writes it. The pages of every other document, and everything else that is
+drawn, are unchanged.
+
+- The space between the repeated title of a `signatories` layer and what stands under it (issue #92) is now the same on
+  every continuation page: the `space-after` of the style of the title. Before, the second and later continuation
+  pages left the larger of the `space-after` and the `signer-gap`, so with a `space-after` of 6 and a `signer-gap` of 14
+  the box (with `continuation-title-position: above`) or the first signer (inside the box) stood 8 points lower on the
+  third page than on the second. The same held with a larger group-heading `space-before` on the first continuation
+  page: with the group headings shown, a title above the box left the larger of the `space-after` and the `space-before`
+  of the heading on that page, and now leaves the `space-after`, as the pages after it did. A theme changes on the
+  continuation pages when its `space-after` for the title is less than its `signer-gap` (on the third page and later),
+  or, with `continuation-title-position: above` and the group headings shown, less than the `space-before` of the group
+  heading style (on the second page). The page of the layer itself, a layer without a repeated title, a title inside the
+  box on the second page, and a layer whose `space-after` is at least the `signer-gap` give the same file. There is no
+  switch for the old spacing, which was the defect.
+- The new key `empty-rows` of the `signatories` of a theme and of a `signatories` layer (issue #94) lists one to
+  eight row templates for a group that has no signers in the stacked layout. They have the fields of `rows` and the field
+  `{empty}`, the `empty` text of the group, so `["{group:99pt:right}{gap:20pt}{empty}"]` prints the label in the label
+  column of the signers and the text where their signing lines start. A theme without the key gives the same file as
+  before (the empty text is one paragraph at the left edge), and the table layout ignores the key. An empty group never
+  gets a signature line, a DocuSign anchor, or a signature field. `{empty}` in `rows`, and a field that only a signer
+  has in `empty-rows`, are `PM0015` (an error with `--strict`), and a signature or date line in `empty-rows` is `PM0032`
+  and is left out. The `columns` of `empty-text` are a setting of the table layout only (the stacked layout never read
+  it); that is now written down.
+
 ## Behavior Changes in 0.1.8
 
 Three fixes change the structure of the PDF file, the text of a message, or the pages that carry the rest of a

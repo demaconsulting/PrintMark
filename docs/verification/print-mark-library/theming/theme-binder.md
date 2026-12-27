@@ -5,7 +5,7 @@ This document describes the unit-level verification strategy for the `ThemeBinde
 #### Verification Approach
 
 The unit is verified by unit tests in `Theming/ThemeBinderTests.cs` and `Theming/SignatoryThemeTests.cs` (the
-signatories and revisions sections), and, for the table of the keys that a theme file accepts, in
+signatories and revisions sections), `Theming/ThemeBinderEmptyRowsTests.cs` (the `empty-rows` key), and, for the table of the keys that a theme file accepts, in
 `Theming/ThemeKeysTests.cs` and `Theming/ThemeKeysBaselineTests.cs` (with the data of
 `Theming/ThemeKeysBaseline.cs`). Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
 (read and layered over the built-in tree, as a project theme file is), binds it, and asserts on the typed values and on
@@ -601,6 +601,19 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoriesLayerLayout`): a signatories layer reads its layout and its rows (checked against
   the classes of its template) and a layer without them has none; a layout of `rows`, a line token of 0 characters, an
   undefined class, and an empty row in a layer are errors at their lines.
+- `ThemeBinder_Bind_NoEmptyRows_GivesNull`, `ThemeBinder_Bind_ThemeEmptyRows_ReadsTheTemplates`,
+  `ThemeBinder_Bind_ThemeEmptyRowsInvalid_IsAnErrorWithTheLine`,
+  `ThemeBinder_Bind_ThemeEmptyRowsSpanClassNotDefined_IsAnError`, and
+  `ThemeBinder_Bind_ThemeEmptyRowsBadLineToken_IsAnError` (`PrintMark-ThemeBinder-SignatoryEmptyRows`, in
+  `Theming/ThemeBinderEmptyRowsTests.cs`): a theme without `empty-rows` has none and keeps its rows; two templates with
+  a width, an alignment, `{empty}`, and a character class are read in order; an empty list, a list of nine, a row that
+  is empty, a row that is `none`, and a text instead of a list are each one error at the line of the key, after which
+  the empty rows stay unset; an undefined class and a line token of 0 characters are errors at the line of the key.
+- `ThemeBinder_Bind_SignatoriesLayerEmptyRows_AreReadAndInvalidOnesReported` and
+  `ThemeBinder_Bind_EmptyRowsKey_IsKnownAndANeighborTypoIsReported` (`PrintMark-ThemeBinder-SignatoryEmptyRows`): a
+  layer reads its own empty rows (checked against the classes of its template) while a layer that says nothing has
+  none; a class that is not defined and an empty row in a layer are errors at their line; `empty-rows` in the theme and
+  in a layer is a known key and a neighbor that is misspelled (`empty-row`) is the only finding.
 - `ThemeBinder_Bind_SignatoryContinuedMarker_TextOrOff_DefaultLayersAndInvalid`,
   `ThemeBinder_Bind_SignatoryContinuationTemplate_Name_DefaultLayersAndInvalid`, and
   `ThemeBinder_Bind_SignatoriesLayer_ContinuationKeys_AreReadAndInvalidOnesReported`

@@ -551,6 +551,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTableAlignTests.cs"   # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderContinuationBorderTests.cs"  # unit (continued box)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderEmptyRowsTests.cs"    # unit tests (empty rows)
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
@@ -706,6 +707,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryAlignTests.cs"  # unit tests (row alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterEmptyRowsTests.cs"   # unit tests (empty rows)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTitleStyleTests.cs"  # unit tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs"  # unit (number suffix)
@@ -860,6 +862,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs"     # unit tests (diagnostics)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleTests.cs"  # unit tests (signatory title)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleGapTests.cs"  # unit (title gap)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs"  # unit (empty rows)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
@@ -898,6 +902,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerBoxTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs"  # unit (empty rows of a layer)
 
   # PrintMarkLibrary-Layout-BoxMath Review (one per unit)
   - id: PrintMarkLibrary-Layout-BoxMath

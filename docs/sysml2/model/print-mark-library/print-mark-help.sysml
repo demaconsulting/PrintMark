@@ -41,6 +41,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/toc.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/signatories.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/signatories-details.md",
+                "src/DemaConsulting.PrintMark/Help/Cards/theme/signatories-empty.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/signatures.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/revisions.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/attachments.md",

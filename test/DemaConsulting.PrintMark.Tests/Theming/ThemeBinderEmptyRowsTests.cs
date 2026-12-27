@@ -163,7 +163,7 @@ public class ThemeBinderEmptyRowsTests
     ///     one key only) and that <c>empty-rows</c> is not reported in the theme or in a layer.
     /// </summary>
     [Fact]
-    public void ThemeBinder_Bind_EmptyRowsKey_IsKnownAndANeighbourTypoIsReported()
+    public void ThemeBinder_Bind_EmptyRowsKey_IsKnownAndANeighborTypoIsReported()
     {
         // Act
         var diagnostics = new List<Diagnostic>();
@@ -176,39 +176,5 @@ public class ThemeBinderEmptyRowsTests
         var unknown = Assert.Single(diagnostics);
         Assert.Equal(4, unknown.Line);
         Assert.Contains("empty-row", unknown.Message, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Proves that the style and the layer keep their own copy of the empty rows, default to null, take part in equality
-    ///     and the hash code, and reject a null row.
-    /// </summary>
-    [Fact]
-    public void Theme_SignatoryEmptyRows_DefaultToNullAreCopiedAndTakePartInEqualityAndHash()
-    {
-        // Arrange
-        var plain = SignatoryStyle.Default;
-        string[] source = ["{group}{empty}"];
-        var set = plain with { EmptyRows = source };
-        var same = plain with { EmptyRows = ["{group}{empty}"] };
-
-        // Act
-        source[0] = "changed";
-
-        // Assert
-        Assert.Null(plain.EmptyRows);
-        Assert.Equal(["{group}{empty}"], set.EmptyRows);
-        Assert.Equal(set, same);
-        Assert.Equal(set.GetHashCode(), same.GetHashCode());
-        Assert.NotEqual(plain, set);
-        Assert.NotEqual(set, plain with { EmptyRows = ["{empty}"] });
-        Assert.Throws<NotSupportedException>(() => ((IList<string>)set.EmptyRows)[0] = "x");
-        Assert.Throws<ArgumentException>(() => plain with { EmptyRows = [null!] });
-        Assert.Null((plain with { EmptyRows = null }).EmptyRows);
-
-        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
-        var layer = new SignatoriesLayer(null, LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0.75, EmptyRows: ["{empty}"]);
-        Assert.Equal(["{empty}"], layer.EmptyRows);
-        Assert.Null((layer with { EmptyRows = null }).EmptyRows);
-        Assert.Throws<ArgumentException>(() => layer with { EmptyRows = [null!] });
     }
 }

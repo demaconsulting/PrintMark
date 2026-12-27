@@ -160,7 +160,14 @@ nothing when there is no title), and the height of the content area less the ver
 `ReportOversizedBlocks` measures. The rows are split into pages by the ordinary `SplitIntoPages` (so a group that spans
 three pages repeats its heading and column header as artifacts), which is given the repeated title as the page lead:
 every page after the first starts with it, then what the page repeats of a table, then the rows, and the first row below
-the lead keeps at least `RepeatTitleGap` above it. The lead is not a flow header, so it is on every page after the
+the lead (the repeated heading of a group when it has one, else the first row of the page) takes exactly `RepeatTitleGap`
+above it: not the larger of that and the gap that the row had in the list, which is the signer gap between two signers
+and is a gap below another signer, not below the title (this changed in 0.1.9, issue #92; before, the third and later
+continuation pages left the larger of the two, so the box of a layer with the title above it started lower than on the
+second page). The first continuation page has no lead (its title is the first rows of `Rows`), and a title above the box
+gives the row under it `SignatoryRowSet.TitleGap` in pass 1 before the split, so that a group heading that follows the
+title (whose space above is larger) does not make that page differ either; a title inside the box keeps the row as it is
+laid out. The lead is not a flow header, so it is on every page after the
 first, whether or not the page starts inside a group, and whether the group heading is hidden (`group-headings: false`)
 or repeated. It takes its room before any row of the page is placed, so no signer is dropped (the first row of a page is
 always placed), and a call without a lead (the pages of the document, the part) is laid out exactly as before. The title
@@ -198,7 +205,9 @@ block to the last row plus `padding.Top` and `padding.Bottom`, at the box X and 
 `PageLayerPainter.BorderShape`, as the border of the layer's own page is. The title stands inside the box as the first
 rows by default; with `continuation-title-position: above` the title rows are placed first at the left edge of the box
 (outside the padding and the border, laid out at the inner width), the box starts below them after the space that the
-title leaves (the `GapBefore` of the first row of the box), and the first row of the box stands under the top padding.
+title leaves (the `GapBefore` of the first row of the box, the same on every page: `SignatoryRowSet.TitleGap` on the
+first continuation page and `RepeatTitleGap` after it, both the `space-after` of the title style), and the first row of
+the box stands under the top padding.
 A layer with no padding, no border, and a box that is the content frame gives the same places as before. The vertical
 place of the box is the content area of the continuation template, not the vertical place of the box of the layer.
 

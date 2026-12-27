@@ -18,7 +18,8 @@ option that the picture does not use), `Layout/BlockLayouterMathTests.cs` (TeX m
 their line, display equations, equation numbers and labels, and the equations that are written as their source),
 `Layout/BlockLayouterMathContextTests.cs` (TeX math in a heading, a table, a caption, a term, link text, and the
 contents, and the plain texts of math), and `Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
-resolved by `SignatoryModel`), and `Layout/CrossReferenceTests.cs` (the label registry, the label entry, and the
+resolved by `SignatoryModel`), `Layout/BlockLayouterEmptyRowsTests.cs` (a group without signers laid out by the
+`empty-rows` of the stacked layout), and `Layout/CrossReferenceTests.cs` (the label registry, the label entry, and the
 reference formatter of `Layout/CrossReferences.cs`, which are parts of this unit and not units of their own, see the
 *Unit boundary* of the design, tested directly because they are pure types). `LineBreaker`, `FontLibrary`,
 `TableLayouter`, `ImageLibrary`, `MathRenderer`, `SignatoryModel`, `CodeHighlighter`, the theme, and the document model
@@ -520,7 +521,46 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   right inset when aligned right, is centered, starts after the cell padding of the first column plus the inset when it
   names two columns and ends before the cell padding of the last, columns that are not drawn give one warning (`PM0032`)
   and the whole width, and the stacked layout ignores the columns.
-- `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
+- `BlockLayouter_BuildSignatoryLayout_EmptyRows_LabelEndsInTheColumnAndTextStartsAtTheSigningLine`,
+  `BlockLayouter_BuildSignatoryLayout_NoEmptyRows_IsOneParagraphAtTheLeftEdge`,
+  `BlockLayouter_BuildSignatoryLayout_TableLayout_IgnoresEmptyRows`,
+  `BlockLayouter_BuildSignatoryLayout_EmptyRows_LongTextWrapsUnderItsOwnStart`, and
+  `BlockLayouter_BuildSignatoryLayout_RequestEmptyRows_WinOverTheTheme` (`PrintMark-BlockLayouter-SignatoryEmptyRows`,
+  in `Layout/BlockLayouterEmptyRowsTests.cs`): with the signer rows `{group:99pt:right}{gap:20pt}{signature-line:160pt}`
+  and the empty rows `{group:99pt:right}{gap:20pt}{empty}`, the label of a group without signers ends at 99 points and
+  its text starts at 119 points, the x of the signing line, in one row without a line; without the key the text is one
+  paragraph at x 0 and no label; the table layout gives the rows of the same theme without the key; a text of many words
+  wraps with every line at 119 points and a row taller than one line; and the empty rows of the request replace those of
+  the theme (the label at 0, the text at 50 points).
+- `BlockLayouter_BuildSignatoryLayout_TwoEmptyRows_AreKeptTogetherWithTheRowGap`,
+  `BlockLayouter_BuildSignatoryLayout_EmptyField_IsTheExpandedPlainEmptyText`, and
+  `BlockLayouter_BuildSignatoryLayout_EmptyRowsWithHeading_HeadingStaysWithTheRows`
+  (`PrintMark-BlockLayouter-SignatoryEmptyRows`): two templates with a row gap of 5 are two rows, 5 points apart, the
+  first kept with the second and both tagged with the flow of the group; `{empty}` of "[N/A]{.label}{? - {why}} ..." is
+  "N/A - minor change ..." with the character class taken off, the condition decided, and the text never read again as a
+  template; a shown heading is kept with the rows under it.
+- `BlockLayouter_BuildSignatoryLayout_EmptyRows_NeverWriteLinesAnchorsOrSignatureFields`
+  (`PrintMark-BlockLayouter-SignatoryEmptyRows`): with anchors and signature fields on, and signature and date lines
+  written in three templates and in the empty text, the signer has one rule, one field, and the anchor, and the rows of
+  the group without signers have only plain texts (no rule, no anchor, no field).
+- `BlockLayouter_BuildSignatoryLayout_EmptyRowsWithSignerFields_ReportsMissingFieldOnce`,
+  `BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRows_IsReportedWithAHint`,
+  `BlockLayouter_BuildSignatoryLayout_LineInEmptyRows_IsReportedAndLeftOut`, and
+  `BlockLayouter_BuildSignatoryLayout_BadWidthInEmptyRows_IsReported` (`PrintMark-BlockLayouter-SignatoryEmptyRows`):
+  `{name}`, `{index}`, and `{n}` in the empty rows are one `PM0015` each (a warning, an error with strict) while
+  `{role|}`, a field of the metadata, `{group}`, and `{empty}` are not reported; `{empty}` in the rows of a signer is
+  one `PM0015` that says it belongs to `empty-rows`; `{signature-line}` and `{date-line}` in the empty rows are one
+  `PM0032` each (a warning, an error with strict) and no rule is drawn; the width `99xx` is one `PM0016` and the field is
+  written without it.
+- `BlockLayouter_BuildSignatoryLayout_EmptyRowsAndShowEmptyFalse_LeavesTheGroupOut`,
+  `BlockLayouter_BuildSignatoryLayout_EmptyRows_SpaceAboveIsThatOfASigner`,
+  `BlockLayouter_BuildSignatoryLayout_OversizedEmptyRows_AreReported`,
+  `BlockLayouter_RestAfter_EmptyGroupWithoutRows_HasNothingToContinue`, and
+  `BlockLayouter_BuildSignatoryLayout_EmptyRows_IsDeterministic` (`PrintMark-BlockLayouter-SignatoryEmptyRows`): a group
+  with `show-empty: false` is still left out; the space above the rows of a group without signers (hidden heading, a
+  signer gap of 22) is the space above the first row of the same group with a signer; rows taller than a page of 3 points
+  are reported as a text overflow (`PM0022`); a group whose templates show nothing has no row and nothing that continues
+  on a following page; two layouts give the same rows.- `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
   (`PrintMark-BlockLayouter-StackedRowGap`): of four signers (one without a role, one without a name, one without a role
   and a company, one with a name only) a row gap of 7 puts 7 points above every row except the first of each signer,
   which keeps the space of the heading or of the signer gap, so that a template that is left out adds no gap, the
