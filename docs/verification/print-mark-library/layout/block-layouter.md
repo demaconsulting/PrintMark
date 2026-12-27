@@ -536,7 +536,7 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   `BlockLayouter_BuildSignatoryLayout_EmptyField_IsTheExpandedPlainEmptyText`, and
   `BlockLayouter_BuildSignatoryLayout_EmptyRowsWithHeading_HeadingStaysWithTheRows`
   (`PrintMark-BlockLayouter-SignatoryEmptyRows`): two templates with a row gap of 5 are two rows, 5 points apart, the
-  first kept with the second and both tagged with the flow of the group; `{empty}` of "[N/A]{.label}{? - {why}} ..." is
+  first kept with the second and both tagged with the flow of the group; `{empty}` of `[N/A]{.label}{? - {why}} ...` is
   "N/A - minor change ..." with the character class taken off, the condition decided, and the text never read again as a
   template; a shown heading is kept with the rows under it.
 - `BlockLayouter_BuildSignatoryLayout_EmptyRows_NeverWriteLinesAnchorsOrSignatureFields`
