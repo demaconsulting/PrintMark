@@ -42,6 +42,12 @@ internal sealed record SignatoryRequest(
     public IReadOnlyList<string>? Rows { get; init; }
 
     /// <summary>
+    ///     Gets the row templates of the stacked layout for a group without signers on the surface, or <see langword="null"/>
+    ///     for those of the theme (and with none there, the empty text of the group is one paragraph).
+    /// </summary>
+    public IReadOnlyList<string>? EmptyRows { get; init; }
+
+    /// <summary>
     ///     Gets the identifiers of the groups whose heading (and the heading that repeats on a following page) carries the
     ///     continued marker, because an earlier page already showed signers of the group; <see langword="null"/> for none.
     /// </summary>
@@ -223,6 +229,11 @@ internal sealed partial class BlockLayouter
         {
             ReportUnknownRowFields(request.Rows ?? style.Rows, request);
             ReportBadRowWidths(request.Rows ?? style.Rows, request);
+            if ((request.EmptyRows ?? style.EmptyRows) is { } checkedEmptyRows)
+            {
+                ReportEmptyRowFields(checkedEmptyRows, request);
+                ReportBadRowWidths(checkedEmptyRows, request);
+            }
         }
 
         foreach (var group in visible)
@@ -257,6 +268,18 @@ internal sealed partial class BlockLayouter
 
             if (group.Signers.Count == 0)
             {
+                // With row templates for an empty group (stacked layout only), the group is laid out by the row machinery like a
+                // signer, so its label and text line up with the rows of the signers; without them the empty text is one paragraph
+                if (stacked && (request.EmptyRows ?? style.EmptyRows) is { } emptyTemplates)
+                {
+                    var emptyRowStyle = FindBlockStyle(style.RowStyle);
+                    var emptyContext = new EmptyGroupFieldContext(request.Fields, definition, ExpandEmptyText(definition.Empty, request.Fields));
+                    rows.AddRange(BuildStackedSigner(PlaceholderSigner(definition), emptyTemplates, emptyRowStyle, request, lead, emptyContext)
+                        .Select(row => row with { Table = flow }));
+                    pending = emptyRowStyle.SpaceAfter;
+                    continue;
+                }
+
                 var emptyNode = new StructureNode(StructureKind.Paragraph, null);
                 var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, lead);
                 rows.AddRange(empty);
@@ -437,12 +460,15 @@ internal sealed partial class BlockLayouter
 
         var rest = new List<SignerGroup>();
         var continued = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var span in layout.Spans)
+        foreach (var (span, spanIndex) in layout.Spans.Select((span, i) => (span, i)))
         {
             var group = span.Group;
             if (group.Signers.Count == 0)
             {
-                if (span.FirstRow >= shownRows)
+                // A group without signers continues when its first row is not shown; one that has no row at all (the row
+                // templates of its empty text have nothing to show) has nothing to continue
+                var end = spanIndex + 1 < layout.Spans.Count ? layout.Spans[spanIndex + 1].FirstRow : layout.Rows.Count;
+                if (span.FirstRow >= shownRows && end > span.FirstRow)
                 {
                     rest.Add(group);
                 }
@@ -651,7 +677,103 @@ internal sealed partial class BlockLayouter
                 _diagnostics.Add(new Diagnostic(
                     request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
                     DiagnosticCodes.MissingField,
-                    $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.",
+                    $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional."
+                    + (field.Name == EmptyFieldName ? " '{empty}' is a field of 'empty-rows' only (the text of a group without signers)." : string.Empty),
+                    "signatories",
+                    null));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     The name of the field of <c>empty-rows</c> that is the empty text of the group.
+    /// </summary>
+    private const string EmptyFieldName = "empty";
+
+    /// <summary>
+    ///     Makes the value of the field <c>{empty}</c>: the empty text of a group with its conditional groups resolved, its
+    ///     fields expanded, and its character styles taken off, as plain text that the row machinery never parses again, so
+    ///     that the text of a group can never write a line, a gap, or a span into a row.
+    /// </summary>
+    /// <param name="text">The empty text of the group.</param>
+    /// <param name="fields">The values of the surface.</param>
+    /// <returns>The plain text.</returns>
+    private string ExpandEmptyText(string text, FieldContext fields)
+    {
+        var resolved = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+        var plain = new StringBuilder();
+        foreach (var piece in FieldTemplate.SplitSpans(resolved))
+        {
+            plain.Append(FieldTemplate.Expand(piece.Text, fields, _diagnostics, "signatories"));
+        }
+
+        return plain.ToString();
+    }
+
+    /// <summary>
+    ///     Makes the signer that the rows of a group without signers are laid out for: it has the group and no fields, so that
+    ///     nothing but the group and the empty text is a value of the rows.
+    /// </summary>
+    private static Signer PlaceholderSigner(SignatoryGroup definition) =>
+        new(definition.Id, 0, 0, new Dictionary<string, string>(StringComparer.Ordinal), definition.Heading);
+
+    /// <summary>
+    ///     Reports what a template of <c>empty-rows</c> has that a group without signers cannot give: a field that only a signer
+    ///     has (a name, a role, <c>{index}</c>, <c>{n}</c>), as <see cref="DiagnosticCodes.MissingField"/>, and a signature or
+    ///     date line, as <see cref="DiagnosticCodes.SignatoryProblem"/> (the line is left out).
+    /// </summary>
+    /// <remarks>
+    ///     <c>{group}</c>, <c>{empty}</c>, a late field, a field of the part or a constant of the theme that exists, and a path
+    ///     that the metadata has are defined; a field with a default (<c>{x|}</c> too) is deliberate. Each name is reported once
+    ///     for the run of this call. The severity is a warning, and an error when the surface is strict.
+    /// </remarks>
+    /// <param name="templates">The templates of <c>empty-rows</c>.</param>
+    /// <param name="request">What to draw; its fields tell the metadata and whether the run is strict.</param>
+    private void ReportEmptyRowFields(IReadOnlyList<string> templates, SignatoryRequest request)
+    {
+        var severity = request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+        var none = new HashSet<string>(StringComparer.Ordinal);
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var template in templates)
+        {
+            var lines = new List<string>();
+            var fields = FieldTemplate.FieldNames(
+                template,
+                expression =>
+                {
+                    if (SignatoryLineToken.TryParse(expression, out var token, out _) && token is not null)
+                    {
+                        lines.Add(token.Kind == SignatoryLineKind.Signature ? "signature-line" : "date-line");
+                    }
+
+                    return SignatoryRowToken.IsNotAField(expression);
+                },
+                widths: true);
+            foreach (var line in lines.Where(line => reported.Add("line:" + line)))
+            {
+                _diagnostics.Add(new Diagnostic(
+                    severity,
+                    DiagnosticCodes.SignatoryProblem,
+                    $"The line '{{{line}}}' in 'empty-rows' has nothing to sign: a group without signers has no signer to ask for a signature or a date, so the line is left out and no anchor or signature field is written for it.",
+                    "signatories",
+                    null));
+            }
+
+            foreach (var field in fields)
+            {
+                var defined = field.Name is "group" or EmptyFieldName
+                    || (SignatoryModel.BuiltInFields.Contains(field.Name, StringComparer.Ordinal)
+                        ? request.Fields.Metadata.TryGet(field.Name, out _)
+                        : IsKnownRowField(field.Name, none, request.Fields));
+                if (field.HasDefault || defined || !reported.Add(field.Name))
+                {
+                    continue;
+                }
+
+                _diagnostics.Add(new Diagnostic(
+                    severity,
+                    DiagnosticCodes.MissingField,
+                    $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one; write '{{{field.Name}|}}' when it is meant to be optional.",
                     "signatories",
                     null));
             }
@@ -793,6 +915,42 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     The values of the row templates of a group without signers: the metadata of the document, the heading of the group
+    ///     (<c>{group}</c>), and the empty text of the group already expanded (<c>{empty}</c>). The signer fields (<c>{index}</c>,
+    ///     <c>{n}</c>, a name) are not defined, and a key of the document of the same name does not win over the two.
+    /// </summary>
+    private sealed class EmptyGroupFieldContext : FieldContext
+    {
+        /// <summary>
+        ///     The context of the surface, which knows the late fields (the page number).
+        /// </summary>
+        private readonly FieldContext _surface;
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="EmptyGroupFieldContext"/> class.
+        /// </summary>
+        /// <param name="surface">The context of the surface.</param>
+        /// <param name="group">The group without signers.</param>
+        /// <param name="emptyText">The expanded empty text of the group.</param>
+        public EmptyGroupFieldContext(FieldContext surface, SignatoryGroup group, string emptyText)
+            : base(
+                surface.Metadata.Merge(new MetaMap(
+                [
+                    new KeyValuePair<string, MetaValue>("group", new MetaScalar(group.Heading)),
+                    new KeyValuePair<string, MetaValue>(EmptyFieldName, new MetaScalar(emptyText))
+                ])),
+                surface.Part,
+                false,
+                surface.Constants)
+        {
+            _surface = surface;
+        }
+
+        /// <inheritdoc />
+        public override bool TryGetLateField(string name, out string value) => _surface.TryGetLateField(name, out value);
+    }
+
+    /// <summary>
     ///     The fields of a signer in front of the metadata of the document, and the late fields of the surface: what the row
     ///     templates of a stacked block are expanded with. A field that the signer does not have comes from the document, so
     ///     that a company that is the same for all signers is written once. The built-in fields <c>group</c> (the heading of
@@ -924,17 +1082,22 @@ internal sealed partial class BlockLayouter
     /// <param name="rowStyle">The block style of the rows.</param>
     /// <param name="request">What to draw.</param>
     /// <param name="gapBefore">The space above the first row in points.</param>
+    /// <param name="emptyGroup">
+    ///     The values of a group without signers, or <see langword="null"/> for a signer: the rows are then those of
+    ///     <c>empty-rows</c>, whose line tokens are left out, so nothing a signer would be asked for (a line, an anchor, a
+    ///     signature field) is ever written for a group that has nobody to sign.
+    /// </param>
     /// <returns>The rows; empty when no row has anything to show.</returns>
-    private List<FlowRow> BuildStackedSigner(Signer signer, IReadOnlyList<string> templates, BlockStyle rowStyle, SignatoryRequest request, double gapBefore)
+    private List<FlowRow> BuildStackedSigner(Signer signer, IReadOnlyList<string> templates, BlockStyle rowStyle, SignatoryRequest request, double gapBefore, EmptyGroupFieldContext? emptyGroup = null)
     {
         var division = new StructureNode(StructureKind.Division, null);
-        var context = new SignerFieldContext(request.Fields, signer);
+        FieldContext context = emptyGroup is not null ? emptyGroup : new SignerFieldContext(request.Fields, signer);
         var done = new SignerLines();
         var built = new List<FlowRow>();
         var rowGap = _theme.Signatories.RowGap;
         foreach (var template in templates)
         {
-            var rows = BuildStackedRow(template, signer, rowStyle, division, context, request, done);
+            var rows = BuildStackedRow(template, signer, rowStyle, division, context, request, done, emptyGroup is not null);
 
             // The row gap opens the space above every template after the first one that has something to show
             if (rowGap > 0 && rows.Count > 0 && built.Count > 0)
@@ -966,10 +1129,11 @@ internal sealed partial class BlockLayouter
         StructureNode division,
         FieldContext context,
         SignatoryRequest request,
-        SignerLines done)
+        SignerLines done,
+        bool emptyGroup = false)
     {
         var run = CreateRunStyle(rowStyle.Text, null);
-        var atoms = ReadRowAtoms(template, run, context, out var fieldCount, out var filled);
+        var atoms = ReadRowAtoms(template, run, context, out var fieldCount, out var filled, emptyGroup);
         var hasLine = atoms.Any(atom => atom.Line is not null);
 
         // A row with a text field of a fixed width or a gap is laid out in columns, like a row with lines
@@ -1016,8 +1180,9 @@ internal sealed partial class BlockLayouter
     /// <param name="context">The values.</param>
     /// <param name="fieldCount">Receives the number of fields of the template.</param>
     /// <param name="filled">Receives the number of those fields that have a value.</param>
+    /// <param name="dropLines">Whether the line tokens are left out (the row of a group without signers).</param>
     /// <returns>The text and the lines in order.</returns>
-    private List<RowAtom> ReadRowAtoms(string template, RunStyle run, FieldContext context, out int fieldCount, out int filled)
+    private List<RowAtom> ReadRowAtoms(string template, RunStyle run, FieldContext context, out int fieldCount, out int filled, bool dropLines = false)
     {
         var atoms = new List<RowAtom>();
         fieldCount = 0;
@@ -1067,8 +1232,12 @@ internal sealed partial class BlockLayouter
                     var expression = text.Substring(index + 1, end - index - 1);
                     if (SignatoryLineToken.TryParse(expression, out var token, out _) && token is not null)
                     {
-                        AddAtom(atoms, literal, style);
-                        atoms.Add(new RowAtom(string.Empty, style, token));
+                        // A group without signers has nothing to sign: the line is left out (and reported by the caller)
+                        if (!dropLines)
+                        {
+                            AddAtom(atoms, literal, style);
+                            atoms.Add(new RowAtom(string.Empty, style, token));
+                        }
                     }
                     else if (SignatoryRowToken.IsGap(expression, out var gapText))
                     {

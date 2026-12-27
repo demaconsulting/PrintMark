@@ -143,6 +143,65 @@ public class PrintMarkLibrarySignatoryContinuationTests
     }
 
     /// <summary>
+    ///     Proves the empty rows of the signatories (issue 94) in a compiled file: in a strict build, the label of a group
+    ///     without signers ends at the right edge of the label column and its text starts where the signing line of the signer
+    ///     begins, one anchor is written (for the one signer, none for the empty group), and two builds give the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SignatoryEmptyRows_EmptyGroup_LinesUpWithTheSignerWithoutAnAnchor()
+    {
+        // Arrange / Act
+        var first = BuildEmptyRows(out var result);
+        var second = BuildEmptyRows(out _);
+
+        // Assert: strict and clean, and deterministic
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: the label ends in the label column, the text starts at the signing line of the signer (the label and the
+        // text are one line of the file, so the glyphs are read)
+        var page = Enumerable.Range(0, pdf.PageCount).Single(p => pdf.Lines(p).Any(line => line.Text.Contains("N/A: not needed", StringComparison.Ordinal)));
+        var letters = pdf.Letters(page);
+        var all = string.Concat(letters.Select(letter => letter.Text ?? string.Empty));
+        var labelEnd = letters[all.IndexOf("Approver:", StringComparison.Ordinal) + "Approver:".Length - 1];
+        var textStart = letters[all.IndexOf("N/A: not needed", StringComparison.Ordinal)];
+        var rule = pdf.Rectangles(page).Single(r => r.Height < 2 && r.Width > 100);
+        Assert.Equal(72 + 99, labelEnd.Bounds.Right, 0.5);
+        Assert.Equal(rule.Left, textStart.Bounds.Left, 0.5);
+
+        // Assert: one signature anchor and one date anchor, for the one signer; none for the group without signers
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(all, @"\\s\d+\\", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(all, @"\\d\d+\\", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+    }
+
+    /// <summary>
+    ///     Compiles a signatories part with one signer and a group without signers whose text is laid out by <c>empty-rows</c>.
+    /// </summary>
+    private static byte[] BuildEmptyRows(out CompileResult result)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "body.md", "# Release\n\nBody.\n");
+        Write(
+            scratch,
+            "rows.theme.yaml",
+            "printmark-theme: 1\nname: rows\nsignatories:\n  groups: [{id: people, key: people, heading: \"Author:\"}, {id: approvers, key: approvers, heading: \"Approver:\", empty: \"N/A: not needed\"}]\n"
+            + "  layout: stacked\n  group-headings: false\n  rows: [\"{group:99pt:right}{gap:20pt}{signature-line:160pt} {date-line:60pt}\", \"{gap:119pt}{name}\"]\n"
+            + "  empty-rows: [\"{group:99pt:right}{gap:20pt}{empty}\"]\n");
+        Write(
+            scratch,
+            "printmark.yaml",
+            "printmark: 1\ntheme: [rows.theme.yaml]\nmetadata:\n  title: Release Approval\n  people:\n    - {name: Person 01}\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = FixedDate }).Compile(project, out result);
+    }
+
+    /// <summary>
     ///     Proves that a wrong value of <c>continuation-title-position</c> is reported as a theme problem with the file and line
     ///     and stops a strict build.
     /// </summary>

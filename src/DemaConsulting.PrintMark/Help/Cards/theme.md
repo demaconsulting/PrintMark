@@ -22,6 +22,7 @@ children:
   - toc
   - signatories
   - signatories-details
+  - signatories-empty
 see-also:
   - project/schema
   - metadata/fields

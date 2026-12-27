@@ -487,7 +487,8 @@ internal static partial class PageLayerPainter
         var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
         {
             Layout = layer.Layout,
-            Rows = layer.Rows
+            Rows = layer.Rows,
+            EmptyRows = layer.EmptyRows
         };
         var layout = layouter.BuildSignatoryLayout(request, 0);
         diagnostics.AddRange(layouter.Diagnostics.Skip(known));

@@ -550,6 +550,47 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the Layout subsystem lays out a group without signers by the empty rows of the theme through a
+    ///     signatories part: its label and text line up with the rows of the signer (the label in the label column, the text at
+    ///     the signing line), a theme without the key leaves the page as it was, the table layout ignores the key, and nothing a
+    ///     signer is asked for (a line, an anchor) is drawn for the empty group.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_StackedSignatories_EmptyRows_LineUpAnEmptyGroupWithTheSignersAndTheTableIgnoresThem()
+    {
+        // Arrange
+        const string groups = "  groups: [{id: g, key: g, heading: \"Signer:\"}, {id: e, key: e, heading: \"Approver:\", empty: \"N/A: none\"}]\n  group-headings: false\n";
+        const string rows = "  rows: [\"{group:99pt:right}{gap:20pt}{signature-line:160pt}\"]\n";
+        const string emptyRows = "  empty-rows: [\"{group:99pt:right}{gap:20pt}{empty}\"]\n";
+        var plain = TemplateTheme("signatories:\n  layout: stacked\n" + groups + rows);
+        var aligned = TemplateTheme("signatories:\n  layout: stacked\n" + groups + rows + emptyRows);
+        var tablePlain = TemplateTheme("signatories:\n" + groups);
+        var tableRows = TemplateTheme("signatories:\n" + groups + emptyRows);
+        var metadata = SignerMetadata(["name=Ann Bell"]);
+
+        // Act
+        var before = LaySigners(plain, metadata);
+        var after = LaySigners(aligned, metadata);
+
+        // Assert: without the key the text is one paragraph at the left edge; with it the text starts at the signing line
+        var rule = SignRules(after).Single();
+        var label = AllContent(after).Single(text => text.Text == "Approver:");
+        var text = AllContent(after).Single(item => item.Text == "N/A: none");
+        Assert.Equal(72, AllContent(before).Single(item => item.Text == "N/A: none").Bounds.X, 0.01);
+        Assert.DoesNotContain(AllContent(before), item => item.Text == "Approver:");
+        Assert.Single(SignRules(before));
+        Assert.Equal(72 + 99, label.Bounds.Right, 0.5);
+        Assert.Equal(rule.Bounds.X, text.Bounds.X, 0.5);
+        Assert.Equal(label.Bounds.Y, text.Bounds.Y, 0.01);
+
+        // Assert: only the signer has a line and an anchor, and the table layout leaves the page as it was
+        Assert.Single(SignRules(after));
+        Assert.Single(DecorationOf(after), text => text.Text.StartsWith(@"\s", StringComparison.Ordinal));
+        Assert.Equal(DescribeItems(LaySigners(tablePlain, metadata)), DescribeItems(LaySigners(tableRows, metadata)));
+        Assert.DoesNotContain(after.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Compares numbers to a thousandth, so that the lengths of lines compare as lists.
     /// </summary>
     private sealed class DoubleComparer : IEqualityComparer<double>
