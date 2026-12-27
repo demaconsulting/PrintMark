@@ -637,6 +637,16 @@ internal static partial class Paginator
                 var layout = layouter.BuildSignatoryLayout(request, 0);
                 diagnostics.AddRange(layouter.Diagnostics.Skip(known));
                 var entries = layout.Rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
+
+                // The title that stands above the box leaves exactly the space that its style states below it, whether the row
+                // under it is a signer (which already has that space) or a group heading (which has the larger of that space
+                // and its own space above), as on every page after this one
+                if (layer.ContinuationTitlePosition == ContinuationTitlePosition.Above && layout.TitleRowCount > 0 && entries.Count > layout.TitleRowCount)
+                {
+                    var under = entries[layout.TitleRowCount];
+                    entries[layout.TitleRowCount] = under with { Row = under.Row with { GapBefore = layout.TitleGap } };
+                }
+
                 var lead = layout.RepeatTitle.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
                 var splits = SplitIntoPages(
                     entries,
@@ -1257,19 +1267,21 @@ internal static partial class Paginator
             var carry = RepeatedHeader(entries, index);
 
             // Every page after the first starts with the lead (the repeated title of a layer), then what the page repeats; what
-            // stands under the lead keeps at least the space that the lead leaves below it, and the first row of the page is
-            // then no longer at the top of it, so it takes its own gap
+            // stands under the lead is exactly the space that the lead leaves below it (the gap that the row had in the list,
+            // such as the space between two signers, belongs to a row that has a row above it, and the lead is not one that
+            // the row had), so the title is as far from what is under it on every page; the first row of the page is
+            // then no longer at the top of it, so the gap takes the place of its top space
             var lead = index > 0 && pageLead is { Count: > 0 } ? pageLead : [];
             var first = entries[index];
             if (lead.Count > 0)
             {
                 if (carry.Count > 0)
                 {
-                    carry[0] = carry[0] with { Row = carry[0].Row with { GapBefore = Math.Max(carry[0].Row.GapBefore, pageLeadGap) } };
+                    carry[0] = carry[0] with { Row = carry[0].Row with { GapBefore = pageLeadGap } };
                 }
                 else
                 {
-                    first = first with { Row = first.Row with { GapBefore = Math.Max(first.Row.GapBefore, pageLeadGap) } };
+                    first = first with { Row = first.Row with { GapBefore = pageLeadGap } };
                 }
             }
 

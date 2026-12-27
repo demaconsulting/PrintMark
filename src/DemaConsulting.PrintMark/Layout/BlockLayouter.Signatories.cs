@@ -100,6 +100,12 @@ internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyLis
     ///     title), so that a caller can set the title apart from the blocks.
     /// </summary>
     public int TitleRowCount { get; init; }
+
+    /// <summary>
+    ///     Gets the space in points that the title of the request leaves below it (the space after of its style); 0 when the
+    ///     request has no title.
+    /// </summary>
+    public double TitleGap { get; init; }
 }
 
 /// <summary>
@@ -174,6 +180,7 @@ internal sealed partial class BlockLayouter
         List<FlowRow> repeatTitle = [];
         var repeatTitleGap = 0.0;
         var titleRowCount = 0;
+        var titleGap = 0.0;
         if (request.Title is { Length: > 0 } title)
         {
             var titleStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
@@ -181,6 +188,7 @@ internal sealed partial class BlockLayouter
             rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null, request.Fields));
             titleRowCount = rows.Count;
             pending = titleStyle.SpaceAfter;
+            titleGap = titleStyle.SpaceAfter;
         }
 
         if (request.RepeatTitle is { Length: > 0 } repeated)
@@ -324,7 +332,7 @@ internal sealed partial class BlockLayouter
             ReportOversizedBlocks(rows, spans, Math.Max(pageHeight - lead, 1));
         }
 
-        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap, TitleRowCount = titleRowCount };
+        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap, TitleRowCount = titleRowCount, TitleGap = titleGap };
     }
 
     /// <summary>

@@ -117,6 +117,32 @@ public class PrintMarkLibrarySignatoryContinuationTests
     }
 
     /// <summary>
+    ///     Proves the gap under the repeated title (issue 92) in a compiled file: with the title above the box the box stands
+    ///     the same distance below the title on every continuation page (before the fix the second and later pages stood the
+    ///     larger of the title's space after and the signer gap below it).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SignatoryContinuation_TitleAboveTheBox_StandsTheSameDistanceAboveItOnEveryPage()
+    {
+        // Arrange / Act
+        var bytes = Build(", continuation-title-position: above", 60, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var pages = Enumerable.Range(1, pdf.PageCount - 2).ToList();
+        Assert.True(pages.Count >= 3, $"{pages.Count} continuation pages");
+        var gaps = pages.Select(page =>
+        {
+            var title = pdf.Lines(page).First(line => line.Text == "Approvals (more)");
+            var box = pdf.Rectangles(page).Single(r => Math.Abs(r.Left - (72 + 30)) < 1.5 && r.Width > 300);
+            return box.Top - title.Bottom;
+        }).ToList();
+        Assert.All(gaps, gap => Assert.Equal(gaps[0], gap, 0.05));
+    }
+
+    /// <summary>
     ///     Proves that a wrong value of <c>continuation-title-position</c> is reported as a theme problem with the file and line
     ///     and stops a strict build.
     /// </summary>
