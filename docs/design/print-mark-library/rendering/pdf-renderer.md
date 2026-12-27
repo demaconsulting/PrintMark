@@ -20,7 +20,9 @@ without knowing anything about how the layout came to be.
   files; they carry none when null), and `Producer` (the text written as the producer and creator tool; null for the
   default, which names the library and its version, and which a test sets to a fixed text so that its output does not
   change with the build).
-- **`RenderedPdf`** (record): the bytes of the file and the diagnostics found while rendering.
+- **`RenderedPdf`** (record): the bytes of the file, the diagnostics found while rendering, and the tables whose rows
+  span different numbers of columns in the file (`InconsistentTables`: file name and line of each, in the order of the
+  file, from the table audit of the `StructureTagger`; empty for a well-formed file).
 - **`PdfRenderer`** (sealed class with a private constructor and a static entry point): one instance serves one
   rendering and holds the layout, the PDF document, the `StructureTagger`, the diagnostics list, the names of the
   destinations that the pages define (known before the first page is drawn, so that a link can point forward), the

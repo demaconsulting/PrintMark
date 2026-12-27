@@ -90,6 +90,8 @@ failure.
   valid and a link without address), no annotation, and the text is still there.
 - `PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages`: one paragraph element for a line on each of two
   pages.
+- `PdfRenderer_Render_TablesWithUnequalRows_ReportsTheirSource` (`PrintMark-PdfRenderer-TableAudit`): two hand-built
+  tables whose rows differ are returned with their file names and lines, in order; a page with no table returns none.
 - `PdfRenderer_Render_SameLayout_GivesIdenticalBytes`: two renderings are identical on one runtime; leaving the streams
   uncompressed gives other bytes with the same content.
 - `PdfRenderer_Render_EmptyPageAndEmbeddedFont_AreValid`: a layout without items gives a valid blank page, and the font

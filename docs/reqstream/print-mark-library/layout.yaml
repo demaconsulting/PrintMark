@@ -545,6 +545,25 @@ sections:
             children:
               - PrintMark-BlockLayouter-TableCellValign
 
+          - id: PrintMark-Layout-TableRowStructure
+            title: >-
+              The Layout subsystem shall give every cell of a table row its place in the structure from the first line
+              of the row, and shall tell the structure element of a table where the table is written in the source, so
+              that a row that a page break cuts keeps one cell for each column in column order.
+            justification: |
+              Pages break inside a row when no break between rows is allowed (a table of three tall rows); the cells of
+              such a row must stay in column order and be found again on the next page, and the author must be able to
+              find the table that a finding is about.
+            tests:
+              - LayoutSubsystem_TableRowSplit_ThreeTallRows_EveryRowHasOneCellPerColumnInOrder
+              - LayoutSubsystem_TableRowSplit_LongCellInMiddleColumn_EveryRowHasOneCellPerColumnInOrder
+              - LayoutSubsystem_TableRowSplit_RowTallerThanPage_StaysOneRowOfThreeCells
+              - LayoutSubsystem_TableRowSplit_TwoSplitRows_AllRowsHaveThreeCells
+              - LayoutSubsystem_TableRowSplit_LowerAlignedShortCells_AreBeforeTheLongCell
+            children:
+              - PrintMark-BlockLayouter-TableCellAnchors
+              - PrintMark-BlockLayouter-TableSource
+
           - id: PrintMark-Layout-TableCellPadding
             title: >-
               The Layout subsystem shall take the space above, right, below, and left of the text of a table cell from

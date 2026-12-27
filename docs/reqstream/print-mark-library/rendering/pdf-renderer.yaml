@@ -121,6 +121,16 @@ sections:
                 tests:
                   - PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages
 
+              - id: PrintMark-PdfRenderer-TableAudit
+                title: >-
+                  The PdfRenderer shall return, with the PDF file, the tables whose rows do not all span the same number
+                  of columns in the file, in the order of the file, with the source file and line of each.
+                justification: |
+                  The accessibility checker does not say which table has unequal rows; the renderer wrote the structure,
+                  so it hands the compiler what is needed to name the table.
+                tests:
+                  - PdfRenderer_Render_TablesWithUnequalRows_ReportsTheirSource
+
               - id: PrintMark-PdfRenderer-OrphanContent
                 title: >-
                   The PdfRenderer shall refuse a line of content that has no structure element, also when the line has

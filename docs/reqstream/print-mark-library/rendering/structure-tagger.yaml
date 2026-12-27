@@ -56,12 +56,29 @@ sections:
               - id: PrintMark-StructureTagger-Continuity
                 title: >-
                   The StructureTagger shall give content that belongs to the same element, on any number of lines and
-                  pages, the one structure element, and shall not create it again.
+                  pages, the one structure element, and shall not create it again; this includes a table cell whose
+                  text continues on another page after other cells of its row were drawn, so that every row of a table
+                  keeps one cell for each column.
                 justification: |
                   A paragraph that runs over lines and pages must be one element of the structure, or the reading order
-                  and the meaning of the document would be broken.
+                  and the meaning of the document would be broken; a table row that a page break cuts must not get a
+                  second cell for the text that continues, or the accessibility checker reports rows that span
+                  different numbers of columns on a well-formed table.
                 tests:
                   - StructureTagger_Enter_SameNodeAgain_ReusesOpenElement
+                  - StructureTagger_Enter_CellEnteredAgainInOpenRow_IsTheSameCell
+                  - StructureTagger_Enter_LeftCells_EndWithTheirRowAndInFinish
+
+              - id: PrintMark-StructureTagger-TableAudit
+                title: >-
+                  The StructureTagger shall report the tables whose rows do not all span the same number of columns, in
+                  the order of the file, with the source file and line that layout gave the table, and shall report none
+                  when the rows of every table agree.
+                justification: |
+                  The accessibility checker reports a table with unequal rows without saying which table it is; the
+                  tagger knows the rows it wrote, so it lets the compiler name the table whose source needs attention.
+                tests:
+                  - StructureTagger_InconsistentTables_RowsThatDiffer_AreListedWithTheirSource
 
               - id: PrintMark-StructureTagger-Finish
                 title: >-

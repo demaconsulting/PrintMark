@@ -113,6 +113,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySignatoryRowTests.cs"  # integration tests (signatory rows)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTitleStyleTests.cs"  # integration tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableAlignTests.cs"  # integration tests (table alignment)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs"  # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHeadingSuffixTests.cs"  # integration (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
@@ -180,6 +181,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAccessibilityTests.cs"  # unit tests (table findings)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
@@ -610,6 +612,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.FallbackFonts.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Weights.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableRowSplitStructureTests.cs"   # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # subsystem tests
@@ -934,6 +937,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"    # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Markdown.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Tokens.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.TableRows.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"       # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
@@ -961,6 +965,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableRowSplitStructureTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs"  # unit tests
 
   # PrintMarkLibrary-Rendering-VectorPainter Review (one per unit)

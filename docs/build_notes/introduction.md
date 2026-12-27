@@ -19,10 +19,22 @@ This build notes report covers:
 
 ## Behavior Changes in 0.1.8
 
-The message for a Pandoc input file under `--file-access within` (issue #78) changes the text of one existing error. A
-document that builds, and an error of any other kind, are unchanged.
+Two fixes change the structure of the PDF file or the text of a message for existing input. The pages of every
+document, and everything that is drawn, are unchanged.
 
-- A Pandoc defaults file with bare input names (`title.txt`) that is run from a folder above it with
+- A table row that a page break cuts (issue #77) is tagged with one cell for each column. Before, such a row got an
+  extra cell element for the text that continued on the next page, and `PM0011` ("A table row spans 3 column(s) but an
+  earlier row spans 2") was reported on a well-formed table; it showed when a table had no break between rows that was
+  allowed (a table of three tall rows) and the cells were middle or bottom aligned or a cell other than the last
+  continued. The page layout is not changed (the rule that keeps the first and last rows of a table with their neighbors
+  is not relaxed, so no page count changes), only the structure tree: the cells of a row are now one element each, in
+  the order of the columns, also when the cells are aligned to the middle or the bottom (a short cell used to come after
+  the long cell). The warning now also names the file and the line where the table starts (`doc.md:14: PM0011: ...`)
+  when the table is the one that has the problem; a finding about the document as a whole has no place, as before. With
+  the cause fixed, the warning should appear only for a table that is really wrong.
+- The message for a Pandoc input file under `--file-access within` (issue #78) changes the text of one existing error. A
+  document that builds, and an error of any other kind, are unchanged. A Pandoc defaults file with bare input names
+  (`title.txt`) that is run from a folder above it with
   `--file-access within` (or `--allow-root`) reported `PM0012 Input file 'title.txt' cannot be read: Path 'title.txt'
   is outside the allowed roots`, because the working folder puts the name outside the roots. When the file exists
   beside the defaults file, inside the roots, the message is now the one that the same run without confinement gives:

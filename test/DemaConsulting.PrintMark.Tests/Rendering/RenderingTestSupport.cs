@@ -101,6 +101,38 @@ internal static class RenderingTestSupport
         new(Setup, pages.Select((items, i) => new Page(i + 1, items)).ToList(), []);
 
     /// <summary>
+    ///     Creates a one-page layout of tables that are written wrongly: every table has two rows, the first with two cells
+    ///     and the second with three, so that the accessibility checker finds a row that spans more columns than an earlier one.
+    /// </summary>
+    /// <param name="places">The source file and line that each table carries.</param>
+    /// <returns>The layout.</returns>
+    public static PageLayout UnequalRowTables(params (string Source, int Line)[] places)
+    {
+        var items = new List<PlacedItem>();
+        var top = 80.0;
+        foreach (var (source, line) in places)
+        {
+            var table = new StructureNode(StructureKind.Table, null) { SourceName = source, Line = line };
+            var body = new StructureNode(StructureKind.TableBody, table);
+            foreach (var cellCount in new[] { 2, 3 })
+            {
+                var row = new StructureNode(StructureKind.TableRow, body);
+                for (var c = 0; c < cellCount; c++)
+                {
+                    var cell = new StructureNode(StructureKind.TableCell, row);
+                    items.Add(Line(cell, top, 0, Run($"c{c}", 72 + (c * 100))));
+                }
+
+                top += 20;
+            }
+
+            top += 20;
+        }
+
+        return Layout([.. items]);
+    }
+
+    /// <summary>
     ///     Renders a layout with the default test settings and opens the result.
     /// </summary>
     /// <param name="layout">The layout.</param>

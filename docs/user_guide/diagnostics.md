@@ -365,7 +365,10 @@ used). See *Command-Line Reference*.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
-- `PM0011` reports a finding of the PDF/UA checker, which makes some checks but does not certify the file.
+- `PM0011` reports a finding of the PDF/UA checker, which makes some checks but does not certify the file. A finding
+  about a table (rows that span different numbers of columns) names the source file and the line where the table starts,
+  when PrintMark can tell which table it is; a finding about the whole document (language, title, fonts, headings) has
+  no place. A row of a well-formed table that a page break cuts does not cause this finding.
 
 ## Errors Without a Code
 

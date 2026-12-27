@@ -59,6 +59,9 @@ package PrintMarkLibrary_PageLayout {
         attribute columnSpan : Integer;
         // The alternative text of a figure; absent for every other kind
         attribute alt : String [0..1];
+        // Where a table was written in the source: the file and the line, so that a finding about the table can name them; absent for every other kind
+        attribute sourceName : String [0..1];
+        attribute line : Integer;
     }
 
     attribute def PlacedRun {

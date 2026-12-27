@@ -427,6 +427,13 @@ with an independent reader.
   (`PdfUaChecker`, the evidence named in the requirement) reports no finding and the library's own check adds no
   `PM0011` warning. The checker is a finder of common structural defects, so the scenario proves tagged structure that
   passes it, not conformance to the whole of PDF/UA.
+- `PrintMarkLibrary_TableStructure_RowsCutByPageBreak_CompileWithoutFindings` and
+  `PrintMarkLibrary_TableStructure_RowTallerThanPage_CompilesWithoutFindings` (`PrintMark-Lib-TaggedPdf`): generated
+  documents (numbered tokens only) with tables of three rows that are each taller than half a page (the long text in the
+  last column and in the middle column) and with one row taller than two pages, compiled as a project with a table theme
+  (the vertical alignment top, middle, and bottom, a repeated header, stripes, padding, and a width of 99 percent) under
+  `--strict`: no diagnostic of any kind (so no `PM0011`), every row of the structure has three cells in column order,
+  and the long cell holds all its text across the page break.
 - `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
   of the same input by separate compilers on the same runtime (and so the same library version, which is the producer
   text) give identical bytes, with and without a date, with and

@@ -50,7 +50,11 @@ internal sealed record RenderSettings(
 /// </summary>
 /// <param name="Bytes">The complete PDF file.</param>
 /// <param name="Diagnostics">Problems found while rendering, for example a link that could not be written.</param>
-internal sealed record RenderedPdf(byte[] Bytes, IReadOnlyList<Diagnostic> Diagnostics);
+/// <param name="InconsistentTables">
+///     Where the tables stand in the source whose rows do not all span the same number of columns in the file, in the order
+///     of the file; empty for a well-formed file. The compiler gives them to the accessibility findings about tables.
+/// </param>
+internal sealed record RenderedPdf(byte[] Bytes, IReadOnlyList<Diagnostic> Diagnostics, IReadOnlyList<TableLocation> InconsistentTables);
 
 /// <summary>
 ///     Draws a laid-out document into a tagged PDF file: the last stage of the pipeline.
@@ -218,7 +222,7 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="layout">The layout to draw. Must not be null.</param>
     /// <param name="settings">The metadata and options. Must not be null.</param>
-    /// <returns>The bytes of the PDF file and the diagnostics.</returns>
+    /// <returns>The bytes of the PDF file, the diagnostics, and the tables whose rows differ in the file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> or <paramref name="settings"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when the title or the language of <paramref name="settings"/> is null, empty, or white space.
@@ -256,7 +260,7 @@ internal sealed class PdfRenderer
         AddAttachments(document, settings);
 
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = settings.CompressStreams });
-        return new RenderedPdf(bytes, renderer._diagnostics);
+        return new RenderedPdf(bytes, renderer._diagnostics, renderer._tagger.InconsistentTables());
     }
 
     /// <summary>

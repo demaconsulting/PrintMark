@@ -22,9 +22,10 @@ package PrintMarkLibrary_PdfRenderer {
     }
 
     attribute def RenderedPdf {
-        doc /* The product of rendering: the complete PDF file as bytes and the diagnostics found while writing it. */
+        doc /* The product of rendering: the complete PDF file as bytes, the diagnostics found while writing it, and the tables whose rows span different numbers of columns in the file (with the source file and line of each, in file order). */
         attribute bytes : String;
         attribute diagnostics : PrintMarkLibrary_Compiler::Diagnostic [0..*];
+        attribute inconsistentTables : String [0..*];
     }
 
     part def PdfRenderer {

@@ -49,7 +49,9 @@ internal sealed partial class BlockLayouter
         var captionStyle = _theme.EffectiveCaption;
         var padSides = style.PadLeft + style.PadRight;
 
-        var tableNode = new StructureNode(StructureKind.Table, parent);
+        // The table node carries where the table was written, so a finding about the table in the finished file (PM0011) can
+        // name the source file and line
+        var tableNode = new StructureNode(StructureKind.Table, parent) { SourceName = table.SourceName, Line = table.Line };
         var headNode = table.Header.Count > 0 ? new StructureNode(StructureKind.TableHead, tableNode) : null;
         var bodyNode = table.Body.Count > 0 ? new StructureNode(StructureKind.TableBody, tableNode) : null;
 
@@ -526,7 +528,9 @@ internal sealed partial class BlockLayouter
 
             AddBorders(items, style, new HashSet<int>(plan.Cells.Select(cell => cell.Column)), columnX, height, first && isFirstRow, last ? bottomLine : null);
 
-            // Text of this slice of every cell; an empty cell is anchored on the first slice so that it exists in the structure
+            // Text of this slice of every cell; an empty cell is anchored on the first slice so that it exists in the structure,
+            // and so is a cell whose first line stands lower (a middle or bottom aligned cell with fewer lines than the row), so
+            // that the cells of every row begin in column order on the first page of the row
             for (var c = 0; c < plan.Cells.Count; c++)
             {
                 var cell = plan.Cells[c];
@@ -549,6 +553,11 @@ internal sealed partial class BlockLayouter
                 var shift = ShiftOf(c);
                 var offset = (2 * s) - shift;
                 var k = (offset + 1) >> 1;
+                if (first && k < 0)
+                {
+                    items.Add(new RowCellAnchor(cellX, cellWidth, cell.Node));
+                }
+
                 if (k >= 0 && k < lines.Count)
                 {
                     var align = CellAlignment(style, columns, cell.Column, plan.IsHeader);

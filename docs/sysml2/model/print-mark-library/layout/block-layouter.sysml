@@ -62,7 +62,7 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     attribute def RowCellAnchor :> RowItem {
-        doc /* An empty table cell that has to exist in the structure. */
+        doc /* A table cell that has to exist in the structure from the first line of its row: an empty cell, or a cell whose text starts lower (a short cell of a middle or bottom aligned row). */
         attribute x : Real;
         attribute width : Real;
         attribute node : PrintMarkLibrary_PageLayout::StructureNode;
@@ -173,6 +173,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryAlignTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTitleStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableRowSplitStructureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",

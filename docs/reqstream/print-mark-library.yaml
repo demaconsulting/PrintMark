@@ -878,7 +878,8 @@ sections:
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
-          quotations, code, and links) in the PDF output as tagged structure for which the accessibility checker of the
+          quotations, code, tables with one cell for each column in every row even when a page break cuts a row, and
+          links) in the PDF output as tagged structure for which the accessibility checker of the
           PDF library (the PDF/UA checks of PdfKit) reports no finding, and shall mark page decoration as such.
         tags: [system]
         justification: |
@@ -891,12 +892,17 @@ sections:
           - PrintMark-Layout-StructureInformation
           - PrintMark-Rendering-Structure
           - PrintMark-Rendering-StructureContinuity
+          - PrintMark-Rendering-TableAudit
+          - PrintMark-Layout-TableRowStructure
           - PrintMark-Rendering-ReadableText
           - PrintMark-Rendering-HeadingLevels
           - PrintMark-Rendering-PageDecoration
           - PrintMark-Compiler-AccessibilityCheck
+          - PrintMark-Compiler-AccessibilityTableLocation
         tests:
           - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+          - PrintMarkLibrary_TableStructure_RowsCutByPageBreak_CompileWithoutFindings
+          - PrintMarkLibrary_TableStructure_RowTallerThanPage_CompilesWithoutFindings
 
       - id: PrintMark-Lib-Deterministic
         title: >-
