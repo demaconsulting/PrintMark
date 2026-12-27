@@ -55,6 +55,12 @@ and the documentation collections) is changed by them: all of their PDFs are byt
   has in `empty-rows`, are `PM0015` (an error with `--strict`), and a signature or date line in `empty-rows` is `PM0032`
   and is left out. The `columns` of `empty-text` are a setting of the table layout only (the stacked layout never read
   it); that is now written down.
+- The name `{empty}` is reserved to `empty-rows`, and so are `{index}` and `{n}` to the rows of a signer, whatever the
+  metadata has: `{empty}` in the `rows` of a signer is always `PM0015` and shows nothing, also when the metadata (or the
+  signer) has a key `empty`, and `{index}` and `{n}` in `empty-rows` are always `PM0015` and show nothing for the empty
+  group, also when the metadata has a key of that name. With 0.1.8 a key `empty` of the metadata was written into a row
+  of a signer without a report; a document that did that now gets the report (an error with `--strict`) and a blank
+  there, and a default (`{empty|text}`) is used. Rename such a metadata key, or write the field with a default.
 
 ## Behavior Changes in 0.1.8
 

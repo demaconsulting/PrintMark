@@ -846,28 +846,33 @@ has row templates and the layout is stacked, a group with no signers is not give
 `BuildSignatoryLayout` lays it out by `BuildStackedSigner`, the machinery of a signer, with three differences. The
 signer is a placeholder (`PlaceholderSigner`: the group and its heading, no fields). The values are an
 `EmptyGroupFieldContext`: the metadata of the document, `group` (the heading text, as for a signer) and `empty`, in
-front of the late fields of the surface; the signer built-ins `index` and `n` are not defined there, so only a key of
-the metadata can answer them. And `{empty}` is the empty text of the group made by `ExpandEmptyText`: its conditional
-groups are resolved, its fields expanded with the fields of the surface, and its character styles taken off
-(`FieldTemplate.SplitSpans` pieces joined as plain text), so the text is a value that `ReadRowAtoms` never reads again
-as a template, and the text of a group can never write a line token, a gap, or a span into a row. Everything else is the
-machinery of the signer: `ReadRowAtoms` (widths, alignment, gaps, conditional groups, spans), `BuildLineRow` for a row
-with cells (the last text wraps under its own start), the row style (not the empty style, so the columns line up with
-the signer rows), the `RowGap` between the templates, the rows kept together with the heading (`KeepWithNext` on every
-row but the last of the group), the `Division` per group, the flow of the group on every row (with nothing to repeat),
-the space above the rows (`lead`: the space after the heading, or what `HiddenHeadingLead` gives for a hidden heading,
-as for a signer) and the space after the group (that of the row style).
+front of the late fields of the surface; the signer built-ins `index` and `n` are not defined there, and a key of the
+metadata with one of these names is hidden from the context (`WithoutKeys`), so a metadata key can neither answer them
+nor satisfy the check (they are reserved to the rows of a signer, and a default is used). And `{empty}` is the empty
+text of the group made by `ExpandEmptyText`: its conditional groups are resolved, its fields expanded with the fields of
+the surface, and its character styles taken off (`FieldTemplate.SplitSpans` pieces joined as plain text), so the text is
+a value that `ReadRowAtoms` never reads again as a template, and the text of a group can never write a line token, a
+gap, or a span into a row. Everything else is the machinery of the signer: `ReadRowAtoms` (widths, alignment, gaps,
+conditional groups, spans), `BuildLineRow` for a row with cells (the last text wraps under its own start), the row style
+(not the empty style, so the columns line up with the signer rows), the `RowGap` between the templates, the rows kept
+together with the heading (`KeepWithNext` on every row but the last of the group), the `Division` per group, the flow of
+the group on every row (with nothing to repeat), the space above the rows (`lead`: the space after the heading, or what
+`HiddenHeadingLead` gives for a hidden heading, as for a signer) and the space after the group (that of the row style).
 
 Nothing a signer is asked for is written for such a group. `ReadRowAtoms` is called with `dropLines` and leaves every
 signature-line and date-line token out (so no rule or underscores are drawn, and a row of such tokens only is left out),
 and anchors and signature fields come only from `AddLine`, which a line atom alone reaches, so none can be written. The
 templates are checked before the groups are laid out (`ReportEmptyRowFields`, once for each name or token for each call,
-as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, `index`, `n`, any key that the metadata
-does not have; `group`, `empty`, late fields, `part.x` and `theme.x` that exist, and metadata paths are defined, and a
-default makes a field deliberate) is `PM0015`, and a signature or date line is `PM0032` (the line is left out); both are
-a Warning, and an Error when the surface is strict, as `ReportUnknownRowFields` chooses. Widths and alignment words go
-through `ReportBadRowWidths` (`PM0016`) unchanged. The field `{empty}` in the rows of a signer is a name that nothing
-defines, so `ReportUnknownRowFields` reports it (`PM0015`) and adds that `{empty}` is a field of `empty-rows` only.
+as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, any key that the metadata does not have;
+`group`, `empty`, late fields, `part.x` and `theme.x` that exist, and metadata paths are defined, and a default makes a
+field deliberate) is `PM0015`, and the reserved names `index` and `n` (`SignerOnlyFieldNames`, the built-ins but
+`group`) are `PM0015` also when the metadata has a key of the name, because the metadata is not asked for them; a
+signature or date line is `PM0032` (the line is left out); both are a Warning, and an Error when the surface is strict,
+as `ReportUnknownRowFields` chooses. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
+The field `{empty}` in the rows of a signer is reserved to `empty-rows`: `ReportUnknownRowFields` reports it (`PM0015`)
+whatever the metadata or a signer has under the name, and adds that `{empty}` is a field of `empty-rows` only; so that
+the report is true, `SignerFieldContext` hides the key `empty` of the metadata and of the signer (`WithoutKeys`) and the
+field shows nothing, or its default.
 
 `RestAfter` treats the rows of such a group like those of a group with a heading and no signers: they continue as a
 whole when the first row of the group is not shown. A rest that has no row at all (every group in it has no signers and

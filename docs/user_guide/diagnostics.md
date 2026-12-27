@@ -230,7 +230,9 @@ used). See *Command-Line Reference*.
   (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
   same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*). The same
   holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and
-  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only.
+  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are
+  reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
+  reported (an error in strict mode) and show nothing.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as

@@ -539,7 +539,10 @@ An empty group is never asked for a signature: a `{signature-line}` or `{date-li
 reported (`PM0032`), and no anchor and no PDF signature field is written for the group. A field that only a signer has
 (`{name}`, `{role}`, `{company}`, `{index}`, `{n}`) has no value there and is reported (`PM0015`: a warning, and an
 error in a strict build; write `{name|}` for an optional field), and `{empty}` in the `rows` of a signer is reported
-with `PM0015`, because it is a field of `empty-rows` only. A malformed width or alignment word is `PM0016`, as in
+with `PM0015`, because it is a field of `empty-rows` only. These names are reserved: a key of the metadata with the
+same name (`empty` in `rows`, `index` or `n` in `empty-rows`) neither gives the field a value nor satisfies the check,
+so `PM0015` is reported anyway (an error in a strict build) and the field shows nothing; a default
+(`{index|-}`) is used and is not reported. A malformed width or alignment word is `PM0016`, as in
 `rows`. The key is ignored by the table layout, and a theme without it (and a layer without it) prints the empty text as
 one paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`. A group
 that has no signers and shows nothing at all (blank `empty` text with its heading hidden) adds no page that holds only
