@@ -4148,7 +4148,9 @@ sections:
           as the field {empty}, so that the label and the text of the group line up with the rows of the signers, never
           write a signature line, an e-signature anchor, or a signature field for such a group, report what a group
           without signers cannot give as a project problem, leave the table layout and a theme without the key as they
-          were, and give a file that is accessible and the same for the same input.
+          were (except that a group without signers that has no row at all, such as blank empty text with the heading
+          hidden, adds no continuation page that holds only the title), and give a file that is accessible and the same
+          for the same input.
         tags: [system]
         justification: |
           A form that says "Approver: N/A: no approver needed" in the same columns as the signing lines reads as one

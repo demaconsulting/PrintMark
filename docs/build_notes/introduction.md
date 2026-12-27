@@ -19,27 +19,37 @@ This build notes report covers:
 
 ## Behavior Changes in 0.1.9
 
-One fix changes the spacing of the pages that carry the rest of a `signatories` layer for existing input, and one new
-optional key changes nothing until a theme writes it. The pages of every other document, and everything else that is
-drawn, are unchanged.
+Two fixes change the pages that carry the rest of a `signatories` layer for existing input, and one new optional key
+changes nothing until a theme writes it. The pages of every other document, and everything else that is drawn, are
+unchanged. None of the themes and documents that the project builds itself (the default and bundled themes, `samples/`,
+and the documentation collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.8.
 
 - The space between the repeated title of a `signatories` layer and what stands under it (issue #92) is now the same on
-  every continuation page: the `space-after` of the style of the title. Before, the second and later continuation
-  pages left the larger of the `space-after` and the `signer-gap`, so with a `space-after` of 6 and a `signer-gap` of 14
-  the box (with `continuation-title-position: above`) or the first signer (inside the box) stood 8 points lower on the
-  third page than on the second. The same held with a larger group-heading `space-before` on the first continuation
-  page: with the group headings shown, a title above the box left the larger of the `space-after` and the `space-before`
-  of the heading on that page, and now leaves the `space-after`, as the pages after it did. A theme changes on the
-  continuation pages when its `space-after` for the title is less than its `signer-gap` (on the third page and later),
-  or, with `continuation-title-position: above` and the group headings shown, less than the `space-before` of the group
-  heading style (on the second page). The page of the layer itself, a layer without a repeated title, a title inside the
-  box on the second page, and a layer whose `space-after` is at least the `signer-gap` give the same file. There is no
+  every continuation page: the `space-after` of the style of the title, measured from the bottom of the title to the top
+  of the box (with `continuation-title-position: above`) or to the top of the first row under the title (inside the
+  box), whether that row is a signer or a group heading. Before, the third and later continuation pages left the larger
+  of the `space-after` and the `signer-gap`, so with a `space-after` of 6 and a `signer-gap` of 14 the box or the first
+  signer stood 8 points lower on the third page than on the second. And with the group headings shown, the second
+  continuation page left the larger of the `space-after` and the `space-before` of the group heading style (16 points
+  for the default heading style) between the title and the heading, where the pages after it left the `space-after`;
+  it now leaves the `space-after` for the title above the box and for the title inside the box alike. A theme changes
+  on the continuation pages when its `space-after` for the title is less than its `signer-gap` (on the third page and
+  later), or, with the group headings shown, less than the `space-before` of the group heading style (on the second
+  page). The page of the layer itself, a layer without a repeated title, and a layer whose `space-after` is at least the
+  `signer-gap` and (with the group headings shown) the `space-before` of the heading give the same file. There is no
   switch for the old spacing, which was the defect.
+- A group that has no signers and shows nothing at all (its `empty` text is blank and its heading is hidden, so it has
+  no row) no longer makes a page of its own that holds only the repeated title of a `signatories` layer. Before, a
+  theme without `empty-rows` got such a page ("Approvals (continued)" with nothing under it) when every signer fit the
+  box and the last group was that group. This is the only difference to 0.1.8 for a theme without `empty-rows`: a group
+  without a row that stands among groups with rows keeps its place, so the spacing of the pages that continue a layer
+  does not change.
 - The new key `empty-rows` of the `signatories` of a theme and of a `signatories` layer (issue #94) lists one to eight
   row templates for a group that has no signers in the stacked layout. They have the fields of `rows` and the field
   `{empty}`, the `empty` text of the group, so `["{group:99pt:right}{gap:20pt}{empty}"]` prints the label in the label
   column of the signers and the text where their signing lines start. A theme without the key gives the same file as
-  before (the empty text is one paragraph at the left edge), and the table layout ignores the key. An empty group never
+  before (the empty text is one paragraph at the left edge), except for the page that held only the title (see above),
+  and the table layout ignores the key. An empty group never
   gets a signature line, a DocuSign anchor, or a signature field. `{empty}` in `rows`, and a field that only a signer
   has in `empty-rows`, are `PM0015` (an error with `--strict`), and a signature or date line in `empty-rows` is `PM0032`
   and is left out. The `columns` of `empty-text` are a setting of the table layout only (the stacked layout never read

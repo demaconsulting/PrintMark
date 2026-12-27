@@ -572,11 +572,11 @@ sections:
               - id: PrintMark-Paginator-SignatoryContinuationTitleGap
                 title: >-
                   The Paginator shall leave the space after of the title style (and no more, whatever the gap between
-                  two signers) between the repeated title of a signatories layer and what stands under it on every page
-                  that continues the layer: the box when the layer puts the title above it (also when a group heading
-                  stands at the top of the box, whatever its space above), and, when the title is inside the box, the
-                  first row on every page after the first of those pages, as on the first; and shall leave the spacing
-                  of the page of the layer, and of a layer without a repeated title, as it was.
+                  two signers or the space above of a group heading) between the repeated title of a signatories layer
+                  and what stands under it on every page that continues the layer, measured from the bottom of the
+                  title to the top of the box when the layer puts the title above it and to the top of the first row
+                  (a group heading or a signer) when the title is inside the box; and shall leave the spacing of the
+                  page of the layer, and of a layer without a repeated title, as it was.
                 justification: |
                   A reader sees one title and one box repeated page after page; a box that starts lower on the third
                   page than on the second, by an amount that depends on a setting for another distance, looks like a
@@ -585,6 +585,7 @@ sections:
                   - Paginator_Paginate_TitleAboveTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
                   - Paginator_Paginate_TitleAboveTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
                   - Paginator_Paginate_TitleInsideTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
+                  - Paginator_Paginate_TitleInsideTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
                   - Paginator_Paginate_TitleGap_KeepsTheSignerGapBetweenSignersAndAllSigners
                   - Paginator_Paginate_TitleGap_IsDeterministic
 
@@ -593,15 +594,18 @@ sections:
                   The Paginator shall place the empty rows of a signatories layer (a group without signers laid out as a
                   signer) on the page of the layer and on the pages that continue it like the rows of a signer: in the
                   box of the layer with its padding and border, aligned with the signers, whole (the group moves to the
-                  next page when it does not fit and is never split), and shall make a layer without the key keep the
-                  empty text as one paragraph.
+                  next page when it does not fit and is never split), shall make a layer without the key keep the
+                  empty text as one paragraph, and shall add no page that holds only the title when every group of the
+                  rest has no signers and no row (with or without the key).
                 justification: |
                   An approval block whose last group says "N/A: reason" must not lose its box, its alignment, or its
-                  text when the block runs over onto another page.
+                  text when the block runs over onto another page, and a group that shows nothing must not make a page
+                  of its own.
                 tests:
                   - Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer
                   - Paginator_Paginate_NoLayerEmptyRows_EmptyTextIsOneParagraph
                   - Paginator_Paginate_EmptyGroupAtTheCut_MovesWholeToTheContinuationPageInTheBox
+                  - Paginator_Paginate_EmptyGroupWithoutRows_AddsNoPageWithOnlyTheTitle
 
               - id: PrintMark-Paginator-Footnotes
                 title: >-

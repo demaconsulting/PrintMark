@@ -308,8 +308,14 @@ whose layer is boxed, padded by 16 points, and bordered, titled "Approvals" in a
   (`PrintMark-Paginator-SignatoryContinuationTitleGap`): the same with the group headings shown, where the first
   continuation page used to leave the larger of the `space-after` and the 16 points above the heading.
 - `Paginator_Paginate_TitleInsideTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
-  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): with the title inside the box the first signer is as far below
-  the title on every continuation page as on the first.
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): with the title inside the box and hidden group headings, the
+  first signer starts 0, 6, or 20 points below the bottom of the title on the second, third, and fourth (and every
+  later) page of the layer, whatever the `signer-gap` of 14.
+- `Paginator_Paginate_TitleInsideTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
+  (`PrintMark-Paginator-SignatoryContinuationTitleGap`): the same with the group headings shown, where the heading
+  under the title on the second page used to be 16 points below it (the larger of the `space-after` and the
+  `space-before` of the heading style) for a `space-after` of 0 and 6, and now is 0, 6, or 20 points below it on every
+  continuation page.
 - `Paginator_Paginate_TitleGap_KeepsTheSignerGapBetweenSignersAndAllSigners`
   (`PrintMark-Paginator-SignatoryContinuationTitleGap`): the distance between two signers is the same one on every
   continuation page and every signer is drawn once.
@@ -329,6 +335,12 @@ of 20 points, and the name) and a group without signers whose text is "N/A: reas
   (`PrintMark-Paginator-SignatoryContinuationEmptyRows`): with the number of signers at which the group is the first
   thing that no longer fits the box, its label and its text are together on a continuation page, on the same line, with
   the label ending at 217 points and the text at the x of the names, inside the border of the page.
+- `Paginator_Paginate_EmptyGroupWithoutRows_AddsNoPageWithOnlyTheTitle`
+  (`PrintMark-Paginator-SignatoryContinuationEmptyRows`): with two signers that fit the box and a group without signers
+  whose empty text is blank and whose heading is hidden, with and without `empty-rows` on the layer, the document is the
+  cover and the body only: no page holds "Approvals (continued)" with nothing under it (0.1.8 added that page when the
+  layer had no `empty-rows`).
+
 The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
 
 - `Paginator_Footnotes_NotesStandAtTheBottomUnderARule`, `Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement`, and

@@ -212,8 +212,9 @@ defaults as `border`. `continuation-title-position` chooses where the repeated t
 before) puts it in the box as the first rows, under the top padding; `above` puts it above the box, outside the border
 and the padding, at the left edge of the box, which suits a cover that draws its label as a layer of its own outside
 the box. Any other value is a `PM0012` error with the line of the key. The title leaves the `space-after` of its style
-below it on every continuation page, whatever the `signer-gap`, so the box (or the first signer, when the title is
-inside) starts at the same distance from the title on the second page and on every page after it.
+below it on every continuation page, whatever the `signer-gap` and the `space-before` of a group heading, so the box (or
+the first row under the title, a group heading or a signer, when the title is inside) starts at the same distance from
+the title on the second page and on every page after it, whether the title stands above the box or inside it.
 A box without a
 `height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
 over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
@@ -540,7 +541,9 @@ reported (`PM0032`), and no anchor and no PDF signature field is written for the
 error in a strict build; write `{name|}` for an optional field), and `{empty}` in the `rows` of a signer is reported
 with `PM0015`, because it is a field of `empty-rows` only. A malformed width or alignment word is `PM0016`, as in
 `rows`. The key is ignored by the table layout, and a theme without it (and a layer without it) prints the empty text as
-one paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`.
+one paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`. A group
+that has no signers and shows nothing at all (blank `empty` text with its heading hidden) adds no page that holds only
+the title of the layer, with or without `empty-rows`.
 
 ## E-Signature Anchors
 

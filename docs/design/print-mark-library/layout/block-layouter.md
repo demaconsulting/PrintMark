@@ -724,8 +724,8 @@ oversized-block report measures, since every page after the first holds them. Th
 set it. `SignatoryRowSet.TitleRowCount` is the number of rows at the start of `Rows` that are the `Title` (none without
 a title), so that the paginator can set the title apart from the blocks when a layer puts the title above its box.
 `SignatoryRowSet.TitleGap` is the space after of the title style (the space below the title; 0 without a title), which
-the paginator gives to the row under the title on the first continuation page when the title stands above the box, so
-that the gap there is the same as on every later page.
+the paginator gives to the row under the title on the first continuation page, whether the title stands above the box
+or inside it, so that the gap there is the same as on every later page.
 
 ###### Stacked signatory blocks
 
@@ -870,9 +870,14 @@ through `ReportBadRowWidths` (`PM0016`) unchanged. The field `{empty}` in the ro
 defines, so `ReportUnknownRowFields` reports it (`PM0015`) and adds that `{empty}` is a field of `empty-rows` only.
 
 `RestAfter` treats the rows of such a group like those of a group with a heading and no signers: they continue as a
-whole when the first row of the group is not shown, and a group that has no row at all (its templates show nothing) has
-nothing to continue. The table layout never reads the key, and a theme without it keeps `EmptyTextRows` and its rows
-exactly as before.
+whole when the first row of the group is not shown. A rest that has no row at all (every group in it has no signers and
+no row, because the empty text is blank or the templates show nothing) is no rest, so `RestAfter` returns `null` and
+no continuation page holds only the title; this holds with and without `empty-rows` (before 0.1.9 a theme without the
+key got such a page when the empty text was blank and its heading hidden). A group without a row that stands in the
+rest of groups that have rows stays in the rest, so the space after it, which the next group takes, is the same on the
+continuation pages as it was in the layout. The table layout never reads the key, and a theme without it keeps
+`EmptyTextRows` and its rows as they were; the one difference to 0.1.8 for such a theme is the page that held only the
+title.
 
 ##### Generated parts (contents and lists)
 

@@ -555,13 +555,17 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_EmptyRowsAndShowEmptyFalse_LeavesTheGroupOut`,
   `BlockLayouter_BuildSignatoryLayout_EmptyRows_SpaceAboveIsThatOfASigner`,
   `BlockLayouter_BuildSignatoryLayout_OversizedEmptyRows_AreReported`,
-  `BlockLayouter_RestAfter_EmptyGroupWithoutRows_HasNothingToContinue`, and
+  `BlockLayouter_RestAfter_EmptyGroupWithoutRows_HasNothingToContinue`,
+  `BlockLayouter_RestAfter_EmptyGroupWithoutRowsAndWithoutEmptyRows_HasNothingToContinue`,
+  `BlockLayouter_RestAfter_EmptyGroupWithoutRowsBetweenGroupsWithRows_StaysInTheRest`, and
   `BlockLayouter_BuildSignatoryLayout_EmptyRows_IsDeterministic` (`PrintMark-BlockLayouter-SignatoryEmptyRows`): a group
   with `show-empty: false` is still left out; the space above the rows of a group without signers (hidden heading, a
   signer gap of 22) is the space above the first row of the same group with a signer; rows taller than a page of 3
-  points are reported as a text overflow (`PM0022`); a group whose templates show nothing has no row and nothing that
-  continues on a following page; two layouts give the same rows.-
-  `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
+  points are reported as a text overflow (`PM0022`); a rest whose only group has no row, whether its templates show
+  nothing or (without `empty-rows`) its empty text is blank with the heading hidden, is no rest (`RestAfter` gives
+  `null`); a group without a row between two groups with rows stays in the rest, as in the layout, so the space after
+  it is unchanged on the continuation page; two layouts give the same rows.
+- `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
   (`PrintMark-BlockLayouter-StackedRowGap`): of four signers (one without a role, one without a name, one without a role
   and a company, one with a name only) a row gap of 7 puts 7 points above every row except the first of each signer,
   which keeps the space of the heading or of the signer gap, so that a template that is left out adds no gap, the

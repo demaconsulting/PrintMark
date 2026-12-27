@@ -2173,7 +2173,8 @@ sections:
               empty-rows of the theme or of a signatories layer (the layer's first), so that the label and the text of
               the group line up with the rows of the signers on the page of the layer and on the pages that continue it,
               with the group whole in the box, never write a line, an anchor, or a signature field for it, and keep the
-              table layout and a theme without the key as they were.
+              table layout and a theme without the key as they were (except that a rest of groups without signers that
+              have no row adds no continuation page that holds only the title).
             justification: |
               An approval block reads as a form when the group that nobody signs for has its label in the label column
               and its reason at the place where the signing lines start.

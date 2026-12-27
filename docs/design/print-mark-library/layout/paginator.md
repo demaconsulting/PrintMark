@@ -164,10 +164,12 @@ the lead (the repeated heading of a group when it has one, else the first row of
 `RepeatTitleGap` above it: not the larger of that and the gap that the row had in the list, which is the signer gap
 between two signers and is a gap below another signer, not below the title (this changed in 0.1.9, issue #92; before,
 the third and later continuation pages left the larger of the two, so the box of a layer with the title above it started
-lower than on the second page). The first continuation page has no lead (its title is the first rows of `Rows`), and a
-title above the box gives the row under it `SignatoryRowSet.TitleGap` in pass 1 before the split, so that a group
-heading that follows the title (whose space above is larger) does not make that page differ either; a title inside the
-box keeps the row as it is laid out. The lead is not a flow header, so it is on every page after the first, whether or
+lower than on the second page). The first continuation page has no lead (its title is the first rows of `Rows`), and the
+title, above the box or inside it, gives the row under it `SignatoryRowSet.TitleGap` in pass 1 before the split, so that
+a group heading that follows the title (whose space above is larger) does not make that page differ either: the gap
+from the bottom of the title to the top of the first row under it is the `space-after` of the title style on every
+continuation page, and a title that is inside the box has the padding of the box above it and nothing between it and
+that row. The lead is not a flow header, so it is on every page after the first, whether or
 not the page starts inside a group, and whether the group heading is hidden (`group-headings: false`) or repeated. It
 takes its room before any row of the page is placed, so no signer is dropped (the first row of a page is always placed),
 and a call without a lead (the pages of the document, the part) is laid out exactly as before. The title of the first of
