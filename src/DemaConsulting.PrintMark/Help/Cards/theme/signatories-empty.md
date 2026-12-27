@@ -1,6 +1,6 @@
 ---
-title: Empty signatory groups
-summary: Row templates for a stacked group that has no signers (empty-rows).
+title: Empty rows
+summary: Rows of an empty group.
 aliases:
   - empty-rows
 tags:

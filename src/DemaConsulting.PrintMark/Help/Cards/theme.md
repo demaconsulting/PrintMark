@@ -22,7 +22,6 @@ children:
   - toc
   - signatories
   - signatories-details
-  - signatories-empty
 see-also:
   - project/schema
   - metadata/fields
@@ -32,7 +31,7 @@ examples:
     kind: source
     language: yaml
     save-as: orchard.theme.yaml
-    description: A theme with a palette, a constant, typography, a heading style, and a footer.
+    description: A theme with a palette, a constant, typography, and a footer.
     content: |
       printmark-theme: 1
       name: Orchard
@@ -53,7 +52,7 @@ examples:
     kind: source
     language: yaml
     save-as: printmark.yaml
-    description: A strict project that applies the theme.
+    description: A strict project.
     content: |
       printmark: 1
       strict: true
@@ -64,7 +63,7 @@ examples:
     kind: source
     language: markdown
     save-as: plan.markdown
-    description: The text of the document.
+    description: The document text.
     content: |
       # Orchard Plan
 

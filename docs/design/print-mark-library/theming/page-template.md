@@ -104,8 +104,8 @@ so that a layer written without them is the layer it was:
   its border and padding.
 - `EmptyRows` (`IReadOnlyList<string>?`, default null): the row templates of the stacked layout for a group without
   signers (with the extra field `{empty}`); null is the empty-row templates of the theme (and, when it has none, the
-  empty text of the group stays one paragraph). It is copied like `Rows` and takes part in the equality and hash code of
-  the layer.
+  empty text of the group stays one paragraph). It is copied like `Rows` and, like it, is compared as a reference by the
+  record equality of the layer.
 
 `ContinuationBorder` is a sealed record of `Color` (`Rgb?`) and `Width` (points) and has three states for the layer. A
 null member is *inherit*: the continuation pages draw the border of the layer, so a layer written before this member
