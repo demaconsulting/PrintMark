@@ -188,8 +188,8 @@ public class PaginatorSignatoryContinuationBoxTests
     [Fact]
     public void Paginator_Paginate_BorderedLayerContinuation_DrawsTheBorderAroundTheRowsOfEachPage()
     {
-        // Act
-        var (layout, _) = Lay(60);
+        // Act: 55 signers, so that the last continuation page carries fewer rows than the first
+        var (layout, _) = Lay(55);
 
         // Assert: one border on the layer's page and one on every continuation page, none on the body page
         var pages = ContinuationPages(layout);

@@ -32,7 +32,8 @@ and the documentation collections) is changed by them: all of their PDFs are byt
   signer stood 8 points lower on the third page than on the second. And with the group headings shown, the second
   continuation page left the larger of the `space-after` and the `space-before` of the group heading style (16 points
   for the default heading style) between the title and the heading, where the pages after it left the `space-after`;
-  it now leaves the `space-after` for the title above the box and for the title inside the box alike. A theme changes
+  it now leaves the `space-after` for the title above the box and for the title inside the box alike (so a continuation
+  page whose gap got smaller can take one more row, and the breaks between the pages after it can move). A theme changes
   on the continuation pages when its `space-after` for the title is less than its `signer-gap` (on the third page and
   later), or, with the group headings shown, less than the `space-before` of the group heading style (on the second
   page). The page of the layer itself, a layer without a repeated title, and a layer whose `space-after` is at least the
