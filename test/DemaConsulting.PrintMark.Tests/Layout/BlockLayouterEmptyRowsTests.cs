@@ -297,6 +297,83 @@ public class BlockLayouterEmptyRowsTests
     }
 
     /// <summary>
+    ///     Proves that <c>{empty}</c> is reserved to <c>empty-rows</c>: with a key <c>empty</c> in the metadata it is still
+    ///     reported in the rows of a signer as PM0015 (a warning, an error under strict) with the hint, and it shows nothing
+    ///     (the metadata value is not seen), while <c>{empty|default}</c> is deliberate: it is not reported and gives its
+    ///     default.
+    /// </summary>
+    [Theory]
+    [InlineData(false, DiagnosticSeverity.Warning)]
+    [InlineData(true, DiagnosticSeverity.Error)]
+    public void BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRowsWithMetadataKey_IsStillReportedAndShowsNothing(bool strict, DiagnosticSeverity severity)
+    {
+        // Arrange
+        var theme = Make(rows: "\"{group:99pt:right}{empty}\", \"{empty|fallback}\"");
+
+        // Act
+        var set = Lay(theme, Metadata(("empty", new MetaScalar("LEAKED"))), out var layouter, strict);
+
+        // Assert
+        var problem = Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal(severity, problem.Severity);
+        Assert.Contains("'empty-rows' only", problem.Message, StringComparison.Ordinal);
+        var signer = set.Rows.Take(set.Spans[1].FirstRow).SelectMany(Texts).Select(text => text.Line.Text).ToList();
+        Assert.Equal(["Author:", "fallback"], signer);
+    }
+
+    /// <summary>
+    ///     Proves that <c>{index}</c> and <c>{n}</c> are reserved to the rows of a signer: with keys <c>index</c> and <c>n</c>
+    ///     in the metadata they are still reported in the empty rows as PM0015 (a warning, an error under strict) and show
+    ///     nothing for the group without signers, a field with a default is not reported and gives its default, and an
+    ///     ordinary key of the metadata still has its value there.
+    /// </summary>
+    [Theory]
+    [InlineData(false, DiagnosticSeverity.Warning)]
+    [InlineData(true, DiagnosticSeverity.Error)]
+    public void BlockLayouter_BuildSignatoryLayout_EmptyRowsWithIndexAndNInMetadata_AreStillReportedAndShowNothing(bool strict, DiagnosticSeverity severity)
+    {
+        // Arrange
+        var theme = Make(emptyRows: "\"{group:99pt:right}{index}{n}{empty}\", \"{index|x}{n|y}\", \"{title}\"");
+        var metadata = Metadata(
+            ("index", new MetaScalar("LEAKED-INDEX")),
+            ("n", new MetaScalar("LEAKED-N")),
+            ("title", new MetaScalar("Plan")));
+
+        // Act
+        var set = Lay(theme, metadata, out var layouter, strict);
+
+        // Assert
+        var missing = layouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(["index", "n"], missing.Select(d => d.Message.Split('\'')[1].Trim('{', '}')));
+        Assert.All(missing, d => Assert.Equal(severity, d.Severity));
+        Assert.Contains("reserved", missing[0].Message, StringComparison.Ordinal);
+        var texts = ApproverRows(set).SelectMany(Texts).Select(text => text.Line.Text).ToList();
+        Assert.Equal(["Approver:", "N/A: reason", "xy", "Plan"], texts);
+
+        // Assert: no value of the metadata under a reserved name is seen anywhere
+        Assert.DoesNotContain(set.Rows.SelectMany(Texts), text => text.Line.Text.Contains("LEAKED", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the reserved names change nothing for a signer: the built-in fields <c>{index}</c> and <c>{n}</c> in the
+    ///     rows of a signer still show the values of the signer while the metadata has keys of the same names, and nothing
+    ///     is reported.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_IndexAndNInSignerRowsWithMetadataKeys_ShowTheSignerValues()
+    {
+        // Arrange
+        var theme = Make(rows: "\"{index}/{n}\"");
+
+        // Act
+        var set = Lay(theme, Metadata(("index", new MetaScalar("LEAKED-INDEX")), ("n", new MetaScalar("LEAKED-N"))), out var layouter);
+
+        // Assert
+        Assert.Equal("1/1", Texts(set.Rows[0])[0].Line.Text);
+        Assert.Empty(layouter.Diagnostics);
+    }
+
+    /// <summary>
     ///     Proves that a signature or date line in the empty rows is reported as PM0032 once for each kind (a warning, an
     ///     error under strict) and left out.
     /// </summary>

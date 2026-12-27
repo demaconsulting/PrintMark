@@ -552,6 +552,16 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   one `PM0015` that says it belongs to `empty-rows`; `{signature-line}` and `{date-line}` in the empty rows are one
   `PM0032` each (a warning, an error with strict) and no rule is drawn; the width `99xx` is one `PM0016` and the field
   is written without it.
+- `BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRowsWithMetadataKey_IsStillReportedAndShowsNothing`,
+  `BlockLayouter_BuildSignatoryLayout_EmptyRowsWithIndexAndNInMetadata_AreStillReportedAndShowNothing`, and
+  `BlockLayouter_BuildSignatoryLayout_IndexAndNInSignerRowsWithMetadataKeys_ShowTheSignerValues`
+  (`PrintMark-BlockLayouter-SignatoryEmptyRows`): with a key `empty` in the metadata, `{empty}` in the rows of a signer
+  is still one `PM0015` (a warning, an error with strict) and shows nothing (no "LEAKED" text), while
+  `{empty|fallback}` is not reported and gives "fallback"; with keys `index` and `n` in the metadata, `{index}` and
+  `{n}` in the empty rows are still one `PM0015` each (a warning, an error with strict) that says they are reserved,
+  the empty group shows "xy" for `{index|x}{n|y}` and "Plan" for the ordinary key `{title}`, and no metadata value of
+  the reserved names is drawn; the rows `{index}/{n}` of a signer still give `1/1` with the same keys in the metadata
+  and no report.
 - `BlockLayouter_BuildSignatoryLayout_EmptyRowsAndShowEmptyFalse_LeavesTheGroupOut`,
   `BlockLayouter_BuildSignatoryLayout_EmptyRows_SpaceAboveIsThatOfASigner`,
   `BlockLayouter_BuildSignatoryLayout_OversizedEmptyRows_AreReported`,

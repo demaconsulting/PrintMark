@@ -665,7 +665,8 @@ internal sealed partial class BlockLayouter
     ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a field of the part (<c>part.</c>) or a constant
     ///     of the theme (<c>theme.</c>) that exists, a key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
     ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is a warning, and an
-    ///     error when the surface is strict. A malformed name is left to the expansion, which reports it.
+    ///     error when the surface is strict. A malformed name is left to the expansion, which reports it. The one exception
+    ///     is <c>{empty}</c>, which is reserved to <c>empty-rows</c>: it is reported here whatever the metadata or a signer has.
     /// </remarks>
     /// <param name="templates">The row templates.</param>
     /// <param name="request">What to draw; its fields tell the metadata and whether the run is strict.</param>
@@ -677,7 +678,9 @@ internal sealed partial class BlockLayouter
         {
             foreach (var field in FieldTemplate.FieldNames(template, SignatoryRowToken.IsNotAField, widths: true))
             {
-                if (field.HasDefault || !reported.Add(field.Name) || IsKnownRowField(field.Name, known, request.Fields))
+                // The name '{empty}' is reserved to empty-rows: no signer and no metadata key of that name can define it here
+                var reserved = RootOf(field.Name) == EmptyFieldName;
+                if (field.HasDefault || !reported.Add(field.Name) || (!reserved && IsKnownRowField(field.Name, known, request.Fields)))
                 {
                     continue;
                 }
@@ -685,8 +688,9 @@ internal sealed partial class BlockLayouter
                 _diagnostics.Add(new Diagnostic(
                     request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
                     DiagnosticCodes.MissingField,
-                    $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional."
-                    + (field.Name == EmptyFieldName ? " '{empty}' is a field of 'empty-rows' only (the text of a group without signers)." : string.Empty),
+                    reserved
+                        ? $"The field '{{{field.Name}}}' in a signatory row shows nothing: '{{empty}}' is a field of 'empty-rows' only (the text of a group without signers) and is reserved to it, so a key of the metadata or of a signer with the same name does not give it a value in a row of a signer; write '{{{field.Name}|}}' when it is meant to be optional."
+                        : $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.",
                     "signatories",
                     null));
             }
@@ -697,6 +701,31 @@ internal sealed partial class BlockLayouter
     ///     The name of the field of <c>empty-rows</c> that is the empty text of the group.
     /// </summary>
     private const string EmptyFieldName = "empty";
+
+    /// <summary>
+    ///     The names that only a signer has (<c>index</c>, <c>n</c>: every built-in row field but <c>group</c>), which are
+    ///     reserved to the rows of a signer: a group without signers has none, whatever the metadata has under the name.
+    /// </summary>
+    private static readonly string[] SignerOnlyFieldNames =
+        [.. SignatoryModel.BuiltInFields.Where(name => name != "group")];
+
+    /// <summary>
+    ///     Gets the first segment of a dotted field name (the metadata key that the name starts at).
+    /// </summary>
+    private static string RootOf(string name)
+    {
+        var dot = name.IndexOf('.', StringComparison.Ordinal);
+        return dot < 0 ? name : name[..dot];
+    }
+
+    /// <summary>
+    ///     Makes a copy of the metadata without the keys of the given names (the paths below them go with them), so that a
+    ///     reserved field name is no value of the metadata: a field with a default then uses its default.
+    /// </summary>
+    private static MetaMap WithoutKeys(MetaMap metadata, IReadOnlyCollection<string> names) =>
+        metadata.Entries.Keys.Any(key => names.Contains(key))
+            ? new MetaMap(metadata.Entries.Where(entry => !names.Contains(entry.Key)))
+            : metadata;
 
     /// <summary>
     ///     Makes the value of the field <c>{empty}</c>: the empty text of a group with its conditional groups resolved, its
@@ -732,7 +761,9 @@ internal sealed partial class BlockLayouter
     /// </summary>
     /// <remarks>
     ///     <c>{group}</c>, <c>{empty}</c>, a late field, a field of the part or a constant of the theme that exists, and a path
-    ///     that the metadata has are defined; a field with a default (<c>{x|}</c> too) is deliberate. Each name is reported once
+    ///     that the metadata has are defined; a field with a default (<c>{x|}</c> too) is deliberate. The names that only a
+    ///     signer has (<c>{index}</c>, <c>{n}</c>) are reserved to the rows of a signer: they are reported whatever the metadata
+    ///     has under the name. Each name is reported once
     ///     for the run of this call. The severity is a warning, and an error when the surface is strict.
     /// </remarks>
     /// <param name="templates">The templates of <c>empty-rows</c>.</param>
@@ -769,10 +800,10 @@ internal sealed partial class BlockLayouter
 
             foreach (var field in fields)
             {
-                var defined = field.Name is "group" or EmptyFieldName
-                    || (SignatoryModel.BuiltInFields.Contains(field.Name, StringComparer.Ordinal)
-                        ? request.Fields.Metadata.TryGet(field.Name, out _)
-                        : IsKnownRowField(field.Name, none, request.Fields));
+                // A name that only a signer has is reserved to the rows of a signer: no key of the metadata gives it a value here
+                var reserved = SignerOnlyFieldNames.Contains(RootOf(field.Name), StringComparer.Ordinal);
+                var defined = !reserved
+                    && (field.Name is "group" or EmptyFieldName || IsKnownRowField(field.Name, none, request.Fields));
                 if (field.HasDefault || defined || !reported.Add(field.Name))
                 {
                     continue;
@@ -781,7 +812,9 @@ internal sealed partial class BlockLayouter
                 _diagnostics.Add(new Diagnostic(
                     severity,
                     DiagnosticCodes.MissingField,
-                    $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one; write '{{{field.Name}|}}' when it is meant to be optional.",
+                    $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one"
+                    + (reserved ? $" ('{{{string.Join("}', '{", SignerOnlyFieldNames)}}}' belong to a signer and are reserved to the rows of a signer, so a key of the metadata with the same name does not give a value)" : string.Empty)
+                    + $"; write '{{{field.Name}|}}' when it is meant to be optional.",
                     "signatories",
                     null));
             }
@@ -925,7 +958,9 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     The values of the row templates of a group without signers: the metadata of the document, the heading of the group
     ///     (<c>{group}</c>), and the empty text of the group already expanded (<c>{empty}</c>). The signer fields (<c>{index}</c>,
-    ///     <c>{n}</c>, a name) are not defined, and a key of the document of the same name does not win over the two.
+    ///     <c>{n}</c>, a name) are not defined, and a key of the document of the same name does not win over the two. A key of
+    ///     the document named like a signer-only field (<c>index</c>, <c>n</c>) is hidden, so that the field has no value (a
+    ///     default is used).
     /// </summary>
     private sealed class EmptyGroupFieldContext : FieldContext
     {
@@ -942,7 +977,7 @@ internal sealed partial class BlockLayouter
         /// <param name="emptyText">The expanded empty text of the group.</param>
         public EmptyGroupFieldContext(FieldContext surface, SignatoryGroup group, string emptyText)
             : base(
-                surface.Metadata.Merge(new MetaMap(
+                WithoutKeys(surface.Metadata, SignerOnlyFieldNames).Merge(new MetaMap(
                 [
                     new KeyValuePair<string, MetaValue>("group", new MetaScalar(group.Heading)),
                     new KeyValuePair<string, MetaValue>(EmptyFieldName, new MetaScalar(emptyText))
@@ -963,7 +998,8 @@ internal sealed partial class BlockLayouter
     ///     templates of a stacked block are expanded with. A field that the signer does not have comes from the document, so
     ///     that a company that is the same for all signers is written once. The built-in fields <c>group</c> (the heading of
     ///     the group), <c>index</c>, and <c>n</c> stand between the two: the signer's own key wins over them, and they win
-    ///     over a key of the document.
+    ///     over a key of the document. The name <c>empty</c> is reserved to the empty rows: no key of the document or of the
+    ///     signer is a value of it here, so that the field has no value (a default is used).
     /// </summary>
     private sealed class SignerFieldContext : FieldContext
     {
@@ -979,7 +1015,7 @@ internal sealed partial class BlockLayouter
         /// <param name="signer">The signer whose fields win.</param>
         public SignerFieldContext(FieldContext surface, Signer signer)
             : base(
-                surface.Metadata.Merge(new MetaMap(Values(signer).Select(field => new KeyValuePair<string, MetaValue>(field.Key, new MetaScalar(field.Value))))),
+                WithoutKeys(surface.Metadata, [EmptyFieldName]).Merge(new MetaMap(Values(signer).Select(field => new KeyValuePair<string, MetaValue>(field.Key, new MetaScalar(field.Value))))),
                 surface.Part,
                 false,
                 surface.Constants)
@@ -1003,7 +1039,11 @@ internal sealed partial class BlockLayouter
 
             foreach (var (key, value) in signer.Fields)
             {
-                values[key] = value;
+                // '{empty}' is reserved to the empty rows, so no key of a signer gives it a value either
+                if (key != EmptyFieldName)
+                {
+                    values[key] = value;
+                }
             }
 
             return [.. values];
