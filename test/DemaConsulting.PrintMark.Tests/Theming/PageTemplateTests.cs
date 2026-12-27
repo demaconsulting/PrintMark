@@ -584,11 +584,35 @@ public class PageTemplateTests
 
     /// <summary>
     ///     Proves that a signatories layer carries the border of its continuation pages (unset, so that the border of the layer
-    ///     is used) and the place of the repeated title (inside the box), unless a theme gives them, and that both take part
-    ///     in the equality of the layer.
+    ///     is used) and the place of the repeated title (inside the box), unless a theme gives them, and that the two values
+    ///     a theme gives are kept as given.
     /// </summary>
     [Fact]
-    public void PageTemplate_SignatoriesLayer_ContinuationBox_DefaultToInheritAndInsideAndTakePartInEquality()
+    public void PageTemplate_SignatoriesLayer_ContinuationBox_DefaultToInheritAndInsideAndAreKept()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var plain = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+
+        // Act
+        var own = plain with { ContinuationBorder = new ContinuationBorder(new Rgb(1, 2, 3), 0.5), ContinuationTitlePosition = ContinuationTitlePosition.Above };
+        var none = plain with { ContinuationBorder = new ContinuationBorder(null, 0) };
+
+        // Assert
+        Assert.Null(plain.ContinuationBorder);
+        Assert.Equal(ContinuationTitlePosition.Inside, plain.ContinuationTitlePosition);
+        Assert.Equal((new Rgb(1, 2, 3), 0.5), (own.ContinuationBorder.Color.GetValueOrDefault(), own.ContinuationBorder.Width));
+        Assert.Equal(ContinuationTitlePosition.Above, own.ContinuationTitlePosition);
+        Assert.Equal((null, 0.0), (none.ContinuationBorder.Color, none.ContinuationBorder.Width));
+        Assert.Equal(ContinuationTitlePosition.Inside, none.ContinuationTitlePosition);
+    }
+
+    /// <summary>
+    ///     Proves that the border of the continuation pages and the place of the repeated title take part in the equality of
+    ///     the layer (a regression test of the value type; no requirement depends on it).
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SignatoriesLayer_ContinuationBox_TakePartInEquality()
     {
         // Arrange
         var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
@@ -598,9 +622,6 @@ public class PageTemplateTests
         var own = plain with { ContinuationBorder = new ContinuationBorder(new Rgb(1, 2, 3), 0.5), ContinuationTitlePosition = ContinuationTitlePosition.Above };
 
         // Assert
-        Assert.Null(plain.ContinuationBorder);
-        Assert.Equal(ContinuationTitlePosition.Inside, plain.ContinuationTitlePosition);
-        Assert.Equal((new Rgb(1, 2, 3), 0.5), (own.ContinuationBorder.Color.GetValueOrDefault(), own.ContinuationBorder.Width));
         Assert.NotEqual(plain, own);
         Assert.NotEqual(own, own with { ContinuationBorder = new ContinuationBorder(null, 0) });
         Assert.NotEqual(own, own with { ContinuationTitlePosition = ContinuationTitlePosition.Inside });

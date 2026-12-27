@@ -197,8 +197,8 @@ pages is tagged text; the title on the pages after it is page decoration, like a
 the title once. The title of the box is not repeated on a page without signers of the layer, such as the body that
 follows. With `continued-marker: ""` and no `continuation-title`, the plain title stands on every continuation page.
 
-The continued rows stand in the box of the layer, as the rows of the layer's own page do (from PrintMark 0.1.8; before
-that they stood at the edge of the content area, as plain rows). They are laid out at the width of the box less its
+The continued rows stand in the box of the layer, as the rows of the layer's own page do. They are laid out at the
+width of the box less its
 `padding` and start at the left edge of the box plus the left `padding`, so the fields of a `stacked` layout and the
 columns of a `table` layout line up with those of the page of the layer, on a recto and on a verso page. The top and
 bottom `padding` come out of the room of each page, and the `border` of the layer is drawn around the rows that each

@@ -547,9 +547,8 @@ sections:
 
           - id: PrintMark-Layout-TableRowStructure
             title: >-
-              The Layout subsystem shall give every cell of a table row its place in the structure from the first line
-              of the row, and shall tell the structure element of a table where the table is written in the source, so
-              that a row that a page break cuts keeps one cell for each column in column order.
+              The Layout subsystem shall keep one cell for each column, in column order, in a table row that a page
+              break cuts, and shall make the source file and line of each table available to the stages after layout.
             justification: |
               Pages break inside a row when no break between rows is allowed (a table of three tall rows); the cells of
               such a row must stay in column order and be found again on the next page, and the author must be able to

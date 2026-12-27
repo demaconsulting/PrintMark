@@ -112,8 +112,7 @@ sections:
           - id: PrintMark-Rendering-TableAudit
             title: >-
               The Rendering subsystem shall report, with the PDF file it writes, the tables whose rows do not all span
-              the same number of columns, in the order of the file, with the source file and line of each, and none for
-              a table whose rows agree.
+              the same number of columns, with the source file and line of each, and none for a table whose rows agree.
             justification: |
               The accessibility checker reports such a table without saying which it is; the subsystem knows the rows it
               wrote, so the compiler can name the table in the source.

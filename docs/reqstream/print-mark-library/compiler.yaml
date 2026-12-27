@@ -1402,10 +1402,10 @@ sections:
 
           - id: PrintMark-Compiler-AccessibilityTableLocation
             title: >-
-              The Compiler shall give the accessibility finding about a table the source file and line of the table,
-              with the text of the finding unchanged, when the table is known from the tables that the renderer flagged
-              (one for one in the order of the file, or the one flagged table), and shall leave the finding without a
-              place when it cannot tell which table it is about, and every finding about the document as a whole.
+              The Compiler shall report an accessibility finding about a table with the source file and line of the
+              table, with the text of the finding unchanged, when the finding can be assigned to that table
+              unambiguously, and shall otherwise leave the finding without a place, as it does every finding about the
+              document as a whole.
             justification: |
               A warning without a place gives the author nothing to fix, and a wrong place is worse; naming the table
               only when it is certain, and keeping the checker's text, makes the warning actionable without hiding
