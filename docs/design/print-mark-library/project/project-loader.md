@@ -40,7 +40,12 @@ reported as an error when it is missing or has no `printmark` key), and continue
 model of one content part without a project file. When an input file of a Pandoc defaults file is not found against the
 working folder but exists beside the defaults file, the error adds that path and the two ways to resolve paths against
 the defaults file (the key `x-printmark: {base: defaults-file}` and the option `--pandoc-base defaults-file`); a file
-that is nowhere gets no hint, and nothing is guessed.
+that is nowhere gets no hint, and nothing is guessed. A confined file scope refuses a name that the working folder
+resolves outside its roots with the fault `OutsideRoots` before it asks whether the file exists, so `ReadText` asks for
+the hint in that case too: when the file is an input file that exists beside the defaults file, inside the roots, the
+error is the same "was not found" text with the hint, because the base and not the roots is the cause. A file that is
+really outside the roots (no such file beside the defaults file, or one that is outside the roots as well) keeps the
+"cannot be read: ... outside the allowed roots" error.
 
 ##### Build (private)
 

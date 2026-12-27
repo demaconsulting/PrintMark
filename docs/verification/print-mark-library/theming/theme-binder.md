@@ -608,6 +608,20 @@ baseline check that does not report a doctored set, is a failure too.
   none are read (the last two turn it off), the continuation template is none by default, a name is read, a higher layer
   wins, a value that is not text is one error at its line after which the default applies, and a layer reads its
   template and title (checked against the classes of its template) and a layer without them has none.
+- `ThemeBinder_ContinuationBorder_NotSet_InheritsTheBorderAndPutsTheTitleInside`,
+  `ThemeBinder_ContinuationBorder_None_TurnsTheBorderOff`,
+  `ThemeBinder_ContinuationBorder_Map_GivesItsOwnColorAndWidth`,
+  `ThemeBinder_ContinuationBorder_LayerWithoutBorder_HasNoneUnlessGiven`,
+  `ThemeBinder_ContinuationBorder_WrongShape_IsReportedWithItsLine`,
+  `ThemeBinder_ContinuationTitlePosition_InsideAboveAndInvalid_BindOrAreReported`, and
+  `ThemeBinder_ContinuationBorder_InheritedTemplate_KeepsBothKeys` (`PrintMark-ThemeBinder-SignatoryContinuationBox`, in
+  `Theming/ThemeBinderContinuationBorderTests.cs`): a layer that writes neither key has no border of its own for its
+  continuation pages (the border of the layer is used) and the title inside; `none` gives a border without a color; a
+  map gives its color and width (0.75 points and grey when not written, none for a width of zero); a layer without a
+  border has none unless `continuation-border` gives one; a number or a list is one `PM0012` at line 5, and a key that
+  is not `color` or `width` is one finding at that line; `inside` and `above` are read, `below` and a list are one
+  `PM0012` at the line of the key with the title inside; and a template that inherits another has both keys, equal to
+  those of the same theme read again.
 
 The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

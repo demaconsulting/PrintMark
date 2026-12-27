@@ -383,6 +383,28 @@ sections:
                   - BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether
                   - BlockLayouter_Layout_TableHeader_KeepsWithFirstBodyRow
 
+              - id: PrintMark-BlockLayouter-TableCellAnchors
+                title: >-
+                  The BlockLayouter shall tie every cell of a table row to the first line of the row, also a cell whose
+                  text starts lower (a short cell of a row that is middle or bottom aligned) or that has no text, so
+                  that the structure begins the cells of every row in column order on the first page of the row.
+                justification: |
+                  A short cell has no text in the first line of a middle or bottom aligned row; if its cell were begun
+                  only where its text is, the cells of the row would come in the wrong order in the structure, and a row
+                  that a page break cuts could not keep one cell for each column.
+                tests:
+                  - BlockLayouter_Layout_TableRow_FirstLineAnchorsTheCellsThatStartLower
+
+              - id: PrintMark-BlockLayouter-TableSource
+                title: >-
+                  The BlockLayouter shall give the structure element of a table the source file and the line where the
+                  table is written.
+                justification: |
+                  A finding about a table in the finished file (the accessibility check) has no place of its own; the
+                  place that the author must fix is the table in the source.
+                tests:
+                  - BlockLayouter_Layout_Table_NodeCarriesSourceFileAndLine
+
               - id: PrintMark-BlockLayouter-TableColumns
                 title: >-
                   The BlockLayouter shall size the columns of a table to its content, or to the relative widths the

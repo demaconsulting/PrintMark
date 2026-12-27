@@ -194,6 +194,12 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_Layout_TableWrappedCell_RowHasOneSlicePerLineAndKeepsTogether`: a wrapped cell makes one row per line,
   kept together, with the other cells on the first row.
 - `BlockLayouter_Layout_TableHeader_KeepsWithFirstBodyRow`: the header stays with the first body row.
+- `BlockLayouter_Layout_TableRow_FirstLineAnchorsTheCellsThatStartLower` (`PrintMark-BlockLayouter-TableCellAnchors`):
+  for a row of several lines with a short ID and a short second cell beside a long cell, the first line of the row holds
+  an anchor for each of the two short cells when the table is middle or bottom aligned, none when it is top aligned, and
+  no later line holds any.
+- `BlockLayouter_Layout_Table_NodeCarriesSourceFileAndLine` (`PrintMark-BlockLayouter-TableSource`): a table written at
+  line 3 of `t.md` gives a table node with that file name and line.
 - `BlockLayouter_Layout_TableAlignment_RightAndCenter_PlacedInColumn`: right and centered cells are placed in their
   column.
 - `BlockLayouter_Layout_TablePadding_MovesTextAndAddsHeight`: the padding moves the text and adds to the height.

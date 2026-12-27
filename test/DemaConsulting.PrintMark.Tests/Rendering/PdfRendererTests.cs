@@ -1484,4 +1484,24 @@ public class PdfRendererTests
         Assert.Equal("LayerTinted plain", string.Concat(pdf.Letters(0).Where(RenderingReadback.IsArtifact).Select(letter => letter.Text)));
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Proves that the rendering result lists the tables whose rows span different numbers of columns with the source file
+    ///     and line of each, in the order of the file, and lists nothing when every table has rows that agree.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_TablesWithUnequalRows_ReportsTheirSource()
+    {
+        // Arrange: two tables written wrongly, and a page with no table
+        var bad = RenderingTestSupport.UnequalRowTables(("one.md", 2), ("two.md", 40));
+        var plain = RenderingTestSupport.Layout([RenderingTestSupport.Line(new StructureNode(StructureKind.Paragraph, null), 100, 0, RenderingTestSupport.Run("Plain"))]);
+
+        // Act
+        var flagged = PdfRenderer.Render(bad, RenderingTestSupport.Settings());
+        var none = PdfRenderer.Render(plain, RenderingTestSupport.Settings());
+
+        // Assert
+        Assert.Equal([new TableLocation("one.md", 2), new TableLocation("two.md", 40)], flagged.InconsistentTables);
+        Assert.Empty(none.InconsistentTables);
+    }
 }

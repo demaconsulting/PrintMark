@@ -94,6 +94,12 @@ internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyLis
     ///     Gets the space in points that the repeated title leaves below it, as the title of the first page does.
     /// </summary>
     public double RepeatTitleGap { get; init; }
+
+    /// <summary>
+    ///     Gets the number of rows at the start of <see cref="Rows"/> that are the title of the request (none when it has no
+    ///     title), so that a caller can set the title apart from the blocks.
+    /// </summary>
+    public int TitleRowCount { get; init; }
 }
 
 /// <summary>
@@ -167,11 +173,13 @@ internal sealed partial class BlockLayouter
 
         List<FlowRow> repeatTitle = [];
         var repeatTitleGap = 0.0;
+        var titleRowCount = 0;
         if (request.Title is { Length: > 0 } title)
         {
             var titleStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
             var node = new StructureNode(StructureKind.Paragraph, null);
             rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null, request.Fields));
+            titleRowCount = rows.Count;
             pending = titleStyle.SpaceAfter;
         }
 
@@ -316,7 +324,7 @@ internal sealed partial class BlockLayouter
             ReportOversizedBlocks(rows, spans, Math.Max(pageHeight - lead, 1));
         }
 
-        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap };
+        return new SignatoryRowSet(rows, spans) { RepeatTitle = repeatTitle, RepeatTitleGap = repeatTitleGap, TitleRowCount = titleRowCount };
     }
 
     /// <summary>

@@ -1400,6 +1400,22 @@ sections:
             children:
               - PrintMark-Shared-PdfKit-AccessibilityChecker
 
+          - id: PrintMark-Compiler-AccessibilityTableLocation
+            title: >-
+              The Compiler shall report an accessibility finding about a table with the source file and line of the
+              table, with the text of the finding unchanged, when the finding can be assigned to that table
+              unambiguously, and shall otherwise leave the finding without a place, as it does every finding about the
+              document as a whole.
+            justification: |
+              A warning without a place gives the author nothing to fix, and a wrong place is worse; naming the table
+              only when it is certain, and keeping the checker's text, makes the warning actionable without hiding
+              anything.
+            tests:
+              - PrintMarkCompiler_CheckAccessibility_TableFinding_NamesSourceAndLineOfTheTable
+              - PrintMarkCompiler_CheckAccessibility_SeveralTableFindings_TakePlacesInOrder
+              - PrintMarkCompiler_CheckAccessibility_TableListThatDoesNotMatch_LeavesFindingsUnlocated
+              - PrintMarkCompiler_CheckAccessibility_UnknownTableSourceAndDocumentFindings_StayUnlocated
+
           - id: PrintMark-Compiler-Deterministic
             title: >-
               The Compiler shall give the same bytes for the same sources and options on the same .NET runtime; the

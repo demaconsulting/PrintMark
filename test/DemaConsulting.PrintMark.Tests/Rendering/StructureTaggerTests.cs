@@ -398,4 +398,134 @@ public class StructureTaggerTests
         Assert.Throws<ArgumentNullException>(() => tagger.AddDestinationArea(page, link, area, "intro", null!));
         tagger.Finish();
     }
+
+    /// <summary>
+    ///     Creates a tagged document with one page and a tagger for it.
+    /// </summary>
+    /// <param name="document">Receives the document.</param>
+    /// <param name="tagger">Receives the tagger.</param>
+    private static void StartTagged(out PdfDocument document, out StructureTagger tagger)
+    {
+        document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Title");
+        tagger = new StructureTagger(document.StructureBuilder);
+    }
+
+    /// <summary>
+    ///     Proves the cause of issue 77: a cell that is entered again after the cells after it (the continuing text of a row
+    ///     that is split across pages) is the same element, not a second cell of the row, so the row keeps one cell per column.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_CellEnteredAgainInOpenRow_IsTheSameCell()
+    {
+        // Arrange: a row of three cells, the text of the second continuing after the third was drawn
+        StartTagged(out var document, out var tagger);
+        using var _ = document;
+        var table = new StructureNode(StructureKind.Table, null);
+        var body = new StructureNode(StructureKind.TableBody, table);
+        var row = new StructureNode(StructureKind.TableRow, body);
+        var cells = Enumerable.Range(1, 3).Select(_ => new StructureNode(StructureKind.TableCell, row)).ToList();
+        var content = document.Pages[0].BeginContent();
+
+        // Act
+        var first = tagger.Enter(cells[0]);
+        using (content.Tag(first)) { content.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(72, 700).ShowText("one").EndText(); }
+
+        var second = tagger.Enter(cells[1]);
+        using (content.Tag(second)) { content.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(172, 700).ShowText("two").EndText(); }
+
+        var third = tagger.Enter(cells[2]);
+        using (content.Tag(third)) { content.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(272, 700).ShowText("three").EndText(); }
+
+        var again = tagger.Enter(cells[1]);
+        using (content.Tag(again)) { content.BeginText().SetFont(PdfStandardFont.Helvetica, 11).MoveText(172, 680).ShowText("more").EndText(); }
+
+        content.Finish();
+        tagger.Finish();
+        using var pdf = PdfReadback.Open(document.ToArray());
+
+        // Assert: the same element, and a row of exactly three cells in column order
+        Assert.Same(second, again);
+        var elements = pdf.Elements;
+        var rowAt = elements.ToList().FindIndex(element => element.Type == "TR");
+        var cellElements = elements.Skip(rowAt + 1).Where(element => element.Depth == elements[rowAt].Depth + 1).ToList();
+        Assert.Equal(["TD", "TD", "TD"], cellElements.Select(element => element.Type));
+        Assert.Equal("one", cellElements[0].Text);
+        Assert.StartsWith("two", cellElements[1].Text, StringComparison.Ordinal);
+        Assert.EndsWith("more", cellElements[1].Text, StringComparison.Ordinal);
+        Assert.Equal("three", cellElements[2].Text);
+        Assert.DoesNotContain(pdf.AccessibilityIssues, issue => issue.Kind == PdfUaIssueKind.TableStructure);
+        Assert.Empty(tagger.InconsistentTables());
+    }
+
+    /// <summary>
+    ///     Proves that the cells that were left stay open while their row is open and end when the row is left, and that
+    ///     finishing ends the cells of a row that is still open.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_LeftCells_EndWithTheirRowAndInFinish()
+    {
+        // Arrange: two rows of two cells
+        StartTagged(out var document, out var tagger);
+        using var _ = document;
+        var table = new StructureNode(StructureKind.Table, null);
+        var body = new StructureNode(StructureKind.TableBody, table);
+        var firstRow = new StructureNode(StructureKind.TableRow, body);
+        var secondRow = new StructureNode(StructureKind.TableRow, body);
+        var cells = new[] { firstRow, firstRow, secondRow, secondRow }.Select(row => new StructureNode(StructureKind.TableCell, row)).ToList();
+
+        // Act / Assert: in the first row the left cell stays open (document, table, body, row, two cells)
+        tagger.Enter(cells[0]);
+        tagger.Enter(cells[1]);
+        Assert.Equal(6, document.StructureBuilder.OpenElementCount);
+
+        // The second row ends the first row and its cells (document, table, body, row, one cell)
+        tagger.Enter(cells[2]);
+        Assert.Equal(5, document.StructureBuilder.OpenElementCount);
+
+        // Finish ends the cell that was left in the open second row too
+        tagger.Enter(cells[3]);
+        Assert.Equal(6, document.StructureBuilder.OpenElementCount);
+        tagger.Finish();
+        Assert.Equal(0, document.StructureBuilder.OpenElementCount);
+        Assert.NotEmpty(document.ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that the audit lists the tables whose rows span different numbers of columns, in file order, with their
+    ///     place in the source, counting a spanning cell as the columns it spans, and lists nothing for tables whose rows agree.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_InconsistentTables_RowsThatDiffer_AreListedWithTheirSource()
+    {
+        // Arrange: a good table (a row with a spanning cell and a row with three cells), then a bad one (two cells, then three)
+        StartTagged(out var document, out var tagger);
+        using var _ = document;
+        void Row(StructureNode section, params int[] spans)
+        {
+            var row = new StructureNode(StructureKind.TableRow, section);
+            foreach (var span in spans)
+            {
+                tagger.Enter(new StructureNode(StructureKind.TableCell, row, columnSpan: span));
+            }
+        }
+
+        var good = new StructureNode(StructureKind.Table, null) { SourceName = "good.md", Line = 3 };
+        var bad = new StructureNode(StructureKind.Table, null) { SourceName = "bad.md", Line = 9 };
+
+        // Act
+        Row(new StructureNode(StructureKind.TableBody, good), 2, 1);
+        Row(new StructureNode(StructureKind.TableBody, good), 1, 1, 1);
+        var consistent = tagger.InconsistentTables();
+        Row(new StructureNode(StructureKind.TableBody, bad), 1, 1);
+        Row(new StructureNode(StructureKind.TableBody, bad), 1, 1, 1);
+        var flagged = tagger.InconsistentTables();
+        tagger.Finish();
+
+        // Assert
+        Assert.Empty(consistent);
+        Assert.Equal([new TableLocation("bad.md", 9)], flagged);
+    }
 }

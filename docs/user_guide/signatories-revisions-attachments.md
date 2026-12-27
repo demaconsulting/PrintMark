@@ -186,8 +186,8 @@ page-templates:
 | `border` | `{color, width}` of a frame around the block; `none` for no frame |
 
 Every signer of a layer always appears. The `height` of the box is the room on the page of the layer: the signer blocks
-that fit are drawn there, and the signers that do not fit continue on the pages that follow, as ordinary pages with the
-same layout, columns, and order, so a cover can keep a fixed "Approvals" frame whatever the number of signers. A signer
+that fit are drawn there, and the signers that do not fit continue on the pages that follow, with the same
+layout, columns, and order, so a cover can keep a fixed "Approvals" frame whatever the number of signers. A signer
 is never split between the box and the next page. A group that was started in the box has its heading marked as
 continued on the next page (`Approvers (continued)`). The title is marked as continued too (`Approvals (continued)`) and
 stands at the top of every page that continues the layer, not only the first of them, so that each of those pages says
@@ -196,6 +196,22 @@ or more pages also repeats its heading and column header below the title, as in 
 pages is tagged text; the title on the pages after it is page decoration, like a repeated heading, so the structure has
 the title once. The title of the box is not repeated on a page without signers of the layer, such as the body that
 follows. With `continued-marker: ""` and no `continuation-title`, the plain title stands on every continuation page.
+
+The continued rows stand in the box of the layer, as the rows of the layer's own page do. They are laid out at the
+width of the box less its
+`padding` and start at the left edge of the box plus the left `padding`, so the fields of a `stacked` layout and the
+columns of a `table` layout line up with those of the page of the layer, on a recto and on a verso page. The top and
+bottom `padding` come out of the room of each page, and the `border` of the layer is drawn around the rows that each
+continuation page actually carries (as high as those rows and their padding, not as the box of the layer). A layer
+whose box is the content frame, with no `padding` and no `border`, continues exactly as before. If the box leaves no
+room for a signer on the page template of the continuation pages (that template may have other margins), the signers
+continue at the width of the content frame without the padding and the border, and the error `PM0032` says so.
+`continuation-border` chooses the border of the continuation pages: left out, it is the `border` of the layer; `none`
+draws no border there (the layer's own page keeps its border); `{color, width}` is its own border, with the same
+defaults as `border`. `continuation-title-position` chooses where the repeated title stands: `inside` (the default, as
+before) puts it in the box as the first rows, under the top padding; `above` puts it above the box, outside the border
+and the padding, at the left edge of the box, which suits a cover that draws its label as a layer of its own outside
+the box. Any other value is a `PM0012` error with the line of the key.
 A box without a
 `height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
 over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
@@ -232,6 +248,8 @@ rather than a silent loss of signers, and so is a signatories layer on an insert
 | `continued-marker` | `signatories` | The text after a heading that continues | `(continued)` |
 | `continuation-template` | `signatories`, layer | The page template of the continuation | the content template |
 | `continuation-title` | layer | The whole title of every continuation page | `title` and marker |
+| `continuation-title-position` | layer | `inside` the box or `above` it | `inside` |
+| `continuation-border` | layer | `{color, width}` or `none` around the rows of each continuation page | the `border` |
 
 The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields. Only
 when a single signer block is taller than a whole page, so that it cannot be placed without being split, is a warning

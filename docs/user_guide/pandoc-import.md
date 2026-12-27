@@ -27,7 +27,9 @@ does PrintMark by default, so a defaults file that builds with Pandoc builds the
 write the paths the other way: bare names (`title.txt`, `generated/intro.md`) that are meant to be relative to the
 folder of the defaults file. Run from the repository root, such a file fails with `PM0012 Input file 'title.txt' was not
 found`, and the message adds where the file was found: `It was found beside the defaults file as
-'docs/x/title.txt'`. Choose the folder of the defaults file in one of two ways:
+'docs/x/title.txt'`. The same message is given when `--file-access within` confines the paths (for example with
+`--allow-root docs`), because the cause is the base and not the roots; an input that is really outside the allowed
+roots is still reported as `outside the allowed roots`. Choose the folder of the defaults file in one of two ways:
 
 - Write `x-printmark: {base: defaults-file}` in the defaults file. The values are `working` (the default) and
   `defaults-file`.

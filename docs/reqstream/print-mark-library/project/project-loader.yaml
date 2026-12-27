@@ -32,13 +32,19 @@ sections:
                   defaults, read the project file that the frame of Pandoc defaults names through the file scope and
                   report a file that is missing or is not a native project as an error, and report a Pandoc input file
                   that is missing but is found beside the defaults file with the path found and the two ways to resolve
-                  paths against the defaults file.
+                  paths against the defaults file, also when the file scope confines the paths and the working folder
+                  puts the file outside its roots, while a file that is really outside the roots is still reported as
+                  outside the allowed roots.
                 justification: |
                   The loader owns the scope and the overrides, so it carries the choice of the host to the import and
                   reads the project of the frame. The hint turns the most common mistake of a moved definition into a
-                  message that says what to change, without guessing a folder.
+                  message that says what to change, without guessing a folder, and a confined build gets the same
+                  advice instead of a message about roots that blames the wrong thing.
                 tests:
                   - ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint
+                  - ProjectLoader_Load_ConfinedScopeInputBesideDefaults_MessageHasHint
+                  - ProjectLoader_Load_ConfinedScopeInputReallyOutside_KeepsOutsideRootsMessage
+                  - ProjectLoader_Load_ConfinedScopeBesideAlsoOutside_KeepsOutsideRootsMessage
                   - ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder
                   - PandocFrame_ProjectAndInlineKeys_Error
                   - PandocFrame_ProjectPointer_LoadsNativeProject

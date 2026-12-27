@@ -650,6 +650,17 @@ others, or a diagnostic out of the order of the stages is a failure.
   `PM0009`.
 - `PrintMarkCompiler_CheckAccessibility_Findings_AreWarnings`: a compiled document gives no finding; a PDF file without
   tags, title, or language gives warnings with the accessibility code; null is rejected.
+- `PrintMarkCompiler_CheckAccessibility_TableFinding_NamesSourceAndLineOfTheTable` and
+  `PrintMarkCompiler_CheckAccessibility_SeveralTableFindings_TakePlacesInOrder`
+  (`PrintMark-Compiler-AccessibilityTableLocation`): a rendered file with a table whose rows differ gives a `PM0011`
+  warning with the checker text unchanged and the source file and line of the table; two such tables give two findings
+  with their places in the order of the file.
+- `PrintMarkCompiler_CheckAccessibility_TableListThatDoesNotMatch_LeavesFindingsUnlocated` and
+  `PrintMarkCompiler_CheckAccessibility_UnknownTableSourceAndDocumentFindings_StayUnlocated`
+  (`PrintMark-Compiler-AccessibilityTableLocation`): without a list, with an empty list, or with a list whose count
+  differs from the findings (more than one table) the findings have no place; one listed table is the place of every
+  table finding; a table without a file name or line is not named; the findings about a file without tags, title, or
+  language never get a place.
 
 #### Determinism
 

@@ -362,6 +362,19 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   vertical lines on its three rows and three horizontal lines, and a table of sixty rows has on every page the two sides
   of the frame and four vertical lines on every row, the top line and the line under the header on every page, and the
   bottom line on the last page only.
+- `LayoutSubsystem_TableRowSplit_ThreeTallRows_EveryRowHasOneCellPerColumnInOrder`,
+  `LayoutSubsystem_TableRowSplit_LongCellInMiddleColumn_EveryRowHasOneCellPerColumnInOrder`,
+  `LayoutSubsystem_TableRowSplit_RowTallerThanPage_StaysOneRowOfThreeCells`,
+  `LayoutSubsystem_TableRowSplit_TwoSplitRows_AllRowsHaveThreeCells`, and
+  `LayoutSubsystem_TableRowSplit_LowerAlignedShortCells_AreBeforeTheLongCell` (`PrintMark-Layout-TableRowStructure`):
+  generated tables (the text is made of numbered tokens, not taken from any real document) of three rows that are each
+  taller than half a page, so that no break between rows is allowed and a row is cut by a page break; a table with the
+  long text in the middle column; one row taller than two pages with every cell continuing; seven rows with two rows
+  cut; and a table with a short cell after the long one, each with the cells aligned to the top, the middle, and the
+  bottom, a repeated header, stripes, padding `[3, 4.5]`, and a width of 99 percent. In the PDF file read back every row
+  (the header row included) has exactly three cells in the order of the columns, each cell holds all the text of its
+  source cell, and the accessibility checker has no finding. The scenarios failed before the cells were parked and
+  anchored.
 - `LayoutSubsystem_Table_CellLayout_AlignPaddingStripesAndWidthFollowTheStyle` (`PrintMark-Layout-TableCellValign`,
   `-TableCellPadding`, `-TableStripeStart`, and `-TableWidth`): in a table whose second cell has several lines, the
   first cell stands at the first line for `top`, at the middle for `middle` (within half a line), and at the last line
@@ -649,6 +662,15 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   headings shown, not repeated, or hidden, the override and the marker, nothing placed on the first page, the title as
   decoration that takes its room) and the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRepeatTitle`: the
   artifact rows of the title and the page height of the oversized-block report).
+- `LayoutSubsystem_SignatoryContinuation_BoxedLayer_RowsStandInTheBoxOnEveryPage`
+  (`PrintMark-Layout-SignatoryContinuationBox`): a cover whose layer is 40 points in from the left of the content frame,
+  padded by 12 points, bordered, with the title above the box and thirty signers has every signer once and in order at
+  124 points (72 + 40 + 12) on every page, a border at 112 points on the cover and on each continuation page and none
+  on the body page, the title at 112 points above the border on each continuation page, and nothing reported.
+  `PrintMark-Layout-SignatoryContinuationBox` is also proved by its children, the `Paginator` unit
+  (`PrintMark-Paginator-SignatoryContinuationBox`, `PrintMark-Paginator-SignatoryContinuationBorder`, and
+  `PrintMark-Paginator-SignatoryContinuationTitlePosition`) and the `PageLayerPainter` unit
+  (`PrintMark-PageLayerPainter-ContinuationBox`).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not

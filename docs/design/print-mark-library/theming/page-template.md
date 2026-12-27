@@ -89,6 +89,37 @@ cases are:
 | `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, layout, rows, continuation) |
 | `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
 
+Continuation data of `SignatoriesLayer`: besides its own page, a signatories layer can say how the signers that do not
+fit its box are continued on the pages after it. The record carries four init-only members for this, all with defaults
+so that a layer written without them is the layer it was:
+
+- `ContinuationTemplate` (`string?`, default null): the name of the page template of the continuation pages; null takes
+  the one of the `signatories` section of the theme, then the content template.
+- `ContinuationTitle` (`string?`, default null): the full text of the title that the continuation pages repeat; null is
+  the title of the layer followed by the continued marker.
+- `ContinuationBorder` (`ContinuationBorder?`, default null): the border drawn around the rows of each continuation
+  page; null is *inherit* (the `BorderColor` and `BorderWidth` of the layer), see below.
+- `ContinuationTitlePosition` (`ContinuationTitlePosition`, default `Inside`): where the repeated title stands,
+  `Inside` the box as its first rows (the position of the title on the layer's own page), or `Above` the box, outside
+  its border and padding.
+
+`ContinuationBorder` is a sealed record of `Color` (`Rgb?`) and `Width` (points) and has three states for the layer. A
+null member is *inherit*: the continuation pages draw the border of the layer, so a layer written before this member
+existed keeps the look it had. A record with a color and a width is an *override*: that border is drawn around the rows
+of each continuation page instead of the border of the layer. A record whose `Color` is null is *none*: no border is
+drawn on the continuation pages (the binder reads `continuation-border: none` as this value and gives it a width of
+zero). The unit does not check the width; the binder reads it with the keys, defaults, and range of `border`, and the
+paginator resolves the border through `PageLayerPainter.ContinuationBorderOf` (see *Paginator Design*).
+`ContinuationTitlePosition` is an enumeration of exactly the two values `Inside` and `Above`; the binder reads `inside`
+and `above` and reports any other text as `PM0012` (see *ThemeBinder Design*), so no third position can exist in the
+model.
+
+Both new members, like the rest of the layer, are part of the value: the record is immutable (init-only members, a layer
+is changed only with a `with` expression that makes a new value), and `ContinuationBorder` and
+`ContinuationTitlePosition` take part in the structural equality and hash code of the layer, so two layers that differ
+in either are not equal and a `with` expression that sets neither gives an equal layer. A layer whose members are all
+defaults (null border, title inside) is equal to one built before the members existed.
+
 Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans, the scale, rise,
 and drop of superscripts and subscripts, 0.7, 0.35, and 0.15 by default, `BreakTokens`, and `FallbackFonts`: the names
 of the theme fonts that draw the characters that no bundled font has, in order, empty by default; the list is kept as a

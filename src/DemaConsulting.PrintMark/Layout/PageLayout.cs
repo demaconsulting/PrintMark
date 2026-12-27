@@ -194,6 +194,18 @@ internal sealed class StructureNode
     public StructureNode? Parent { get; }
 
     /// <summary>
+    ///     Gets the name of the source file that the element was written in, so that a finding about the element in the
+    ///     finished file can name the place to fix; <see langword="null"/> when layout does not know it (set for a
+    ///     <see cref="StructureKind.Table"/> that came from Markdown).
+    /// </summary>
+    public string? SourceName { get; init; }
+
+    /// <summary>
+    ///     Gets the 1-based line in <see cref="SourceName"/> where the element starts; 0 when unknown.
+    /// </summary>
+    public int Line { get; init; }
+
+    /// <summary>
     ///     Gets the heading level as written in the source (1 through 6) for a heading; 0 for other kinds. Adjusting
     ///     levels for accessibility is the renderer's concern, so the level as written is kept.
     /// </summary>

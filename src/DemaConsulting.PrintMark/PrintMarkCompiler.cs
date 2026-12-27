@@ -501,7 +501,7 @@ public sealed class PrintMarkCompiler
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
         // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
         // would only repeat the error that was reported with its own findings
-        diagnostics.AddRange(CheckAccessibility(rendered.Bytes));
+        diagnostics.AddRange(CheckAccessibility(rendered.Bytes, rendered.InconsistentTables));
         if (pdfa != PdfALevel.None && !PdfRenderer.RefusesPdfA(layout))
         {
             diagnostics.AddRange(CheckPdfA(rendered.Bytes, project?.Spec.Strict ?? false));
@@ -1109,21 +1109,58 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Reads a finished file with the accessibility checker of the PDF library.
     /// </summary>
+    /// <remarks>
+    ///     The checker gives no page and no object for a finding about a table, so the table is found by order: the renderer
+    ///     counts the columns of every row of every table it wrote and lists the tables whose rows differ, in the order of
+    ///     the file, and the findings about tables take the source file and line of those tables one for one. When the
+    ///     numbers do not match, a single flagged table is the one every table finding is about; otherwise the findings
+    ///     stay without a location rather than name the wrong table. Findings about the document as a whole never get one.
+    /// </remarks>
     /// <param name="pdf">The bytes of the PDF file. Must not be null.</param>
+    /// <param name="tables">
+    ///     The tables whose rows differ in the file, in file order, with their place in the source; <see langword="null"/>
+    ///     or empty when none is known.
+    /// </param>
     /// <returns>One warning for each finding; none when the checker finds nothing.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="pdf"/> is null.</exception>
-    internal static IReadOnlyList<Diagnostic> CheckAccessibility(byte[] pdf)
+    internal static IReadOnlyList<Diagnostic> CheckAccessibility(byte[] pdf, IReadOnlyList<TableLocation>? tables = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
 
         using var document = PdfDocument.Open(pdf);
-        return PdfUaChecker.Check(document)
-            .Select(issue => new Diagnostic(
+        var issues = PdfUaChecker.Check(document);
+
+        // Locate the findings about tables: one for one when the counts agree, all of them when one table is flagged
+        var flagged = tables ?? [];
+        var tableFindings = issues.Count(issue => issue.Kind == PdfUaIssueKind.TableStructure);
+        var diagnostics = new List<Diagnostic>(issues.Count);
+        var seen = 0;
+        foreach (var issue in issues)
+        {
+            TableLocation? place = null;
+            if (issue.Kind == PdfUaIssueKind.TableStructure)
+            {
+                if (flagged.Count == tableFindings)
+                {
+                    place = flagged[seen];
+                }
+                else if (flagged.Count == 1)
+                {
+                    place = flagged[0];
+                }
+
+                seen++;
+            }
+
+            // A table that came from no source file (or whose line is not known) cannot be named
+            var known = place is { SourceName.Length: > 0, Line: >= 1 } && !string.IsNullOrWhiteSpace(place.SourceName);
+            diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.AccessibilityFinding,
                 $"Accessibility check: {issue.Message}",
-                null,
-                null))
-            .ToList();
+                known ? place!.SourceName : null,
+                known ? place!.Line : null));
+        }
+        return diagnostics;
     }
 }

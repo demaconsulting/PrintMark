@@ -127,6 +127,14 @@ and clears every `LayerEdge` of the other layers that names a removed layer, so 
 written (the edge of the box itself; a box with no other vertical edge stands at the top of its reference) and the
 absence is not an unknown id, which is reported at bind time. Nothing is reported for it.
 
+`ContinuationBox(layer, continuation, side, em)` resolves the box of a signatories layer on a continuation page: the
+same `BoxMath.Resolve` as the layer's own page, against the page and the content frame of the continuation template on
+the given side (the original layer is used, so a relative edge only moves the box vertically and does not change its x
+or width). `ContinuationBorderOf(layer)` is the border of such a page: the `continuation-border` of the layer when it
+has one (none when its color is unset), else the `border`; no color or a width of zero is no border. `BorderShape` makes
+the stroked shape of a layer border and is used by `PaintSignatories` and by the paginator for the continuation pages,
+so the two borders are made one way. The placement of the continued rows is the paginator's (see *Paginator Design*).
+
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 
 `Lower` turns the header and the footer of a template into layers for one page: a row layer for the row that the side

@@ -17,6 +17,51 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.8
+
+Three fixes change the structure of the PDF file, the text of a message, or the pages that carry the rest of a
+signatories layer for existing input. The pages of every other document, and everything else that is drawn, are
+unchanged.
+
+- A table row that a page break cuts (issue #77) is tagged with one cell for each column. Before, such a row got an
+  extra cell element for the text that continued on the next page, and `PM0011` ("A table row spans 3 column(s) but an
+  earlier row spans 2") was reported on a well-formed table; it showed when a table had no break between rows that was
+  allowed (a table of three tall rows) and the cells were middle or bottom aligned or a cell other than the last
+  continued. The page layout is not changed (the rule that keeps the first and last rows of a table with their neighbors
+  is not relaxed, so no page count changes), only the structure tree: the cells of a row are now one element each, in
+  the order of the columns, also when the cells are aligned to the middle or the bottom (a short cell used to come after
+  the long cell). The warning now also names the file and the line where the table starts (`doc.md:14: PM0011: ...`)
+  when the table is the one that has the problem; a finding about the document as a whole has no place, as before. With
+  the cause fixed, the warning should appear only for a table that is really wrong.
+- The message for a Pandoc input file under `--file-access within` (issue #78) changes the text of one existing error. A
+  document that builds, and an error of any other kind, are unchanged. A Pandoc defaults file with bare input names
+  (`title.txt`) that is run from a folder above it with
+  `--file-access within` (or `--allow-root`) reported `PM0012 Input file 'title.txt' cannot be read: Path 'title.txt'
+  is outside the allowed roots`, because the working folder puts the name outside the roots. When the file exists
+  beside the defaults file, inside the roots, the message is now the one that the same run without confinement gives:
+  `Input file 'title.txt' was not found. It was found beside the defaults file as 'docs/x/title.txt'`, with the two ways
+  to resolve paths against the defaults file (`x-printmark: {base: defaults-file}` and `--pandoc-base defaults-file`).
+  An input that is really outside the allowed roots, also one whose twin beside the defaults file is outside them, is
+  still reported as `outside the allowed roots`.
+- The pages that carry the signers that do not fit the box of a `signatories` layer (issue #90) now stand in the box of
+  the layer. Before, the continued rows were placed as plain rows at the left edge of the content frame and at its
+  full width: the `padding` of the layer was not applied (the fields were shifted left by the padding, and the columns
+  of a `table` layout got other widths), the `border` was not drawn, and the vertical padding was not taken out of the
+  room of the page. Now the rows are laid out at the width of the box less its padding and start at the left edge of the
+  box plus the left padding (on a verso page too, with its own frame), the top and bottom padding come out of the room
+  of each page, and the `border` of the layer is drawn around the rows that each continuation page carries. Two new
+  optional keys of a `signatories` layer control it: `continuation-border` (left out, the `border` of the layer;
+  `none`, no border on the continuation pages; `{color, width}`, its own) and `continuation-title-position` (`inside`,
+  the default and the place of the repeated title until now, or `above` the box). A theme that has a `padding` or a
+  `border` on an overflowing `signatories` layer, or whose box is not the content frame in x or width (a layer without a
+  `box` is as wide as the page), changes on those continuation pages; this is the fix. A layer whose box is the content
+  frame and that has no padding and no border gives the same file. To keep the continuation pages without a frame, write
+  `continuation-border: none`; there is no switch for the old placement of the rows, which was the defect. When the box
+  leaves no room for a signer on the page template of the continuation pages (that template has other margins), the
+  rows continue at the width of the content frame without padding and border, and `PM0032` is reported. Of the samples,
+  `maintenance-procedure` (a padded and bordered approvals box on its cover that continues on the next page) changes
+  on that page; the others give the same file.
+
 ## Behavior Changes in 0.1.7
 
 The alignment of a field in a stacked signatory row (issue #84) changes the output of one existing input. A document

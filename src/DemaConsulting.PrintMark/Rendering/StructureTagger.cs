@@ -18,6 +18,13 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///         ones it needs, so an element that spans several lines or pages stays one element.
 ///     </para>
 ///     <para>
+///         A table cell is the exception to "ended when left": the cells of a row are drawn line by line, and a row that
+///         continues on the next page enters its cells again, so a cell that is left stays parked until its row is closed
+///         (and is then ended before the row). That keeps every cell one element, with one cell for each column in every
+///         row, however a row is split across pages. The tagger also counts the columns of every row element, so that
+///         <see cref="InconsistentTables"/> can name the table the accessibility checker complains about.
+///     </para>
+///     <para>
 ///         Heading levels are taken from the outline depth that layout computed, not from the level as written, because
 ///         accessibility checkers require that the first heading is level 1 and that a heading is never more than one level
 ///         deeper than the heading before it; the size a heading is drawn in is unaffected.
@@ -38,6 +45,18 @@ internal sealed class StructureTagger
     ///     How many elements were begun for each node that carries an identifier, so that every element gets its own.
     /// </summary>
     private readonly Dictionary<StructureNode, int> _identifierUses = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    ///     The cell elements that were left while their row is still open, by node: a cell whose text continues on another
+    ///     page is entered again later, and must then be the same element, not a second cell of the row.
+    /// </summary>
+    private readonly Dictionary<StructureNode, PdfStructureElementBuilder> _parked = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    ///     The audit of every table element that was begun, in the order they were begun: the nodes and the column count of
+    ///     each row element, as the accessibility checker counts them.
+    /// </summary>
+    private readonly List<(StructureNode Node, List<int> RowSpans)> _tables = [];
 
     /// <summary>
     ///     The document element that every top-level element is a child of.
@@ -66,6 +85,21 @@ internal sealed class StructureTagger
     ///     Gets the number of elements that are open below the document element.
     /// </summary>
     public int OpenCount => _open.Count;
+
+    /// <summary>
+    ///     Lists the tables whose rows do not all span the same number of columns, in the order the tables were begun, with
+    ///     the place in the source that each came from.
+    /// </summary>
+    /// <remarks>
+    ///     This is the audit that lets the compiler name the table when the accessibility checker reports that its rows
+    ///     differ: the checker gives no page and no object, so the tagger counts the columns of every row element itself,
+    ///     in the way the checker does (a cell counts as the columns it spans). It is empty for a well-formed file.
+    /// </remarks>
+    public IReadOnlyList<TableLocation> InconsistentTables() =>
+        _tables
+            .Where(table => table.RowSpans.Distinct().Count() > 1)
+            .Select(table => new TableLocation(table.Node.SourceName, table.Node.Line))
+            .ToList();
 
     /// <summary>
     ///     Maps the role of a structure node to the standard structure type that a PDF reader knows.
@@ -137,7 +171,16 @@ internal sealed class StructureTagger
         for (var i = shared; i < path.Count; i++)
         {
             var parent = i == 0 ? _document : _open[i - 1].Element;
+
+            // A cell that was left while its row stayed open is the same cell when its text continues: take its element up again
+            if (_parked.Remove(path[i], out var resumed))
+            {
+                _open.Add((path[i], resumed));
+                continue;
+            }
+
             var element = Structure.BeginElement(TypeOf(path[i]), parent);
+            Audit(path[i]);
 
             // A header cell heads its column, and a cell that spans columns says how many
             if (path[i].Kind == StructureKind.TableHeaderCell)
@@ -243,19 +286,71 @@ internal sealed class StructureTagger
     public void Finish()
     {
         CloseTo(0);
+        EndParked(null);
         _document.End();
     }
 
     /// <summary>
     ///     Ends the open elements below a depth, innermost first.
     /// </summary>
+    /// <remarks>
+    ///     A table cell is not ended when it is left: its row may go on, and a cell whose text continues on the next page
+    ///     must stay the one cell of the row. It is parked until its row is closed, which ends the cells of the row first.
+    /// </remarks>
     /// <param name="depth">The number of open elements to keep.</param>
     private void CloseTo(int depth)
     {
         for (var i = _open.Count - 1; i >= depth; i--)
         {
-            _open[i].Element.End();
+            var (node, element) = _open[i];
             _open.RemoveAt(i);
+            if (node.Kind is StructureKind.TableCell or StructureKind.TableHeaderCell)
+            {
+                _parked[node] = element;
+                continue;
+            }
+
+            // The cells of a row end with it, in the order they were begun, before the row itself
+            if (node.Kind == StructureKind.TableRow)
+            {
+                EndParked(node);
+            }
+
+            element.End();
+        }
+    }
+
+    /// <summary>
+    ///     Ends the parked cell elements of one row, or every parked cell element.
+    /// </summary>
+    /// <param name="row">The row whose cells end, or <see langword="null"/> for every parked cell.</param>
+    private void EndParked(StructureNode? row)
+    {
+        foreach (var (node, element) in _parked.Where(entry => row is null || ReferenceEquals(entry.Key.Parent, row)).ToList())
+        {
+            element.End();
+            _parked.Remove(node);
+        }
+    }
+
+    /// <summary>
+    ///     Counts what the accessibility checker counts about the tables: the rows of every table element and the columns
+    ///     that the cells of every row element span.
+    /// </summary>
+    /// <param name="node">The node of the element that was just begun.</param>
+    private void Audit(StructureNode node)
+    {
+        switch (node.Kind)
+        {
+            case StructureKind.Table:
+                _tables.Add((node, []));
+                break;
+            case StructureKind.TableRow when _tables.Count > 0:
+                _tables[^1].RowSpans.Add(0);
+                break;
+            case StructureKind.TableCell or StructureKind.TableHeaderCell when _tables.Count > 0 && _tables[^1].RowSpans.Count > 0:
+                _tables[^1].RowSpans[^1] += Math.Max(node.ColumnSpan, 1);
+                break;
         }
     }
 
@@ -279,3 +374,10 @@ internal sealed class StructureTagger
         };
     }
 }
+
+/// <summary>
+///     Where a table that the accessibility checker would complain about stands in the source.
+/// </summary>
+/// <param name="SourceName">The name of the source file of the table, or <see langword="null"/> when it is not known.</param>
+/// <param name="Line">The 1-based line of the table in the source file; 0 when it is not known.</param>
+internal sealed record TableLocation(string? SourceName, int Line);

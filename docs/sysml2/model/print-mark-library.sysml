@@ -40,7 +40,9 @@ package PrintMarkLibrary {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFontWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibrarySignatoryContinuationTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs");
             designFiles = ("docs/design/print-mark-library.md");
             verificationFiles = ("docs/verification/print-mark-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library.yaml", "docs/reqstream/print-mark-library/platform-requirements.yaml");

@@ -274,3 +274,12 @@ of the last segment kept, and a layer line that is wider than its box are failur
   `below` the approvals layer compiles in a strict project with no report on the continuation pages, which are made from
   the cover, shows all twelve approvers once and in order, and has the Date text on the cover and on a continuation
   page; a layer placed above an id that does not exist is still the `PM0012` error that names `'ghost'`.
+- `PageLayerPainter_ContinuationBox_ResolvesTheBoxOnTheSideOfThePage`
+  (`PrintMark-PageLayerPainter-ContinuationBox`, in `Layout/PaginatorSignatoryContinuationBoxTests.cs`): the box of a
+  layer 30 points in from the left and 50 from the right of the content frame is, on a recto and on a verso page of a
+  mirrored template, at the left edge and with the width of the content frame of that side less those distances, the two
+  left edges differ, and a box in the page is in the page whatever the margins are.
+- `PageLayerPainter_ContinuationBorderOf_OwnElseTheBorderOfTheLayer_NoneForNoColorOrWidth`
+  (`PrintMark-PageLayerPainter-ContinuationBox`): the border of the continuation pages is the border of the layer, its
+  own `continuation-border` when it has one, and none for a color that is not set, a width of zero, or a layer with
+  neither border.

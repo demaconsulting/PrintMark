@@ -620,6 +620,14 @@ a file with the signer in it; `--pandoc-base working` beats the key and exits wi
 a usage error that names the choices. This scenario is tested by
 `PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder`.
 
+**PrintMarkTool_FileAccessWithin_PandocBareNamesBesideDefaults_GivesBaseHintAndBuildsWithBase**: The defaults file with
+bare input names is run from the folder above it, with and without `--file-access within --allow-root docs`: both exit
+with 1 and name the file found beside the defaults file with `--pandoc-base defaults-file`, and the confined run does
+not say "outside the allowed roots" and writes nothing; adding `--pandoc-base defaults-file` under the same confinement
+writes the PDF file; a second defaults file that names an input that exists only outside the root exits with 1 and says
+"outside the allowed roots" with no hint. This scenario is tested by
+`PrintMarkTool_FileAccessWithin_PandocBareNamesBesideDefaults_GivesBaseHintAndBuildsWithBase`.
+
 **PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning**: The tool is run as a process on a
 document with a CJK character, without the option (a `Warning:` with `PM0035` that suggests `--system-fonts`, exit code
 0), with it, and with it and `--strict`. Which fonts the machine has is not assumed: with the option the output never

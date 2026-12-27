@@ -116,13 +116,15 @@ sections:
             title: >-
               The Project subsystem shall let the host or the defaults file choose the folder of the defaults file as
               the base of the relative paths of a Pandoc defaults file, keep the working folder as the default, and name
-              the file that was found beside the defaults file when an input file is missing.
+              the file that was found beside the defaults file when an input file is missing, also under a confined file
+              scope.
             justification: |
               Documentation sets that were written for the folder of the defaults file move to PrintMark without a
               prefix in every path, and a definition that exists keeps building exactly as before until its owner asks
               for the other base.
             tests:
               - ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint
+              - ProjectSubsystem_Load_PandocDefaultsUnderConfinedScope_KeepsBaseHintAndOutsideMessage
             children:
               - PrintMark-PandocImport-PathBase
               - PrintMark-PandocImport-PathBaseInvalid

@@ -304,6 +304,17 @@ sections:
                 tests:
                   - PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality
 
+              - id: PrintMark-PageTemplate-SignatoriesLayerContinuationBox
+                title: >-
+                  The PageTemplate shall let a signatories layer carry the border of its continuation pages and the
+                  place of the repeated title (inside the box or above it), unset unless a theme gives them (the border
+                  of the layer, the title inside), and keep the values that a theme gives as they were given.
+                justification: |
+                  The layer must be able to tell its own choice from the one that follows from its border and from the
+                  way its title has always stood.
+                tests:
+                  - PageTemplate_SignatoriesLayer_ContinuationBox_DefaultToInheritAndInsideAndAreKept
+
               - id: PrintMark-PageTemplate-SignatoriesLayerLayout
                 title: >-
                   The PageTemplate shall let a signatories layer carry a layout and row templates of its own that are

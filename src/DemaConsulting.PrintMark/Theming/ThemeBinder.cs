@@ -3223,7 +3223,42 @@ internal sealed partial class ThemeBinder
             borderWidth = border.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 100) ?? borderWidth : borderWidth;
         }
 
-        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows, continuationTemplate, continuationTitle);
+        // The border of the rows of a continuation page: absent inherits the border of the layer, none turns it off, a map is its own
+        ContinuationBorder? continuationBorder = null;
+        if (map.Find("continuation-border") is { } continuationBorderEntry)
+        {
+            if (continuationBorderEntry.Value is YamlScalar { IsNone: true })
+            {
+                continuationBorder = new ContinuationBorder(null, 0);
+            }
+            else if (_binder.AsMap(continuationBorderEntry.Value, "'continuation-border'") is { } own)
+            {
+                CheckKeys(own, ThemeKeys.LayerBorder, "'continuation-border'");
+                var ownColor = own.Find("color") is { } ownColorEntry ? Color(ownColorEntry.Value, "'color'") ?? Grey : Grey;
+                var ownWidth = own.Find("width") is { } ownWidthEntry ? Points(ownWidthEntry.Value, "'width'", 0, 0, 100) ?? 0.75 : 0.75;
+                continuationBorder = new ContinuationBorder(ownColor, ownWidth);
+            }
+        }
+
+        var position = ContinuationTitlePosition.Inside;
+        if (map.Find("continuation-title-position") is { } positionEntry)
+        {
+            switch (_binder.AsText(positionEntry.Value, "'continuation-title-position'"))
+            {
+                case "inside":
+                    break;
+                case "above":
+                    position = ContinuationTitlePosition.Above;
+                    break;
+                case null:
+                    break;
+                default:
+                    _binder.Error(positionEntry.Value, "'continuation-title-position' of a signatories layer must be inside or above.");
+                    break;
+            }
+        }
+
+        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows, continuationTemplate, continuationTitle, continuationBorder, position);
     }
 
     /// <summary>

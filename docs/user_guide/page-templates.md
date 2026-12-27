@@ -353,8 +353,10 @@ page template named by `continuation-template`, for example the cover itself) ha
 that template whose `top` or `bottom` was placed against such a layer is placed on the continuation page as if that edge
 was not written (at the other edge or the size of its own box, or at the top of its reference when it has no other
 vertical edge), and nothing is reported: the target is absent on purpose. An `id` that no layer of the template has is
-still an error. The cover of a controlled document, with the approvals at
-the foot, a Date line right above the block that follows it, and the block stopped below the title, is:
+still an error. The rows that a `signatories` layer continues on those pages stand in the box of that layer, with its
+padding and border (see *Signatories* in the chapter on signatories, revisions, and attachments). The cover of a
+controlled document, with the approvals at the foot, a Date line right above the block that follows it, and the block
+stopped below the title, is:
 
 ```yaml
 layers:

@@ -17,8 +17,9 @@ No setup beyond the standard test runner.
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. A wrong type, a heading that follows the level as written instead of
-the outline, an element that is created twice, ended too early, or left open, or a link area added to an element that is
-not open is a failure.
+the outline, an element that is created twice (including a second cell for a cell that continues on the next
+page), ended too early, or left open, a table whose rows differ that is not listed (or one whose rows agree that is), or
+a link area added to an element that is not open is a failure.
 
 #### Test Scenarios
 
@@ -33,6 +34,17 @@ not open is a failure.
 - `StructureTagger_Enter_SameNodeAgain_ReusesOpenElement`: entering a node twice gives one element.
 - `StructureTagger_Enter_SiblingAndChild_EndsOnlyWhatIsLeft`: moving to a sibling ends the first item but keeps the
   list; a child is entered below its open parent; going back to the parent ends only the child.
+- `StructureTagger_Enter_CellEnteredAgainInOpenRow_IsTheSameCell` (`PrintMark-StructureTagger-Continuity`): a row of
+  three cells whose second cell continues after the third was drawn is one row of exactly three `TD` elements in the
+  saved file, in column order, the second holding both pieces of text; the element returned for the second entry is the
+  same object; the accessibility checker finds no table finding and the audit is empty.
+- `StructureTagger_Enter_LeftCells_EndWithTheirRowAndInFinish` (`PrintMark-StructureTagger-Continuity`): the cells that
+  were left stay open while the row is open (six open elements with two cells in the row), end when the next row is
+  entered (five), and the cell left in the last row ends in `Finish` (nothing open, the document can be saved).
+- `StructureTagger_InconsistentTables_RowsThatDiffer_AreListedWithTheirSource` (`PrintMark-StructureTagger-TableAudit`):
+  a table with a row of a spanning cell and one cell and a row of three cells is not listed (a spanning cell counts as
+  the columns it spans); a table of rows with two and then three cells is listed with its file name and line; the first
+  table is not.
 - `StructureTagger_AddLinkArea_OpenAndClosedElement_AddsOnlyWhenOpen`: the area is added while the element is open and
   refused after it has ended; null arguments are rejected.
 - `StructureTagger_Finish_OpenElements_AreEndedAndDocumentCanBeSaved`: after finishing nothing is open and the document

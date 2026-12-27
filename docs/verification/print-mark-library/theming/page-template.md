@@ -118,6 +118,13 @@ documented one is a failure.
 - `PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality`
   (`PrintMark-PageTemplate-SignatoriesLayerContinuation`): a signatories layer has no continuation template and title
   unless given, a `with` expression sets them, and two layers that differ in either are not equal.
+- `PageTemplate_SignatoriesLayer_ContinuationBox_DefaultToInheritAndInsideAndAreKept`
+  (`PrintMark-PageTemplate-SignatoriesLayerContinuationBox`): a signatories layer has no border of its own for its
+  continuation pages and the title inside the box unless given, a `with` expression sets them and the values are kept as
+  given (a border with a color and width, a border without a color, the title above the box).
+- `PageTemplate_SignatoriesLayer_ContinuationBox_TakePartInEquality`: a unit regression test of the value type that no
+  requirement depends on; two layers that differ in the border of their continuation pages or in the place of the
+  repeated title are not equal.
 - `PageTemplate_Box_LimitsAndLayerEdges_AreValues` (`PrintMark-PageTemplate-BoxLimitsAndLayerEdges`): a box has no
   limit, no edge, and no fit unless given, two boxes with the same limits and edge are equal, a box with another gap,
   another greatest height, or the fit is not equal to it, and an anchored box carries a greatest height too.

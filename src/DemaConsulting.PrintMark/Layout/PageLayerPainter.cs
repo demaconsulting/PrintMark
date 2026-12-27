@@ -661,10 +661,63 @@ internal static partial class PageLayerPainter
         var padding = plan.Padding;
         if (layer.BorderColor is { } border && layer.BorderWidth > 0)
         {
-            items.Add(new PlacedShape(area, over, layer.Opacity, 0, null, border, layer.BorderWidth, 0));
+            items.Add(BorderShape(area, over, layer.Opacity, border, layer.BorderWidth));
         }
 
         items.AddRange(Paginator.PlaceRows([.. plan.Kept], area.X + padding.Left, area.Y + padding.Top));
+    }
+
+    /// <summary>
+    ///     Makes the border that a signatories layer draws around its box: on the page of the layer and, with the border of
+    ///     the continuation pages, around the rows of each of them, so that the two are made one way.
+    /// </summary>
+    /// <param name="area">The rectangle that the border surrounds.</param>
+    /// <param name="over">Whether the layer is drawn over the content.</param>
+    /// <param name="opacity">The opacity of the layer.</param>
+    /// <param name="color">The color of the border.</param>
+    /// <param name="width">The width of the border in points.</param>
+    /// <returns>The shape.</returns>
+    internal static PlacedShape BorderShape(Area area, bool over, double opacity, Rgb color, double width) =>
+        new(area, over, opacity, 0, null, color, width, 0);
+
+    /// <summary>
+    ///     Finds the border that a signatories layer draws around the rows of a continuation page: its own
+    ///     <c>continuation-border</c> when it has one, otherwise the <c>border</c> of the layer.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <returns>The color and width, or <see langword="null"/> when the continuation pages have no border.</returns>
+    internal static (Rgb Color, double Width)? ContinuationBorderOf(SignatoriesLayer layer)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+
+        var (color, width) = layer.ContinuationBorder is { } own ? (own.Color, own.Width) : (layer.BorderColor, layer.BorderWidth);
+        return color is { } found && width > 0 ? (found, width) : null;
+    }
+
+    /// <summary>
+    ///     Resolves the box of a signatories layer on a continuation page: the rectangle that the rows of the page are laid out
+    ///     in, less the padding, and that the border surrounds.
+    /// </summary>
+    /// <remarks>
+    ///     The box is resolved against the page and the content frame of the continuation template, on the side of the page
+    ///     that it is drawn on, as the box of the layer is on its own page, so a layer whose box is the content frame is
+    ///     resolved to the content frame. Only the horizontal place and the width are used: the rows start at the top of the
+    ///     content area, and the page ends where its rows end. A box that is placed against another layer moves only
+    ///     vertically, so it has the same width and left edge as it would without the edge.
+    /// </remarks>
+    /// <param name="layer">The layer.</param>
+    /// <param name="continuation">The template of the continuation page.</param>
+    /// <param name="side">The side of the continuation page.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <returns>The rectangle of the box on the page.</returns>
+    internal static Area ContinuationBox(SignatoriesLayer layer, PageTemplate continuation, PageSide side, double em)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentNullException.ThrowIfNull(continuation);
+
+        var geometry = continuation.Geometry;
+        var frame = continuation.Margins.Frame(geometry, side);
+        return BoxMath.Resolve(layer.Box, new Area(0, 0, geometry.Width, geometry.Height), new Area(frame.X, frame.Y, frame.Width, frame.Height), null, 0, em);
     }
 
     /// <summary>

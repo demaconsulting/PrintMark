@@ -1061,6 +1061,25 @@ sections:
                   - ThemeBinder_Bind_SignatoryContinuationTemplate_Name_DefaultLayersAndInvalid
                   - ThemeBinder_Bind_SignatoriesLayer_ContinuationKeys_AreReadAndInvalidOnesReported
 
+              - id: PrintMark-ThemeBinder-SignatoryContinuationBox
+                title: >-
+                  The ThemeBinder shall read the continuation-border of a signatories layer (none, or a map with a color
+                  and a width as the border has), leave it unset when the layer does not write it, read the
+                  continuation-title-position (inside or above), keep the title inside when it is not written, and
+                  report a value of another shape or text, and a key that the map does not know, with the file and line
+                  of the value.
+                justification: |
+                  A theme chooses whether the continued rows are boxed and where the repeated title stands; a wrong
+                  value must be found when the theme is read and must not change the look silently.
+                tests:
+                  - ThemeBinder_ContinuationBorder_NotSet_InheritsTheBorderAndPutsTheTitleInside
+                  - ThemeBinder_ContinuationBorder_None_TurnsTheBorderOff
+                  - ThemeBinder_ContinuationBorder_Map_GivesItsOwnColorAndWidth
+                  - ThemeBinder_ContinuationBorder_LayerWithoutBorder_HasNoneUnlessGiven
+                  - ThemeBinder_ContinuationBorder_WrongShape_IsReportedWithItsLine
+                  - ThemeBinder_ContinuationTitlePosition_InsideAboveAndInvalid_BindOrAreReported
+                  - ThemeBinder_ContinuationBorder_InheritedTemplate_KeepsBothKeys
+
               - id: PrintMark-ThemeBinder-SignatoriesLayerLayout
                 title: >-
                   The ThemeBinder shall read layout (table or stacked) and rows of a signatories layer of a page

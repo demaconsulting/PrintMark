@@ -137,7 +137,8 @@ layer at the height of its text. A layer that is not drawn on the page, or has n
 a box without height at its own anchor edge. Layers may not be placed against themselves, against a
 layer that does not exist or is disabled, or in a circle (`PM0012`). On the continuation pages of a `signatories`
 layer, a layer placed against a `signatories` layer that the page leaves out is placed as if that edge was not
-written, with no report. Lengths that are written as a
+written, with no report. The rows of a `signatories` layer stay in its box there (see
+[[theme/signatories-details]]). Lengths that are written as a
 map are for `edges` boxes only, not for an `anchor`.
 
 ## Diagnostics

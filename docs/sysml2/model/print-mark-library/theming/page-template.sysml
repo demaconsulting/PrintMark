@@ -244,7 +244,7 @@ package PrintMarkLibrary_PageTemplate {
     }
 
     attribute def SignatoriesLayer :> Layer {
-        doc /* The signatory blocks of the document as a layer, for example the approvals block of a cover; the signers that do not fit the box continue on pages that follow the page of the layer, which use the continuation template and title. */
+        doc /* The signatory blocks of the document as a layer, for example the approvals block of a cover; the signers that do not fit the box continue on pages that follow the page of the layer, which use the continuation template and title and carry the rows in the box of the layer (its padding, its border or its own continuation border), with the title inside the box or above it. */
         attribute groups : String [0..*];
         attribute columns : String [0..*];
         attribute title : String [0..1];
@@ -259,6 +259,10 @@ package PrintMarkLibrary_PageTemplate {
         // The page template and the title of the continuation pages of this layer; absent means those of the theme
         attribute continuationTemplate : String [0..1];
         attribute continuationTitle : String [0..1];
+        // The border of the rows of a continuation page (absent means the border of the layer, no color means none) and where the repeated title stands
+        attribute continuationBorderColor : PrintMarkLibrary_Theme::Rgb [0..1];
+        attribute continuationBorderWidth : Real [0..1];
+        attribute continuationTitleAbove : Boolean;
     }
 
     attribute def Typography {

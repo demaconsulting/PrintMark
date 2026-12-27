@@ -59,6 +59,13 @@ decoration text that is in the structure is a failure.
   words and code lines extract without padding.
 - `RenderingSubsystem_Render_ElementsOverPageBreaks_StayOneElement`: a paragraph and a code block that are longer than a
   page are one element each, with all their text and with content on exactly the pages where layout put their lines.
+- `RenderingSubsystem_TableRows_RowCutByPageBreak_KeepsOneCellPerColumnInOrder`
+  (`PrintMark-Rendering-StructureContinuity`): a generated table of three rows that are each taller than half a page
+  with the long text in the middle column has a row cut by a page break; every row has three cells in column order, the
+  long cell is whole, and the accessibility checker finds nothing.
+- `RenderingSubsystem_TableAudit_TablesWithUnequalRows_AreReportedWithTheirSource` (`PrintMark-Rendering-TableAudit`):
+  two hand-built tables whose second row has one cell more than the first are reported with their file names and lines
+  in the order of the file; a table of generated rows that agree is not reported.
 - `RenderingSubsystem_Render_SkippedHeadingLevels_AreNormalizedInTagsButNotInSize`: headings written at levels 3, 5, 3,
   1 are tagged `H1`, `H2`, `H1`, `H1` and drawn in the sizes of the written levels.
 - `RenderingSubsystem_Render_WrappedLink_IsOneLinkWithAnAreaPerLine`: a link that wraps is one link element with an area

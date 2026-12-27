@@ -451,11 +451,11 @@ sections:
               - id: PrintMark-Paginator-SignatoryContinuationPages
                 title: >-
                   The Paginator shall, for every page whose template has a signatories layer with signers that do not
-                  fit its box, insert after that page the pages that carry those signers (laid out at the content width
-                  of the continuation template, in the styles of the page of the layer, with the columns of the whole),
-                  as body pages of the same part and the same page run, so that they take their numbers in that run,
-                  split into as many pages as the signers need with the group heading and the column header repeated,
-                  and so that the pages that follow keep their labels and run numbers.
+                  fit its box, insert after that page the pages that carry those signers (laid out in the styles of the
+                  page of the layer, with the columns of the whole), as body pages of the same part and the same page
+                  run, so that they take their numbers in that run, split into as many pages as the signers need with
+                  the group heading and the column header repeated, and so that the pages that follow keep their labels
+                  and run numbers.
                 justification: |
                   The continuation pages are pages of the document like any other: they must be counted in the page
                   numbers, the page labels, the contents, and the bookmarks, without moving the cover and the front
@@ -517,6 +517,56 @@ sections:
                   - Paginator_Paginate_SignatoriesLayerRollover_OneContinuationPage_HasTheContinuedTitleOnce
                   - Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsAnArtifactAndTakesItsRoom
                   - Paginator_Paginate_SignatoriesLayerRollover_RepeatedTitle_IsDeterministicAndAtTheSamePlaceOnEveryPage
+
+              - id: PrintMark-Paginator-SignatoryContinuationBox
+                title: >-
+                  The Paginator shall lay out the pages that continue a signatories layer at the width of the box of the
+                  layer less its left and right padding, in the stacked layout and in the table, and place their rows at
+                  the left edge of the box plus the left padding on the side of each page (so that the fields and the
+                  columns stand where they stand on the page of the layer), take the top and bottom padding out of the
+                  room of each page, continue at the width of the content frame without padding and border and report
+                  an error (PM0032) when the box has no room for a signer on the template of the continuation pages,
+                  and give a layer without padding and border whose box is the content frame the same places as before.
+                justification: |
+                  The signers of one approval block are one block: a signature line that moves by the padding of the
+                  box, or a column that gets another width, on the page that continues the box does not line up with
+                  the rows above it, and a signer must never be dropped when the box cannot hold one.
+                tests:
+                  - Paginator_Paginate_StackedLayerContinuation_SignersStandAtTheSameXOnEveryPage
+                  - Paginator_Paginate_TableLayerContinuation_ColumnsHaveTheSameXAndWidthsOnEveryPage
+                  - Paginator_Paginate_LayerContinuation_VerticalPaddingReducesTheRoomOfThePage
+                  - Paginator_Paginate_LayerContinuation_NoPaddingNoBorderBoxIsTheFrame_IsUnchanged
+                  - Paginator_Paginate_LayerContinuation_VersoPageUsesTheVersoFrame
+                  - Paginator_Paginate_LayerContinuation_BoxWithoutRoomOnTheContinuationTemplate_ReportsAndFallsBack
+                  - Paginator_Paginate_LayerContinuation_IsDeterministic
+
+              - id: PrintMark-Paginator-SignatoryContinuationBorder
+                title: >-
+                  The Paginator shall draw the border of a signatories layer (its `continuation-border` when the layer
+                  has one, none when that is none, else the `border` of the layer) around the rows that each page that
+                  continues the layer carries, at the left edge and the width of the box and as high as those rows with
+                  the top and bottom padding, under or over the content as the layer is and with its opacity, and no
+                  border on a page that continues a layer that has none.
+                justification: |
+                  The rows of a box that goes on over several pages stay a boxed block on every page, and a theme that
+                  does not want the box on the continued pages must be able to say so.
+                tests:
+                  - Paginator_Paginate_BorderedLayerContinuation_DrawsTheBorderAroundTheRowsOfEachPage
+                  - Paginator_Paginate_ContinuationBorder_InheritsNoneOrOwnColorAndWidth
+                  - Paginator_Paginate_ContinuationBorder_FollowsTheLayerPositionAndOpacity
+
+              - id: PrintMark-Paginator-SignatoryContinuationTitlePosition
+                title: >-
+                  The Paginator shall put the title that the pages after a signatories layer repeat inside the box, as
+                  the first rows under the top padding, unless the layer asks for it above the box, where it stands
+                  at the left edge of the box outside the border with the space that it leaves below it before the box,
+                  and shall start the box at the top of the page when the layer has no title.
+                justification: |
+                  A cover that draws the label of its approval block as a layer of its own outside the box wants the
+                  repeated title there too, while a theme that has the title in the box keeps it inside.
+                tests:
+                  - Paginator_Paginate_ContinuationTitlePosition_InsideOrAboveTheBox
+                  - Paginator_Paginate_ContinuationTitlePositionAbove_WithoutTitle_StartsTheBoxAtTheTop
 
               - id: PrintMark-Paginator-Footnotes
                 title: >-

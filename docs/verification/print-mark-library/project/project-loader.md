@@ -35,6 +35,13 @@ diagnostic is a failure.
   gets the hint with the path found and both ways to fix it (one that exists nowhere gets none); the key and the
   override of the host load the same file from the parent folder, and the host can switch the key back to the working
   folder.
+- `ProjectLoader_Load_ConfinedScopeInputBesideDefaults_MessageHasHint`: under a scope confined to `docs`, run from the
+  folder above, a bare name that exists beside the defaults file gets the same "was not found" message with the hint as
+  without confinement and no word about the roots, and the base loads it under the same scope.
+- `ProjectLoader_Load_ConfinedScopeInputReallyOutside_KeepsOutsideRootsMessage` and
+  `ProjectLoader_Load_ConfinedScopeBesideAlsoOutside_KeepsOutsideRootsMessage`: an input file that exists only outside
+  the roots, a metadata file that is not an input file, and an input file whose twin beside the defaults file is outside
+  the roots too, keep the "outside the allowed roots" message and get no hint.
 - `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`: a pattern without match is a warning; a
   missing literal file and a missing metadata file are errors.
 - `ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning` and

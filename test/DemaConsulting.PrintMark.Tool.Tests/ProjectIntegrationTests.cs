@@ -512,6 +512,54 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a definition written with bare names, run from the folder above with <c>--file-access within</c> and
+    ///     <c>--allow-root docs</c>, gets the <c>defaults-file</c> hint and not an outside-the-roots message, that
+    ///     <c>--pandoc-base defaults-file</c> builds it under the same confinement, and that an input that is really outside
+    ///     the roots is still reported as outside.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_PandocBareNamesBesideDefaults_GivesBaseHintAndBuildsWithBase()
+    {
+        // Arrange: the layout of a documentation set, run from the repository root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/guide/definition.yaml", "input-files: [title.txt, intro.md]\n");
+        Write(folder, "docs/guide/outside.yaml", "input-files: [top.md]\n");
+        Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\n---\n");
+        Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
+        Write(folder, "top.md", "# Top\n");
+
+        // Act
+        var plain = Runner.RunInDirectory(out var plainOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/plain.pdf");
+        var confined = Runner.RunInDirectory(
+            out var confinedOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "out/within.pdf");
+        var withBase = Runner.RunInDirectory(
+            out _, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--file-access", "within", "--allow-root", "docs", "--pandoc-base", "defaults-file", "-o", "out/base.pdf", "--strict");
+        var outside = Runner.RunInDirectory(
+            out var outsideOutput, folder.Path, "dotnet", _dllPath, "docs/guide/outside.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "out/outside.pdf");
+
+        // Assert: the same message with and without confinement, and no word about the roots
+        Assert.Equal(1, plain);
+        Assert.Equal(1, confined);
+        Assert.Contains("found beside the defaults file as 'docs/guide/title.txt'", plainOutput, StringComparison.Ordinal);
+        Assert.Contains("found beside the defaults file as 'docs/guide/title.txt'", confinedOutput, StringComparison.Ordinal);
+        Assert.Contains("--pandoc-base defaults-file", confinedOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("outside the allowed roots", confinedOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "within.pdf")));
+
+        // Assert: the base builds it under the confinement
+        Assert.Equal(0, withBase);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "base.pdf"))))
+        {
+            Assert.Contains("Hello.", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        // Assert: a file that is really outside the roots is reported as outside
+        Assert.Equal(1, outside);
+        Assert.Contains("outside the allowed roots", outsideOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("beside the defaults file", outsideOutput, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a contained file scope refuses a project input outside its root, with an error and no output.
     /// </summary>
     [Fact]

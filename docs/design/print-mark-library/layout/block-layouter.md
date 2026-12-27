@@ -62,9 +62,10 @@ tested without blocks.
   vertical hairline of a drawn contents connector, from the top of the row, over the space above it when it joins the
   row before, down to its bottom), `RowImage` (a picture with its figure element: the PDF image of a picture drawn as
   pixels, or the `VectorDrawing` of a vector picture; exactly one of the two; the flag `Inline` marks a picture that
-  stands in a line of text and is drawn in the order of the row, not before it), `RowCellAnchor` (an empty table cell
-  that must exist in the structure), and `RowSignatureField` (an empty PDF signature field with its name). Positions are
-  relative to the left edge of the content area and the top of the row.
+  stands in a line of text and is drawn in the order of the row, not before it), `RowCellAnchor` (a table cell that must
+  exist in the structure from the first line of its row: an empty cell, or a cell whose text starts lower), and
+  `RowSignatureField` (an empty PDF signature field with its name). Positions are relative to the left edge of the
+  content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
 - **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag, and whether a table of contents lists
@@ -505,14 +506,21 @@ table: a Markdown marker, which includes an explicit left, or the alignment of a
 columns has the default alignment too. A header cell without `header-align` therefore follows the data cells of its
 column, and a table of a theme that has neither key is placed as it always was. Wrapped text is aligned line by line.
 The text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on the first line so that
-it exists in the structure. A table row is kept whole (all lines but the last keep with the next, so a page break falls
-between table rows), the header stays with the first body row, a last row stays with a caption below, and the last line
-of a body row carries the body index and the body row count as its group position. When the style repeats the header, an
-artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share,
-for the paginator to draw at the top of a page that continues the table. Every option of the table style that is not
-written has the value of the old behavior (the same arithmetic, so that the output of an unchanged theme is byte for
-byte the same), which the tests state by comparing the rows of a style that states every default with those of a style
-that states none.
+it exists in the structure, and so does every cell whose first line of text is not in the first line of the row (a short
+cell of a middle or bottom aligned row): every cell of a row is then begun in column order on the first page of the row,
+whatever the alignment. Without the anchor the element of a short cell began only where its text starts, after the
+element of a long cell that began on the first page (the cells of the row in the wrong order in the structure), and a
+row that a page break cuts could get a second element for a cell that continues (see `StructureTagger`, issue 77). The
+anchors draw nothing, so the page layout is unchanged. The structure node of the table carries `SourceName` and `Line`
+of the Markdown table (`TableBlock.SourceName` and `Line`), so that a finding about the table in the finished file can
+name the place in the source. A table row is kept whole (all lines but the last keep with the next, so a page break
+falls between table rows), the header stays with the first body row, a last row stays with a caption below, and the last
+line of a body row carries the body index and the body row count as its group position. When the style repeats the
+header, an artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the
+table share, for the paginator to draw at the top of a page that continues the table. Every option of the table style
+that is not written has the value of the old behavior (the same arithmetic, so that the output of an unchanged theme is
+byte for byte the same), which the tests state by comparing the rows of a style that states every default with those of
+a style that states none.
 
 ##### Figures
 
@@ -712,7 +720,8 @@ space the title style leaves below it as `RepeatTitleGap`. It is not a `TableFlo
 on a page that starts inside a group, while the title belongs on every page whatever its first row is (a new group, a
 signer of a group whose heading is hidden). The height of the rows and the gap are taken off the page height that the
 oversized-block report measures, since every page after the first holds them. The layer's first page and the part do not
-set it.
+set it. `SignatoryRowSet.TitleRowCount` is the number of rows at the start of `Rows` that are the `Title` (none without
+a title), so that the paginator can set the title apart from the blocks when a layer puts the title above its box.
 
 ###### Stacked signatory blocks
 

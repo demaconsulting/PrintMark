@@ -329,13 +329,17 @@ which refuses `%` and `em` (`PM0012`), and each wrong value leaves the default o
 `columns` (exactly two non-empty field names). A `signatories` layer reads `layout` and `rows` with the same readers
 (`ReadSignatoriesLayer`) and checks the classes of its rows against the theme of its template at once. It also reads
 `continuation-template` (a name) and `continuation-title` (plain text, whose classes are checked like those of `title`),
-unset when it does not write them. The `signatories` section reads `continued-marker` (`ReadContinuedMarker`: text,
-where the empty text and the keyword `none` turn the marker off; the default is `(continued)`) and
-`continuation-template` (a name; the default is none, which means the content template). A value that is not text is
-`PM0012`, and each leaves the default. A key under `line` or `empty-text` that is not known is `PM0013`. The
-`signatories` section also reads `group-headings` (a boolean through `AsBool`, true when it is not written), and each
-group reads `show-heading` the same way but keeps no choice (null) when it is not written, so that the group follows the
-theme; a value that is not a boolean is `PM0012` and leaves the default.
+unset when it does not write them. It reads `continuation-border` (`none`, or a map of `color` and `width` that is
+checked with the keys of `border` and has the same defaults and range; `ContinuationBorder` is null when the key is not
+written, so that the layer's `border` is used, and has no color for `none`) and `continuation-title-position` (`inside`,
+the default, or `above`; any other text is `PM0012` at its line and leaves the title inside). A value of another shape
+is `PM0012`, a key that the map does not know is `PM0013`. The `signatories` section reads `continued-marker`
+(`ReadContinuedMarker`: text, where the empty text and the keyword `none` turn the marker off; the default is
+`(continued)`) and `continuation-template` (a name; the default is none, which means the content template). A value that
+is not text is `PM0012`, and each leaves the default. A key under `line` or `empty-text` that is not known is `PM0013`.
+The `signatories` section also reads `group-headings` (a boolean through `AsBool`, true when it is not written), and
+each group reads `show-heading` the same way but keeps no choice (null) when it is not written, so that the group
+follows the theme; a value that is not a boolean is `PM0012` and leaves the default.
 
 The box of a layer (`ReadBox`) also reads `min-height` and `max-height` (not negative, as the sizes are; a least height
 above the greatest, compared when both are in the same unit or both absolute, is `PM0012`), `height: auto` (no height;

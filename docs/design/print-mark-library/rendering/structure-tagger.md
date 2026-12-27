@@ -17,7 +17,10 @@ follows the reading order and an element that spans lines or pages stays one ele
 An instance belongs to one PDF document and is not thread safe. It holds the structure builder of the document, the
 document element (opened by the constructor), and the list of the currently open elements below it, each paired with the
 structure node it was created for, outermost first. `OpenCount` reports the length of that list. Nodes are compared by
-reference, which is the identity that layout gives them.
+reference, which is the identity that layout gives them. Two more collections belong to the tables: the **parked cells**
+(a dictionary from the node of a table cell to its element, for a cell that was left while its row is still open) and
+the **table audit** (for every table element that was begun, its node and the column count of each of its row
+elements).
 
 | Node kind | Standard type |
 | --- | --- |
@@ -52,6 +55,16 @@ begun for the same note take it with a counter (`pm-fn-N-2`), so no identifier i
 the next page is entered again there: when the page that continues it also has body text the element is ended in between
 and a second `Note` element (without label) holds the rest, and a page that holds only the rest keeps the open element.
 
+A table row is drawn line by line, cell by cell, and a row that a page break cuts is entered again on the next page with
+only the cells that continue. Ending the element of a cell as soon as another cell is entered would make the continuing
+cell a second `TD` of the row, so a row would span one more column than the others (the accessibility finding PM0011 on
+a well-formed table, issue 77). A cell element that is left is therefore **parked** instead of ended: it stays open, and
+entering its node again takes the parked element up, so a cell is one element however many pages its text runs over. A
+parked cell ends when its row (`TR`) is closed, before the row itself, and `Finish` ends any that are left. PdfKit
+accepts several open sibling elements under one parent; the children of the row are the cells in the order they were
+begun, and layout makes that the order of the columns (see `BlockLayouter`: every cell is anchored in the first line of
+its row).
+
 #### Key Methods
 
 ##### StructureTagger.Enter(node)
@@ -70,7 +83,19 @@ display equation is a `Paragraph` element that holds the `Formula` and the text 
 a link is entered while the link is open (the open path is shared), so the link stays one element when its text goes on
 after the equation, and the clickable area of the link that the renderer adds for the equation (`AddLinkArea`) finds the
 element open. Returns the element of the node, to tag the content with. Entering the node that is already innermost
-creates nothing.
+creates nothing. A cell element that was parked is resumed (the same element, not counted again); a cell that is left is
+parked, and the end of a row ends the parked cells of that row first.
+
+##### StructureTagger.InconsistentTables()
+
+The table audit. Whenever an element is begun the tagger counts what the accessibility checker counts: a begun `Table`
+starts a new entry, a begun `TR` adds a row to the last entry, and a begun cell (`TD` or `TH`) adds the columns it spans
+(at least 1) to the last row. A resumed cell is not counted again. The method returns, in the order the tables were
+begun, a `TableLocation` (the source file name and line that layout gave the table node) for each table whose rows do
+not all have the same count; it is empty for a well-formed file. The checker reports such a table without a page or an
+object, so this is the only way to say which table it is; the compiler gives these places to the findings (see
+`PrintMarkCompiler.CheckAccessibility`). A table that has no source (a generated table) is listed with no file name and
+line 0.
 
 ##### StructureTagger.TypeOf(node)
 
@@ -94,8 +119,8 @@ returns `false` and adds nothing when the element is not open.
 
 ##### StructureTagger.Finish()
 
-Ends all open elements and then the document element, so that the document can be saved (saving requires that no element
-is open).
+Ends all open elements, any parked cells that are left, and then the document element, so that the document can be saved
+(saving requires that no element is open).
 
 #### Error Handling
 
@@ -112,4 +137,5 @@ that PdfKit rejects with its own exception, which is not caught.
 #### Callers
 
 `PdfRenderer` creates one tagger per rendering and calls `Enter` before each stretch of content, `AddLinkArea` or
-`AddDestinationArea` for each link area, and `Finish` after the last page.
+`AddDestinationArea` for each link area, and `Finish` after the last page; it then returns `InconsistentTables()` with
+the file.

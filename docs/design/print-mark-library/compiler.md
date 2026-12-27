@@ -485,11 +485,25 @@ page count follow the pages that remain; the part index (`{part.index}`) of the 
 revision, nothing changes. The metadata that the check reads is the metadata of the document after the host's overrides
 (`--meta` and `ProjectOverrides.Meta`), the same that the table is built from.
 
-#### PrintMarkCompiler.CheckAccessibility(pdf)
+#### PrintMarkCompiler.CheckAccessibility(pdf, tables)
 
 Internal. Opens the bytes with PdfKit, runs the accessibility checker, and returns one warning `PM0011` per issue, with
 the message of the issue after the words "Accessibility check:". The checker looks for common problems and is not a
 conformance validator, so the library says "no findings of the checker" and never "PDF/UA conformant".
+
+The place of a finding about a table is found by order. This is the mechanism behind the requirement
+`PrintMark-Compiler-AccessibilityTableLocation`, which states only the observable result (the source file and line of
+the table when the finding can be assigned to it unambiguously, otherwise no place). The checker gives a finding about a
+table (`PdfUaIssueKind.TableStructure`, rows that span different numbers of columns) no page and no object. `tables` is
+the list that the renderer returned (the tables whose rows differ in the file, in file order, each with the source file
+name and line of the Markdown table). When the number of table findings equals the number of listed tables, the n-th
+table finding takes the n-th place; when exactly one table is listed, every table finding takes its place; otherwise the
+findings stay without a place rather than name a table that may be the wrong one. A place without a file name or without
+a line (a generated table) is not used, and the findings about the document as a whole (language, title, fonts,
+headings) never get one. The message is unchanged; the `Diagnostic` carries `Source` and `Line`, so the command-line
+tool prints `file:line: PM0011: ...`. The tables list is optional (null or empty gives the findings as the checker
+reports them). With the cause fixed in the `StructureTagger` (a row that a page break cuts keeps one cell for each
+column) the list is normally empty; it is the guard and the locator for a table that is really wrong.
 
 ### Error Handling
 

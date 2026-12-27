@@ -447,6 +447,12 @@ valid value, because the layers are merged before the values are read).
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a
   layer that says nothing has none, and a marker that is a list and a template that is a map are two errors at their
   lines.
+- `ThemingSubsystem_SignatoryContinuation_BoxKeys_AreReadDefaultAndReportInvalid`
+  (`PrintMark-Theming-SignatoryContinuationBox`): of three layers of a theme file, one that writes neither key has no
+  border of its own for its continuation pages and the title inside, one with `continuation-border: none` and
+  `continuation-title-position: above` has a border without a color and the title above, and one with a map has its
+  color and width of 1.5 points; a number for `continuation-border` and `below` for the position are two errors at their
+  line of the project theme file.
 
 #### Markdown Styles
 

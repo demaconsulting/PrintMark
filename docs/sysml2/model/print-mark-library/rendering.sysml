@@ -12,6 +12,7 @@ package PrintMarkLibrary_RenderingSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Markdown.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Tokens.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.TableRows.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs");
             designFiles = ("docs/design/print-mark-library/rendering.md");

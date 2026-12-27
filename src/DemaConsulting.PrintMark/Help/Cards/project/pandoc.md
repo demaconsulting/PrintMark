@@ -87,11 +87,12 @@ host sets them through its options, or the file sets them in its `x-printmark` f
 ## Paths
 
 By default, paths in a defaults file (`input-files`, `metadata-files`, `resource-path`) are relative to the working
-folder of the host (the base folder of its file scope), as in Pandoc. `${.}` is the folder of the defaults file, under
+folder of the host, as in Pandoc. `${.}` is the folder of the defaults file, under
 either base. To resolve them against the defaults file instead, choose the base `defaults-file`: the host's choice
 (`ProjectOverrides.DefaultsFileBase`, or the option of the tool) beats the key `x-printmark: {base: defaults-file}`,
-which beats the default `working`. When an input file is not found but exists beside the defaults file, the `PM0012`
-message names where it was found and how to choose the base; nothing is guessed.
+which beats the default `working`. When an input file is not found, or a confined file scope puts it outside the
+roots, but it exists beside the defaults file, the `PM0012` message names where it was found and how to choose the
+base; nothing is guessed.
 
 ## The x-printmark frame
 

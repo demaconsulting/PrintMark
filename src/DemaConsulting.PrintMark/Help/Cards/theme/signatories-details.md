@@ -120,6 +120,15 @@ A second colon after the width aligns the text inside it: `{group:80pt:right}` e
 starts at the same place in every row. A word that is not `left`, `center`, or `right` (`{group:80pt:middle}`) is
 `PM0016`, and the field stays at the left. The alignment needs a width, and a gap takes none.
 
+## Continuation pages of a layer
+
+The rest of the signers of a `signatories` layer continue in its box on the pages that follow, at its width and
+left edge less the `padding`, with the vertical `padding` out of the room of each page. Keys of the layer:
+
+- `continuation-title`: the title of each continuation page; default `title` and the marker.
+- `continuation-title-position`: `inside` (default) or `above` the box, outside the border. Else `PM0012`.
+- `continuation-border`: `{color, width}` or `none`, around the rows of each page; default `border`.
+
 ## Diagnostics
 
 `PM0012`: a column without a `field`, an `align` or `style` that is not one of the choices, a number outside its
