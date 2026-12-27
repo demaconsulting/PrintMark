@@ -638,10 +638,11 @@ internal static partial class Paginator
                 diagnostics.AddRange(layouter.Diagnostics.Skip(known));
                 var entries = layout.Rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
 
-                // The title that stands above the box leaves exactly the space that its style states below it, whether the row
-                // under it is a signer (which already has that space) or a group heading (which has the larger of that space
-                // and its own space above), as on every page after this one
-                if (layer.ContinuationTitlePosition == ContinuationTitlePosition.Above && layout.TitleRowCount > 0 && entries.Count > layout.TitleRowCount)
+                // The title leaves exactly the space that its style states below it, whether it stands above the box or inside
+                // it, and whether the row under it is a signer (which has the larger of that space and the gap between two
+                // signers) or a group heading (which has the larger of that space and its own space above), as on every page
+                // after this one; the gap is measured from the bottom of the title to the top of that row
+                if (layout.TitleRowCount > 0 && entries.Count > layout.TitleRowCount)
                 {
                     var under = entries[layout.TitleRowCount];
                     entries[layout.TitleRowCount] = under with { Row = under.Row with { GapBefore = layout.TitleGap } };

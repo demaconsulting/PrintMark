@@ -105,8 +105,10 @@ public class PaginatorSignatoryTitleGapTests
     }
 
     /// <summary>
-    ///     Proves that the title inside the box leaves the <c>space-after</c> of its style above the first signer on the
-    ///     pages after the first continuation page, as it does on the first one.
+    ///     Proves that the title inside the box (group headings hidden) leaves exactly the <c>space-after</c> of its style
+    ///     between the bottom of the title and the top of the first signer on the second, third, and fourth page of the
+    ///     layer, whatever the signer gap of 14 (before the fix the pages after the first continuation page gave the larger
+    ///     of the two for 0 and 6).
     /// </summary>
     [Theory]
     [InlineData(0)]
@@ -117,11 +119,31 @@ public class PaginatorSignatoryTitleGapTests
         // Act
         var layout = Lay(spaceAfter, position: "inside");
 
+        // Assert: pages 2, 3, and 4 of the layer, and any that follow, all leave the space after of the title style
+        var pages = ContinuationPages(layout);
+        Assert.True(pages.Count >= 3, $"{pages.Count} continuation pages");
+        Assert.All(pages, page => Assert.Equal(spaceAfter, GapUnderTitle(page, border: false), 0.01));
+    }
+
+    /// <summary>
+    ///     Proves the same with the group headings shown: the first continuation page used the larger of the
+    ///     <c>space-after</c> of the title and the <c>space-before</c> of the heading (16 for the default heading style), the
+    ///     pages after it the <c>space-after</c>; now the gap between the title and the heading is the <c>space-after</c> on
+    ///     the second, third, and fourth page of the layer.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    [InlineData(20)]
+    public void Paginator_Paginate_TitleInsideTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage(double spaceAfter)
+    {
+        // Act
+        var layout = Lay(spaceAfter, position: "inside", headings: true);
+
         // Assert
         var pages = ContinuationPages(layout);
         Assert.True(pages.Count >= 3, $"{pages.Count} continuation pages");
-        var first = GapUnderTitle(pages[0], border: false);
-        Assert.All(pages, page => Assert.Equal(first, GapUnderTitle(page, border: false), 0.01));
+        Assert.All(pages, page => Assert.Equal(spaceAfter, GapUnderTitle(page, border: false), 0.01));
     }
 
     /// <summary>

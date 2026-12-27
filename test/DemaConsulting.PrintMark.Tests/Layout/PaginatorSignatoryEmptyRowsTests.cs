@@ -24,10 +24,11 @@ public class PaginatorSignatoryEmptyRowsTests
     /// </summary>
     /// <param name="signers">The number of signers of the first group.</param>
     /// <param name="layerKeys">More keys of the layer, with a leading comma.</param>
-    private static PageLayout Lay(int signers, string layerKeys = ", empty-rows: [\"{group:99pt:right}{gap:20pt}{empty}\"]")
+    /// <param name="empty">The empty text of the group without signers.</param>
+    private static PageLayout Lay(int signers, string layerKeys = ", empty-rows: [\"{group:99pt:right}{gap:20pt}{empty}\"]", string empty = "N/A: reason")
     {
         var theme = TableTestSupport.BindTheme(
-            "signatories:\n  groups: [{id: g, key: g, heading: \"Signer:\"}, {id: e, key: e, heading: \"Approver:\", empty: \"N/A: reason\"}]\n"
+            "signatories:\n  groups: [{id: g, key: g, heading: \"Signer:\"}, {id: e, key: e, heading: \"Approver:\", empty: \"" + empty + "\"}]\n"
             + "  layout: stacked\n  group-headings: false\n  rows: [\"{group:99pt:right}{gap:20pt}{name}\", \"{gap:119pt}{signature-line:20ch}\"]\n"
             + "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n"
             + "  cover:\n    inherits: default\n    layers:\n      - {id: sign, kind: signatories, title: \"Approvals\", box: {of: content, left: 30, right: 50, bottom: 0, height: auto}, padding: [16, 16], border: {color: \"#cc0000\", width: 2}"
@@ -86,6 +87,26 @@ public class PaginatorSignatoryEmptyRowsTests
         Assert.Empty(Find(layout, "Approver:"));
         var text = Assert.Single(Find(layout, "N/A: reason"));
         Assert.Equal(72 + BoxLeft + Padding, text.Text.Bounds.X, 0.01);
+    }
+
+    /// <summary>
+    ///     Proves that a group without signers whose empty text has no row (blank text, the heading hidden) adds no page that
+    ///     holds only the title of the layer, with and without the <c>empty-rows</c> of the layer: when every signer fits
+    ///     the box there is nothing to continue (the 0.1.8 layout added such a page when the layer has no <c>empty-rows</c>).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Paginator_Paginate_EmptyGroupWithoutRows_AddsNoPageWithOnlyTheTitle(bool emptyRows)
+    {
+        // Act
+        var layout = Lay(2, emptyRows ? ", empty-rows: [\"{empty}\"]" : string.Empty, empty: string.Empty);
+
+        // Assert: the cover and the body, and no page of the layer that holds nothing under its title
+        Assert.Equal(2, layout.PageCount);
+        Assert.Empty(Find(layout, "Approvals (continued)"));
+        Assert.Single(Find(layout, "Approvals"));
+        Assert.Equal(0, Find(layout, "Name 02").Single().Page);
     }
 
     /// <summary>

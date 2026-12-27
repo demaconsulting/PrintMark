@@ -432,6 +432,55 @@ public class BlockLayouterEmptyRowsTests
     }
 
     /// <summary>
+    ///     Proves that the same holds without <c>empty-rows</c> (the empty text is one paragraph): blank text with no heading
+    ///     is no row, so there is nothing to continue and no page that holds only the title (the 0.1.8 layout continued
+    ///     such a group).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_RestAfter_EmptyGroupWithoutRowsAndWithoutEmptyRows_HasNothingToContinue()
+    {
+        // Arrange
+        var theme = Make(emptyRows: null, empty: string.Empty);
+        var metadata = Metadata();
+        var style = theme.Signatories;
+        var request = new SignatoryRequest(SignatoryModel.Resolve(style, metadata, []), style.Columns, Width, false, false, new FieldContext(metadata, null, false));
+        var layout = new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryLayout(request, 0);
+
+        // Assert
+        Assert.Empty(ApproverRows(layout));
+        Assert.Null(BlockLayouter.RestAfter(request, layout, layout.Rows.Count));
+    }
+
+    /// <summary>
+    ///     Proves that a group without a row that stands between groups with rows stays in the rest, as it stood in the
+    ///     layout, so that the space after it is the same on the page that continues the layer.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_RestAfter_EmptyGroupWithoutRowsBetweenGroupsWithRows_StaysInTheRest()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  layout: stacked\n  group-headings: false\n  rows: [\"{name}\"]\n"
+            + "  groups: [{id: a, key: a, heading: A}, {id: b, key: b, heading: B, empty: \"\"}, {id: c, key: c, heading: C}]\n",
+            out _);
+        var metadata = new MetaMap(
+        [
+            new KeyValuePair<string, MetaValue>("a", new MetaList([Person(("name", "A1")), Person(("name", "A2"))])),
+            new KeyValuePair<string, MetaValue>("c", new MetaList([Person(("name", "C1"))]))
+        ]);
+        var style = theme.Signatories;
+        var request = new SignatoryRequest(SignatoryModel.Resolve(style, metadata, []), style.Columns, Width, false, false, new FieldContext(metadata, null, false));
+        var layout = new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryLayout(request, 0);
+
+        // Act: only the first signer is shown
+        var rest = BlockLayouter.RestAfter(request, layout, layout.Spans[0].SignerRows[1]);
+
+        // Assert
+        Assert.NotNull(rest);
+        Assert.Equal(["a", "b", "c"], rest.Groups.Select(group => group.Definition.Id));
+    }
+
+    /// <summary>
     ///     Proves that the layout is deterministic.
     /// </summary>
     [Fact]

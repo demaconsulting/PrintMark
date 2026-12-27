@@ -445,8 +445,11 @@ internal sealed partial class BlockLayouter
     ///     A signer is shown when its first row is among the shown rows (its rows stay together, so the rest of it is shown
     ///     too). The groups that still have signers keep only those signers, with their numbers; a group that was started
     ///     on the shown rows is marked as continued, so that its heading says so. A group without signers is shown when its
-    ///     heading is. The width, title, and page height of the result are those of the request and are for the caller to
-    ///     change.
+    ///     heading is. A rest that has no row at all (only groups without signers whose empty text has no row, such as
+    ///     blank text with the heading hidden) is no rest: there is nothing to continue, so no page with a title and
+    ///     nothing under it follows. A group without a row that stands among groups with rows stays in the rest, as it
+    ///     stood on the first page, so that the space after it is the same on every page. The width, title, and page
+    ///     height of the result are those of the request and are for the caller to change.
     /// </remarks>
     /// <param name="request">The request that made <paramref name="layout"/>. Must not be null.</param>
     /// <param name="layout">The rows that were laid out. Must not be null.</param>
@@ -460,17 +463,21 @@ internal sealed partial class BlockLayouter
 
         var rest = new List<SignerGroup>();
         var continued = new HashSet<string>(StringComparer.Ordinal);
+
+        // Whether anything in the rest can show a row: a group with signers, or a group without signers that has a row. A rest
+        // of groups that have no row at all would only be a page with the title and nothing under it
+        var hasRows = false;
         foreach (var (span, spanIndex) in layout.Spans.Select((span, i) => (span, i)))
         {
             var group = span.Group;
             if (group.Signers.Count == 0)
             {
-                // A group without signers continues when its first row is not shown; one that has no row at all (the row
-                // templates of its empty text have nothing to show) has nothing to continue
-                var end = spanIndex + 1 < layout.Spans.Count ? layout.Spans[spanIndex + 1].FirstRow : layout.Rows.Count;
-                if (span.FirstRow >= shownRows && end > span.FirstRow)
+                // A group without signers continues when its first row is not shown
+                if (span.FirstRow >= shownRows)
                 {
                     rest.Add(group);
+                    var end = spanIndex + 1 < layout.Spans.Count ? layout.Spans[spanIndex + 1].FirstRow : layout.Rows.Count;
+                    hasRows |= end > span.FirstRow;
                 }
 
                 continue;
@@ -488,9 +495,10 @@ internal sealed partial class BlockLayouter
             }
 
             rest.Add(new SignerGroup(group.Definition, remaining));
+            hasRows = true;
         }
 
-        if (rest.Count == 0)
+        if (!hasRows)
         {
             return null;
         }
