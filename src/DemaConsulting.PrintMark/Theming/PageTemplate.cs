@@ -639,6 +639,7 @@ internal sealed record SignatoriesLayer(
         get;
         init => field = ThemeCollections.SnapshotOrNull(value, nameof(EmptyRows));
     } = ThemeCollections.SnapshotOrNull(EmptyRows, nameof(EmptyRows));
+
     /// <summary>
     ///     Gets the row templates of the stacked layout of this layer: a private, read-only copy of the collection that was
     ///     supplied, or <see langword="null"/> for the rows of the theme.
