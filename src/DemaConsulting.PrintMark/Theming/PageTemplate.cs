@@ -601,11 +601,12 @@ internal sealed record TextLayer(
 /// <param name="ContinuationTitle">The full text of the heading of the continuation pages, or <see langword="null"/> for the title followed by the continued marker.</param>
 /// <param name="ContinuationBorder">The border of the rows of a continuation page, or <see langword="null"/> for the border of the layer.</param>
 /// <param name="ContinuationTitlePosition">Whether the repeated title stands inside the box or above it on the continuation pages.</param>
+/// <param name="EmptyRows">The row templates of the stacked layout of this layer for a group without signers, or <see langword="null"/> for those of the theme (and with none there, the empty text of the group is one paragraph).</param>
 /// <remarks>
 ///     The continuation pages carry the rows of the layer in the box of the layer: at its width less the padding, at its
 ///     left edge plus the left padding, inside the border that the rows of the page are drawn in.
 /// </remarks>
-/// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/>, <paramref name="Columns"/> or <paramref name="Rows"/> contains null.</exception>
+/// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/>, <paramref name="Columns"/>, <paramref name="Rows"/> or <paramref name="EmptyRows"/> contains null.</exception>
 internal sealed record SignatoriesLayer(
     string? Id,
     LayerZ Z,
@@ -626,8 +627,18 @@ internal sealed record SignatoriesLayer(
     string? ContinuationTemplate = null,
     string? ContinuationTitle = null,
     ContinuationBorder? ContinuationBorder = null,
-    ContinuationTitlePosition ContinuationTitlePosition = ContinuationTitlePosition.Inside) : Layer(Id, Z, On, When, Opacity, Box)
+    ContinuationTitlePosition ContinuationTitlePosition = ContinuationTitlePosition.Inside,
+    IReadOnlyList<string>? EmptyRows = null) : Layer(Id, Z, On, When, Opacity, Box)
 {
+    /// <summary>
+    ///     Gets the row templates of the stacked layout of this layer for a group without signers: a private, read-only copy
+    ///     of the collection that was supplied, or <see langword="null"/> for those of the theme.
+    /// </summary>
+    public IReadOnlyList<string>? EmptyRows
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(EmptyRows));
+    } = ThemeCollections.SnapshotOrNull(EmptyRows, nameof(EmptyRows));
     /// <summary>
     ///     Gets the row templates of the stacked layout of this layer: a private, read-only copy of the collection that was
     ///     supplied, or <see langword="null"/> for the rows of the theme.

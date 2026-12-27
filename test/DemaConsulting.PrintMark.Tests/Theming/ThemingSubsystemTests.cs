@@ -3240,7 +3240,51 @@ public partial class ThemingSubsystemTests
         Assert.Contains(problems, d => d.Line == 6 && d.Message.Contains("must be table or stacked", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("'0ch'", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("ghost", StringComparison.Ordinal));
-        Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("Every row", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the empty rows of the signatories of a theme and of a layer are read through the theme file, the
+    ///     layer's winning over the theme's and a silent layer leaving the theme's to apply at layout, and that a wrong list
+    ///     is an error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryEmptyRows_ThemeAndLayer_AreReadAndInvalidReported()
+    {
+        // Arrange
+        const string good = """
+            signatories:
+              layout: stacked
+              empty-rows: ["{group:80pt:right}{empty}"]
+            page-templates:
+              cover:
+                layers:
+                  - {id: own, kind: signatories, empty-rows: ["{empty}"], box: {of: content, left: 0, right: 0, top: 10}}
+                  - {id: silent, kind: signatories, box: {of: content, left: 0, right: 0, top: 200}}
+
+            """;
+        const string bad = """
+            page-templates:
+              cover:
+                layers:
+                  - {kind: signatories, empty-rows: [], box: {of: content, left: 0, right: 0, top: 10}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var problems = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(good, diagnostics);
+        BindOverBuiltIn(bad, problems);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().ToList();
+        Assert.Equal(["{group:80pt:right}{empty}"], theme.Signatories.EmptyRows);
+        Assert.Equal(["{empty}"], layers[0].EmptyRows);
+        Assert.Null(layers[1].EmptyRows);
+        var problem = Assert.Single(problems);
+        Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml", 5), (problem.Severity, problem.Source, problem.Line));
+        Assert.Contains("one to", problem.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

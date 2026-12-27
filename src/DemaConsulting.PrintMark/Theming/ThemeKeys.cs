@@ -284,7 +284,7 @@ internal static class ThemeKeys
         "signatories",
         [
             "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "group-headings", "empty-style", "line", "repeat-headings", "anchors",
-            "signature-fields", "layout", "rows", "row-style", "signer-gap", "row-gap", "empty-text", "continued-marker", "continuation-template"
+            "signature-fields", "layout", "rows", "empty-rows", "row-style", "signer-gap", "row-gap", "empty-text", "continued-marker", "continuation-template"
         ]);
 
     /// <summary>
@@ -656,7 +656,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet LayerSignatories = new(
         LayerPlace,
-        [.. LayerCommonKeys, "groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows", "continuation-template", "continuation-title", "continuation-title-position", "continuation-border"],
+        [.. LayerCommonKeys, "groups", "columns", "title", "title-style", "anchors", "padding", "border", "layout", "rows", "empty-rows", "continuation-template", "continuation-title", "continuation-title-position", "continuation-border"],
         "signatories");
 
     /// <summary>

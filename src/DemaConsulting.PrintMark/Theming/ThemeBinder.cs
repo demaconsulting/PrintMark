@@ -921,6 +921,7 @@ internal sealed partial class ThemeBinder
         var groups = map.Find("groups") is { } groupsEntry ? ReadSignatoryGroups(groupsEntry.Value) : null;
         var columns = map.Find("columns") is { } columnsEntry ? ReadColumns(columnsEntry.Value, "'signatories.columns'") : null;
         var rows = map.Find("rows") is { } rowsEntry ? ReadSignatoryRows(rowsEntry.Value, "'signatories.rows'", true) : null;
+        var emptyRows = map.Find("empty-rows") is { } emptyRowsEntry ? ReadSignatoryRows(emptyRowsEntry.Value, "'signatories.empty-rows'", true) : null;
         return result with
         {
             Title = map.Find("title") is { } title ? _binder.AsText(title.Value, "'title'") ?? result.Title : result.Title,
@@ -937,6 +938,7 @@ internal sealed partial class ThemeBinder
             Fields = map.Find("signature-fields") is { } fields ? ReadSignatureFields(fields.Value, result.Fields) : result.Fields,
             Layout = map.Find("layout") is { } layout ? ReadSignatoryLayout(layout.Value) ?? result.Layout : result.Layout,
             Rows = rows ?? result.Rows,
+            EmptyRows = emptyRows ?? result.EmptyRows,
             RowStyle = map.Find("row-style") is { } rowStyle ? _binder.AsText(rowStyle.Value, "'row-style'") ?? result.RowStyle : result.RowStyle,
             SignerGap = map.Find("signer-gap") is { } signerGap ? AbsolutePoints(signerGap.Value, "'signer-gap'", 0, MaxSignerGap) ?? result.SignerGap : result.SignerGap,
             RowGap = map.Find("row-gap") is { } rowGap ? AbsolutePoints(rowGap.Value, "'row-gap'", 0, MaxSignerGap) ?? result.RowGap : result.RowGap,
@@ -3207,6 +3209,7 @@ internal sealed partial class ThemeBinder
         bool? anchors = map.Find("anchors") is { } anchorsEntry ? _binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
         var layout = map.Find("layout") is { } layoutEntry ? ReadSignatoryLayout(layoutEntry.Value) : null;
         var rows = map.Find("rows") is { } rowsEntry ? ReadSignatoryRows(rowsEntry.Value, "'rows'", false, theme.Spans) : null;
+        var emptyRows = map.Find("empty-rows") is { } emptyRowsEntry ? ReadSignatoryRows(emptyRowsEntry.Value, "'empty-rows'", false, theme.Spans) : null;
         var continuationTemplate = map.Find("continuation-template") is { } templateEntry ? _binder.AsText(templateEntry.Value, "'continuation-template'") : null;
         var continuationTitle = map.Find("continuation-title") is { } continuationEntry ? _binder.AsText(continuationEntry.Value, "'continuation-title'") : null;
         if (map.Find("continuation-title") is { Value: YamlScalar continuationNode })
@@ -3258,7 +3261,7 @@ internal sealed partial class ThemeBinder
             }
         }
 
-        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows, continuationTemplate, continuationTitle, continuationBorder, position);
+        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows, continuationTemplate, continuationTitle, continuationBorder, position, emptyRows);
     }
 
     /// <summary>
