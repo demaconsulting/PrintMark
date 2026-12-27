@@ -672,12 +672,12 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   `PrintMark-Paginator-SignatoryContinuationTitlePosition`, and `PrintMark-Paginator-SignatoryContinuationTitleGap`) and
   the `PageLayerPainter` unit (`PrintMark-PageLayerPainter-ContinuationBox`).
 - `LayoutSubsystem_StackedSignatories_EmptyRows_LineUpAnEmptyGroupWithTheSignersAndTheTableIgnoresThem`
-  (`PrintMark-Layout-SignatoryEmptyRows`): with the signer row `{group:99pt:right}{gap:20pt}{signature-line:160pt}` and the
-  empty row `{group:99pt:right}{gap:20pt}{empty}`, "Approver:" of a group without signers ends at 171 points (72 + 99) on
-  the same line as "N/A: none", which starts where the one signing line starts; without the key the text stands at 72
-  points with no label; only the signer has a rule and an anchor; the table layout of the same theme is the same page with
-  and without the key; and nothing is reported. `PrintMark-Layout-SignatoryEmptyRows` is also proved by its children,
-  the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryEmptyRows`) and the `Paginator` unit
+  (`PrintMark-Layout-SignatoryEmptyRows`): with the signer row `{group:99pt:right}{gap:20pt}{signature-line:160pt}` and
+  the empty row `{group:99pt:right}{gap:20pt}{empty}`, "Approver:" of a group without signers ends at 171 points
+  (72 + 99) on the same line as "N/A: none", which starts where the one signing line starts; without the key the text
+  stands at 72 points with no label; only the signer has a rule and an anchor; the table layout of the same theme is the
+  same page with and without the key; and nothing is reported. `PrintMark-Layout-SignatoryEmptyRows` is also proved by
+  its children, the `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryEmptyRows`) and the `Paginator` unit
   (`PrintMark-Paginator-SignatoryContinuationEmptyRows`).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules

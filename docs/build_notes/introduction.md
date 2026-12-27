@@ -35,8 +35,8 @@ drawn, are unchanged.
   heading style (on the second page). The page of the layer itself, a layer without a repeated title, a title inside the
   box on the second page, and a layer whose `space-after` is at least the `signer-gap` give the same file. There is no
   switch for the old spacing, which was the defect.
-- The new key `empty-rows` of the `signatories` of a theme and of a `signatories` layer (issue #94) lists one to
-  eight row templates for a group that has no signers in the stacked layout. They have the fields of `rows` and the field
+- The new key `empty-rows` of the `signatories` of a theme and of a `signatories` layer (issue #94) lists one to eight
+  row templates for a group that has no signers in the stacked layout. They have the fields of `rows` and the field
   `{empty}`, the `empty` text of the group, so `["{group:99pt:right}{gap:20pt}{empty}"]` prints the label in the label
   column of the signers and the text where their signing lines start. A theme without the key gives the same file as
   before (the empty text is one paragraph at the left edge), and the table layout ignores the key. An empty group never

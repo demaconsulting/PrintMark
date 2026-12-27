@@ -204,15 +204,15 @@ used). See *Command-Line Reference*.
   `inline-code` that states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a
   character style (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class
   that a header or footer cell, a text layer, or a signatory text (also a row template) names and that no style defines,
-  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` or `empty-rows` that is
-  empty, longer
-  than eight, or holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200
-  or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is
-  relative or out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than
-  `left`, `center`, or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group
-  `show-heading` that is not `true` or `false`), and a `header: inherit` or `footer: inherit` on a template that has no
-  parent that supplies it are reported here too. Read the message: it names the file and the line. A file pattern that
-  matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` or `empty-rows` that
+  is empty, longer than eight, or holds an empty text, a line token with a length that is not a whole number of
+  characters from 1 to 200 or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or
+  `empty-text.inset` that is relative or out of its range, a `line.style` other than `rule` or `underscore`, an
+  `empty-text.align` other than `left`, `center`, or `right`, or `empty-text.columns` that is not two names, a
+  `group-headings` or a group `show-heading` that is not `true` or `false`), and a `header: inherit` or
+  `footer: inherit` on a template that has no parent that supplies it are reported here too. Read the message: it names
+  the file and the line. A file pattern that matches no file (reported once for each pattern), and a problem in a front
+  matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
   circle (`bottom: {above: id}`); the message names the layers and the file and line.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.

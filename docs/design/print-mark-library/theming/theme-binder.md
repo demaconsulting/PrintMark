@@ -51,13 +51,12 @@ The keys that are honored are listed per section of the theme file:
   `glyph`, `width`, `length`, `color`, and `levels`).
 - **`signatories` and `revisions`**: groups, columns, row height, line (`color`, `width`, `inset`, `bottom-gap`, and for
   the stacked layout `style`, `length`, and `drop`), anchors, and signature fields, and `layout`, `rows`, `empty-rows`,
-  `row-style`,
-  `signer-gap`, `row-gap`, and `empty-text` (`align`, `inset`, `columns`); title, key, columns, and order. `layout` is
-  `table` or `stacked`; `rows` and `empty-rows` are lists of one to eight non-empty texts (a line token with a wrong length, and a span
-  class that `styles.spans` does not define, are errors at the line of the row; the classes are checked once the styles
-  are read); `signer-gap`, `row-gap`, `line.length`, `line.drop`, and the insets are absolute lengths in a range (a
-  percentage or `em` is an error), and an `empty-text.columns` list has two names. A `signatories` layer reads `layout`,
-  `rows`, and `empty-rows` of its own, with the classes of its template.
+  `row-style`, `signer-gap`, `row-gap`, and `empty-text` (`align`, `inset`, `columns`); title, key, columns, and order.
+  `layout` is `table` or `stacked`; `rows` and `empty-rows` are lists of one to eight non-empty texts (a line token with
+  a wrong length, and a span class that `styles.spans` does not define, are errors at the line of the row; the classes
+  are checked once the styles are read); `signer-gap`, `row-gap`, `line.length`, `line.drop`, and the insets are
+  absolute lengths in a range (a percentage or `em` is an error), and an `empty-text.columns` list has two names. A
+  `signatories` layer reads `layout`, `rows`, and `empty-rows` of its own, with the classes of its template.
 - **`styles`**: `body`, `h1` to `h6`, `code` (with `tokens`), `inline-code`, `spans`, `quote`, `list`, `rule`, `link`,
   `table`, `caption`, `figure`, `admonitions`, `toc-title`, `toc-1` to `toc-6`, the title styles of the generated parts
   (`revisions-title`, `signatories-title`, `list-title`, `list-of-figures-title`, `list-of-tables-title`), and any other
@@ -322,17 +321,17 @@ characters, or an absolute length of 1 to 2000 points; a percentage, an `em`, ze
 a problem that is reported at the node of the row), and the list is discarded when any row is wrong (the built-in four
 rows apply). An undefined span class in a row is reported by the class check and does not discard the list. `empty-rows`
 is read by the same reader (`ReadSignatoryRows`, with the name `'signatories.empty-rows'` or `'empty-rows'`, so the same
-count, text, line token, and span checks apply) into `SignatoryStyle.EmptyRows` and `SignatoriesLayer.EmptyRows`, which are
-null when the key is not written (or its list is wrong, which is `PM0012`), so that the layout keeps the empty text of a
-group as one paragraph; `{empty}` and the other fields of an empty row are not checked by the binder (the layout
-reports them). The key is in `ThemeKeys.Signatories` and in the keys of a signatories layer. `row-style`
-is read as text and is not looked up in the binder (the layout resolves `body`, `h1` to `h6`, and the styles of the
-theme, and warns `PM0032` for a name it cannot resolve). `signer-gap` (0 to 200 points), `line.length` (1 to 2000
-points), `line.drop` (0 to 20 points), and the insets of `empty-text` (0 to 400 points) go through `AbsolutePoints`,
-which refuses `%` and `em` (`PM0012`), and each wrong value leaves the default of its key. `line.style` is `rule` or
-`underscore` (`ReadSignatoryLineStyle`). `empty-text` (`ReadEmptyText`) reads `align` (`left`, `center`, or `right`),
-`inset` (one length for both sides, or a map whose `left` and `right` default to zero when one is not written), and
-`columns` (exactly two non-empty field names). A `signatories` layer reads `layout` and `rows` with the same readers
+count, text, line token, and span checks apply) into `SignatoryStyle.EmptyRows` and `SignatoriesLayer.EmptyRows`, which
+are null when the key is not written (or its list is wrong, which is `PM0012`), so that the layout keeps the empty text
+of a group as one paragraph; `{empty}` and the other fields of an empty row are not checked by the binder (the layout
+reports them). The key is in `ThemeKeys.Signatories` and in the keys of a signatories layer. `row-style` is read as text
+and is not looked up in the binder (the layout resolves `body`, `h1` to `h6`, and the styles of the theme, and warns
+`PM0032` for a name it cannot resolve). `signer-gap` (0 to 200 points), `line.length` (1 to 2000 points), `line.drop` (0
+to 20 points), and the insets of `empty-text` (0 to 400 points) go through `AbsolutePoints`, which refuses `%` and `em`
+(`PM0012`), and each wrong value leaves the default of its key. `line.style` is `rule` or `underscore`
+(`ReadSignatoryLineStyle`). `empty-text` (`ReadEmptyText`) reads `align` (`left`, `center`, or `right`), `inset` (one
+length for both sides, or a map whose `left` and `right` default to zero when one is not written), and `columns`
+(exactly two non-empty field names). A `signatories` layer reads `layout` and `rows` with the same readers
 (`ReadSignatoriesLayer`) and checks the classes of its rows against the theme of its template at once. It also reads
 `continuation-template` (a name) and `continuation-title` (plain text, whose classes are checked like those of `title`),
 unset when it does not write them. It reads `continuation-border` (`none`, or a map of `color` and `width` that is

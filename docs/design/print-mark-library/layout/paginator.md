@@ -160,27 +160,27 @@ nothing when there is no title), and the height of the content area less the ver
 `ReportOversizedBlocks` measures. The rows are split into pages by the ordinary `SplitIntoPages` (so a group that spans
 three pages repeats its heading and column header as artifacts), which is given the repeated title as the page lead:
 every page after the first starts with it, then what the page repeats of a table, then the rows, and the first row below
-the lead (the repeated heading of a group when it has one, else the first row of the page) takes exactly `RepeatTitleGap`
-above it: not the larger of that and the gap that the row had in the list, which is the signer gap between two signers
-and is a gap below another signer, not below the title (this changed in 0.1.9, issue #92; before, the third and later
-continuation pages left the larger of the two, so the box of a layer with the title above it started lower than on the
-second page). The first continuation page has no lead (its title is the first rows of `Rows`), and a title above the box
-gives the row under it `SignatoryRowSet.TitleGap` in pass 1 before the split, so that a group heading that follows the
-title (whose space above is larger) does not make that page differ either; a title inside the box keeps the row as it is
-laid out. The lead is not a flow header, so it is on every page after the
-first, whether or not the page starts inside a group, and whether the group heading is hidden (`group-headings: false`)
-or repeated. It takes its room before any row of the page is placed, so no signer is dropped (the first row of a page is
-always placed), and a call without a lead (the pages of the document, the part) is laid out exactly as before. The title
-of the first of these pages is the tagged row of the request `Title`; the repeats are artifacts, so the structure has it
-once. One `PageBuild` for each page is added straight after the page of the layer, with the role `Body`, and the part
-and run of that page, without a restart. They are therefore numbered in that run by pass 1c, count in `{pages}`, in the
-blank page arithmetic of later parts, in the PDF page labels (a run that continues keeps one label range), and in the
-destinations of the contents and the bookmarks, while the runs of the parts that follow are not changed. Several layers
-on one page add their pages one after the other, in the order of the layers. A blank page does not roll over. Pass 2
-draws the signers that fit on the page of the layer from the same plan (see *PageLayerPainter Design*). A layer whose
-box is placed against another layer (`bottom: {above: id}`) is placed by the same resolution of edges in both passes,
-from the same frame, fields, and fonts, so the plan and the paint give the same box; a layer that another layer is
-placed against, and that reads a late field, is settled by the same comparison of what continues.
+the lead (the repeated heading of a group when it has one, else the first row of the page) takes exactly
+`RepeatTitleGap` above it: not the larger of that and the gap that the row had in the list, which is the signer gap
+between two signers and is a gap below another signer, not below the title (this changed in 0.1.9, issue #92; before,
+the third and later continuation pages left the larger of the two, so the box of a layer with the title above it started
+lower than on the second page). The first continuation page has no lead (its title is the first rows of `Rows`), and a
+title above the box gives the row under it `SignatoryRowSet.TitleGap` in pass 1 before the split, so that a group
+heading that follows the title (whose space above is larger) does not make that page differ either; a title inside the
+box keeps the row as it is laid out. The lead is not a flow header, so it is on every page after the first, whether or
+not the page starts inside a group, and whether the group heading is hidden (`group-headings: false`) or repeated. It
+takes its room before any row of the page is placed, so no signer is dropped (the first row of a page is always placed),
+and a call without a lead (the pages of the document, the part) is laid out exactly as before. The title of the first of
+these pages is the tagged row of the request `Title`; the repeats are artifacts, so the structure has it once. One
+`PageBuild` for each page is added straight after the page of the layer, with the role `Body`, and the part and run of
+that page, without a restart. They are therefore numbered in that run by pass 1c, count in `{pages}`, in the blank page
+arithmetic of later parts, in the PDF page labels (a run that continues keeps one label range), and in the destinations
+of the contents and the bookmarks, while the runs of the parts that follow are not changed. Several layers on one page
+add their pages one after the other, in the order of the layers. A blank page does not roll over. Pass 2 draws the
+signers that fit on the page of the layer from the same plan (see *PageLayerPainter Design*). A layer whose box is
+placed against another layer (`bottom: {above: id}`) is placed by the same resolution of edges in both passes, from the
+same frame, fields, and fonts, so the plan and the paint give the same box; a layer that another layer is placed
+against, and that reads a late field, is settled by the same comparison of what continues.
 
 ###### The box of a continued layer
 

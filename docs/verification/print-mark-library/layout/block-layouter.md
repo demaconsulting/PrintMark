@@ -550,17 +550,18 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   `{name}`, `{index}`, and `{n}` in the empty rows are one `PM0015` each (a warning, an error with strict) while
   `{role|}`, a field of the metadata, `{group}`, and `{empty}` are not reported; `{empty}` in the rows of a signer is
   one `PM0015` that says it belongs to `empty-rows`; `{signature-line}` and `{date-line}` in the empty rows are one
-  `PM0032` each (a warning, an error with strict) and no rule is drawn; the width `99xx` is one `PM0016` and the field is
-  written without it.
+  `PM0032` each (a warning, an error with strict) and no rule is drawn; the width `99xx` is one `PM0016` and the field
+  is written without it.
 - `BlockLayouter_BuildSignatoryLayout_EmptyRowsAndShowEmptyFalse_LeavesTheGroupOut`,
   `BlockLayouter_BuildSignatoryLayout_EmptyRows_SpaceAboveIsThatOfASigner`,
   `BlockLayouter_BuildSignatoryLayout_OversizedEmptyRows_AreReported`,
   `BlockLayouter_RestAfter_EmptyGroupWithoutRows_HasNothingToContinue`, and
   `BlockLayouter_BuildSignatoryLayout_EmptyRows_IsDeterministic` (`PrintMark-BlockLayouter-SignatoryEmptyRows`): a group
   with `show-empty: false` is still left out; the space above the rows of a group without signers (hidden heading, a
-  signer gap of 22) is the space above the first row of the same group with a signer; rows taller than a page of 3 points
-  are reported as a text overflow (`PM0022`); a group whose templates show nothing has no row and nothing that continues
-  on a following page; two layouts give the same rows.- `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
+  signer gap of 22) is the space above the first row of the same group with a signer; rows taller than a page of 3
+  points are reported as a text overflow (`PM0022`); a group whose templates show nothing has no row and nothing that
+  continues on a following page; two layouts give the same rows.-
+  `BlockLayouter_BuildSignatoryRows_Stacked_RowGap_OpensTheSpaceAboveEveryTemplateAfterTheFirstOneShown`
   (`PrintMark-BlockLayouter-StackedRowGap`): of four signers (one without a role, one without a name, one without a role
   and a company, one with a name only) a row gap of 7 puts 7 points above every row except the first of each signer,
   which keeps the space of the heading or of the signer gap, so that a template that is left out adds no gap, the

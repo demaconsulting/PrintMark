@@ -297,8 +297,8 @@ page:
   starts its border at the top of the content area on every continuation page.
 
 The scenarios of the gap under the repeated title are in `Layout/PaginatorSignatoryTitleGapTests.cs`; each is a cover
-whose layer is boxed, padded by 16 points, and bordered, titled "Approvals" in a style with a `space-after` of 0, 6, or 20
-points, with a `signer-gap` of 14 and sixty signers, so that it continues on at least three pages:
+whose layer is boxed, padded by 16 points, and bordered, titled "Approvals" in a style with a `space-after` of 0, 6, or
+20 points, with a `signer-gap` of 14 and sixty signers, so that it continues on at least three pages:
 
 - `Paginator_Paginate_TitleAboveTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage`
   (`PrintMark-Paginator-SignatoryContinuationTitleGap`): with `continuation-title-position: above` and hidden group

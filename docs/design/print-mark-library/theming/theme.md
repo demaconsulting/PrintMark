@@ -191,12 +191,13 @@ equality would compare references; the constants take part, so two themes that d
 the hash code agrees with the equality: it hashes the entries of every named collection (`Templates`, `Admonitions`,
 `Spans`, `Constants`, `Fonts`, and `Styles`) without regard to their order, not only their number, so that two themes
 with the same content hash alike (unequal themes may hash alike; only equal themes must). `SignatoryStyle` and
-`RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row templates and its optional empty-row templates (null by default, and null stays null,
-so the empty text of a group is one paragraph, as before) and
-`SignatoryEmptyText` copies the two columns that bound its area (compared by content), the columns being a setting of the table layout only. Every member of `SignatoryStyle`
-and `SignatoryEmptyText` takes part in both the equality and the hash code, with the list members by content, and the
-lengths (row height, signer gap, row gap, and the insets) are rounded to millionths of a point before they are compared
-and hashed (`ThemeCollections.Normalize`), so that values that differ by floating-point noise are equal and hash alike.
+`RevisionStyle` do the same for their columns and groups; `SignatoryStyle` also copies its row templates and its
+optional empty-row templates (null by default, and null stays null, so the empty text of a group is one paragraph, as
+before) and `SignatoryEmptyText` copies the two columns that bound its area (compared by content), the columns being a
+setting of the table layout only. Every member of `SignatoryStyle` and `SignatoryEmptyText` takes part in both the
+equality and the hash code, with the list members by content, and the lengths (row height, signer gap, row gap, and the
+insets) are rounded to millionths of a point before they are compared and hashed (`ThemeCollections.Normalize`), so that
+values that differ by floating-point noise are equal and hash alike.
 
 #### Key Methods
 

@@ -1094,11 +1094,11 @@ sections:
 
               - id: PrintMark-ThemeBinder-SignatoryEmptyRows
                 title: >-
-                  The ThemeBinder shall read empty-rows of the signatories and of a signatories layer as a list of one to
-                  eight non-empty texts with the rules of rows (fields, character-style spans checked against the
-                  classes of the theme, signature-line and date-line tokens with a valid length), leave it unset
-                  (and the empty text of a group a paragraph) when it is not written, let the layer's list win, accept
-                  the key in the theme and in a layer and report a key beside it that is not known (PM0013), and report an
+                  The ThemeBinder shall read empty-rows of the signatories and of a signatories layer as a list of one
+                  to eight non-empty texts with the rules of rows (fields, character-style spans checked against the
+                  classes of the theme, signature-line and date-line tokens with a valid length), leave it unset (and
+                  the empty text of a group a paragraph) when it is not written, let the layer's list win, accept the
+                  key in the theme and in a layer and report a key beside it that is not known (PM0013), and report an
                   empty list, more than eight rows, a row that is missing or empty, a value that is not a list, and an
                   unknown span class as an error (PM0012) with the file and line of the value.
                 justification: |

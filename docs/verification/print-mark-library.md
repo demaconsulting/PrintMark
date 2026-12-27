@@ -1045,11 +1045,12 @@ reads the PDF file back.
   (`PrintMark-Lib-SignatoryContinuationBox`): a `continuation-title-position` of `sideways` is an error that names the
   key, the theme file, and its line, and the project has errors.
 - `PrintMarkLibrary_SignatoryContinuation_TitleAboveTheBox_StandsTheSameDistanceAboveItOnEveryPage`
-  (`PrintMark-Lib-SignatoryContinuationBox`): with 60 signers and `continuation-title-position: above` the box stands the
-  same distance below the title on every continuation page (at least three), and the build is strict and clean.
-- `PrintMarkLibrary_SignatoryEmptyRows_EmptyGroup_LinesUpWithTheSignerWithoutAnAnchor` (`PrintMark-Lib-SignatoryEmptyRows`,
-  in `PrintMarkLibrarySignatoryContinuationTests.cs`): a signatories part with one signer and a group without signers
-  whose theme has the rows `{group:99pt:right}{gap:20pt}{signature-line:160pt} {date-line:60pt}` and the empty rows
+  (`PrintMark-Lib-SignatoryContinuationBox`): with 60 signers and `continuation-title-position: above` the box stands
+  the same distance below the title on every continuation page (at least three), and the build is strict and clean.
+- `PrintMarkLibrary_SignatoryEmptyRows_EmptyGroup_LinesUpWithTheSignerWithoutAnAnchor`
+  (`PrintMark-Lib-SignatoryEmptyRows`, in `PrintMarkLibrarySignatoryContinuationTests.cs`): a signatories part with one
+  signer and a group without signers whose theme has the rows
+  `{group:99pt:right}{gap:20pt}{signature-line:160pt} {date-line:60pt}` and the empty rows
   `{group:99pt:right}{gap:20pt}{empty}` compiles strictly with no diagnostic, gives the same bytes twice and no
   accessibility finding, ends "Approver:" at 171 points (72 + 99) with "N/A: not needed" starting where the signing line
   of the signer starts, and has one signature anchor and one date anchor, for the signer only.

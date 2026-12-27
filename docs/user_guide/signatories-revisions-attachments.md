@@ -510,10 +510,10 @@ that writes none of the keys places the text as it always was placed.
 
 #### Laying Out an Empty Group Like a Signer
 
-In the stacked layout the `empty-rows` key lays out a group that has no signers by row templates, as the rows of a signer
-are laid out, so that the label of the group and its text line up with the rows of the signers. It is a list of one to
-eight templates in the `signatories` of the theme and in a `signatories` layer (the layer's own list wins over the
-theme's, so a layer can have its own look, and the part, which has no layer, reads the theme):
+In the stacked layout the `empty-rows` key lays out a group that has no signers by row templates, as the rows of a
+signer are laid out, so that the label of the group and its text line up with the rows of the signers. It is a list of
+one to eight templates in the `signatories` of the theme and in a `signatories` layer (the layer's own list wins over
+the theme's, so a layer can have its own look, and the part, which has no layer, reads the theme):
 
 ```yaml
 signatories:
@@ -536,11 +536,11 @@ whole on one page (and on the continuation pages of a layer it stands in the box
 
 An empty group is never asked for a signature: a `{signature-line}` or `{date-line}` in `empty-rows` is left out and
 reported (`PM0032`), and no anchor and no PDF signature field is written for the group. A field that only a signer has
-(`{name}`, `{role}`, `{company}`, `{index}`, `{n}`) has no value there and is reported (`PM0015`: a warning, and an error
-in a strict build; write `{name|}` for an optional field), and `{empty}` in the `rows` of a signer is reported with
-`PM0015`, because it is a field of `empty-rows` only. A malformed width or alignment word is `PM0016`, as in `rows`.
-The key is ignored by the table layout, and a theme without it (and a layer without it) prints the empty text as one
-paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`.
+(`{name}`, `{role}`, `{company}`, `{index}`, `{n}`) has no value there and is reported (`PM0015`: a warning, and an
+error in a strict build; write `{name|}` for an optional field), and `{empty}` in the `rows` of a signer is reported
+with `PM0015`, because it is a field of `empty-rows` only. A malformed width or alignment word is `PM0016`, as in
+`rows`. The key is ignored by the table layout, and a theme without it (and a layer without it) prints the empty text as
+one paragraph, as before; the `align` and `inset` of `empty-text` do not apply to a group that has `empty-rows`.
 
 ## E-Signature Anchors
 

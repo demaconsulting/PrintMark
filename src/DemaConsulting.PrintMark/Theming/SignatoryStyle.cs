@@ -648,7 +648,8 @@ internal sealed record SignatoryStyle
         && Fields == other.Fields
         && Layout == other.Layout
         && Rows.SequenceEqual(other.Rows)
-        && (EmptyRows is null ? other.EmptyRows is null : other.EmptyRows is not null && EmptyRows.SequenceEqual(other.EmptyRows))        && RowStyle == other.RowStyle
+        && (EmptyRows is null ? other.EmptyRows is null : other.EmptyRows is not null && EmptyRows.SequenceEqual(other.EmptyRows))
+        && RowStyle == other.RowStyle
         && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
         && ThemeCollections.Normalize(RowGap) == ThemeCollections.Normalize(other.RowGap)
         && EmptyText.Equals(other.EmptyText)

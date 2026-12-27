@@ -5,9 +5,9 @@ This document describes the unit-level verification strategy for the `ThemeBinde
 #### Verification Approach
 
 The unit is verified by unit tests in `Theming/ThemeBinderTests.cs` and `Theming/SignatoryThemeTests.cs` (the
-signatories and revisions sections), `Theming/ThemeBinderEmptyRowsTests.cs` (the `empty-rows` key), and, for the table of the keys that a theme file accepts, in
-`Theming/ThemeKeysTests.cs` and `Theming/ThemeKeysBaselineTests.cs` (with the data of
-`Theming/ThemeKeysBaseline.cs`). Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
+signatories and revisions sections), `Theming/ThemeBinderEmptyRowsTests.cs` (the `empty-rows` key), and, for the table
+of the keys that a theme file accepts, in `Theming/ThemeKeysTests.cs` and `Theming/ThemeKeysBaselineTests.cs` (with the
+data of `Theming/ThemeKeysBaseline.cs`). Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
 (read and layered over the built-in tree, as a project theme file is), binds it, and asserts on the typed values and on
 the diagnostics: their severity, code, message, source, and line. The tests of the options of the signatories share one
 check (`Theming/SignatoryOptionChecks.cs`) that proves, for one option, the default, the accepted values, the precedence
