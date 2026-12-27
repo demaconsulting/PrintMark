@@ -283,3 +283,7 @@ of the last segment kept, and a layer line that is wider than its box are failur
   (`PrintMark-PageLayerPainter-ContinuationBox`): the border of the continuation pages is the border of the layer, its
   own `continuation-border` when it has one, and none for a color that is not set, a width of zero, or a layer with
   neither border.
+- `Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer` (`PrintMark-PageLayerPainter-SignatoryEmptyRows`, in
+  `Layout/PaginatorSignatoryEmptyRowsTests.cs`): the `empty-rows` of a layer reach the block layouter, so that on the
+  page of the layer the label of the group without signers ends at the label column and its text stands at the column of
+  the names, and without the key the text is one paragraph at the left edge of the padded box.

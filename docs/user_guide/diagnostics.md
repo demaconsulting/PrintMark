@@ -204,14 +204,15 @@ used). See *Command-Line Reference*.
   `inline-code` that states both `size` and `scale`, a `styles.list.line-height` outside 0.5 to 5, a value of a
   character style (`styles.spans`) that is out of range or of the wrong kind, a class name that is not valid, a class
   that a header or footer cell, a text layer, or a signatory text (also a row template) names and that no style defines,
-  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` that is empty, longer
-  than eight, or holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200
-  or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is
-  relative or out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than
-  `left`, `center`, or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group
-  `show-heading` that is not `true` or `false`), and a `header: inherit` or `footer: inherit` on a template that has no
-  parent that supplies it are reported here too. Read the message: it names the file and the line. A file pattern that
-  matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+  a `signatories` key that is wrong (a `layout` other than `table` or `stacked`, a list of `rows` or `empty-rows` that
+  is empty, longer than eight, or holds an empty text, a line token with a length that is not a whole number of
+  characters from 1 to 200 or an absolute length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or
+  `empty-text.inset` that is relative or out of its range, a `line.style` other than `rule` or `underscore`, an
+  `empty-text.align` other than `left`, `center`, or `right`, or `empty-text.columns` that is not two names, a
+  `group-headings` or a group `show-heading` that is not `true` or `false`), and a `header: inherit` or
+  `footer: inherit` on a template that has no parent that supplies it are reported here too. Read the message: it names
+  the file and the line. A file pattern that matches no file (reported once for each pattern), and a problem in a front
+  matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
   circle (`bottom: {above: id}`); the message names the layers and the file and line.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
@@ -227,7 +228,11 @@ used). See *Command-Line Reference*.
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
   (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
-  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*).
+  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*). The same
+  holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and
+  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are
+  reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
+  reported (an error in strict mode) and show nothing.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -357,7 +362,8 @@ used). See *Command-Line Reference*.
 
 - `PM0032` covers the signature blocks and the attachments: a signer entry that is neither a name nor a map, a style
   name that the theme does not define (also the `row-style` of the stacked layout), a signature field name that is used
-  twice, a row of the stacked layout whose texts are wider than the block, columns of `empty-text` that are not two of
+  twice, a row of the stacked layout whose texts are wider than the block, a `{signature-line}` or `{date-line}` in
+  `empty-rows` (it is left out), columns of `empty-text` that are not two of
   the columns drawn, and an attachment whose name another attachment already has. Empty signature fields in a PDF/A file
   are an error, because the fields cannot conform: turn off `pdfa` or the fields. A signatories layer whose box has
   signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without

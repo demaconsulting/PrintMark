@@ -93,6 +93,7 @@ only the cards about themes, or without the cards about hosting, filters on thes
 | `theme/code`, `figures`, `tables`, `toc` | design | code, figures, tables, contents |
 | `theme/signatories` | design | the style of the signatory part and layer: groups, rows, and the page layer |
 | `theme/signatories-details` | design | the columns, the empty text, and the signing line of the signatories |
+| `theme/signatories-empty` | design | the rows of an empty group |
 | `signatures` | authoring, design | signatory parts, anchors for signing services, signature fields |
 | `revisions` | authoring, design | revision history parts and their theme keys |
 | `attachments` | authoring | files embedded in the PDF file |

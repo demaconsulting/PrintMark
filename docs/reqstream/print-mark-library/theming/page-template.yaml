@@ -327,6 +327,17 @@ sections:
                 tests:
                   - PageTemplate_SignatoriesLayer_LayoutAndRows_DefaultToNullAndAreCopied
 
+              - id: PrintMark-PageTemplate-SignatoryEmptyRows
+                title: >-
+                  The PageTemplate shall let a signatories layer carry row templates for a group without signers that
+                  are unset unless a theme gives them, keep its own read-only copy, and reject a list that holds a
+                  missing row.
+                justification: |
+                  The layout must be able to tell a layer that lays out an empty group by rows from one that leaves the
+                  choice to the theme.
+                tests:
+                  - PageTemplate_SignatoriesLayer_EmptyRows_DefaultToNullAndAreCopied
+
               - id: PrintMark-PageTemplate-BoxLimitsAndLayerEdges
                 title: >-
                   The PageTemplate shall let a layer box carry a least and a greatest height, and an edge box carry a

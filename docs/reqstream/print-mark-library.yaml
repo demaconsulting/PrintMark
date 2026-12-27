@@ -4125,7 +4125,8 @@ sections:
           The library shall continue the signers of a signatories layer that do not fit its box on the pages after it in
           the box of the layer (at its width less its padding and at its left edge plus the padding, with the border of
           the layer, or its own continuation-border, around the rows of each page, and the repeated title inside the
-          box or above it as the layer says), so that the rows line up with those of the page of the layer; shall
+          box or above it as the layer says, with the space after of the title's style below the title on every page),
+          so that the rows line up with those of the page of the layer; shall
           report a wrong value of the keys as a project file problem (PM0012); and shall give a file that is accessible.
         tags: [system]
         justification: |
@@ -4137,4 +4138,25 @@ sections:
         tests:
           - PrintMarkLibrary_SignatoryContinuation_BoxedLayer_SignersStandAtTheSameXOnEveryPage
           - PrintMarkLibrary_SignatoryContinuation_BorderAndTitlePosition_AreInTheFile
+          - PrintMarkLibrary_SignatoryContinuation_TitleAboveTheBox_StandsTheSameDistanceAboveItOnEveryPage
           - PrintMarkLibrary_SignatoryContinuation_InvalidTitlePosition_IsReported
+
+      - id: PrintMark-Lib-SignatoryEmptyRows
+        title: >-
+          The library shall let a theme (or a signatories layer) lay out a group without signers in the stacked
+          layout by row templates (empty-rows) that have the fields of the rows of a signer and the text of the group
+          as the field {empty}, so that the label and the text of the group line up with the rows of the signers, never
+          write a signature line, an e-signature anchor, or a signature field for such a group, report what a group
+          without signers cannot give as a project problem, leave the table layout and a theme without the key as they
+          were (except that a group without signers that has no row at all, such as blank empty text with the heading
+          hidden, adds no continuation page that holds only the title), and give a file that is accessible and the same
+          for the same input.
+        tags: [system]
+        justification: |
+          A form that says "Approver: N/A: no approver needed" in the same columns as the signing lines reads as one
+          form; an anchor or a field for a group that nobody signs would put a signing field on the document.
+        children:
+          - PrintMark-Layout-SignatoryEmptyRows
+          - PrintMark-Theming-SignatoryEmptyRows
+        tests:
+          - PrintMarkLibrary_SignatoryEmptyRows_EmptyGroup_LinesUpWithTheSignerWithoutAnAnchor

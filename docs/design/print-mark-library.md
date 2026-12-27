@@ -270,7 +270,9 @@ destination inside the document.
   drawn rule or as underscores). The lines and the invisible e-signature anchors are artifacts, the signature field is a
   form element, the texts are tagged in reading order, a block stays on one page (a block that does not fit moves as a
   whole, and one that is taller than a page continues where it stops fitting without losing a row), and the empty text
-  of a group can be aligned and inset in the block or between two columns. A theme that states none of this lays out
+  of a group can be aligned and inset in the block or between two columns, or (`empty-rows`) laid out by row templates
+  like a signer, so that its label and text line up with the signers (never with a line, an anchor, or a signature
+  field). A theme that states none of this lays out
   the signers as the table it always had, byte for byte.
 - **Fidelity polish**: six more settings of a theme, each with a default that is the output of before. The contents can
   draw the connector of its entries as hairlines instead of a glyph (`navigation.toc.connector` with `style: line`, a

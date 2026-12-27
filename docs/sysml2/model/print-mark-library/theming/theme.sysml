@@ -426,6 +426,8 @@ package PrintMarkLibrary_Theme {
         attribute fields : SignatureFieldStyle;
         attribute layout : SignatoryLayout;
         attribute rows : String [1..8];
+        // The row templates of the stacked layout for a group without signers (with the field {empty}); absent means the empty text is one paragraph
+        attribute emptyRows : String [0..8];
         attribute rowStyle : String;
         attribute signerGap : Real;
         // The space in points between two row templates of one signer in the stacked layout; 0 by default

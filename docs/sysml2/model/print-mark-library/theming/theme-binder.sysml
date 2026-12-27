@@ -17,6 +17,7 @@ package PrintMarkLibrary_ThemeBinder {
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTableAlignTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderHeadingSuffixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderContinuationBorderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderEmptyRowsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderFallbackFontsTests.cs",

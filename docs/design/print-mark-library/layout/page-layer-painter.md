@@ -97,7 +97,8 @@ its own styles). Per kind:
   of a layer without a height is found after the cut, from the rows that are kept (raised to `min-height`, never beyond
   the limit), and resolved with the automatic height, so a box that is fixed at its bottom ends there however many rows
   it keeps. An optional border is drawn around that whole box, and not at all when nothing is kept. The layer hands its
-  own layout (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a
+  own layout (table or stacked), row templates, and empty-row templates (for a group without signers), when it has them,
+  to the block layouter in the request, so that a
   cover can stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the
   signature fields are those of the part. A layer whose box has signers but no inner width (a zero width, or padding as
   wide as the box) has no plan: `PlanSignatories` adds one `PM0032` Error (any mode; the layer and the template are

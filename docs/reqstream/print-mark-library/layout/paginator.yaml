@@ -559,14 +559,53 @@ sections:
                 title: >-
                   The Paginator shall put the title that the pages after a signatories layer repeat inside the box, as
                   the first rows under the top padding, unless the layer asks for it above the box, where it stands
-                  at the left edge of the box outside the border with the space that it leaves below it before the box,
-                  and shall start the box at the top of the page when the layer has no title.
+                  at the left edge of the box outside the border with the space that its style leaves below it before
+                  the box on every one of those pages, and shall start the box at the top of the page when the layer has
+                  no title.
                 justification: |
                   A cover that draws the label of its approval block as a layer of its own outside the box wants the
                   repeated title there too, while a theme that has the title in the box keeps it inside.
                 tests:
                   - Paginator_Paginate_ContinuationTitlePosition_InsideOrAboveTheBox
                   - Paginator_Paginate_ContinuationTitlePositionAbove_WithoutTitle_StartsTheBoxAtTheTop
+
+              - id: PrintMark-Paginator-SignatoryContinuationTitleGap
+                title: >-
+                  The Paginator shall leave the space after of the title style (and no more, whatever the gap between
+                  two signers or the space above of a group heading) between the repeated title of a signatories layer
+                  and what stands under it on every page that continues the layer, measured from the bottom of the
+                  title to the top of the box when the layer puts the title above it and to the top of the first row
+                  (a group heading or a signer) when the title is inside the box; and shall leave the spacing of the
+                  page of the layer, and of a layer without a repeated title, as it was.
+                justification: |
+                  A reader sees one title and one box repeated page after page; a box that starts lower on the third
+                  page than on the second, by an amount that depends on a setting for another distance, looks like a
+                  defect.
+                tests:
+                  - Paginator_Paginate_TitleAboveTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
+                  - Paginator_Paginate_TitleAboveTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
+                  - Paginator_Paginate_TitleInsideTheBox_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
+                  - Paginator_Paginate_TitleInsideTheBoxWithHeadings_LeavesTheSpaceAfterOfTheTitleOnEveryContinuationPage
+                  - Paginator_Paginate_TitleGap_KeepsTheSignerGapBetweenSignersAndAllSigners
+                  - Paginator_Paginate_TitleGap_IsDeterministic
+
+              - id: PrintMark-Paginator-SignatoryContinuationEmptyRows
+                title: >-
+                  The Paginator shall place the empty rows of a signatories layer (a group without signers laid out as a
+                  signer) on the page of the layer and on the pages that continue it like the rows of a signer: in the
+                  box of the layer with its padding and border, aligned with the signers, whole (the group moves to the
+                  next page when it does not fit and is never split), shall make a layer without the key keep the
+                  empty text as one paragraph, and shall add no page that holds only the title when every group of the
+                  rest has no signers and no row (with or without the key).
+                justification: |
+                  An approval block whose last group says "N/A: reason" must not lose its box, its alignment, or its
+                  text when the block runs over onto another page, and a group that shows nothing must not make a page
+                  of its own.
+                tests:
+                  - Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer
+                  - Paginator_Paginate_NoLayerEmptyRows_EmptyTextIsOneParagraph
+                  - Paginator_Paginate_EmptyGroupAtTheCut_MovesWholeToTheContinuationPageInTheBox
+                  - Paginator_Paginate_EmptyGroupWithoutRows_AddsNoPageWithOnlyTheTitle
 
               - id: PrintMark-Paginator-Footnotes
                 title: >-

@@ -153,6 +153,11 @@ failure.
 - `Theme_SignatoryStyle_RowGap_DefaultsToZeroAndTakesPartInEqualityAndHash` (`PrintMark-Theme-SignatoryRowGap`): a
   signatory style has no gap between row templates by default, a style with a gap is not equal to one without, two
   styles with the same gap are equal with the same hash code, and a gap that differs by 1e-7 is equal (2e-6 is not).
+- `Theme_SignatoryStyle_EmptyRows_DefaultToNullAreCopiedAndTakePartInEqualityAndHash`
+  (`PrintMark-Theme-SignatoryEmptyRows`): a signatory style has no empty rows by default, copies the rows it is given
+  (a later change of the source is not seen), cannot be changed through its list interface, rejects a null row, keeps
+  an absent list absent through a `with` expression, and a style with rows is unequal to one without and to one with
+  other rows, and equal with the same hash code to one with the same rows.
 - `Theme_TextStyle_SmallCaps_DefaultsOffAt80PercentAndTablesFollowTheBody` (`PrintMark-Theme-SmallCaps`): a text style
   has no small capitals and the size 0.8 unless given, both members make styles unequal, the default table, caption, and
   contents styles follow the variant and the size of the body style with every other member unchanged, and a character

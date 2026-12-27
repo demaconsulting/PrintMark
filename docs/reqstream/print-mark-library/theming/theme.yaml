@@ -499,6 +499,17 @@ sections:
                   - Theme_SignatoryStyle_RowGap_DefaultsToZeroAndTakesPartInEqualityAndHash
                   - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
 
+              - id: PrintMark-Theme-SignatoryEmptyRows
+                title: >-
+                  The Theme shall let a signatory style carry the row templates of a group without signers that are
+                  unset unless a theme gives them, keep its own read-only copy, reject a list that holds a missing row,
+                  and count them in the equality and the hash code of the style.
+                justification: |
+                  Two themes that differ in how an empty group is laid out draw different blocks, and a style without
+                  the templates must be drawn as before.
+                tests:
+                  - Theme_SignatoryStyle_EmptyRows_DefaultToNullAreCopiedAndTakePartInEqualityAndHash
+
               - id: PrintMark-Theme-SmallCaps
                 title: >-
                   The Theme shall let a text style carry small capitals (off, at 80% of the size of the text, unless a

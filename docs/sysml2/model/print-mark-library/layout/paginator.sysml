@@ -17,6 +17,8 @@ package PrintMarkLibrary_Paginator {
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleGapTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/paginator.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/paginator.md");

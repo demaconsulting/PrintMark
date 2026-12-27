@@ -82,7 +82,8 @@ tested without blocks.
   the destination it links to, and the pure function that writes the references.
 - **`SignatoryRequest`**: what a signatory block needs (groups with signers, columns, width, whether anchors and
   signature fields are written, whether the surface names its groups, the values for empty texts, an optional title, and
-  the layout and row templates of the surface, which are those of the theme when absent).
+  the layout, row templates, and empty-row templates (for a group without signers) of the surface, which are those of
+  the theme when absent).
 - **`Span`** (DocumentModel) and **`SpanStyle`** (Theming): a span inline and the character style of its class; the
   layouter keeps the classes already reported as undefined, so that each is reported once.
 - **State of one run**: the rows, the diagnostics, the set of characters already reported, the space still pending below
@@ -722,6 +723,9 @@ signer of a group whose heading is hidden). The height of the rows and the gap a
 oversized-block report measures, since every page after the first holds them. The layer's first page and the part do not
 set it. `SignatoryRowSet.TitleRowCount` is the number of rows at the start of `Rows` that are the `Title` (none without
 a title), so that the paginator can set the title apart from the blocks when a layer puts the title above its box.
+`SignatoryRowSet.TitleGap` is the space after of the title style (the space below the title; 0 without a title), which
+the paginator gives to the row under the title on the first continuation page, whether the title stands above the box
+or inside it, so that the gap there is the same as on every later page.
 
 ###### Stacked signatory blocks
 
@@ -831,7 +835,54 @@ for every other diagnostic.
 to the text of the last of the two columns that `empty-text.columns` names (the column edges less the cell padding),
 narrowed by the left and right inset, aligned by `empty-text.align` or else by the empty style (`TextRows` takes a left
 edge and an alignment for this). Columns that are not drawn in this order are reported once (`PM0032`) and the whole
-width is used. A theme without the key gives the area and the alignment it always had.
+width is used. A theme without the key gives the area and the alignment it always had. The stacked layout has no
+columns, so it ignores `columns` (a setting of the table layout only), and `align` and `inset` do not apply to a group
+that is laid out by `empty-rows`.
+
+###### Empty rows of a group (stacked layout)
+
+When the theme (`SignatoryStyle.EmptyRows`) or the request (`SignatoryRequest.EmptyRows`, the layer's list, which wins)
+has row templates and the layout is stacked, a group with no signers is not given to `EmptyTextRows`:
+`BuildSignatoryLayout` lays it out by `BuildStackedSigner`, the machinery of a signer, with three differences. The
+signer is a placeholder (`PlaceholderSigner`: the group and its heading, no fields). The values are an
+`EmptyGroupFieldContext`: the metadata of the document, `group` (the heading text, as for a signer) and `empty`, in
+front of the late fields of the surface; the signer built-ins `index` and `n` are not defined there, and a key of the
+metadata with one of these names is hidden from the context (`WithoutKeys`), so a metadata key can neither answer them
+nor satisfy the check (they are reserved to the rows of a signer, and a default is used). And `{empty}` is the empty
+text of the group made by `ExpandEmptyText`: its conditional groups are resolved, its fields expanded with the fields of
+the surface, and its character styles taken off (`FieldTemplate.SplitSpans` pieces joined as plain text), so the text is
+a value that `ReadRowAtoms` never reads again as a template, and the text of a group can never write a line token, a
+gap, or a span into a row. Everything else is the machinery of the signer: `ReadRowAtoms` (widths, alignment, gaps,
+conditional groups, spans), `BuildLineRow` for a row with cells (the last text wraps under its own start), the row style
+(not the empty style, so the columns line up with the signer rows), the `RowGap` between the templates, the rows kept
+together with the heading (`KeepWithNext` on every row but the last of the group), the `Division` per group, the flow of
+the group on every row (with nothing to repeat), the space above the rows (`lead`: the space after the heading, or what
+`HiddenHeadingLead` gives for a hidden heading, as for a signer) and the space after the group (that of the row style).
+
+Nothing a signer is asked for is written for such a group. `ReadRowAtoms` is called with `dropLines` and leaves every
+signature-line and date-line token out (so no rule or underscores are drawn, and a row of such tokens only is left out),
+and anchors and signature fields come only from `AddLine`, which a line atom alone reaches, so none can be written. The
+templates are checked before the groups are laid out (`ReportEmptyRowFields`, once for each name or token for each call,
+as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, any key that the metadata does not have;
+`group`, `empty`, late fields, `part.x` and `theme.x` that exist, and metadata paths are defined, and a default makes a
+field deliberate) is `PM0015`, and the reserved names `index` and `n` (`SignerOnlyFieldNames`, the built-ins but
+`group`) are `PM0015` also when the metadata has a key of the name, because the metadata is not asked for them; a
+signature or date line is `PM0032` (the line is left out); both are a Warning, and an Error when the surface is strict,
+as `ReportUnknownRowFields` chooses. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
+The field `{empty}` in the rows of a signer is reserved to `empty-rows`: `ReportUnknownRowFields` reports it (`PM0015`)
+whatever the metadata or a signer has under the name, and adds that `{empty}` is a field of `empty-rows` only; so that
+the report is true, `SignerFieldContext` hides the key `empty` of the metadata and of the signer (`WithoutKeys`) and the
+field shows nothing, or its default.
+
+`RestAfter` treats the rows of such a group like those of a group with a heading and no signers: they continue as a
+whole when the first row of the group is not shown. A rest that has no row at all (every group in it has no signers and
+no row, because the empty text is blank or the templates show nothing) is no rest, so `RestAfter` returns `null` and
+no continuation page holds only the title; this holds with and without `empty-rows` (before 0.1.9 a theme without the
+key got such a page when the empty text was blank and its heading hidden). A group without a row that stands in the
+rest of groups that have rows stays in the rest, so the space after it, which the next group takes, is the same on the
+continuation pages as it was in the layout. The table layout never reads the key, and a theme without it keeps
+`EmptyTextRows` and its rows as they were; the one difference to 0.1.8 for such a theme is the page that held only the
+title.
 
 ##### Generated parts (contents and lists)
 

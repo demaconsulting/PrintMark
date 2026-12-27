@@ -14,7 +14,8 @@ package PrintMarkLibrary_PageLayerPainter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerBoxTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/page-layer-painter.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/page-layer-painter.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/page-layer-painter.yaml");

@@ -520,6 +520,17 @@ sections:
                   - PageLayerPainter_ContinuationBox_ResolvesTheBoxOnTheSideOfThePage
                   - PageLayerPainter_ContinuationBorderOf_OwnElseTheBorderOfTheLayer_NoneForNoColorOrWidth
 
+              - id: PrintMark-PageLayerPainter-SignatoryEmptyRows
+                title: >-
+                  The PageLayerPainter shall give the empty-rows of a signatories layer to the block layouter with the
+                  layer's other rows, so that the group of the layer that has no signers is laid out by them on the page
+                  of the layer and in the plan of the signers that continue.
+                justification: |
+                  The layer, and not only the theme, chooses how its empty group is laid out, and the plan and the paint
+                  must agree on it.
+                tests:
+                  - Paginator_Paginate_LayerEmptyRows_LineUpOnThePageOfTheLayer
+
               - id: PrintMark-PageLayerPainter-ContinuationEdges
                 title: >-
                   The PageLayerPainter shall make the template of the continuation pages of a signatories layer without

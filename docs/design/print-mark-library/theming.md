@@ -268,9 +268,10 @@ layout the grammar of the keys is:
 Every length is absolute (points, millimeters, centimeters, or inches; a percentage or an `em` is a `PM0012` error), the
 layers of a theme merge key by key before the values are read (a higher layer wins, a layer that says nothing keeps the
 value, and a wrong value replaces the value of the lower layer so that the default applies), and a key that `line` or
-`empty-text` does not know is a `PM0013` warning. A `signatories` layer of a page template can state `layout` and `rows`
-of its own, with the same rules; a class that a row names is checked against the classes of its template, and a layer
-that states none takes the layout and the rows of the theme.
+`empty-text` does not know is a `PM0013` warning. A `signatories` layer of a page template can state `layout`, `rows`,
+and `empty-rows` of its own (the row templates of a group without signers, also a key of the `signatories` section),
+with the same rules; a class that a row names is checked against the classes of its template, and a layer that states
+none takes the layout and the rows of the theme.
 
 The box of a layer can carry `min-height` and `max-height`, `height: auto` (with a top and a bottom), and a `top` or
 `bottom` that is placed `below` or `above` another layer of the same template by its id with a gap. The binder reads

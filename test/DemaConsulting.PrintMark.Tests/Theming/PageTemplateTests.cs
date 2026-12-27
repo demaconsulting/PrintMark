@@ -561,6 +561,32 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a signatories layer asks for no empty rows unless it is given some, that the rows it is given are
+    ///     copied and cannot be changed, that an absent list stays absent through a <c>with</c> expression, that a list that
+    ///     holds a null row is rejected, and that a layer with rows is not equal to one without.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SignatoriesLayer_EmptyRows_DefaultToNullAndAreCopied()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var plain = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+        var rows = new List<string> { "{empty}" };
+
+        // Act
+        var given = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0, EmptyRows: rows);
+        rows.Add("{group}");
+
+        // Assert
+        Assert.Null(plain.EmptyRows);
+        Assert.Equal(["{empty}"], given.EmptyRows);
+        Assert.Null((given with { EmptyRows = null }).EmptyRows);
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)given.EmptyRows!)[0] = "x");
+        Assert.Throws<ArgumentException>(() => given with { EmptyRows = [null!] });
+        Assert.NotEqual(plain, given);
+    }
+
+    /// <summary>
     ///     Proves that a signatories layer carries the template and the title of its continuation pages, unset unless a
     ///     theme gives them, and that the pair takes part in the equality of the layer.
     /// </summary>

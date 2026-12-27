@@ -256,6 +256,8 @@ package PrintMarkLibrary_PageTemplate {
         // The layout and the row templates of this layer; absent means those of the theme
         attribute layout : PrintMarkLibrary_Theme::SignatoryLayout [0..1];
         attribute rows : String [0..8];
+        // The row templates of the stacked layout of this layer for a group without signers; absent means those of the theme
+        attribute emptyRows : String [0..8];
         // The page template and the title of the continuation pages of this layer; absent means those of the theme
         attribute continuationTemplate : String [0..1];
         attribute continuationTitle : String [0..1];

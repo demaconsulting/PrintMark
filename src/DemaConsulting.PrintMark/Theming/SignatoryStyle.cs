@@ -115,8 +115,9 @@ internal sealed record SignatoryLine(
 /// <param name="InsetLeft">How far in points the area starts right of the left edge of the block (or of the first column).</param>
 /// <param name="InsetRight">How far in points the area ends left of the right edge of the block (or of the last column).</param>
 /// <param name="Columns">
-///     The fields of the first and the last column of the area (table layout), or <see langword="null"/> for the whole
-///     width; the stacked layout has no columns and ignores it.
+///     The fields of the first and the last column of the area (table layout only), or <see langword="null"/> for the whole
+///     width; the stacked layout has no columns and ignores it, as it ignores the inset and the alignment of a group that
+///     is laid out by <see cref="SignatoryStyle.EmptyRows"/>.
 /// </param>
 internal sealed record SignatoryEmptyText(TextAlignment? Align = null, double InsetLeft = 0, double InsetRight = 0, IReadOnlyList<string>? Columns = null)
 {
@@ -543,6 +544,18 @@ internal sealed record SignatoryStyle
     } = DefaultRows;
 
     /// <summary>
+    ///     Gets the row templates of the stacked layout for a group that has no signers (see <see cref="Rows"/> for the syntax;
+    ///     the extra field <c>{empty}</c> is the empty text of the group), or <see langword="null"/> (the default) when the
+    ///     empty text of such a group is one paragraph, as it always was. The table layout ignores it. The style keeps its own
+    ///     read-only copy of the collection that was supplied.
+    /// </summary>
+    public IReadOnlyList<string>? EmptyRows
+    {
+        get;
+        init => field = ThemeCollections.SnapshotOrNull(value, nameof(EmptyRows));
+    }
+
+    /// <summary>
     ///     Gets the name of the block style of the rows of the stacked layout.
     /// </summary>
     public string RowStyle { get; init; } = "body";
@@ -635,6 +648,7 @@ internal sealed record SignatoryStyle
         && Fields == other.Fields
         && Layout == other.Layout
         && Rows.SequenceEqual(other.Rows)
+        && (EmptyRows is null ? other.EmptyRows is null : other.EmptyRows is not null && EmptyRows.SequenceEqual(other.EmptyRows))
         && RowStyle == other.RowStyle
         && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
         && ThemeCollections.Normalize(RowGap) == ThemeCollections.Normalize(other.RowGap)
@@ -672,6 +686,12 @@ internal sealed record SignatoryStyle
         hash.Add(Fields);
         hash.Add(Layout);
         foreach (var row in Rows)
+        {
+            hash.Add(row);
+        }
+
+        hash.Add(EmptyRows is null);
+        foreach (var row in EmptyRows ?? [])
         {
             hash.Add(row);
         }
