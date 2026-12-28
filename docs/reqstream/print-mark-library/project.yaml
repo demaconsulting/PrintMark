@@ -579,8 +579,8 @@ sections:
             title: >-
               The Project subsystem shall, in strict mode (asked for by the project file or by the command line), make
               every warning of the load an error, including a key that it does not know, also when the project file
-              cannot be used, except a missing field (PM0015), which is a warning at most, and leave a note as it is (the Pandoc keys that only steer Pandoc or its templates, the
-              template included, are notes).
+              cannot be used, except a missing field (PM0015), which is a warning at most, and leave a note as it is
+              (the Pandoc keys that only steer Pandoc or its templates, the template included, are notes).
             justification: |
               A controlled build must be able to refuse a project that a casual build only warns about; the refusal must
               not depend on whether the rest of the file was usable.

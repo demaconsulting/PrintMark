@@ -823,11 +823,11 @@ part (`part.` plus a name that `request.Fields.Part` has) or a constant of the t
 nothing), a key of any signer of any group of the theme or `name`, `role`, `company` (`SignatoryModel.KnownKeys`, from
 the metadata of the whole theme, not only of the groups drawn, so a layer that shows one group does not warn about a key
 that only another group has), or a path (or wildcard) that the metadata has. A malformed name is left to the expansion,
-which reports it as `BadField`. The severity is that of every missing field, Info, and Warning when `request.Fields.Strict`, never Error: the layouter
-chooses it itself, because the central escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed
-codes and `MissingField` is not among them (a missing field is never an error, in any stage). The table
-layout has no row templates and reports nothing. Duplicate reports from the several passes are removed by the caller, as
-for every other diagnostic.
+which reports it as `BadField`. The severity is that of every missing field, Info, and Warning when
+`request.Fields.Strict`, never Error: the layouter chooses it itself, because the central escalation of strict mode
+(`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among them (a missing field is
+never an error, in any stage). The table layout has no row templates and reports nothing. Duplicate reports from the
+several passes are removed by the caller, as for every other diagnostic.
 
 ###### Empty text of a group
 

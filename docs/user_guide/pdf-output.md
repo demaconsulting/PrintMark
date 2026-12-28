@@ -66,12 +66,11 @@ the signature fields.
 The title, author, subject, keywords, and language come from the metadata, see *Metadata and Fields*, and are written to
 The title, author, subject, keywords, and language come from the metadata, see *Metadata and Fields*, and are written to
 the document information of the file. The title of the information and of the XMP metadata is the `title`, or the
-`pdf-title` template when the metadata has one (such as a document number and a title); the two always agree. The author,
-the subject, and the keywords are likewise the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates when the
-metadata has them (an author who does not sign, for example), else `author`, `subject`, and `keywords`.
-The creation date is written only when it is known:
-from `SOURCE_DATE_EPOCH`, from the library option `CreationDate`, or, with PDF/A or attachments, from the `date`
-metadata.
+`pdf-title` template when the metadata has one (such as a document number and a title); the two always agree. The
+author, the subject, and the keywords are likewise the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates when
+the metadata has them (an author who does not sign, for example), else `author`, `subject`, and `keywords`. The creation
+date is written only when it is known: from `SOURCE_DATE_EPOCH`, from the library option `CreationDate`, or, with PDF/A
+or attachments, from the `date` metadata.
 
 ## Fonts
 

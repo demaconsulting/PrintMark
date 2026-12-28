@@ -871,12 +871,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -922,12 +923,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -981,12 +983,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1031,12 +1034,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1098,12 +1102,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1153,12 +1158,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1211,12 +1217,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1298,12 +1305,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1351,12 +1359,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.
@@ -1408,12 +1417,13 @@ sections:
           - id: PrintMark-Compiler-PdfProperties
             title: >-
               The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
-              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
-              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
-              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
-              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
-              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
-              the file byte for byte as it was, and the signers of the document are not changed by the template.
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
             justification: |
               A document may need an author that does not sign, and the person who calls the compiler must still have
               the last word; a document that does not use the templates must not change.

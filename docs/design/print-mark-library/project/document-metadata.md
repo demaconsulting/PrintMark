@@ -26,11 +26,11 @@ consistent.
   again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
   keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
 - **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle`, `PdfAuthor`,
-  `PdfSubject`, and `PdfKeywords` (the expanded `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords`, null until a
-  caller sets them with `with`, and null again when the template is absent, `none`, or gives nothing).
+  `PdfSubject`, and `PdfKeywords` (the expanded `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords`, null until
+  a caller sets them with `with`, and null again when the template is absent, `none`, or gives nothing).
 - **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`,
-  `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`, `PlaceOfMetadata`, and
-  `TextOf`.
+  `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`,
+  `PlaceOfMetadata`, and `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -96,34 +96,35 @@ both are set the preferred key wins. `ToPdfInfo` stays pure and does not read `p
 ##### DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, constants, strict, diagnostics, source)
 
 Expands the `pdf-title` template (a scalar of the metadata) with `FieldTemplate.Expand` against the metadata and the
-theme constants, so the syntax, the conditional groups, and the diagnostics are those of the cells of a page header:
-a missing field is PM0015 (Info, Warning when strict, never Error, also in a strict project) and a field that is only known while pages are laid out is a
-PM0016 error. `title` falls back to `fallbackTitle` (the first heading, else the first file name) like it does for the
-output name. White space of the result is collapsed to single spaces. The result is null, which leaves `title` as the
-PDF title, when there is no template, when the expansion added an error, and when the text is empty (then a PM0015 note
-says so). The report of a missing field, and the note for an empty result, are located at the optional `place` (see below). The
-method is a pure function of its arguments, so the output stays deterministic.
+theme constants, so the syntax, the conditional groups, and the diagnostics are those of the cells of a page header: a
+missing field is PM0015 (Info, Warning when strict, never Error, also in a strict project) and a field that is only
+known while pages are laid out is a PM0016 error. `title` falls back to `fallbackTitle` (the first heading, else the
+first file name) like it does for the output name. White space of the result is collapsed to single spaces. The result
+is null, which leaves `title` as the PDF title, when there is no template, when the expansion added an error, and when
+the text is empty (then a PM0015 note says so). The report of a missing field, and the note for an empty result, are
+located at the optional `place` (see below). The method is a pure function of its arguments, so the output stays
+deterministic.
 
 ##### DocumentMetadata.ExpandPdfAuthor, ExpandPdfSubject, ExpandPdfKeywords, and ExpandPdfInformation
 
-`ExpandPdfAuthor`, `ExpandPdfSubject`, and `ExpandPdfKeywords` expand the `pdf-author`, `pdf-subject`, and `pdf-keywords`
-templates by the one private routine that `ExpandPdfTitle` also uses (`ExpandPdfProperty`), so the syntax, the constants,
-the collapsing of white space, the diagnostics (PM0015 for a missing field and for an empty result, PM0016 for a late
-field), the place of the report, and the null result are those of the title; only the key and the words of the PM0015
-note (`the author is used for the PDF information instead`) differ. `ExpandPdfKeywords` splits the collapsed text at the
-commas, trims each keyword, and drops the empty ones, as a text of the key `keywords` is read, so Info and XMP both write
-the keywords joined with a comma and a space; when nothing is left it reports the note and gives null.
-`ExpandPdfInformation` calls the four expansions into a `PdfInfo` (`PdfTitle`, `PdfAuthor`, `PdfSubject`, `PdfKeywords`),
-leaving a property alone when its `skip` flag says that the caller has a value for it (a title option or override, an
-author, a subject, or keywords option of a compilation of plain sources). `{author}` of a list of maps expands to every
-text value, the roles too, so the documentation recommends `{author.*.name}`.
+`ExpandPdfAuthor`, `ExpandPdfSubject`, and `ExpandPdfKeywords` expand the `pdf-author`, `pdf-subject`, and
+`pdf-keywords` templates by the one private routine that `ExpandPdfTitle` also uses (`ExpandPdfProperty`), so the
+syntax, the constants, the collapsing of white space, the diagnostics (PM0015 for a missing field and for an empty
+result, PM0016 for a late field), the place of the report, and the null result are those of the title; only the key and
+the words of the PM0015 note (`the author is used for the PDF information instead`) differ. `ExpandPdfKeywords` splits
+the collapsed text at the commas, trims each keyword, and drops the empty ones, as a text of the key `keywords` is read,
+so Info and XMP both write the keywords joined with a comma and a space; when nothing is left it reports the note and
+gives null. `ExpandPdfInformation` calls the four expansions into a `PdfInfo` (`PdfTitle`, `PdfAuthor`, `PdfSubject`,
+`PdfKeywords`), leaving a property alone when its `skip` flag says that the caller has a value for it (a title option or
+override, an author, a subject, or keywords option of a compilation of plain sources). `{author}` of a list of maps
+expands to every text value, the roles too, so the documentation recommends `{author.*.name}`.
 
 ##### DocumentMetadata.PlaceOfMetadata(projectPath, metadataLine, frontMatter, sources)
 
 Chooses the place that a report of a missing field (PM0015) names as its file and line: the project file at the line of
-its `metadata` key (line 1 when it has none) for a project or an imported Pandoc defaults file, else for plain sources the
-line of the first key of the first front matter block (`LineOffset + 1`), else the first source at line 1, else null.
-`ProjectLoader` and `PrintMarkCompiler` both call it, so a project and a plain compilation agree.
+its `metadata` key (line 1 when it has none) for a project or an imported Pandoc defaults file, else for plain sources
+the line of the first key of the first front matter block (`LineOffset + 1`), else the first source at line 1, else
+null. `ProjectLoader` and `PrintMarkCompiler` both call it, so a project and a plain compilation agree.
 
 #### Error Handling
 

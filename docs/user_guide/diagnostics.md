@@ -29,14 +29,12 @@ its vector drawing and is drawn as pixels (`PM0038`), an option of a picture tha
 that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
 that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a
 weight or slant that a style of the theme asks for and that a font has no face of (`PM0052`; never the text of a
-picture) are
-errors, the
-warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
-file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
-(`PM0034`) is an error. A field without a value (`PM0015`) is a note, and a warning in strict mode, wherever it is read (the
-output file name of a project, a page header or footer, a signatory row); it never becomes an error. The other warnings that are found later,
-while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font that was
-used). See *Command-Line Reference*.
+picture) are errors, the warnings that are found while a project or theme is loaded become errors (an unknown key, a
+file pattern that matches no file, a metadata override with a list index that cannot be applied, and the like), a
+finding of the PDF/A checker (`PM0034`) is an error. A field without a value (`PM0015`) is a note, and a warning in
+strict mode, wherever it is read (the output file name of a project, a page header or footer, a signatory row); it never
+becomes an error. The other warnings that are found later, while the pages are laid out, stay warnings, and so do the
+notes (for example `PM0046`, an installed font that was used). See *Command-Line Reference*.
 
 ## The Codes
 
@@ -226,17 +224,17 @@ used). See *Command-Line Reference*.
 - `PM0015` means that a field such as `{status}` has no value. The report is at the metadata, as
   `Warning: printmark.yaml:12: PM0015: ...` (the project file at its `metadata` key, or the front matter of the first
   Markdown file), so a tool that reads `file:line:` can attach it to the file that lacks the key, and its text names the
-  theme file and line of the template that reads the field. Add the value to the metadata, or write
-  `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
-  same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
-  `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
-  (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
-  same code at the same level, a note, and a warning in strict mode (see *Signatories, Revisions, and Attachments*). The same
-  holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and
-  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are
-  reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
-  reported (a warning in strict mode) and show nothing. A missing field is never an error: a strict build that has one
-  still succeeds, and the warning names the field.
+  theme file and line of the template that reads the field. Add the value to the metadata, or write `{status|draft}`, or
+  `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The same report is made for
+  a theme constant such as `{theme.template-pn}` that the theme does not define: add it under `constants` in the theme,
+  or write a default. A field of a stacked signatory row that no signer, no built-in row field (`{group}`, `{index}`,
+  `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the same code at the same
+  level, a note, and a warning in strict mode (see *Signatories, Revisions, and Attachments*). The same holds in the
+  `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and for `{empty}` in
+  the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are reserved there: a
+  metadata key of the same name does not give them a value or satisfy the check, so they are reported (a warning in
+  strict mode) and show nothing. A missing field is never an error: a strict build that has one still succeeds, and the
+  warning names the field.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as

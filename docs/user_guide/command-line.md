@@ -155,12 +155,11 @@ file and exits with code 1:
   and the other loader warnings. The Pandoc keys that only steer Pandoc (`PM0014`) are notes and never fail a build.
 - A finding of the PDF/A checker (`PM0034`).
 
-A field that has no value (`PM0015`) is a note, and with `--strict` a warning, wherever it is read (the output file name of a
-project, a page header or footer, a signatory row); it never fails a build. The other warnings that are found while the
-pages are laid out stay warnings, because they depend on the content of the pages and not on the input: raw HTML
-(`PM0003`, `PM0004`),
-and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF file is
-written.
+A field that has no value (`PM0015`) is a note, and with `--strict` a warning, wherever it is read (the output file name
+of a project, a page header or footer, a signatory row); it never fails a build. The other warnings that are found while
+the pages are laid out stay warnings, because they depend on the content of the pages and not on the input: raw HTML
+(`PM0003`, `PM0004`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF
+file is written.
 
 ## Options That Choose the PDF Variant
 

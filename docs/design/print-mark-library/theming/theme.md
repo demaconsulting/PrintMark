@@ -168,11 +168,11 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   (`ClearBackground` is true and `Background` is null), and nothing stated (both unset, so the panel stays); a color and
   a clear never hold at once, and the three are different values of the record.
 - **Revisions**: columns for revision, date, description, and author; oldest first.
-- **Template origins**: `TemplateOrigins`, an index of the file and line of each text of the theme files that has a field
-  (`{...}`), by the text as written, the first place winning (`ThemeBinder.Bind` walks the merged tree, whose nodes keep
-  the file and line they were read from, so a layered theme names the file that wrote the text). It is derived data, like
-  a cache: any two indexes are equal, so it is not part of the equality or the hash code of the theme, and a theme that
-  was not read from files has the empty index `TemplateOrigins.None`.
+- **Template origins**: `TemplateOrigins`, an index of the file and line of each text of the theme files that has a
+  field (`{...}`), by the text as written, the first place winning (`ThemeBinder.Bind` walks the merged tree, whose
+  nodes keep the file and line they were read from, so a layered theme names the file that wrote the text). It is
+  derived data, like a cache: any two indexes are equal, so it is not part of the equality or the hash code of the
+  theme, and a theme that was not read from files has the empty index `TemplateOrigins.None`.
 - **Admonitions**: note, tip, important, warning, and caution, with aliases such as info, hint, danger, error, and
   attention for the names that they stand for.
 - **Code tokens**: a palette whose colors are readable on the light code panel; highlighted lines have a pale yellow

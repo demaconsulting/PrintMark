@@ -464,12 +464,12 @@ with an independent reader.
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
   the information dictionary.
-- `PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine` (`PrintMark-Lib-MissingFieldLocation`):
-  The tool run on a project whose header reads `{docnumber}` and whose signatory group has the empty text
-  `N/A: {reason}` prints two lines of the form `Info: file:line: PM0015: ...` (stdout) at the project file and the line of
-  its `metadata` key, `Warning:` lines with `--strict`, no `Error:` line, exits with 0 and writes the file in both runs,
-  and the messages name the theme file and line of each template; plain sources with a theme give the report at the
-  front matter of the first file.
+- `PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine`
+  (`PrintMark-Lib-MissingFieldLocation`): The tool run on a project whose header reads `{docnumber}` and whose signatory
+  group has the empty text `N/A: {reason}` prints two lines of the form `Info: file:line: PM0015: ...` (stdout) at the
+  project file and the line of its `metadata` key, `Warning:` lines with `--strict`, no `Error:` line, exits with 0 and
+  writes the file in both runs, and the messages name the theme file and line of each template; plain sources with a
+  theme give the report at the front matter of the first file.
 - `PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote` (`PrintMark-Lib-EmptyInput`): An empty source gives
   one valid blank page and a note.
 - `PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions`
@@ -855,8 +855,8 @@ reads the PDF file back.
   (`PrintMark-Lib-SignatoryRowFields`, a theory of the three PDF/A levels): the rows `{group} {index} (no. {n})` plus a
   line, with strict and a PDF/A level, give a valid file with no PDF/A or accessibility finding and no warning, the
   text `Author 1 (no. 1)`, `Approver 1 (no. 2)`, and `Approver 2 (no. 3)`, and the same bytes on a second run.
-- `PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
-  row `{group.heading} ...` of the issue gives one `MissingField` note that names `{group.heading}` and a successful
+- `PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`):
+  the row `{group.heading} ...` of the issue gives one `MissingField` note that names `{group.heading}` and a successful
   build, and with strict the same report is a warning and the build still succeeds (never an error).
 - `PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField`
   (`PrintMark-Lib-SignatoryRowFields`): the tool run with the command of issue 60 (`--file-access within --allow-root

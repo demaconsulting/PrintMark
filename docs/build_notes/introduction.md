@@ -19,8 +19,8 @@ This build notes report covers:
 
 ## Behavior Changes in 0.1.10
 
-Two fixes change the severity and the text of a report for existing input, and the new optional keys change nothing until
-a document writes them. The pages of every document, and everything else that is drawn, are unchanged. None of the
+Two fixes change the severity and the text of a report for existing input, and the new optional keys change nothing
+until a document writes them. The pages of every document, and everything else that is drawn, are unchanged. None of the
 themes and documents that the project builds itself (the default and bundled themes, `samples/`, and the documentation
 collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.9. Diagnostics never reach the
 file; only the text of a message and the exit code of a strict build change.
@@ -48,17 +48,17 @@ file; only the text of a message and the exit code of a strict build change.
   text of a message.
 - New metadata keys `pdf-author`, `pdf-subject`, and `pdf-keywords` (issue #99) set the author, the subject, and the
   keywords of the PDF information and of the XMP metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`,
-  `/Keywords` and `pdf:Keywords`). Each is a field template like `pdf-title`, expanded against the metadata and the theme
-  constants, with the same reports (`PM0015` for a missing field and for a result that is empty, `PM0016` for a late
-  field). The default `authors` signers read `author`, so a name given there was always printed as a signer:
-  `pdf-author: "Example Co"` sets an author who does not sign, and with an `author` list the signers stay as they are.
-  A template that is absent, `none`, or expands to nothing leaves the information as before, so a document that does not
+  `/Keywords` and `pdf:Keywords`). Each is a field template like `pdf-title`, expanded against the metadata and the
+  theme constants, with the same reports (`PM0015` for a missing field and for a result that is empty, `PM0016` for a
+  late field). The default `authors` signers read `author`, so a name given there was always printed as a signer:
+  `pdf-author: "Example Co"` sets an author who does not sign, and with an `author` list the signers stay as they are. A
+  template that is absent, `none`, or expands to nothing leaves the information as before, so a document that does not
   use the keys gives the same file as with 0.1.9. The order of precedence is the option of the compiler
   (`CompileOptions.Author`, `Subject`, `Keywords`), then the template, then the key of the metadata. There is no
   `--pdf-author` option and `--author` is unchanged: it sets the key `author` (so the person signs), and in a project a
   `pdf-author` of the metadata wins over it for the PDF; set a template on the command line with
-  `--meta pdf-author=Example Co`. Write `{author.*.name}` for the names of a list of maps (`{author}` also has the roles).
-  The text of `pdf-keywords` is split at the commas.
+  `--meta pdf-author=Example Co`. Write `{author.*.name}` for the names of a list of maps (`{author}` also has the
+  roles). The text of `pdf-keywords` is split at the commas.
 
 ## Behavior Changes in 0.1.9
 

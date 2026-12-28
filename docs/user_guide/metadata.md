@@ -129,10 +129,10 @@ checks stay valid.
 `pdf-author`, `pdf-subject`, and `pdf-keywords` are field templates for the other properties of the PDF information, and
 work like `pdf-title`: the same syntax, the same reports (`PM0015` for a missing field, `PM0016` for a late field, and a
 `PM0015` note when the result is empty), the theme constants as `{theme.name}`, and the same text in the Info dictionary
-and in the XMP metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`). When
-a template expands to text, that text is the property; when it is absent, `none`, or expands to nothing, the property is
-what the document says as before (`author`, `subject` else `description`, `keywords`), so no existing document changes.
-The text of `pdf-keywords` is split at the commas, and a keyword is trimmed.
+and in the XMP metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`).
+When a template expands to text, that text is the property; when it is absent, `none`, or expands to nothing, the
+property is what the document says as before (`author`, `subject` else `description`, `keywords`), so no existing
+document changes. The text of `pdf-keywords` is split at the commas, and a keyword is trimmed.
 
 The signers of the default `authors` group read the key `author`, so a name given there is also printed as a signer.
 `pdf-author` sets an author who does not sign:
@@ -154,10 +154,10 @@ metadata:
 
 Write `{author.*.name}` for the names of a list of maps: a bare `{author}` expands to every text value, the roles too.
 There is no option for the template: set it in the metadata, or on the command line with `--meta pdf-author=Example Co`
-(`--meta` is the highest level of the metadata). `--author` still sets the key `author`, so the person it names signs, and
-in a project a `pdf-author` of the metadata wins over it for the PDF; `--subject` and `--keywords` set `subject` and
-`keywords` the same way. The options of the library (`CompileOptions.Author`, `Subject`, and `Keywords`) and the options of
-a compilation of plain files win over the templates, which are then not expanded.
+(`--meta` is the highest level of the metadata). `--author` still sets the key `author`, so the person it names signs,
+and in a project a `pdf-author` of the metadata wins over it for the PDF; `--subject` and `--keywords` set `subject` and
+`keywords` the same way. The options of the library (`CompileOptions.Author`, `Subject`, and `Keywords`) and the options
+of a compilation of plain files win over the templates, which are then not expanded.
 
 `canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
 `--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.
@@ -190,11 +190,11 @@ inside a group, and a group works everywhere a field does: in headers, footers, 
 literal brace, which leaves the group open.
 
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
-nothing and is reported as a note (`PM0015`), or as a warning in strict mode (never an error), so a typo does not go unnoticed.
-The report is located at the metadata, in the form `Info: printmark.yaml:12: PM0015: ...`, where `printmark.yaml:12` is
-the project file at its `metadata` key (for a list of Markdown files, the front matter of the first file), and its text
-names the theme file and line of the template that reads the field, where you write a default. A
-template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
+nothing and is reported as a note (`PM0015`), or as a warning in strict mode (never an error), so a typo does not go
+unnoticed. The report is located at the metadata, in the form `Info: printmark.yaml:12: PM0015: ...`, where
+`printmark.yaml:12` is the project file at its `metadata` key (for a list of Markdown files, the front matter of the
+first file), and its text names the theme file and line of the template that reads the field, where you write a default.
+A template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
 
 A value may run over several lines where it is printed. Write `<br>` (or `<br/>`, `<br />`, in any case) in it, or give
 it a line ending, with a `|` block scalar or `\n` in a double-quoted string, and the text is broken there:

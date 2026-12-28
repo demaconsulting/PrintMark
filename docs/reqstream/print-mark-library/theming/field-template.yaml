@@ -93,8 +93,9 @@ sections:
 
               - id: PrintMark-FieldTemplate-MissingFields
                 title: >-
-                  The FieldTemplate shall expand a field that has no value and no default to nothing and shall report
-                  it as information with its source and line, or as a warning when the context is strict, and never as an error.
+                  The FieldTemplate shall expand a field that has no value and no default to nothing and shall report it
+                  as information with its source and line, or as a warning when the context is strict, and never as an
+                  error.
                 justification: |
                   A misspelled key must not go unnoticed, yet it must not stop the document either; strict projects
                   can turn it into a warning.
@@ -104,11 +105,11 @@ sections:
 
               - id: PrintMark-FieldTemplate-MissingFieldLocation
                 title: >-
-                  The FieldTemplate shall report a field that has no value (PM0015) at the file and line of the metadata of
-                  the document when the context knows that place, shall name in the message the file and line of the
-                  template that reads the field when the caller gives one, shall report an undefined theme constant at the
-                  template when its place is known, and shall report at the place the caller gave, as before, when the
-                  context does not know the place of the metadata.
+                  The FieldTemplate shall report a field that has no value (PM0015) at the file and line of the metadata
+                  of the document when the context knows that place, shall name in the message the file and line of the
+                  template that reads the field when the caller gives one, shall report an undefined theme constant at
+                  the template when its place is known, and shall report at the place the caller gave, as before, when
+                  the context does not know the place of the metadata.
                 justification: |
                   A tool that reads `file:line:` must be able to attach the report to the file that lacks the key, and a
                   reader must be able to find the template where a default is written.

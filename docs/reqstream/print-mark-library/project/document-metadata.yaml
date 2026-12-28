@@ -268,8 +268,8 @@ sections:
                 title: >-
                   The DocumentMetadata shall expand the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the
                   metadata by the rules of the `pdf-title` template (the syntax and the diagnostics of the cells of a
-                  page header, the theme constants, white space collapsed, a missing field reported with the code PM0015,
-                  a late field with the code PM0016), to the author, the subject, and the keywords of the PDF
+                  page header, the theme constants, white space collapsed, a missing field reported with the code
+                  PM0015, a late field with the code PM0016), to the author, the subject, and the keywords of the PDF
                   information (the keywords split at the commas, trimmed, with the empty ones dropped), shall give
                   nothing, so that the author, the subject (else the description), and the keywords of the metadata stay
                   the PDF information, when there is no template, when it is `none`, when the expansion reported an

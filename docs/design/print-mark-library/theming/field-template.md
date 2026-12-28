@@ -161,14 +161,14 @@ field with an empty name or path segment, and a late field used where it is not 
 errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a
 conditional group that is nested or never closed is the same error and the group is left out; a theme constant that
 hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing field is
-reported with the code for a missing field (`FieldTemplate.MissingField`: Info, Warning when strict, never an error). That
-report is located at the `MetadataPlace` of the context (the file and line of the metadata of the document, so that a
-tool that reads `file:line:` attaches it to the file that lacks the key) and, when the caller gave a file and a line for
-the template (a theme template found through `PlaceOfTemplate`), its message ends with the theme file and line of the
-template, where a default is written. An undefined theme constant is located at the template when that place is known,
-because the metadata is not what is missing. A context without a place reports at the `source` and `line` of the call,
-as before. `SourcePlace` is a small record declared in this unit. Only a null argument is an exception, because it is a programming error of
-the caller.
+reported with the code for a missing field (`FieldTemplate.MissingField`: Info, Warning when strict, never an error).
+That report is located at the `MetadataPlace` of the context (the file and line of the metadata of the document, so that
+a tool that reads `file:line:` attaches it to the file that lacks the key) and, when the caller gave a file and a line
+for the template (a theme template found through `PlaceOfTemplate`), its message ends with the theme file and line of
+the template, where a default is written. An undefined theme constant is located at the template when that place is
+known, because the metadata is not what is missing. A context without a place reports at the `source` and `line` of the
+call, as before. `SourcePlace` is a small record declared in this unit. Only a null argument is an exception, because it
+is a programming error of the caller.
 
 #### Dependencies
 
