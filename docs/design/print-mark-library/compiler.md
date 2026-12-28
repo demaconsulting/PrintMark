@@ -103,7 +103,7 @@ looks like a Pandoc table and is none; a warning, an error in strict mode), `PM0
 a span that is dropped; information); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key),
 `PM0014` (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a
 part has another content width than the template of the part, Error), `PM0023` (unknown template), `PM0037` (a metadata
-override of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0015` and `PM0016`
+override of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0015` (a missing field: Info, Warning in strict mode, never an Error) and `PM0016`
 (fields), `PM0018` (fonts), `PM0019` (an image of a page layer, such as a cover logo, that is missing, cannot be read,
 or cannot be decoded or embedded; the layer is left out; a warning, an error in strict mode) and `PM0022` (text of a
 page layer that does not fit its box, or a signatory block that is taller than a page; a warning, an error in strict

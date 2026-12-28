@@ -255,12 +255,12 @@ public class BlockLayouterEmptyRowsTests
 
     /// <summary>
     ///     Proves the signer-only fields: <c>{name}</c> and <c>{index}</c> in the empty rows are reported once each as
-    ///     PM0015 (a warning, an error under strict) and show nothing, a field with a default or a field of the metadata is not
+    ///     PM0015 (information, a warning under strict) and show nothing, a field with a default or a field of the metadata is not
     ///     reported, and <c>{group}</c> and <c>{empty}</c> are not.
     /// </summary>
     [Theory]
-    [InlineData(false, DiagnosticSeverity.Warning)]
-    [InlineData(true, DiagnosticSeverity.Error)]
+    [InlineData(false, DiagnosticSeverity.Info)]
+    [InlineData(true, DiagnosticSeverity.Warning)]
     public void BlockLayouter_BuildSignatoryLayout_EmptyRowsWithSignerFields_ReportsMissingFieldOnce(bool strict, DiagnosticSeverity severity)
     {
         // Arrange
@@ -292,19 +292,19 @@ public class BlockLayouterEmptyRowsTests
 
         // Assert
         var problem = Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
-        Assert.Equal(DiagnosticSeverity.Warning, problem.Severity);
+        Assert.Equal(DiagnosticSeverity.Info, problem.Severity);
         Assert.Contains("'empty-rows' only", problem.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
     ///     Proves that <c>{empty}</c> is reserved to <c>empty-rows</c>: with a key <c>empty</c> in the metadata it is still
-    ///     reported in the rows of a signer as PM0015 (a warning, an error under strict) with the hint, and it shows nothing
+    ///     reported in the rows of a signer as PM0015 (information, a warning under strict) with the hint, and it shows nothing
     ///     (the metadata value is not seen), while <c>{empty|default}</c> is deliberate: it is not reported and gives its
     ///     default.
     /// </summary>
     [Theory]
-    [InlineData(false, DiagnosticSeverity.Warning)]
-    [InlineData(true, DiagnosticSeverity.Error)]
+    [InlineData(false, DiagnosticSeverity.Info)]
+    [InlineData(true, DiagnosticSeverity.Warning)]
     public void BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRowsWithMetadataKey_IsStillReportedAndShowsNothing(bool strict, DiagnosticSeverity severity)
     {
         // Arrange
@@ -323,13 +323,13 @@ public class BlockLayouterEmptyRowsTests
 
     /// <summary>
     ///     Proves that <c>{index}</c> and <c>{n}</c> are reserved to the rows of a signer: with keys <c>index</c> and <c>n</c>
-    ///     in the metadata they are still reported in the empty rows as PM0015 (a warning, an error under strict) and show
+    ///     in the metadata they are still reported in the empty rows as PM0015 (information, a warning under strict) and show
     ///     nothing for the group without signers, a field with a default is not reported and gives its default, and an
     ///     ordinary key of the metadata still has its value there.
     /// </summary>
     [Theory]
-    [InlineData(false, DiagnosticSeverity.Warning)]
-    [InlineData(true, DiagnosticSeverity.Error)]
+    [InlineData(false, DiagnosticSeverity.Info)]
+    [InlineData(true, DiagnosticSeverity.Warning)]
     public void BlockLayouter_BuildSignatoryLayout_EmptyRowsWithIndexAndNInMetadata_AreStillReportedAndShowNothing(bool strict, DiagnosticSeverity severity)
     {
         // Arrange

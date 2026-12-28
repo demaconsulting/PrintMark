@@ -1160,7 +1160,7 @@ sections:
                   read again as a template; shall never write a signature or date line, an anchor, or a signature field
                   for such a group, report a signature or date line in the templates (PM0032) and leave it out, report a
                   field that only a signer has (`{index}`, `{n}`, a name) in the rows of a group without signers
-                  (PM0015) and `{empty}` in the rows of a signer (PM0015), each of them
+                  (PM0015: a note, and a warning when the surface is strict) and `{empty}` in the rows of a signer (PM0015, the same), each of them
                   also when the metadata has a key of the same name, which is never a value of these reserved fields,
                   and a bad width
                   or alignment (PM0016); shall report a group of such rows that is taller than a page like a signer;
@@ -1766,14 +1766,14 @@ sections:
                   The BlockLayouter shall report once for each row template of a stacked layout, as PM0015, a field that
                   is not a row field, a late field, a field of the part or a constant of the theme that exists, a key of
                   any signer of any group (or name, role, or company), or a metadata path, and that has no default (also
-                  the empty default `{x|}`), also when it stands in a conditional group that is left out, as a warning
-                  and as an error when the surface is strict, and report nothing for the table layout.
+                  the empty default `{x|}`), also when it stands in a conditional group that is left out, as a note
+                  and as a warning when the surface is strict (never as an error), and report nothing for the table layout.
                 justification: |
                   A misspelled field prints nothing, which is hard to see in an approval block; an optional field a
                   signer lacks, or one with a default, is not a mistake.
                 tests:
-                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError
-                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsInfoOrStrictWarning
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsInfoOrStrictWarning
                   - BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported
                   - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
                   - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText

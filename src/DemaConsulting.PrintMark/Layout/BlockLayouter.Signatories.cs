@@ -664,8 +664,8 @@ internal sealed partial class BlockLayouter
     ///     The check reads the names from the templates (also inside a conditional group that is removed for a signer), and
     ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a field of the part (<c>part.</c>) or a constant
     ///     of the theme (<c>theme.</c>) that exists, a key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
-    ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is a warning, and an
-    ///     error when the surface is strict. A malformed name is left to the expansion, which reports it. The one exception
+    ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is that of every
+    ///     missing field: information, and a warning when the surface is strict, never an error. A malformed name is left to the expansion, which reports it. The one exception
     ///     is <c>{empty}</c>, which is reserved to <c>empty-rows</c>: it is reported here whatever the metadata or a signer has.
     /// </remarks>
     /// <param name="templates">The row templates.</param>
@@ -686,7 +686,7 @@ internal sealed partial class BlockLayouter
                 }
 
                 _diagnostics.Add(new Diagnostic(
-                    request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                    request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
                     DiagnosticCodes.MissingField,
                     reserved
                         ? $"The field '{{{field.Name}}}' in a signatory row shows nothing: '{{empty}}' is a field of 'empty-rows' only (the text of a group without signers) and is reserved to it, so a key of the metadata or of a signer with the same name does not give it a value in a row of a signer; write '{{{field.Name}|}}' when it is meant to be optional."
@@ -764,13 +764,16 @@ internal sealed partial class BlockLayouter
     ///     that the metadata has are defined; a field with a default (<c>{x|}</c> too) is deliberate. The names that only a
     ///     signer has (<c>{index}</c>, <c>{n}</c>) are reserved to the rows of a signer: they are reported whatever the metadata
     ///     has under the name. Each name is reported once
-    ///     for the run of this call. The severity is a warning, and an error when the surface is strict.
+    ///     for the run of this call. The severity of a field report is that of every missing field (information, and a
+    ///     warning when the surface is strict, never an error); the line report is a warning, and an error when the surface
+    ///     is strict.
     /// </remarks>
     /// <param name="templates">The templates of <c>empty-rows</c>.</param>
     /// <param name="request">What to draw; its fields tell the metadata and whether the run is strict.</param>
     private void ReportEmptyRowFields(IReadOnlyList<string> templates, SignatoryRequest request)
     {
         var severity = request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+        var fieldSeverity = request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info;
         var none = new HashSet<string>(StringComparer.Ordinal);
         var reported = new HashSet<string>(StringComparer.Ordinal);
         foreach (var template in templates)
@@ -810,7 +813,7 @@ internal sealed partial class BlockLayouter
                 }
 
                 _diagnostics.Add(new Diagnostic(
-                    severity,
+                    fieldSeverity,
                     DiagnosticCodes.MissingField,
                     $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one"
                     + (reserved ? $" ('{{{string.Join("}', '{", SignerOnlyFieldNames)}}}' belong to a signer and are reserved to the rows of a signer, so a key of the metadata with the same name does not give a value)" : string.Empty)

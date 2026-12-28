@@ -298,7 +298,7 @@ sections:
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
                   The ProjectLoader shall report a field of the output name that the metadata does not have as a note
-                  (and as an error in strict mode).
+                  (and as a warning in strict mode, never as an error).
                 justification: |
                   A missing title or version leaves a gap in the name that the author should know about, without being
                   a reason to stop a build that did not ask for strictness.
@@ -318,6 +318,7 @@ sections:
                 title: >-
                   The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every
                   warning of the load into an error, including a key that is not known (PM0013), leave a note as it is,
+                  leave a missing field (PM0015, a note, and a warning in strict mode) a warning that is never an error,
                   and report the Pandoc keys that only steer Pandoc or its templates (the template, the filters, and the
                   like, PM0014) as notes, so that they never fail a strict load.
                 justification: |

@@ -599,14 +599,14 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   (`PrintMark-Layout-StackedSignatoryRowOmission`): of seven row templates (literal text, literal text with a role, a
   missing field with a role, a field with a white space value, a name and a role, a line, and two braces) the signer
   without a role keeps the literal row, the name row, the line row, and the braces, the signer with a role also keeps
-  the two rows with the role, and the only report is the `MissingField` warning for the missing field, which nothing
+  the two rows with the role, and the only report is the `MissingField` note for the missing field, which nothing
   defines, that the omitted rows do not add to.
 - `LayoutSubsystem_StackedSignatories_RowFields_GroupIndexAndNumber_AreOnEverySignersRow`
   (`PrintMark-Layout-SignatoryRowFields`): with one author and thirty approvers and the row `{group} {index}/{n}` plus a
   line, every one of the 31 signing lines starts with its own group (`Author 1/1`, `Approver 1/2`, ... `Approver
   30/31`), the place restarts in each group, the number counts over the document, the group that needs a second page
   repeats the label on its rows there, nothing is reported, and a row with `{group.heading}` is reported once as a
-  `MissingField` warning for all signers.
+  `MissingField` note for all signers.
 - `LayoutSubsystem_SignatoriesLayerBox_BottomAnchoredWithoutMax_GrowsOnlyToTheContentTop`,
   `LayoutSubsystem_SignatoriesLayerBox_TopAnchoredWithoutHeight_StopsAtTheContentBottom`,
   `LayoutSubsystem_SignatoriesLayerBox_ExactFit_NeverDropsASigner`,

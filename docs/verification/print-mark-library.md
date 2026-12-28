@@ -845,15 +845,15 @@ reads the PDF file back.
   (`PrintMark-Lib-SignatoryRowFields`, a theory of the three PDF/A levels): the rows `{group} {index} (no. {n})` plus a
   line, with strict and a PDF/A level, give a valid file with no PDF/A or accessibility finding and no warning, the
   text `Author 1 (no. 1)`, `Approver 1 (no. 2)`, and `Approver 2 (no. 3)`, and the same bytes on a second run.
-- `PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
-  row `{group.heading} ...` of the issue gives one `MissingField` warning that names `{group.heading}` and a successful
-  build, and with strict the same report is an error and the build fails.
+- `PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
+  row `{group.heading} ...` of the issue gives one `MissingField` note that names `{group.heading}` and a successful
+  build, and with strict the same report is a warning and the build still succeeds (never an error).
 - `PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField`
   (`PrintMark-Lib-SignatoryRowFields`): the tool run with the command of issue 60 (`--file-access within --allow-root
   docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, and has `Author`, `Approver`, and
   `Approver` before the anchors and `Date` of its three signing lines; with `{group.heading}` the strict run exits
-  with a non-zero code and reports `PM0015`, and the run without `--strict` exits with 0 and reports `PM0015` as a
-  warning.
+  with 0, writes the file, and reports `PM0015` as a warning, and the run without `--strict` exits with 0 and reports
+  `PM0015` as a note.
 - `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues`
   (`PrintMark-Lib-SignatoryLayerLimits`): the cover of issue 61 (a title, an approvals layer with `top: {below: title,
   gap: 12pt}`, `bottom: 66`, `height: auto`, and a Date layer above it; one author and twelve approvers; built with

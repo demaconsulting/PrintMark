@@ -1988,7 +1988,7 @@ sections:
               the signer in front of them and them in front of the metadata of the document, also inside a conditional
               group and as the `field` of a column of the table layout, and shall report once for each template a field
               that no signer of any group, no such field, and no metadata defines and that has no default (PM0015), as a
-              warning, and as an error when the build is strict.
+              note, and as a warning (never an error) when the build is strict.
             justification: |
               Every signing line of a controlled document names its group, and a misspelled field in an approval block
               must not print nothing without a word.

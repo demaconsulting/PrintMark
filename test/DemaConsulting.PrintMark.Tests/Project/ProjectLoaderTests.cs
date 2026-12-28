@@ -512,6 +512,8 @@ public class ProjectLoaderTests
         Assert.Contains(viaFile.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
         Assert.True(viaOption.HasErrors);
         Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity == DiagnosticSeverity.Info);
+        Assert.Contains(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.MissingField });
+        Assert.DoesNotContain(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.MissingField });
     }
 
     /// <summary>

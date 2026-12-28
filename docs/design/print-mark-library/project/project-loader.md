@@ -115,7 +115,8 @@ before:
    a project file, the embedded sources are named relative to the common folder of the inputs
    (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
    be read is an error; an extra file without a relationship has `Supplement`.
-8. `ApplyStrict` turns every warning into an error when `strict`; the project is created.
+8. `ApplyStrict` turns every warning into an error when `strict`, except PM0015 (a missing field), which stays a warning
+   in strict mode and is never an error; the project is created.
 
 ##### Failed(overrides, diagnostics, rootStrict)
 
@@ -131,7 +132,8 @@ says the same.
 Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
 a pattern that matches nothing, a broken block of front matter, a
 metadata override whose list index cannot be applied (PM0037), and
-a missing output field (which the output step reports as a warning in strict mode). The ignored Pandoc keys (PM0014),
+a missing output field is not among them: PM0015 is Info, and a Warning in strict mode (reported so by the output step and
+the `pdf-title` expansion, left alone by `ApplyStrict`), never an Error. The ignored Pandoc keys (PM0014),
 the `template` included, are Info and never fail a strict load. It applies to a usable project and
 to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
 the loader and keep their severity.

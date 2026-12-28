@@ -644,7 +644,7 @@ public class BlockLayouterSignatoryTests
 
         // Assert: the only report is the one for the field that nothing defines (issue 60); the other rows say nothing
         var report = Assert.Single(layouter.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingField), (report.Severity, report.Code));
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.MissingField), (report.Severity, report.Code));
         Assert.Contains("'{ghost}'", report.Message, StringComparison.Ordinal);
     }
 
@@ -772,7 +772,7 @@ public class BlockLayouterSignatoryTests
 
         // Assert: the only report is the one for the field that nothing defines (issue 60); a group left out is not one
         var report = Assert.Single(layouter.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingField), (report.Severity, report.Code));
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.MissingField), (report.Severity, report.Code));
         Assert.Contains("'{docnumber}'", report.Message, StringComparison.Ordinal);
     }
 
@@ -1141,12 +1141,13 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
-    ///     Proves that a field of a stacked row that nothing defines is reported with PM0015 once (a warning; an error when
-    ///     the run is strict), also inside a conditional group that is left out, and that a field is not reported when it has a
-    ///     default, when a signer has the key, when it is built in, a late field, a constant, a part field, or in the metadata.
+    ///     Proves that a field of a stacked row that nothing defines is reported with PM0015 once (information; a warning when
+    ///     the run is strict, never an error), also inside a conditional group that is left out, and that a field is not
+    ///     reported when it has a default, when a signer has the key, when it is built in, a late field, a constant, a part
+    ///     field, or in the metadata.
     /// </summary>
     [Fact]
-    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError()
+    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsInfoOrStrictWarning()
     {
         // Arrange: heading and group.heading are not fields; nickname is only in a group that is left out; badge is only a key of the second signer
         const string rows = "  rows: [\"{group.heading} {heading} {heading}\", \"{name}{?, {nickname}}\", \"{x|} {role} {badge} {title} {part.p|} {theme.t|} {page} {n} {author.0.name}\"]\n";
@@ -1168,22 +1169,22 @@ public class BlockLayouterSignatoryTests
         // Assert: three fields, each once, in the order of the templates
         var reported = warning.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
         Assert.Equal(3, reported.Count);
-        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
         Assert.Contains("{group.heading}", reported[0].Message, StringComparison.Ordinal);
         Assert.Contains("{heading}", reported[1].Message, StringComparison.Ordinal);
         Assert.Contains("'{nickname}'", reported[2].Message, StringComparison.Ordinal);
         Assert.All(reported, d => Assert.Contains("'{group}'", d.Message, StringComparison.Ordinal));
-        Assert.All(strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField), d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.All(strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         Assert.Equal(3, strictLayouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.MissingField));
     }
 
     /// <summary>
-    ///     Proves that a misspelled name under <c>part.</c> or <c>theme.</c> in a stacked row is reported with PM0015 (a
-    ///     warning; an error when the run is strict) instead of printing nothing, and that a name the part or the theme
+    ///     Proves that a misspelled name under <c>part.</c> or <c>theme.</c> in a stacked row is reported with PM0015
+    ///     (information; a warning when the run is strict) instead of printing nothing, and that a name the part or the theme
     ///     defines is silent.
     /// </summary>
     [Fact]
-    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError()
+    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsInfoOrStrictWarning()
     {
         // Arrange: the row uses a valid and a misspelled part field, and a valid and a misspelled theme constant
         const string rows = "  rows: [\"{part.approver} {part.approvers}\", \"{theme.company} {theme.companies}\"]\n";
@@ -1205,12 +1206,12 @@ public class BlockLayouterSignatoryTests
         // Assert: only the two misspelled names are reported, each once, in the order of the templates
         var reported = warning.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
         Assert.Equal(2, reported.Count);
-        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
         Assert.Contains("{part.approvers}", reported[0].Message, StringComparison.Ordinal);
         Assert.Contains("{theme.companies}", reported[1].Message, StringComparison.Ordinal);
         var strictReported = strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
         Assert.Equal(2, strictReported.Count);
-        Assert.All(strictReported, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.All(strictReported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
     }
 
     /// <summary>

@@ -130,7 +130,8 @@ offset of the block so that the line is the line of the Markdown file.
 
 The last step of loading applies strict mode, which is asked for by `strict: true` in the project file or by the command
 line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a pattern that matches nothing,
-and a missing field (`PM0015`, which is a warning first). Info stays Info (the ignored Pandoc keys, `PM0014`, `template`
+and the like, except a missing field (`PM0015`), which is Info, and a Warning in strict mode, and never an Error (the
+`ApplyStrict` step leaves it alone). Info stays Info (the ignored Pandoc keys, `PM0014`, `template`
 included, are Info and never fail a strict load),
 and the warnings of the layout stage are not seen by the loader and stay warnings (the compiler makes the image problems
 of that stage errors in a strict project, see *Compiler Design*); in strict mode the Markdown parser makes an unresolved

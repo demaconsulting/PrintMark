@@ -101,8 +101,8 @@ diagnostic is a failure.
   late field, an output that is an input, the title fallback and the note for a missing field, and the literal
   command-line path.
 - `ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays`: a lax project loads with a warning (an unknown key) and
-  a note; from the file or the command line, strict mode makes the unknown key an error, makes it have errors, and
-  leaves no note.
+  a note (a missing field of the output name); from the file or the command line, strict mode makes the unknown key an
+  error, makes it have errors, and turns the note into a warning that stays a warning (PM0015 is never an error).
 - `ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError`: the definition of the
   issue (a template, filters, a contents page with a depth, and numbered sections) loads with no error under strict mode
   from the command line and only notes (`PM0014`), while an unknown key in a definition with a template is an error

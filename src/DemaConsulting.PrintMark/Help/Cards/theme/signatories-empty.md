@@ -86,9 +86,10 @@ and its rows stay together on a page, and on the pages that continue a layer the
 
 ## Diagnostics
 
-`PM0012`: an `empty-rows` list of zero or too many templates, a row that is not text. `PM0015` (a warning, an error
-with `strict`): a field that only a signer has (`{name}`, `{role}`, `{index}`, `{n}`) in `empty-rows`, and `{empty}`
-in `rows`; write `{name|}` to say it is optional. `{empty}`, `{index}`, and `{n}` are reserved: a metadata key of the
-same name does not give them a value or satisfy the check, so `PM0015` is reported anyway. `PM0032`: a
+`PM0012`: an `empty-rows` list of zero or too many templates, a row that is not text. `PM0015` (information; a warning
+with `strict`, never an error): a field that only a signer has (`{name}`, `{role}`, `{index}`, `{n}`) in `empty-rows`,
+and `{empty}` in `rows`, and an `empty` text such as `N/A: {reason}` whose field has no value; write `{name|}` to say
+it is optional. `{empty}`, `{index}`, and `{n}` are reserved: a metadata key of the same name does not give them a
+value or satisfy the check, so `PM0015` is reported anyway. `PM0032`: a
 `{signature-line}` or `{date-line}` in `empty-rows`, which is left out. `PM0016`: a bad width or alignment word, as in
 `rows`.

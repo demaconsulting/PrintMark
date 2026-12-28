@@ -230,8 +230,8 @@ compilation with an error diagnostic. The exit code of the program is then 1, wh
 message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
 do not change the exit code, unless `--strict` makes the library report them as errors. Strict mode (owner decision D4)
 makes errors of the findings of the load of the project and of the references of the Markdown files: a link or anchor
-that has no target, the warnings about the project, metadata, and theme files, a missing field of the output file name
-template, and a PDF/A finding; it also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and
+that has no target, the warnings about the project, metadata, and theme files, and a PDF/A finding (a missing field,
+`PM0015`, is a warning in strict mode and never an error, also in the output file name template); it also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and
 `PM0025`: a figure or a page-layer image such as a cover logo that is missing, unreadable, or damaged), which the
 library reports while the pages are laid out; the other warnings that arise while the pages are laid out stay warnings.
 It is applied when a project is loaded, and Markdown files with `--strict` are loaded as a project of one part for that

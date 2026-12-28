@@ -95,7 +95,7 @@ both are set the preferred key wins. `ToPdfInfo` stays pure and does not read `p
 
 Expands the `pdf-title` template (a scalar of the metadata) with `FieldTemplate.Expand` against the metadata and the
 theme constants, so the syntax, the conditional groups, and the diagnostics are those of the cells of a page header:
-a missing field is PM0015 (Info, Warning when strict) and a field that is only known while pages are laid out is a
+a missing field is PM0015 (Info, Warning when strict, never Error, also in a strict project) and a field that is only known while pages are laid out is a
 PM0016 error. `title` falls back to `fallbackTitle` (the first heading, else the first file name) like it does for the
 output name. White space of the result is collapsed to single spaces. The result is null, which leaves `title` as the
 PDF title, when there is no template, when the expansion added an error, and when the text is empty (then a PM0015 note

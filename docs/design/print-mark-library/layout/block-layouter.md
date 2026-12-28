@@ -823,9 +823,9 @@ part (`part.` plus a name that `request.Fields.Part` has) or a constant of the t
 nothing), a key of any signer of any group of the theme or `name`, `role`, `company` (`SignatoryModel.KnownKeys`, from
 the metadata of the whole theme, not only of the groups drawn, so a layer that shows one group does not warn about a key
 that only another group has), or a path (or wildcard) that the metadata has. A malformed name is left to the expansion,
-which reports it as `BadField`. The severity is Warning, and Error when `request.Fields.Strict`: the layouter chooses it
-itself, because the central escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and
-`MissingField` is not among them (raising it would turn every missing field of a project into an error). The table
+which reports it as `BadField`. The severity is that of every missing field, Info, and Warning when `request.Fields.Strict`, never Error: the layouter
+chooses it itself, because the central escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed
+codes and `MissingField` is not among them (a missing field is never an error, in any stage). The table
 layout has no row templates and reports nothing. Duplicate reports from the several passes are removed by the caller, as
 for every other diagnostic.
 
@@ -867,8 +867,9 @@ as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, 
 `group`, `empty`, late fields, `part.x` and `theme.x` that exist, and metadata paths are defined, and a default makes a
 field deliberate) is `PM0015`, and the reserved names `index` and `n` (`SignerOnlyFieldNames`, the built-ins but
 `group`) are `PM0015` also when the metadata has a key of the name, because the metadata is not asked for them; a
-signature or date line is `PM0032` (the line is left out); both are a Warning, and an Error when the surface is strict,
-as `ReportUnknownRowFields` chooses. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
+signature or date line is `PM0032` (the line is left out); the `PM0015` report is Info, and a Warning when the surface
+is strict, as `ReportUnknownRowFields` chooses (never an Error), while the `PM0032` report stays a Warning, and an Error
+when the surface is strict. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
 The field `{empty}` in the rows of a signer is reserved to `empty-rows`: `ReportUnknownRowFields` reports it (`PM0015`)
 whatever the metadata or a signer has under the name, and adds that `{empty}` is a field of `empty-rows` only; so that
 the report is true, `SignerFieldContext` hides the key `empty` of the metadata and of the signer (`WithoutKeys`) and the

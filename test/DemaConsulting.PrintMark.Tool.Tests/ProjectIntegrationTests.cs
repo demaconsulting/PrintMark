@@ -1371,8 +1371,8 @@ public class ProjectIntegrationTests
     /// <summary>
     ///     Test, with the tool as a process and the command of issue 60 (--file-access within --allow-root docs --strict), that
     ///     every signing line of a stacked signatory row starts with the group of its signer (Author, Approver), that the build
-    ///     is clean and reproducible, and that a row with a field nothing defines fails the strict build with PM0015 and
-    ///     is only a warning without --strict.
+    ///     is clean and reproducible, and that a row with a field nothing defines is PM0015 information, and a warning that does not
+    ///     fail the build with --strict.
     /// </summary>
     [Fact]
     public void PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField()
@@ -1394,7 +1394,7 @@ public class ProjectIntegrationTests
         var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
         Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\"]}\n");
         var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
-        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
+        var lenient = Runner.RunSeparately(out var lenientOutput, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
 
         // Assert: success without a report, identical rebuilds, and the group at the start of each of the three signing lines
         Assert.Equal([0, 0], [first, second]);
@@ -1407,12 +1407,15 @@ public class ProjectIntegrationTests
         Assert.Equal(1, CountLabelBeforeSigningLine(text, "Author"));
         Assert.Equal(2, CountLabelBeforeSigningLine(text, "Approver"));
 
-        // Assert: the unknown field fails the strict build and is a warning otherwise
-        Assert.NotEqual(0, failing);
+        // Assert: the unknown field is information, and a warning with --strict that does not fail the build (never an error)
+        Assert.Equal(0, failing);
+        Assert.Contains("Warning:", failingError, StringComparison.Ordinal);
         Assert.Contains("PM0015", failingError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error:", failingError, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "bad.pdf")));
         Assert.Equal(0, lenient);
-        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
-        Assert.Contains("PM0015", lenientError, StringComparison.Ordinal);
+        Assert.Contains("Info:", lenientOutput, StringComparison.Ordinal);
+        Assert.Contains("PM0015", lenientOutput, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -885,10 +885,11 @@ internal static class ProjectLoader
     /// </summary>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <param name="strict">Whether strict mode applies.</param>
-    /// <returns>The diagnostics; Info is never changed.</returns>
+    /// <returns>The diagnostics; Info is never changed, and neither is PM0015 (a missing field is information, and a
+    /// warning in strict mode, never an error).</returns>
     private static List<Diagnostic> ApplyStrict(List<Diagnostic> diagnostics, bool strict) =>
         strict
-            ? diagnostics.Select(d => d.Severity == DiagnosticSeverity.Warning ? d with { Severity = DiagnosticSeverity.Error } : d).ToList()
+            ? diagnostics.Select(d => d.Severity == DiagnosticSeverity.Warning && d.Code != DiagnosticCodes.MissingField ? d with { Severity = DiagnosticSeverity.Error } : d).ToList()
             : diagnostics;
 
     /// <summary>
