@@ -292,4 +292,5 @@ The places of the templates are in `Theming/FieldTemplateLocationTests.cs`:
 - `Theme_TemplateOrigins_RecordsFileAndLineOfEachFieldTemplate` (`PrintMark-Theme-TemplateOrigins`): a theme with a
   header cell and a footer cell that have the same text `Doc {docnumber}` records the file and line of the first of
   them, records no place for a text without a field, and is equal to the same theme without the places (and has the same
-  hash code).
+  hash code). `Theme_TemplateOrigins_TemplateWithOnlyAClosingBrace_IsRecorded`: a header cell that is only `}` and one
+  with a closing brace in the middle are recorded at their file and line.

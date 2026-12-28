@@ -828,8 +828,11 @@ ignores the key.
 `ReportUnknownRowFields` runs once for each call of `BuildSignatoryLayout` that draws a stacked layout with at least one
 visible group (also when no signer is listed), before any row is built. For each row template it reads the field names
 with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
-for every signer is checked too, and reports with `MissingField` (PM0015, at the place of the metadata, and with source
-`signatories` only when that place is unknown) every name once that has
+for every signer is checked too, and reports with `MissingField` (PM0015, through `ReportPlace`: at the file and line of
+the nearest key of the field that exists in the metadata, as `FieldContext.PlaceOfField` gives it, so `{author.0.email}`
+with only `email` absent names the place of `author.0`, else at the place of the metadata; a missing theme constant
+(`theme.x`) is at the theme file and line of the template when `request.Fields.TemplateOrigins` knows it; with source
+`signatories` only when no place is known) every name once that has
 no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a field of the
 part (`part.` plus a name that `request.Fields.Part` has) or a constant of the theme (`theme.` plus a name that
 `request.Fields.Constants` has), as the expansion resolves them (a misspelled suffix is reported, because it would show
@@ -881,7 +884,8 @@ as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, 
 field deliberate) is `PM0015`, and the reserved names `index` and `n` (`SignerOnlyFieldNames`, the built-ins but
 `group`) are `PM0015` also when the metadata has a key of the name, because the metadata is not asked for them; a
 signature or date line is `PM0032` (the line is left out); the `PM0015` report is Info, and a Warning when the surface
-is strict, as `ReportUnknownRowFields` chooses (never an Error), while the `PM0032` report stays a Warning, and an Error
+is strict, as `ReportUnknownRowFields` chooses (never an Error) and is placed through `ReportPlace` like it, while the
+`PM0032` report stays a Warning, and an Error
 when the surface is strict. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
 The field `{empty}` in the rows of a signer is reserved to `empty-rows`: `ReportUnknownRowFields` reports it (`PM0015`)
 whatever the metadata or a signer has under the name, and adds that `{empty}` is a field of `empty-rows` only; so that

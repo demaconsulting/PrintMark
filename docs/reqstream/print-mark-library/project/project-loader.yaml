@@ -342,7 +342,7 @@ sections:
                 title: >-
                   The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every
                   warning of the load into an error, including a key that is not known (PM0013), leave a note as it is,
-                  leave a missing field (PM0015, a note, and a warning in strict mode) a warning that is never an error
+                  leave a missing field (PM0015, a note, and a warning in strict mode) a warning and never an error
                   (the one field without a value that is an error is a field of the output name, which is reported
                   as PM0012 and is an error in every mode), and report the Pandoc keys that only steer Pandoc or its
                   templates (the template, the filters, and the like, PM0014) as notes, so that they never fail a strict

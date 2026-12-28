@@ -1475,6 +1475,70 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a missing field of a signatory row (<c>rows</c> and <c>empty-rows</c>) is
+    ///     reported as <c>Severity: file:line: PM0015:</c> at the file and line of the nearest key of the field that exists
+    ///     (<c>author.0</c> for <c>{author.0.email}</c>, the empty <c>approver</c> list for <c>{approver.0.email}</c>), as
+    ///     every other missing field is, and not at the <c>metadata</c> key of the project; and that a missing theme constant
+    ///     is reported at the theme file and line of the template that reads it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists()
+    {
+        // Arrange: author.0 is written at line 6 and the empty approver list at line 7; no key has an email
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\n  author:\n    - name: Ann\n  approver: []\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\n");
+        Write(folder, "docs/a.md", "# Hi\n\ntext\n");
+        Write(
+            folder,
+            "docs/t.theme.yaml",
+            "printmark-theme: 1\nsignatories:\n  layout: stacked\n  groups: [{id: a, key: author, heading: Author}, {id: b, key: approver, heading: Approver}]\n"
+            + "  rows: [\"{name} {author.0.email} {theme.ghost}\"]\n  empty-rows: [\"{group} {approver.0.email}\"]\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "out.pdf");
+
+        // Assert: each report has the parsable form and names the place of its nearest key (or the theme template)
+        Assert.Equal(0, exit);
+        var reports = Regex.Matches(output + error, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0015: (?<message>.*)$", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Cast<Match>().ToList();
+        Assert.Equal(3, reports.Count);
+        var email = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{author.0.email}", StringComparison.Ordinal));
+        Assert.EndsWith("docs/printmark.yaml", email.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("6", email.Groups["line"].Value);
+        var empty = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{approver.0.email}", StringComparison.Ordinal));
+        Assert.EndsWith("docs/printmark.yaml", empty.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("7", empty.Groups["line"].Value);
+        var ghost = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{theme.ghost}", StringComparison.Ordinal));
+        Assert.EndsWith("t.theme.yaml", ghost.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("5", ghost.Groups["line"].Value);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a malformed template that is only a closing brace (PM0016) names the theme
+    ///     file and line that wrote it, as a template with an opening brace does, and not the name of the surface.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine()
+    {
+        // Arrange: a header cell that is a lone closing brace, written at line 5 of the theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Hi\n\ntext\n");
+        Write(folder, "docs/t.theme.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all: {left: \"}\"}\n");
+
+        // Act
+        _ = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "out.pdf");
+
+        // Assert
+        var report = Regex.Match(output + error, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0016: ", RegexOptions.Multiline, TimeSpan.FromSeconds(5));
+        Assert.True(report.Success, output + error);
+        Assert.EndsWith("t.theme.yaml", report.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("5", report.Groups["line"].Value);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 64 (--file-access within --allow-root docs --strict), that
     ///     a theme that turns the group headings off builds strict clean with the label of each group in its rows only
     ///     (Author once, Approver for each approver), that two runs give the same bytes, and that a heading switch that is not

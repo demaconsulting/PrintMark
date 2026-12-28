@@ -908,6 +908,8 @@ sections:
               - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
               - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
               - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists
+              - PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine
               - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictMode

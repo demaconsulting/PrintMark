@@ -688,7 +688,7 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
-                var (reportSource, reportLine) = ReportPlace(request.Fields);
+                var (reportSource, reportLine) = ReportPlace(request.Fields, field.Name, template);
                 _diagnostics.Add(new Diagnostic(
                     request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
                     DiagnosticCodes.MissingField,
@@ -703,13 +703,32 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Gives the place that a report of a field with no value names as its file and line: the metadata of the document
-    ///     when it is known, and otherwise the surface (<c>signatories</c>) with no line.
+    ///     Gives the place that a report of a field with no value names as its file and line, as a missing field of any other
+    ///     template does: for a theme constant, the theme file and line of the template when they are known (the metadata is
+    ///     not what is missing); for any other field, where the metadata of its nearest existing key was written (so that
+    ///     <c>author.0.email</c> with only <c>email</c> absent names the file and line of <c>author.0</c>), then the place of
+    ///     the metadata of the document, and otherwise the surface (<c>signatories</c>) with no line.
     /// </summary>
     /// <param name="fields">The values of the surface.</param>
+    /// <param name="name">The dotted name of the field.</param>
+    /// <param name="template">The template as it is written, which names the theme place of a constant.</param>
     /// <returns>The source and the line of the diagnostic.</returns>
-    private static (string Source, int? Line) ReportPlace(FieldContext fields) =>
-        fields.MetadataPlace is { } place ? (place.File, place.Line) : ("signatories", null);
+    private static (string Source, int? Line) ReportPlace(FieldContext fields, string name, string template)
+    {
+        SourcePlace? place;
+        if (name.StartsWith("theme.", StringComparison.Ordinal))
+        {
+            place = fields.TemplateOrigins is not null && fields.TemplateOrigins.TryGet(template, out var origin)
+                ? origin
+                : fields.MetadataPlace;
+        }
+        else
+        {
+            place = fields.PlaceOfField(name);
+        }
+
+        return place is null ? ("signatories", null) : (place.File, place.Line);
+    }
 
     /// <summary>
     ///     Names the file and line of the theme where a template is written, as a sentence that ends a message.
@@ -838,7 +857,7 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
-                var (reportSource, reportLine) = ReportPlace(request.Fields);
+                var (reportSource, reportLine) = ReportPlace(request.Fields, field.Name, template);
                 _diagnostics.Add(new Diagnostic(
                     fieldSeverity,
                     DiagnosticCodes.MissingField,

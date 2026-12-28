@@ -283,6 +283,12 @@ others, or a diagnostic out of the order of the stages is a failure.
   the header cell, of the signatory `rows` template, and of the `empty-rows` template. The places of the other sources
   of metadata (a metadata file, the front matter of a project, `--meta`, a Pandoc defaults file with or without a frame)
   are verified at the `ProjectLoader` unit (`PrintMark-ProjectLoader-MetadataPlace`).
+  `PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists` (with the tool as a process): a
+  missing field of a signatory row or of `empty-rows` is reported in the form `Info: file:line: PM0015:` at the file
+  and line of its nearest key that exists (`author.0` for `{author.0.email}`, the empty `approver` list for
+  `{approver.0.email}`), and a missing theme constant at the theme file and line of its template.
+  `PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine`: a header cell that is only `}`
+  is reported as `PM0016` at the theme file and line, not at the surface name.
 - `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
   the title of the project overrides win over the template, the template wins over `title`, and the front matter of
   plain sources works the same way.

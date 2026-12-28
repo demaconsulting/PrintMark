@@ -166,6 +166,25 @@ public class FieldTemplateLocationTests
     }
 
     /// <summary>
+    ///     Proves that the theme also records a malformed template that holds only a closing brace (PM0016 reports it), so
+    ///     that the report names the theme file and line of the text.
+    /// </summary>
+    [Fact]
+    public void Theme_TemplateOrigins_TemplateWithOnlyAClosingBrace_IsRecorded()
+    {
+        // Arrange
+        const string yaml = "page-templates:\n  default:\n    header:\n      all: {left: \"}\", right: \"a } b\"}\n";
+
+        // Act
+        var theme = Bind(yaml);
+
+        // Assert
+        Assert.True(theme.TemplateOrigins.TryGet("}", out var place));
+        Assert.Equal(new SourcePlace("my.theme.yaml", 5), place);
+        Assert.True(theme.TemplateOrigins.TryGet("a } b", out _));
+    }
+
+    /// <summary>
     ///     Proves that the page furniture reports a missing field at the metadata place of the layout options and names the
     ///     theme file and line of the header cell, and that a layout with no place keeps the pseudo source and no line.
     /// </summary>

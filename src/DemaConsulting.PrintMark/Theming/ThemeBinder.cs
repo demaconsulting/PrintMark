@@ -130,8 +130,9 @@ internal sealed partial class ThemeBinder
     }
 
     /// <summary>
-    ///     Records the file and line of every text of the tree that has a field, so that a report about a field of a template
-    ///     can name the theme file and line that wrote it.
+    ///     Records the file and line of every text of the tree that has a brace (a field, or a malformed one such as a lone
+    ///     closing brace, which is reported too), so that a report about a field of a template can name the theme file and
+    ///     line that wrote it.
     /// </summary>
     /// <param name="tree">The merged tree, whose nodes keep the file and line they were read from.</param>
     /// <returns>The index of the texts with a field.</returns>
@@ -144,7 +145,7 @@ internal sealed partial class ThemeBinder
         {
             switch (pending.Pop())
             {
-                case YamlScalar scalar when scalar.Value.Contains('{', StringComparison.Ordinal):
+                case YamlScalar scalar when scalar.Value.AsSpan().IndexOfAny('{', '}') >= 0:
                     origins.Add(scalar.Value, scalar.Source, scalar.Line);
                     break;
                 case YamlSequence sequence:
