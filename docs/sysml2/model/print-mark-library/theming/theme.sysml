@@ -505,7 +505,7 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
-                "
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/FontWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",

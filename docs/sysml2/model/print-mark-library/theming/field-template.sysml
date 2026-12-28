@@ -22,7 +22,7 @@ package PrintMarkLibrary_FieldTemplate {
             sourceFiles = ("src/DemaConsulting.PrintMark/Theming/FieldTemplate.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs",
-                "
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/field-template.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/field-template.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/field-template.yaml");

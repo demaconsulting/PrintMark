@@ -823,7 +823,8 @@ ignores the key.
 `ReportUnknownRowFields` runs once for each call of `BuildSignatoryLayout` that draws a stacked layout with at least one
 visible group (also when no signer is listed), before any row is built. For each row template it reads the field names
 with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
-for every signer is checked too, and reports with `MissingField` (PM0015, source `signatories`) every name once that has
+for every signer is checked too, and reports with `MissingField` (PM0015, at the place of the metadata, and with source
+`signatories` only when that place is unknown) every name once that has
 no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a field of the
 part (`part.` plus a name that `request.Fields.Part` has) or a constant of the theme (`theme.` plus a name that
 `request.Fields.Constants` has), as the expansion resolves them (a misspelled suffix is reported, because it would show

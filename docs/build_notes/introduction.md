@@ -19,11 +19,13 @@ This build notes report covers:
 
 ## Behavior Changes in 0.1.10
 
-Two fixes change the severity and the text of a report for existing input, and the new optional keys change nothing
-until a document writes them. The pages of every document, and everything else that is drawn, are unchanged. None of the
+Two fixes change the severity and the text of a report for existing input (#96, #97), the new optional keys change
+nothing until a document writes them (#99), and one fix changes the pages of a document whose stacked signatory row has
+a value with a line break (#100). The pages of every other document, and everything else that is drawn, are unchanged.
+None of the
 themes and documents that the project builds itself (the default and bundled themes, `samples/`, and the documentation
 collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.9. Diagnostics never reach the
-file; only the text of a message and the exit code of a strict build change.
+file; only the text of a message (#96, #97), the severity of `PM0015`, and the exit code of a strict build change.
 
 - `PM0015` (a field has no value) is now one rule everywhere (issue #96): information, a warning with `--strict`, and
   never an error. With 0.1.9 three places broke the rule: a field in a signatory row that nothing defines, a field that

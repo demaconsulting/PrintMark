@@ -46,7 +46,7 @@ package PrintMarkLibrary_DocumentMetadata {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs",
-                "
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs");
             designFiles = ("docs/design/print-mark-library/project/document-metadata.md");
             verificationFiles = ("docs/verification/print-mark-library/project/document-metadata.md");
             requirementFiles = ("docs/reqstream/print-mark-library/project/document-metadata.yaml");
