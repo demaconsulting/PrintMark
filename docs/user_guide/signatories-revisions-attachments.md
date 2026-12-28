@@ -398,12 +398,16 @@ signatories:
 The label of every signer takes 60 points, so the lines of "Author" and "Approver" start at the same place, and the
 second row starts at that place with `{gap:60pt}`. Use `ch` to follow the font and the size (`{group:9ch}` and
 `{gap:9ch}`). The last text of a row with widths, such as the name above, that does not fit the rest of the line wraps
-in the room that is left, under its own start. A row with a field that has a width, or a gap, but no line is laid out
-the same way; a row without a width or a gap is laid out as before. A row whose fields are all empty is left out unless
-it has a line (a gap is not a field); a row with a line keeps the width of an empty field blank, so that the lines stay
-in place. Widths are read in the rows of the stacked layout only, not in the table layout, the headings, the empty
-texts, or the patterns of the anchors and the signature fields. A row whose widths alone are wider than the block is
-reported (`PM0032`) and still printed.
+in the room that is left, under its own start. The same holds for a line break in a value (`<br>`, or a line ending of a
+block scalar, see *Metadata and Fields*): the last text of the row, such as `{name}{?, {role}}` above, breaks there and
+the next line starts under the first, after the gap, not at the left edge of the block. A break in a text that is
+followed by a line or a field with a width, or in a text that has no room left, is printed as a space; it never joins
+two words. A field with a width breaks its own text inside its width. A row with a field that has a width, or a gap, but
+no line is laid out the same way; a row without a width or a gap is laid out as before. A row whose fields are all empty
+is left out unless it has a line (a gap is not a field); a row with a line keeps the width of an empty field blank, so
+that the lines stay in place. Widths are read in the rows of the stacked layout only, not in the table layout, the
+headings, the empty texts, or the patterns of the anchors and the signature fields. A row whose widths alone are wider
+than the block is reported (`PM0032`) and still printed.
 
 A width that is not a width (`{group:60xx}`, `{gap:0pt}`, `{name:-5pt}`, `{group:2em}`, `{group:10%}`, `{name:3000pt}`,
 `{name:1.5ch}`, or `{group:}`) is reported with `PM0016`, once for each row template: a warning, and an error in a

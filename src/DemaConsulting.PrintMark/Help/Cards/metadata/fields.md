@@ -96,7 +96,8 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 A value may run over several lines where it is printed. Write `<br>` (also `<br/>` or `<br />`, in any case) in it, or
 let it hold a line ending: a `|` block scalar, or `\n` in a double-quoted string. The text is broken there, and the
 spaces around the break are dropped. `role: "Head of Design <br> Program Office"` prints as two lines in a signatory
-row or a header cell. The one line ending that a `|` scalar keeps at its end is dropped. Only the
+row or a header cell. The one line ending that a `|` scalar keeps at its end is dropped. In a signatory row the next
+line starts under the first; a break that is not honored prints as a space. Only the
 values are read this way: a `<br>` in the text of a theme or of a constant is printed as written, and the PDF title
 keeps the text of the metadata as it was written.
 

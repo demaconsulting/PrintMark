@@ -788,6 +788,22 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   theory of the list of figures and the list of tables): with only `toc-title` set the title row of each list is that
   of the contents with the same text (centered, 14 points), and `list-title`, the per-list titles, restated as the
   contents title, change no row.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_BreaksAtTheLineBreakAndHangsAfterTheGap` and
+  `..._GapRow_LinesHaveTheTextAndTheXOfTheIndent` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`, in
+  `Layout/BlockLayouterSignatoryLineBreakTests.cs`): the issue 100 row `{gap:119pt}{name}{?, {role}}{?, {company}}`
+  with a role written with `<br>` and a role of a block scalar gives, for each, two lines of text, `Doe, Jane, Job
+  Title` or `Roe, Rick, Job Title` and `Program Role, Example Co.`, both at 119 points, the second below the first, a
+  row as tall as the two lines, and no doubled space and no joined words.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_RowWithoutGap_SecondLineStartsUnderTheFirstLineText`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in `{group:60pt}{name}{?, {role}}` the two lines of the text start
+  at the same x after the 60 points of the field, the second below the first.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakThatIsNotHonored_IsASpaceAndNeverNothing` and
+  `..._BreakWithoutRoom_IsASpace` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): a text followed by a signing line
+  and a text after a gap of the whole block stay one line with a single space where the break was, so the words are
+  never joined.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_FixedWidthField_StillBreaksInsideItsWidth` and
+  `..._ValueWithoutBreak_StaysOneLine` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): `{role:200pt}` still breaks
+  inside its width, and a value without a break is one line at 119 points as before.
 - `BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins` (`PrintMark-BlockLayouter-PartTitleStyles`):
   `list-title` (12 points, right) styles both lists and not the contents title, and `list-of-tables-title` (9 points,
   left) wins for the list of tables only.

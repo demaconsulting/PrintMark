@@ -59,6 +59,15 @@ file; only the text of a message and the exit code of a strict build change.
   `pdf-author` of the metadata wins over it for the PDF; set a template on the command line with
   `--meta pdf-author=Example Co`. Write `{author.*.name}` for the names of a list of maps (`{author}` also has the
   roles). The text of `pdf-keywords` is split at the commas.
+- A line break in a value (`<br>`, or a line ending of a quoted or block scalar) is now honored in a stacked signatory
+  row that is laid out in columns (issue #100). With 0.1.9 a row with a gap, a field with a width, or a line printed the
+  value on one line (`Job Title  Program Role` for a `<br>`, and `Job TitleProgram Role`, with no space, for a block
+  scalar), and the lines of a row without a gap started at the left edge of the block. Now the last text of the row
+  breaks at the line break, in the room that is left, and the next line starts under the first, after the gap or the
+  fields before it. A line break that cannot be honored (a text that a line or a field with a width follows, or a text
+  with no room left) is printed as one space and never joins two words. A field with a width breaks inside its width as
+  before. Only a document that has a value with a line break in such a row changes: none of the PDFs that the project
+  builds does.
 
 ## Behavior Changes in 0.1.9
 

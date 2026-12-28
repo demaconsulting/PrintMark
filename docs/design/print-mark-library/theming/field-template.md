@@ -90,7 +90,8 @@ is normalized by `BreakLines` before it is joined or tested for emptiness: `<br>
 become a line feed, a carriage return and a carriage return with a line feed become a line feed, and the one line feed
 that a block scalar keeps at its end is dropped. `LineBreaker` ends a line at a line feed (and drops the white space
 around it), so a field such as a role runs over several lines in every place that expands it: the stacked signatory
-rows, the cells of the header and footer, and the text layers. No diagnostic is made. A list is joined after each text
+rows (in columns too, see *BuildLineRow* in the design of `BlockLayouter`), the cells of the header and footer, and the
+text layers. No diagnostic is made. A list is joined after each text
 was normalized. The metadata itself is not changed, so other readers of it, such as the title of the PDF file, see the
 text as it was written.
 

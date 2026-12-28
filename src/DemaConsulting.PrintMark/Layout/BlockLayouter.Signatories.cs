@@ -1125,6 +1125,9 @@ internal sealed partial class BlockLayouter
         /// <summary>Gets or sets the unbroken text of a piece of text with its styles, so that it can be wrapped; <see langword="null"/> for the others.</summary>
         public IReadOnlyList<(string Text, RunStyle Style)>? Source { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether the text of the piece holds a line feed (a line break of a field value).</summary>
+        public bool HasLineFeed { get; set; }
+
         /// <summary>
         ///     Gets or sets the lines of a text field of a fixed width, or of text that wraps in the room that is left; the first
         ///     line is on the line of the row and the others follow below it. <see langword="null"/> for the other pieces.
@@ -1427,6 +1430,9 @@ internal sealed partial class BlockLayouter
         var underscore = line.Style == SignatoryLineStyle.Underscore;
         var parts = CutRow(atoms, line, underscore);
 
+        // A line break of a value ends the line of the last text, which then hangs where it starts
+        BreakAtLineFeed(parts, request.Width);
+
         // A row in columns that is wider than the block wraps its last text in the room that is left, under its own start
         var columnar = atoms.Any(atom => atom.Width is not null || atom.IsGap);
         if (columnar && parts.Sum(part => part.Width) > request.Width + 0.001)
@@ -1607,6 +1613,63 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     Breaks the last text of a row at the line feeds of its value (a <c>&lt;br&gt;</c> or the line ending of a quoted or
+    ///     block scalar), in the room that is left, hanging at the place where the text starts.
+    /// </summary>
+    /// <remarks>
+    ///     Only the last text is broken, and only when nothing but empty space follows it, as for <see cref="WrapLastText"/>.
+    ///     A line feed of any other text, or of a text that has no room, is not honored: it stands as a space (see
+    ///     <see cref="FlattenLineFeeds"/>), so two words are never joined.
+    /// </remarks>
+    /// <param name="parts">The pieces of the row; the last text is replaced by its broken form when it holds a line feed.</param>
+    /// <param name="width">The width of the block in points.</param>
+    private static void BreakAtLineFeed(List<RowPart> parts, double width)
+    {
+        var last = parts.FindLastIndex(part => part.Source is not null);
+        if (last >= 0 && parts[last].HasLineFeed)
+        {
+            WrapLastText(parts, width);
+        }
+    }
+
+    /// <summary>
+    ///     Turns every run of white space that holds a line feed into one space, so that a line feed that is not honored never
+    ///     joins two words (or leaves two spaces where an author wrote a break next to one).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text with a space in place of each line feed and the white space around it.</returns>
+    private static string FlattenLineFeeds(string text)
+    {
+        if (!text.Contains('\n', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var result = new StringBuilder(text.Length);
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (!char.IsWhiteSpace(text[i]))
+            {
+                result.Append(text[i++]);
+                continue;
+            }
+
+            var start = i;
+            var hasLineFeed = false;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                hasLineFeed |= text[i] == '\n';
+                i++;
+            }
+
+            result.Append(hasLineFeed ? " " : text[start..i]);
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
     ///     Cuts the atoms of a row with lines into the pieces that are laid out from left to right: texts (without the white
     ///     space at their ends, which becomes a gap), gaps, text fields of a fixed width (wrapped inside it, never cut), and
     ///     lines with their width.
@@ -1661,15 +1724,18 @@ internal sealed partial class BlockLayouter
             if (group.Count > 0)
             {
                 // Small capitals are split here, as everywhere that text becomes segments, so the measured piece is the drawn piece
+                // A line feed (a line break of a field value) stands as a space in the text on one line: it never joins two
+                // words, and the part is wrapped at the line feed when there is room (see BreakAtLineFeed)
                 var segments = group
-                    .SelectMany(entry => SmallCaps.Split(entry.Text, entry.Style))
+                    .SelectMany(entry => SmallCaps.Split(FlattenLineFeeds(entry.Text), entry.Style))
                     .Select(piece => new LineSegment(piece.Text, piece.Style, piece.Style.Measure(piece.Text)))
                     .ToList();
                 parts.Add(new RowPart
                 {
                     Segments = segments,
                     Width = segments.Sum(segment => segment.Width),
-                    Source = [.. group]
+                    Source = [.. group],
+                    HasLineFeed = group.Any(entry => entry.Text.Contains('\n', StringComparison.Ordinal))
                 });
             }
 

@@ -2078,6 +2078,17 @@ sections:
               - PrintMark-BlockLayouter-SignatoryRowWidths
               - PrintMark-BlockLayouter-SignatoryBadRowWidth
 
+          - id: PrintMark-Layout-SignatoryRowLineBreaks
+            title: >-
+              The Layout subsystem shall break the last text of a stacked signatory row that is laid out in columns at
+              the line breaks of a value, in the room that is left, with the next lines starting under the first, and
+              shall print a line break that it does not honor as a space.
+            justification: |
+              A role written over two lines must print as two lines in a row that has a gap, and must never lose its
+              break or join two words.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowLineBreaks
+
           - id: PrintMark-Layout-SignatoryRowAlign
             title: >-
               The Layout subsystem shall align the text of a stacked signatory row field that has a width inside that

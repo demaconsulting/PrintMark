@@ -1831,6 +1831,28 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_RowsWithoutWidths_AreLaidOutAsBefore
                   - BlockLayouter_BuildSignatoryLayout_Stacked_NoSignerInAGroup_KeepsTheOtherGroupAligned
 
+              - id: PrintMark-BlockLayouter-SignatoryRowLineBreaks
+                title: >-
+                  The BlockLayouter shall break the last text of a stacked row that is laid out in columns (a gap, a
+                  field with a width, or a line) at the line feeds of its value (a break tag, or the line ending of a
+                  quoted or block scalar), in the room that is left to the right edge of the block, with the next lines
+                  starting at the x where the first line of the text starts (after the gap or the cells, never at the
+                  left edge of the block), the row growing taller by the extra lines; shall print a line feed that is
+                  not honored (a text that a line or a field with a width follows, or a text with no room left) as one
+                  space and never as nothing; and shall keep the lines of a field with a width and a row without a line
+                  feed as before.
+                justification: |
+                  A role written over two lines must break in a row that has a gap, as the help says, and a block
+                  scalar must never join two words.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_BreaksAtTheLineBreakAndHangsAfterTheGap
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_LinesHaveTheTextAndTheXOfTheIndent
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RowWithoutGap_SecondLineStartsUnderTheFirstLineText
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakThatIsNotHonored_IsASpaceAndNeverNothing
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakWithoutRoom_IsASpace
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_FixedWidthField_StillBreaksInsideItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ValueWithoutBreak_StaysOneLine
+
               - id: PrintMark-BlockLayouter-SignatoryBadRowWidth
                 title: >-
                   The BlockLayouter shall report a malformed width of a field or a gap of a stacked row (an unknown

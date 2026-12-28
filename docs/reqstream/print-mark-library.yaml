@@ -1972,6 +1972,7 @@ sections:
           - PrintMark-FieldTemplate-LineBreaksOnlyValues
           - PrintMark-FieldTemplate-LineBreaksCopy
           - PrintMark-LineBreaker-LineFeedBreaks
+          - PrintMark-Layout-SignatoryRowLineBreaks
         tests:
           - PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines
 

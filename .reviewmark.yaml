@@ -713,6 +713,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryAlignTests.cs"  # unit tests (row alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryLineBreakTests.cs"  # unit tests (line breaks)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterEmptyRowsTests.cs"   # unit tests (empty rows)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTitleStyleTests.cs"  # unit tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)

@@ -799,12 +799,19 @@ text of a cell is broken by `LineBreaker.Break` into the width (at spaces and se
 so a text that is longer than its width wraps and is never cut, and a letter that is wider than the width stands alone
 and overflows), so shorter text stands at the left edge of its width; other texts keep their natural width. When the row
 is wider than the block, `WrapLastText` breaks the last text (when only empty space follows it) in the room that is left
-to the right edge, hanging at the place where it starts. The row is as tall as its tallest cell, the lines, anchors, and
-signature fields are laid out on the first line of text (the height of the text of one line is that of a row without
-wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and each wrapped
-line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to right. The
-row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty texts, the
-anchors, and the names of signature fields do not read widths.
+to the right edge, hanging at the place where it starts. A text that holds a line feed (a break of a value, which
+`FieldTemplate` makes) is broken the same way whether the row is wide or not: `BuildLineRow` calls `BreakAtLineFeed`,
+which hands the last text to `WrapLastText` (so `LineBreaker.Break` ends a line at each line feed, drops the white space
+around it, and starts the next line at the x where the text starts, after the gap, the cells, or the lines before it).
+`CutRow` marks such a text (`RowPart.HasLineFeed`) and makes its one-line segments from `FlattenLineFeeds`, which turns
+every run of white space that holds a line feed into one space: a line feed that is not honored (a text before a line or
+a field with a width, or a text that has no room, less than a point) is a space and never nothing, so a block scalar
+never joins two words. The cell of a field with a width is unchanged. The row is as tall as its tallest cell, the lines,
+anchors, and signature fields are laid out on the first line of text (the height of the text of one line is that of a
+row without wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and
+each wrapped line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to
+right. The row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty
+texts, the anchors, and the names of signature fields do not read widths.
 
 The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
 signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that
