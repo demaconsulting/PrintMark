@@ -25,9 +25,9 @@ template is expanded against:
 | `Part` | the static fields of the current part by name, without the prefix `part.` |
 | `Constants` | the constants of the theme by name, without the prefix `theme.` (empty when none are given) |
 | `Strict` | whether a missing field is reported as a warning instead of information |
-| `MetadataPlace` | optional `SourcePlace` (file and line) of the metadata of the document: where a report of a missing field is located |
-| `TemplateOrigins` | optional index of the files and lines of the theme templates, so that a call site can name the template it expands |
-| `PlaceOfTemplate(template, surface)` | the theme file and line of a template as written, else the name of the surface and no line |
+| `MetadataPlace` | optional `SourcePlace` of the metadata (file and line): where a missing field is reported |
+| `TemplateOrigins` | optional index of the files and lines of the theme templates, to name a template in a report |
+| `PlaceOfTemplate(template, surface)` | the theme file and line of a template, else the surface name and no line |
 | `TryGetLateField` | virtual; supplies a field known only while pages are laid out; the base class knows none |
 | `LateFieldNames` | the names of the late fields, listed below |
 

@@ -729,7 +729,7 @@ sections:
                   and line of the template that reads it, and shall not count the places in the comparison of two
                   themes.
                 justification: |
-                  A reader who sees a missing field needs to know which template reads it and where a default is written;
-                  the places are derived from the files and say nothing about how the theme looks.
+                  A reader who sees a missing field needs to know which template reads it and where a default is
+                  written; the places are derived from the files and say nothing about how the theme looks.
                 tests:
                   - Theme_TemplateOrigins_RecordsFileAndLineOfEachFieldTemplate

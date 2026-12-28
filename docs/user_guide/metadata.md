@@ -88,10 +88,10 @@ Most keys are yours to choose. These are read by PrintMark itself:
 | ------------------------------ | ------------------------------------------------------------------------------ |
 | `title` | The PDF title (unless `pdf-title` is set), the header text, and the `{title}` field |
 | `pdf-title` | A field template for the PDF title (Info and XMP), such as `"{docnumber} {title}{? - {subtitle}}"` |
-| `pdf-author` | A field template for the PDF author (Info and XMP), for an author who does not sign, such as `"Example Co"` |
+| `pdf-author` | A field template for the PDF author, for an author who does not sign, such as `"Example Co"` |
 | `pdf-subject` | A field template for the PDF subject, such as `"{title} of {company}"` |
 | `pdf-keywords` | A field template for the PDF keywords, split at the commas, such as `"{docnumber}, report"` |
-| `author` | The PDF author (unless `pdf-author` is set): a text, a list of texts, or a list of maps with `name`, joined with ", " |
+| `author` | The PDF author (unless `pdf-author` is set): a text, a list of texts, or of maps with `name` |
 | `subject`, else `description` | The PDF subject (unless `pdf-subject` is set) |
 | `keywords` | The PDF keywords (unless `pdf-keywords` is set): a list, or one comma-separated text |
 | `language`, else `lang` | The language of the text, a tag such as `en-GB`, for screen readers |

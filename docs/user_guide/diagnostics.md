@@ -54,7 +54,7 @@ notes (for example `PM0046`, an installed font that was used). See *Command-Line
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
-| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row); never an error |
+| `PM0015` | Info (Warning, strict) | A field has no value (or is unknown in a signatory row); never an error |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
