@@ -190,7 +190,7 @@ internal static partial class PandocImport
     /// <returns>The metadata; empty when the key is absent.</returns>
     private static MetaMap ReadMap(YamlMap root, string key, List<Diagnostic> diagnostics) =>
         root.Find(key) is { } entry
-            ? DocumentMetadata.FromRoot(entry.Value, diagnostics, DiagnosticSeverity.Error)
+            ? DocumentMetadata.FromEntry(entry, diagnostics)
             : MetaMap.Empty;
 
     /// <summary>

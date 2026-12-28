@@ -1001,8 +1001,9 @@ internal sealed partial class BlockLayouter
     /// <param name="run">The style of the text outside a span.</param>
     /// <param name="fields">The values that expand the fields, or <see langword="null"/> to keep the text as written.</param>
     /// <param name="source">The name of the place the template is from, for diagnostics.</param>
+    /// <param name="line">The line of the template in that file when the source is a file of the theme, or <see langword="null"/>.</param>
     /// <returns>The text items; empty pieces add none.</returns>
-    private List<IInlineItem> TemplateItems(IReadOnlyList<TemplateSpan> pieces, RunStyle run, FieldContext? fields, string source)
+    private List<IInlineItem> TemplateItems(IReadOnlyList<TemplateSpan> pieces, RunStyle run, FieldContext? fields, string source, int? line = null)
     {
         var items = new List<IInlineItem>();
         foreach (var piece in pieces)
@@ -1012,7 +1013,7 @@ internal sealed partial class BlockLayouter
             {
                 style = _theme.Spans.TryGetValue(piece.Class, out var spanStyle) ? ApplySpan(_fonts, run, spanStyle) : ReportUnknownSpan(piece.Class, run, null, null);
             }
-            var text = fields is null ? piece.Text : FieldTemplate.Expand(piece.Text, fields, _diagnostics, source);
+            var text = fields is null ? piece.Text : FieldTemplate.Expand(piece.Text, fields, _diagnostics, source, line);
             AddText(text, style, null, null, items);
         }
 

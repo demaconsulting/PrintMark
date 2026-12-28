@@ -562,22 +562,25 @@ internal sealed partial class BlockLayouter
     {
         var run = CreateRunStyle(style.Text, null);
 
+        // The place of the template in the theme (as written) names where a field is read
+        var (source, templateLine) = fields?.PlaceOfTemplate(text, "signatories") ?? ("signatories", null);
+
         // Conditional groups are decided before the template is split into character styles, so no span can start inside a group
         if (fields is not null)
         {
-            text = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+            text = FieldTemplate.ResolveGroups(text, fields, _diagnostics, source, templateLine);
         }
 
         var pieces = FieldTemplate.SplitSpans(text);
         List<IInlineItem> textItems;
         if (pieces is [{ Class: null }])
         {
-            var plain = fields is null ? text : FieldTemplate.Expand(text, fields, _diagnostics, "signatories");
+            var plain = fields is null ? text : FieldTemplate.Expand(text, fields, _diagnostics, source, templateLine);
             textItems = [new TextItem(MakeShowable(run.Face, TextTransforms.Apply(plain, run.Transform), null, null), run)];
         }
         else
         {
-            textItems = TemplateItems(pieces, run, fields, "signatories");
+            textItems = TemplateItems(pieces, run, fields, source, templateLine);
         }
 
         var lines = LineBreaker.Break(textItems, Math.Max(width, 1), false);
@@ -664,8 +667,8 @@ internal sealed partial class BlockLayouter
     ///     The check reads the names from the templates (also inside a conditional group that is removed for a signer), and
     ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a field of the part (<c>part.</c>) or a constant
     ///     of the theme (<c>theme.</c>) that exists, a key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
-    ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is a warning, and an
-    ///     error when the surface is strict. A malformed name is left to the expansion, which reports it. The one exception
+    ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is that of every
+    ///     missing field: information, and a warning when the surface is strict, never an error. A malformed name is left to the expansion, which reports it. The one exception
     ///     is <c>{empty}</c>, which is reserved to <c>empty-rows</c>: it is reported here whatever the metadata or a signer has.
     /// </remarks>
     /// <param name="templates">The row templates.</param>
@@ -685,17 +688,58 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
+                var (reportSource, reportLine) = ReportPlace(request.Fields, field.Name, template);
                 _diagnostics.Add(new Diagnostic(
-                    request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                    request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
                     DiagnosticCodes.MissingField,
-                    reserved
+                    (reserved
                         ? $"The field '{{{field.Name}}}' in a signatory row shows nothing: '{{empty}}' is a field of 'empty-rows' only (the text of a group without signers) and is reserved to it, so a key of the metadata or of a signer with the same name does not give it a value in a row of a signer; write '{{{field.Name}|}}' when it is meant to be optional."
-                        : $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.",
-                    "signatories",
-                    null));
+                        : $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.")
+                    + TemplateAt(request.Fields, template),
+                    reportSource,
+                    reportLine));
             }
         }
     }
+
+    /// <summary>
+    ///     Gives the place that a report of a field with no value names as its file and line, as a missing field of any other
+    ///     template does: for a theme constant, the theme file and line of the template when they are known (the metadata is
+    ///     not what is missing); for any other field, where the metadata of its nearest existing key was written (so that
+    ///     <c>author.0.email</c> with only <c>email</c> absent names the file and line of <c>author.0</c>), then the place of
+    ///     the metadata of the document, and otherwise the surface (<c>signatories</c>) with no line.
+    /// </summary>
+    /// <param name="fields">The values of the surface.</param>
+    /// <param name="name">The dotted name of the field.</param>
+    /// <param name="template">The template as it is written, which names the theme place of a constant.</param>
+    /// <returns>The source and the line of the diagnostic.</returns>
+    private static (string Source, int? Line) ReportPlace(FieldContext fields, string name, string template)
+    {
+        SourcePlace? place;
+        if (name.StartsWith("theme.", StringComparison.Ordinal))
+        {
+            place = fields.TemplateOrigins is not null && fields.TemplateOrigins.TryGet(template, out var origin)
+                ? origin
+                : fields.MetadataPlace;
+        }
+        else
+        {
+            place = fields.PlaceOfField(name);
+        }
+
+        return place is null ? ("signatories", null) : (place.File, place.Line);
+    }
+
+    /// <summary>
+    ///     Names the file and line of the theme where a template is written, as a sentence that ends a message.
+    /// </summary>
+    /// <param name="fields">The values of the surface, which know where the templates were read from.</param>
+    /// <param name="template">The template as it is written.</param>
+    /// <returns>The sentence, or nothing when the place is not known.</returns>
+    private static string TemplateAt(FieldContext fields, string template) =>
+        fields.TemplateOrigins is not null && fields.TemplateOrigins.TryGet(template, out var place)
+            ? $" The template is at {place}."
+            : string.Empty;
 
     /// <summary>
     ///     The name of the field of <c>empty-rows</c> that is the empty text of the group.
@@ -737,11 +781,12 @@ internal sealed partial class BlockLayouter
     /// <returns>The plain text.</returns>
     private string ExpandEmptyText(string text, FieldContext fields)
     {
-        var resolved = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+        var (source, templateLine) = fields.PlaceOfTemplate(text, "signatories");
+        var resolved = FieldTemplate.ResolveGroups(text, fields, _diagnostics, source, templateLine);
         var plain = new StringBuilder();
         foreach (var piece in FieldTemplate.SplitSpans(resolved))
         {
-            plain.Append(FieldTemplate.Expand(piece.Text, fields, _diagnostics, "signatories"));
+            plain.Append(FieldTemplate.Expand(piece.Text, fields, _diagnostics, source, templateLine));
         }
 
         return plain.ToString();
@@ -764,13 +809,16 @@ internal sealed partial class BlockLayouter
     ///     that the metadata has are defined; a field with a default (<c>{x|}</c> too) is deliberate. The names that only a
     ///     signer has (<c>{index}</c>, <c>{n}</c>) are reserved to the rows of a signer: they are reported whatever the metadata
     ///     has under the name. Each name is reported once
-    ///     for the run of this call. The severity is a warning, and an error when the surface is strict.
+    ///     for the run of this call. The severity of a field report is that of every missing field (information, and a
+    ///     warning when the surface is strict, never an error); the line report is a warning, and an error when the surface
+    ///     is strict.
     /// </remarks>
     /// <param name="templates">The templates of <c>empty-rows</c>.</param>
     /// <param name="request">What to draw; its fields tell the metadata and whether the run is strict.</param>
     private void ReportEmptyRowFields(IReadOnlyList<string> templates, SignatoryRequest request)
     {
         var severity = request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+        var fieldSeverity = request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info;
         var none = new HashSet<string>(StringComparer.Ordinal);
         var reported = new HashSet<string>(StringComparer.Ordinal);
         foreach (var template in templates)
@@ -809,14 +857,16 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
+                var (reportSource, reportLine) = ReportPlace(request.Fields, field.Name, template);
                 _diagnostics.Add(new Diagnostic(
-                    severity,
+                    fieldSeverity,
                     DiagnosticCodes.MissingField,
                     $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one"
                     + (reserved ? $" ('{{{string.Join("}', '{", SignerOnlyFieldNames)}}}' belong to a signer and are reserved to the rows of a signer, so a key of the metadata with the same name does not give a value)" : string.Empty)
-                    + $"; write '{{{field.Name}|}}' when it is meant to be optional.",
-                    "signatories",
-                    null));
+                    + $"; write '{{{field.Name}|}}' when it is meant to be optional."
+                    + TemplateAt(request.Fields, template),
+                    reportSource,
+                    reportLine));
             }
         }
     }
@@ -987,6 +1037,8 @@ internal sealed partial class BlockLayouter
                 surface.Constants)
         {
             _surface = surface;
+            MetadataPlace = surface.MetadataPlace;
+            TemplateOrigins = surface.TemplateOrigins;
         }
 
         /// <inheritdoc />
@@ -1021,6 +1073,8 @@ internal sealed partial class BlockLayouter
                 surface.Constants)
         {
             _surface = surface;
+            MetadataPlace = surface.MetadataPlace;
+            TemplateOrigins = surface.TemplateOrigins;
         }
 
         /// <inheritdoc />
@@ -1089,6 +1143,9 @@ internal sealed partial class BlockLayouter
 
         /// <summary>Gets or sets the unbroken text of a piece of text with its styles, so that it can be wrapped; <see langword="null"/> for the others.</summary>
         public IReadOnlyList<(string Text, RunStyle Style)>? Source { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether the text of the piece holds a line feed (a line break of a field value).</summary>
+        public bool HasLineFeed { get; set; }
 
         /// <summary>
         ///     Gets or sets the lines of a text field of a fixed width, or of text that wraps in the room that is left; the first
@@ -1237,12 +1294,16 @@ internal sealed partial class BlockLayouter
         filled = 0;
         var literal = new StringBuilder();
 
+        // The place of the template in the theme (as written) names where a malformed field is read
+        var (source, templateLine) = context.PlaceOfTemplate(template, "signatories");
+
         // Conditional groups are decided first (the line tokens are not fields), so that only the groups that stay are read
         template = FieldTemplate.ResolveGroups(
             template,
             context,
             _diagnostics,
-            "signatories",
+            source,
+            templateLine,
             isNotAField: SignatoryRowToken.IsNotAField,
             widths: true);
         foreach (var piece in FieldTemplate.SplitSpans(template))
@@ -1265,7 +1326,7 @@ internal sealed partial class BlockLayouter
                 }
                 else if (c == '}')
                 {
-                    _ = FieldTemplate.Expand("}", context, _diagnostics, "signatories");
+                    _ = FieldTemplate.Expand("}", context, _diagnostics, source, templateLine);
                     index++;
                 }
                 else if (c == '{')
@@ -1273,7 +1334,7 @@ internal sealed partial class BlockLayouter
                     var end = text.IndexOf('}', index + 1);
                     if (end < 0)
                     {
-                        _ = FieldTemplate.Expand(text[index..], context, _diagnostics, "signatories");
+                        _ = FieldTemplate.Expand(text[index..], context, _diagnostics, source, templateLine);
                         break;
                     }
 
@@ -1300,7 +1361,7 @@ internal sealed partial class BlockLayouter
                     {
                         fieldCount++;
                         var scratch = new List<Diagnostic>();
-                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, "signatories", widths: true);
+                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, source, templateLine, widths: true);
                         _diagnostics.AddRange(scratch.Where(diagnostic => diagnostic.Code != DiagnosticCodes.MissingField));
                         if (value.Length > 0)
                         {
@@ -1387,6 +1448,9 @@ internal sealed partial class BlockLayouter
         var anchor = signatory.Anchors;
         var underscore = line.Style == SignatoryLineStyle.Underscore;
         var parts = CutRow(atoms, line, underscore);
+
+        // A line break of a value ends the line of the last text, which then hangs where it starts
+        BreakAtLineFeed(parts, request.Width);
 
         // A row in columns that is wider than the block wraps its last text in the room that is left, under its own start
         var columnar = atoms.Any(atom => atom.Width is not null || atom.IsGap);
@@ -1568,6 +1632,63 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     Breaks the last text of a row at the line feeds of its value (a <c>&lt;br&gt;</c> or the line ending of a quoted or
+    ///     block scalar), in the room that is left, hanging at the place where the text starts.
+    /// </summary>
+    /// <remarks>
+    ///     Only the last text is broken, and only when nothing but empty space follows it, as for <see cref="WrapLastText"/>.
+    ///     A line feed of any other text, or of a text that has no room, is not honored: it stands as a space (see
+    ///     <see cref="FlattenLineFeeds"/>), so two words are never joined.
+    /// </remarks>
+    /// <param name="parts">The pieces of the row; the last text is replaced by its broken form when it holds a line feed.</param>
+    /// <param name="width">The width of the block in points.</param>
+    private static void BreakAtLineFeed(List<RowPart> parts, double width)
+    {
+        var last = parts.FindLastIndex(part => part.Source is not null);
+        if (last >= 0 && parts[last].HasLineFeed)
+        {
+            WrapLastText(parts, width);
+        }
+    }
+
+    /// <summary>
+    ///     Turns every run of white space that holds a line feed into one space, so that a line feed that is not honored never
+    ///     joins two words (or leaves two spaces where an author wrote a break next to one).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text with a space in place of each line feed and the white space around it.</returns>
+    private static string FlattenLineFeeds(string text)
+    {
+        if (!text.Contains('\n', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var result = new StringBuilder(text.Length);
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (!char.IsWhiteSpace(text[i]))
+            {
+                result.Append(text[i++]);
+                continue;
+            }
+
+            var start = i;
+            var hasLineFeed = false;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                hasLineFeed |= text[i] == '\n';
+                i++;
+            }
+
+            result.Append(hasLineFeed ? " " : text[start..i]);
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
     ///     Cuts the atoms of a row with lines into the pieces that are laid out from left to right: texts (without the white
     ///     space at their ends, which becomes a gap), gaps, text fields of a fixed width (wrapped inside it, never cut), and
     ///     lines with their width.
@@ -1622,15 +1743,18 @@ internal sealed partial class BlockLayouter
             if (group.Count > 0)
             {
                 // Small capitals are split here, as everywhere that text becomes segments, so the measured piece is the drawn piece
+                // A line feed (a line break of a field value) stands as a space in the text on one line: it never joins two
+                // words, and the part is wrapped at the line feed when there is room (see BreakAtLineFeed)
                 var segments = group
-                    .SelectMany(entry => SmallCaps.Split(entry.Text, entry.Style))
+                    .SelectMany(entry => SmallCaps.Split(FlattenLineFeeds(entry.Text), entry.Style))
                     .Select(piece => new LineSegment(piece.Text, piece.Style, piece.Style.Measure(piece.Text)))
                     .ToList();
                 parts.Add(new RowPart
                 {
                     Segments = segments,
                     Width = segments.Sum(segment => segment.Width),
-                    Source = [.. group]
+                    Source = [.. group],
+                    HasLineFeed = group.Any(entry => entry.Text.Contains('\n', StringComparison.Ordinal))
                 });
             }
 

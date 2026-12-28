@@ -1160,14 +1160,14 @@ sections:
                   read again as a template; shall never write a signature or date line, an anchor, or a signature field
                   for such a group, report a signature or date line in the templates (PM0032) and leave it out, report a
                   field that only a signer has (`{index}`, `{n}`, a name) in the rows of a group without signers
-                  (PM0015) and `{empty}` in the rows of a signer (PM0015), each of them
-                  also when the metadata has a key of the same name, which is never a value of these reserved fields,
-                  and a bad width
-                  or alignment (PM0016); shall report a group of such rows that is taller than a page like a signer;
-                  shall lay out a group that is left out by show-empty, the table layout, and a theme without
-                  empty-rows as before; and shall report no rest to continue (so that no page holds only the title)
-                  when every group of the rest has no signers and no row, with or without empty-rows, while keeping a
-                  group without a row that stands among groups with rows in the rest, as it stood in the layout.
+                  (PM0015: a note, and a warning when the surface is strict) and `{empty}` in the rows of a signer
+                  (PM0015, the same), each of them also when the metadata has a key of the same name, which is never a
+                  value of these reserved fields, and a bad width or alignment (PM0016); shall report a group of such
+                  rows that is taller than a page like a signer; shall lay out a group that is left out by show-empty,
+                  the table layout, and a theme without empty-rows as before; and shall report no rest to continue (so
+                  that no page holds only the title) when every group of the rest has no signers and no row, with or
+                  without empty-rows, while keeping a group without a row that stands among groups with rows in the
+                  rest, as it stood in the layout.
                 justification: |
                   A group with nobody to sign still has a label and a reason, and a form reads best when the label
                   stands in the label column and the reason where the signing lines start; the text of the group must
@@ -1766,14 +1766,14 @@ sections:
                   The BlockLayouter shall report once for each row template of a stacked layout, as PM0015, a field that
                   is not a row field, a late field, a field of the part or a constant of the theme that exists, a key of
                   any signer of any group (or name, role, or company), or a metadata path, and that has no default (also
-                  the empty default `{x|}`), also when it stands in a conditional group that is left out, as a warning
-                  and as an error when the surface is strict, and report nothing for the table layout.
+                  the empty default `{x|}`), also when it stands in a conditional group that is left out, as a note and
+                  as a warning when the surface is strict (never as an error), and report nothing for the table layout.
                 justification: |
                   A misspelled field prints nothing, which is hard to see in an approval block; an optional field a
                   signer lacks, or one with a default, is not a mistake.
                 tests:
-                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError
-                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsInfoOrStrictWarning
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsInfoOrStrictWarning
                   - BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported
                   - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
                   - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
@@ -1830,6 +1830,37 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_Stacked_AnchorsAndSignatureFieldStayOnTheFirstLine
                   - BlockLayouter_BuildSignatoryLayout_Stacked_RowsWithoutWidths_AreLaidOutAsBefore
                   - BlockLayouter_BuildSignatoryLayout_Stacked_NoSignerInAGroup_KeepsTheOtherGroupAligned
+
+              - id: PrintMark-BlockLayouter-SignatoryRowLineBreaks
+                title: >-
+                  The BlockLayouter shall break the last text of a stacked row that is laid out in columns (a gap, a
+                  field with a width, or a line) at the line feeds of its value (a break tag, or the line ending of a
+                  quoted or block scalar), in the room that is left to the right edge of the block, with the next lines
+                  starting at the x where the first line of the text starts (after the gap or the cells, never at the
+                  left edge of the block), the row growing taller by the extra lines; shall print a line feed that is
+                  not honored (a text that a line or a field with a width follows, or a text with no room left) as one
+                  space and never as nothing; and shall keep the lines of a field with a width and a row without a line
+                  feed as before; a value that has a line feed and is also too long for the room breaks at the line feed
+                  and wraps every part in the room (all the lines hanging at the same x, the row as tall as the lines),
+                  several line feeds and an empty line between two of them keep each line, a line ending of Windows or a
+                  lone carriage return breaks like a line feed, and a line feed of a text that is not the last text of
+                  the row is one space while the last text still breaks.
+                justification: |
+                  A role written over two lines must break in a row that has a gap, as the help says, and a block
+                  scalar must never join two words.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_BreaksAtTheLineBreakAndHangsAfterTheGap
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_LinesHaveTheTextAndTheXOfTheIndent
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RowWithoutGap_SecondLineStartsUnderTheFirstLineText
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakThatIsNotHonored_IsASpaceAndNeverNothing
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakWithoutRoom_IsASpace
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_FixedWidthField_StillBreaksInsideItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ValueWithoutBreak_StaysOneLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LongValueWithBreak_BreaksThenWrapsAndHangs
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_SeveralBreaksAndAnEmptyLine_KeepEveryLineAtTheIndent
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_CarriageReturnLineEnding_BreaksLikeALineFeed
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakInAnEarlierText_IsASpaceAndTheLaterTextFollows
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BreakInEarlierAndLastText_OnlyTheLastBreaks
 
               - id: PrintMark-BlockLayouter-SignatoryBadRowWidth
                 title: >-

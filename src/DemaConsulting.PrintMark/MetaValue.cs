@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark;
 
@@ -27,6 +28,13 @@ public abstract class MetaValue
     private protected MetaValue()
     {
     }
+
+    /// <summary>
+    ///     Gets the place where the value was written: the file and line of its key (or of the item of a list), or the
+    ///     command-line option that gave it, or <see langword="null"/> when it was made by the library. It stays with the
+    ///     value when metadata levels are layered, so a report about a key can name the level that really holds it.
+    /// </summary>
+    internal SourcePlace? Place { get; init; }
 
     /// <summary>
     ///     Finds the value at a dotted path below this value.
@@ -301,7 +309,7 @@ public sealed class MetaMap : MetaValue
                 : value;
         }
 
-        return new MetaMap(result);
+        return new MetaMap(result) { Place = over.Place ?? Place };
     }
 
     /// <summary>
@@ -409,7 +417,7 @@ public sealed class MetaMap : MetaValue
                 }
 
                 var first = SetAt(null, segments, index + 1, value, out reason);
-                return first is null ? null : new MetaList([first]);
+                return first is null ? null : new MetaList([first]) { Place = value.Place };
 
             default:
                 // A key segment (or a numeric key the map already has): a map is extended, and a text is replaced by a map
@@ -423,7 +431,7 @@ public sealed class MetaMap : MetaValue
                 }
 
                 entries[segment] = child;
-                return new MetaMap(entries);
+                return new MetaMap(entries) { Place = node is MetaMap current ? current.Place : value.Place };
         }
     }
 
@@ -462,7 +470,7 @@ public sealed class MetaMap : MetaValue
             items.Add(changed);
         }
 
-        return new MetaList(items);
+        return new MetaList(items) { Place = list.Place };
     }
 
     /// <summary>

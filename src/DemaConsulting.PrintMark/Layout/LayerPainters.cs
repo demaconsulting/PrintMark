@@ -356,13 +356,16 @@ internal static class LayerPainters
     /// <returns>The line, or <see langword="null"/> when it has no text.</returns>
     private static CellLine? MakeCellLine(string line, TextStyle style, FontFace face, Theme theme, PageFieldContext fields, FurnitureContext context)
     {
+        // The place of the template in the theme (as written, before any group is resolved) names where a field is read
+        var (source, templateLine) = fields.PlaceOfTemplate(line, "page furniture");
+
         // Conditional groups are decided before the line is split into spans, so that no span can start inside a group
-        line = FieldTemplate.ResolveGroups(line, fields, context.Diagnostics, "page furniture");
+        line = FieldTemplate.ResolveGroups(line, fields, context.Diagnostics, source, templateLine);
         var pieces = FieldTemplate.SplitSpans(line);
         if (pieces is [{ Class: null }])
         {
             // The fields come from the author, so the result is made showable and kept on one line
-            var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, "page furniture");
+            var expanded = FieldTemplate.Expand(line, fields, context.Diagnostics, source, templateLine);
             var text = context.MakeShowable(face, TextTransforms.Apply(CollapseWhitespace(expanded), style.Transform));
             if (style.SmallCaps && text.Length > 0)
             {
@@ -379,7 +382,7 @@ internal static class LayerPainters
         foreach (var piece in pieces)
         {
             runs.Add(SpanRun(baseRun, piece.Class, theme, context));
-            raw.Add(FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, "page furniture"));
+            raw.Add(FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, source, templateLine));
         }
 
         var collapsed = CollapseAcross(raw);

@@ -141,6 +141,12 @@ internal sealed record ProjectFile(
     IReadOnlyList<PartSpec> Parts)
 {
     /// <summary>
+    ///     Gets the one-based line of the <c>output</c> key in the file, or <see langword="null"/> when the file has none: the
+    ///     place of the template that a report of a field with no value names.
+    /// </summary>
+    public int? OutputLine { get; init; }
+
+    /// <summary>
     ///     Gets the depth limit of heading numbers from <c>heading-numbers.depth</c>, or <see langword="null"/> when the
     ///     project does not set one.
     /// </summary>
@@ -284,7 +290,7 @@ internal sealed record ProjectFile(
         var themeFiles = ReadPaths(root, "theme", binder, folder);
         var resourcePath = ReadPaths(root, "resource-path", binder, folder);
         var metadata = root.Find("metadata") is { } metadataEntry
-            ? DocumentMetadata.FromRoot(metadataEntry.Value, diagnostics, DiagnosticSeverity.Error)
+            ? DocumentMetadata.FromEntry(metadataEntry, diagnostics)
             : MetaMap.Empty;
         var (numberHeadings, headingDepth) = ReadHeadingNumbers(root, binder);
         var runs = ReadPageRuns(root, binder);
@@ -319,6 +325,7 @@ internal sealed record ProjectFile(
             path, folder, output, language, metadataFiles, metadata, themeFiles, overrides, resourcePath,
             numberHeadings, runs, side, strict, parts)
         {
+            OutputLine = root.Find("output")?.Line,
             HeadingDepth = headingDepth,
             TocDepth = tocDepth,
             TocTitle = tocTitle,

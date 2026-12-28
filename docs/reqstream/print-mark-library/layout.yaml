@@ -1988,7 +1988,7 @@ sections:
               the signer in front of them and them in front of the metadata of the document, also inside a conditional
               group and as the `field` of a column of the table layout, and shall report once for each template a field
               that no signer of any group, no such field, and no metadata defines and that has no default (PM0015), as a
-              warning, and as an error when the build is strict.
+              note, and as a warning (never an error) when the build is strict.
             justification: |
               Every signing line of a controlled document names its group, and a misspelled field in an approval block
               must not print nothing without a word.
@@ -2077,6 +2077,17 @@ sections:
             children:
               - PrintMark-BlockLayouter-SignatoryRowWidths
               - PrintMark-BlockLayouter-SignatoryBadRowWidth
+
+          - id: PrintMark-Layout-SignatoryRowLineBreaks
+            title: >-
+              The Layout subsystem shall break the last text of a stacked signatory row that is laid out in columns at
+              the line breaks of a value, in the room that is left, with the next lines starting under the first, and
+              shall print a line break that it does not honor as a space.
+            justification: |
+              A role written over two lines must print as two lines in a row that has a gap, and must never lose its
+              break or join two words.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowLineBreaks
 
           - id: PrintMark-Layout-SignatoryRowAlign
             title: >-

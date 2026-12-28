@@ -126,7 +126,46 @@ internal sealed partial class ThemeBinder
         // A template that inherits another one binds the layers of its parent again; the binder reports a problem of one
         // node of the tree once, so the repeat is dropped while two problems that merely look alike (two texts on one line
         // that use the same undefined class) are both reported, each at its own node.
-        return new ThemeBinder(diagnostics, origins).BindRoot(tree);
+        return new ThemeBinder(diagnostics, origins).BindRoot(tree) with { TemplateOrigins = CollectTemplateOrigins(tree) };
+    }
+
+    /// <summary>
+    ///     Records the file and line of every text of the tree that has a brace (a field, or a malformed one such as a lone
+    ///     closing brace, which is reported too), so that a report about a field of a template can name the theme file and
+    ///     line that wrote it.
+    /// </summary>
+    /// <param name="tree">The merged tree, whose nodes keep the file and line they were read from.</param>
+    /// <returns>The index of the texts with a field.</returns>
+    private static TemplateOrigins CollectTemplateOrigins(YamlMap tree)
+    {
+        var origins = new TemplateOrigins();
+        var pending = new Stack<YamlNode>();
+        pending.Push(tree);
+        while (pending.Count > 0)
+        {
+            switch (pending.Pop())
+            {
+                case YamlScalar scalar when scalar.Value.AsSpan().IndexOfAny('{', '}') >= 0:
+                    origins.Add(scalar.Value, scalar.Source, scalar.Line);
+                    break;
+                case YamlSequence sequence:
+                    foreach (var item in sequence.Items.Reverse())
+                    {
+                        pending.Push(item);
+                    }
+
+                    break;
+                case YamlMap map:
+                    foreach (var entry in map.Entries.Reverse())
+                    {
+                        pending.Push(entry.Value);
+                    }
+
+                    break;
+            }
+        }
+
+        return origins;
     }
 
     /// <summary>

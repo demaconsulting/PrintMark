@@ -1112,7 +1112,7 @@ public class PrintMarkCompilerProjectTests
 
     /// <summary>
     ///     Proves that a <c>pdf-title</c> with a missing field reports it like a header cell does (a note, a warning when
-    ///     strict), and that a late field is a PM0016 error and leaves the title as the PDF title.
+    ///     strict, never an error), and that a late field is a PM0016 error and leaves the title as the PDF title.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells()
@@ -1132,8 +1132,8 @@ public class PrintMarkCompilerProjectTests
         // Assert
         Assert.Contains(lenient.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("docnumber", StringComparison.Ordinal));
         Assert.False(lenient.HasErrors);
-        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Error });
-        Assert.True(strict.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Warning });
+        Assert.False(strict.HasErrors);
         Assert.Contains(late.Diagnostics, d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error });
         Assert.True(late.HasErrors);
         Assert.Null(late.Info.PdfTitle);

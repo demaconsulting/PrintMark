@@ -263,3 +263,40 @@ sections:
                   - DocumentMetadata_ExpandPdfTitle_Template_ExpandsLikeAHeaderCell
                   - PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules
                   - PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells
+
+              - id: PrintMark-DocumentMetadata-KeyPlaces
+                title: >-
+                  The DocumentMetadata shall remember the file and the line of every key it reads (the line of the key
+                  in its file, or the command-line option that gave it, with no line), keep them when it layers the
+                  levels, sets a path, or copies a tree with its line breaks, and choose the place of the metadata of a
+                  document as the `metadata` key of the project or defaults file, else the last metadata file, else the
+                  first block of front matter, else the command-line option, else the project file, else the first
+                  source.
+                justification: |
+                  A report about a key must name the level that holds the key; layering the levels into one tree must
+                  not lose where each key was written.
+                tests:
+                  - DocumentMetadata_Layer_Levels_KeepTheFileAndLineOfEveryKey
+                  - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+
+              - id: PrintMark-DocumentMetadata-PdfProperties
+                title: >-
+                  The DocumentMetadata shall expand the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the
+                  metadata by the rules of the `pdf-title` template (the syntax and the diagnostics of the cells of a
+                  page header, the theme constants, white space collapsed, a missing field reported with the code
+                  PM0015, a late field with the code PM0016), to the author, the subject, and the keywords of the PDF
+                  information (the keywords split at the commas, trimmed, with the empty ones dropped), shall give
+                  nothing, so that the author, the subject (else the description), and the keywords of the metadata stay
+                  the PDF information, when there is no template, when it is `none`, when the expansion reported an
+                  error, or when it came out empty (which it reports), and shall leave out a template that the caller
+                  has a value for.
+                justification: |
+                  A document needs an author that does not sign (an organization, a department), and the default
+                  signers read the same key as the author of the PDF; a template of its own lets the PDF information
+                  differ from the signers without restating the groups of the theme, and the other two properties follow
+                  for symmetry, with the same rules so that there is one thing to learn.
+                tests:
+                  - DocumentMetadata_ExpandPdfProperties_NoTemplates_GiveNothing
+                  - DocumentMetadata_ExpandPdfProperties_Templates_ExpandLikeAHeaderCell
+                  - DocumentMetadata_ExpandPdfProperties_BadTemplates_AreReportedAtThePlaceOfTheMetadata
+                  - DocumentMetadata_ExpandPdfInformation_SkippedProperties_AreNotExpanded

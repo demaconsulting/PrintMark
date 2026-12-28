@@ -1371,8 +1371,8 @@ public class ProjectIntegrationTests
     /// <summary>
     ///     Test, with the tool as a process and the command of issue 60 (--file-access within --allow-root docs --strict), that
     ///     every signing line of a stacked signatory row starts with the group of its signer (Author, Approver), that the build
-    ///     is clean and reproducible, and that a row with a field nothing defines fails the strict build with PM0015 and
-    ///     is only a warning without --strict.
+    ///     is clean and reproducible, and that a row with a field nothing defines is PM0015 information, and a warning that does not
+    ///     fail the build with --strict.
     /// </summary>
     [Fact]
     public void PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField()
@@ -1394,7 +1394,7 @@ public class ProjectIntegrationTests
         var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
         Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\"]}\n");
         var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
-        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
+        var lenient = Runner.RunSeparately(out var lenientOutput, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
 
         // Assert: success without a report, identical rebuilds, and the group at the start of each of the three signing lines
         Assert.Equal([0, 0], [first, second]);
@@ -1407,12 +1407,135 @@ public class ProjectIntegrationTests
         Assert.Equal(1, CountLabelBeforeSigningLine(text, "Author"));
         Assert.Equal(2, CountLabelBeforeSigningLine(text, "Approver"));
 
-        // Assert: the unknown field fails the strict build and is a warning otherwise
-        Assert.NotEqual(0, failing);
+        // Assert: the unknown field is information, and a warning with --strict that does not fail the build (never an error)
+        Assert.Equal(0, failing);
+        Assert.Contains("Warning:", failingError, StringComparison.Ordinal);
         Assert.Contains("PM0015", failingError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error:", failingError, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "bad.pdf")));
         Assert.Equal(0, lenient);
-        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
-        Assert.Contains("PM0015", lenientError, StringComparison.Ordinal);
+        Assert.Contains("Info:", lenientOutput, StringComparison.Ordinal);
+        Assert.Contains("PM0015", lenientOutput, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process (issues 96 and 97), that every PM0015 line has the form
+    ///     <c>Severity: file:line: PM0015:</c> that a tool can parse: the metadata file and the line of its <c>metadata</c>
+    ///     key, with the theme file and line of the template in the message, for a header cell and for the empty text of a
+    ///     signatory group; that it is information normally and a warning with --strict, never an error; and that the strict
+    ///     build exits with 0 and writes the file. For plain sources the file is the front matter of the first source.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine()
+    {
+        // Arrange: a header that reads {docnumber} and a group whose empty text reads {reason}, neither in the metadata
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\n  approver: []\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\n");
+        Write(folder, "docs/a.md", "---\ntitle: Plain\n---\n\n# Hi\n\ntext\n");
+        Write(
+            folder,
+            "docs/t.theme.yaml",
+            "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all: {left: \"Doc {docnumber}\"}\n"
+            + "signatories:\n  layout: stacked\n  groups: [{id: approvers, key: approver, heading: Approver, empty: \"N/A: {reason}\"}]\n  rows: [\"{name}\"]\n");
+
+        // Act
+        var lenient = Runner.RunSeparately(out var lenientOutput, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
+        var strict = Runner.RunSeparately(out var strictOutput, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "-o", "strict.pdf");
+        var plain = Runner.RunSeparately(out var plainOutput, out _, folder.Path, "dotnet", _dllPath, "docs/a.md", "--theme", "docs/t.theme.yaml", "-o", "plain.pdf");
+
+        // Assert: both builds succeed and write the file
+        Assert.Equal([0, 0, 0], [lenient, strict, plain]);
+        Assert.True(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.DoesNotContain("Error:", lenientOutput + lenientError + strictOutput + strictError, StringComparison.Ordinal);
+
+        // Assert: the form of each report, its place, and its level
+        static List<Match> Reports(string text) =>
+            Regex.Matches(text, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0015: (?<message>.*)$", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Cast<Match>().ToList();
+        var lenientReports = Reports(lenientOutput + lenientError);
+        var strictReports = Reports(strictOutput + strictError);
+        Assert.Equal(2, lenientReports.Count);
+        Assert.Equal(2, strictReports.Count);
+        Assert.All(lenientReports, report => Assert.Equal("Info", report.Groups["severity"].Value));
+        Assert.All(strictReports, report => Assert.Equal("Warning", report.Groups["severity"].Value));
+        foreach (var report in lenientReports.Concat(strictReports))
+        {
+            Assert.EndsWith("docs/printmark.yaml", report.Groups["file"].Value, StringComparison.Ordinal);
+            Assert.Equal("3", report.Groups["line"].Value);
+        }
+
+        // Assert: the message names the theme file and line of the template that reads the field
+        Assert.Contains(lenientReports, report => report.Groups["message"].Value.Contains("{docnumber}", StringComparison.Ordinal) && report.Groups["message"].Value.Contains("t.theme.yaml:5", StringComparison.Ordinal));
+        Assert.Contains(lenientReports, report => report.Groups["message"].Value.Contains("{reason}", StringComparison.Ordinal) && report.Groups["message"].Value.Contains("t.theme.yaml:8", StringComparison.Ordinal));
+
+        // Assert: plain sources name the front matter of the first file, at the line of its first key
+        var plainReport = Assert.Single(Reports(plainOutput), report => report.Groups["message"].Value.Contains("{docnumber}", StringComparison.Ordinal));
+        Assert.Equal("Info", plainReport.Groups["severity"].Value);
+        Assert.EndsWith("docs/a.md", plainReport.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("2", plainReport.Groups["line"].Value);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a missing field of a signatory row (<c>rows</c> and <c>empty-rows</c>) is
+    ///     reported as <c>Severity: file:line: PM0015:</c> at the file and line of the nearest key of the field that exists
+    ///     (<c>author.0</c> for <c>{author.0.email}</c>, the empty <c>approver</c> list for <c>{approver.0.email}</c>), as
+    ///     every other missing field is, and not at the <c>metadata</c> key of the project; and that a missing theme constant
+    ///     is reported at the theme file and line of the template that reads it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists()
+    {
+        // Arrange: author.0 is written at line 6 and the empty approver list at line 7; no key has an email
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\n  author:\n    - name: Ann\n  approver: []\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\n");
+        Write(folder, "docs/a.md", "# Hi\n\ntext\n");
+        Write(
+            folder,
+            "docs/t.theme.yaml",
+            "printmark-theme: 1\nsignatories:\n  layout: stacked\n  groups: [{id: a, key: author, heading: Author}, {id: b, key: approver, heading: Approver}]\n"
+            + "  rows: [\"{name} {author.0.email} {theme.ghost}\"]\n  empty-rows: [\"{group} {approver.0.email}\"]\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "out.pdf");
+
+        // Assert: each report has the parsable form and names the place of its nearest key (or the theme template)
+        Assert.Equal(0, exit);
+        var reports = Regex.Matches(output + error, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0015: (?<message>.*)$", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Cast<Match>().ToList();
+        Assert.Equal(3, reports.Count);
+        var email = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{author.0.email}", StringComparison.Ordinal));
+        Assert.EndsWith("docs/printmark.yaml", email.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("6", email.Groups["line"].Value);
+        var empty = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{approver.0.email}", StringComparison.Ordinal));
+        Assert.EndsWith("docs/printmark.yaml", empty.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("7", empty.Groups["line"].Value);
+        var ghost = Assert.Single(reports, report => report.Groups["message"].Value.Contains("{theme.ghost}", StringComparison.Ordinal));
+        Assert.EndsWith("t.theme.yaml", ghost.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("5", ghost.Groups["line"].Value);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a malformed template that is only a closing brace (PM0016) names the theme
+    ///     file and line that wrote it, as a template with an opening brace does, and not the name of the surface.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine()
+    {
+        // Arrange: a header cell that is a lone closing brace, written at line 5 of the theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Hi\n\ntext\n");
+        Write(folder, "docs/t.theme.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all: {left: \"}\"}\n");
+
+        // Act
+        _ = Runner.RunSeparately(out var output, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "out.pdf");
+
+        // Assert
+        var report = Regex.Match(output + error, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0016: ", RegexOptions.Multiline, TimeSpan.FromSeconds(5));
+        Assert.True(report.Success, output + error);
+        Assert.EndsWith("t.theme.yaml", report.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("5", report.Groups["line"].Value);
     }
 
     /// <summary>

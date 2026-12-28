@@ -173,6 +173,41 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that the metadata key pdf-author is set with --meta (there is no option of its own) and sets the Author of
+    ///     the PDF without listing a signer, that --author still sets the key author (so the named person signs, and the
+    ///     Author is theirs when the project has no pdf-author), and that a pdf-author of the project wins for the Author
+    ///     while --author stays a signer.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\nmetadata: {title: Report}\n");
+        var withTemplate = folder.WriteText("template.yaml", "printmark: 1\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\nmetadata: {title: Report, pdf-author: Project Co}\n");
+        var viaMeta = folder.PathOf("meta.pdf");
+        var viaOption = folder.PathOf("option.pdf");
+        var both = folder.PathOf("both.pdf");
+
+        // Act
+        var first = Run("--project", project, "-o", viaMeta, "--meta", "pdf-author=Example Co");
+        var second = Run("--project", project, "-o", viaOption, "--author", "Ann Author");
+        var third = Run("--project", withTemplate, "-o", both, "--author", "Ann Author");
+
+        // Assert
+        Assert.Equal((0, 0, 0), (first.ExitCode, second.ExitCode, third.ExitCode));
+        using var metaDocument = PdfDocument.Open(File.ReadAllBytes(viaMeta));
+        using var optionDocument = PdfDocument.Open(File.ReadAllBytes(viaOption));
+        using var bothDocument = PdfDocument.Open(File.ReadAllBytes(both));
+        Assert.Equal("Example Co", metaDocument.Info.Author);
+        Assert.DoesNotContain("Example Co", PdfFile.AllText(metaDocument), StringComparison.Ordinal);
+        Assert.Equal("Ann Author", optionDocument.Info.Author);
+        Assert.Equal("Project Co", bothDocument.Info.Author);
+        Assert.Contains("Ann Author", PdfFile.AllText(bothDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --strict turns the warnings of a project into errors and writes nothing.
     /// </summary>
     [Fact]
@@ -197,6 +232,44 @@ public class ProjectCommandTests
         Assert.Contains("Error:", strict.Error, StringComparison.Ordinal);
         Assert.Contains("PM0013", strict.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a field of the <c>output</c> without a value is an error with or without --strict: exit code 1, the
+    ///     message names the field, no file is written, and a file that is already there (the <c>.pdf</c> that the empty name
+    ///     would have replaced) is left as it was. A default (<c>{x|fallback}</c>) still works.
+    /// </summary>
+    /// <param name="strict">Whether --strict is given.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile(bool strict)
+    {
+        // Arrange: the project folder already holds a '.pdf' (the name that '{rev}.pdf' would be without its field)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{rev}.pdf\"\nmetadata: {title: T}\n");
+        var withDefault = folder.WriteText("default.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{rev|draft}.pdf\"\nmetadata: {title: T}\n");
+        var existing = folder.PathOf(".pdf");
+        File.WriteAllText(existing, "precious");
+        var before = Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order().ToArray();
+        string[] extra = strict ? ["--strict"] : [];
+
+        // Act
+        var missing = Run([project, .. extra]);
+        var afterMissing = Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order().ToArray();
+        var defaulted = Run([withDefault, .. extra]);
+
+        // Assert
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("Error:", missing.Error, StringComparison.Ordinal);
+        Assert.Contains("needs the field '{rev}', which has no value", missing.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0015", missing.Error, StringComparison.Ordinal);
+        Assert.Equal(before, afterMissing);
+        Assert.Equal("precious", File.ReadAllText(existing));
+        Assert.Equal(0, defaulted.ExitCode);
+        Assert.True(File.Exists(folder.PathOf("draft.pdf")));
+        Assert.Equal("precious", File.ReadAllText(existing));
     }
 
     /// <summary>

@@ -799,12 +799,24 @@ text of a cell is broken by `LineBreaker.Break` into the width (at spaces and se
 so a text that is longer than its width wraps and is never cut, and a letter that is wider than the width stands alone
 and overflows), so shorter text stands at the left edge of its width; other texts keep their natural width. When the row
 is wider than the block, `WrapLastText` breaks the last text (when only empty space follows it) in the room that is left
-to the right edge, hanging at the place where it starts. The row is as tall as its tallest cell, the lines, anchors, and
-signature fields are laid out on the first line of text (the height of the text of one line is that of a row without
-wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and each wrapped
-line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to right. The
-row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty texts, the
-anchors, and the names of signature fields do not read widths.
+to the right edge, hanging at the place where it starts. A text that holds a line feed (a break of a value, which
+`FieldTemplate` makes) is broken the same way whether the row is wide or not: `BuildLineRow` calls `BreakAtLineFeed`,
+which hands the last text to `WrapLastText` (so `LineBreaker.Break` ends a line at each line feed, drops the white space
+around it, and starts the next line at the x where the text starts, after the gap, the cells, or the lines before it).
+`CutRow` marks such a text (`RowPart.HasLineFeed`) and makes its one-line segments from `FlattenLineFeeds`, which turns
+every run of white space that holds a line feed into one space: a line feed that is not honored (a text before a line or
+a field with a width, or a text that has no room, less than a point) is a space and never nothing, so a block scalar
+never joins two words. The cases that the tests pin down (`BlockLayouterSignatoryLineBreakTests`): a value that has a
+line feed and is also too long wraps each part in the room, every line at the same x; several line feeds, and an empty
+line between two of them, give one line each (the empty line keeps its height); a line ending of Windows or a lone
+carriage return is turned into a line feed by `FieldTemplate.WithLineBreaks` before the layout and so breaks the same
+way; and only the last text breaks, a line feed of an earlier text of the row being one space. The cell of a field with
+a width is unchanged. The row is as tall as its tallest cell, the lines, anchors, and signature fields are laid out on
+the first line of text (the height of the text of one line is that of a row without wrapping, so the lines of all
+signers have the same x and the same offset from the top of their row), and each wrapped line is a `RowText` of the
+paragraph of the row, in the order of the cells, so the reading order is left to right. The row is one `FlowRow` that
+keeps with the rows of its signer. The table layout, the group headings, the empty texts, the anchors, and the names of
+signature fields do not read widths.
 
 The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
 signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that
@@ -816,18 +828,22 @@ ignores the key.
 `ReportUnknownRowFields` runs once for each call of `BuildSignatoryLayout` that draws a stacked layout with at least one
 visible group (also when no signer is listed), before any row is built. For each row template it reads the field names
 with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
-for every signer is checked too, and reports with `MissingField` (PM0015, source `signatories`) every name once that has
+for every signer is checked too, and reports with `MissingField` (PM0015, through `ReportPlace`: at the file and line of
+the nearest key of the field that exists in the metadata, as `FieldContext.PlaceOfField` gives it, so `{author.0.email}`
+with only `email` absent names the place of `author.0`, else at the place of the metadata; a missing theme constant
+(`theme.x`) is at the theme file and line of the template when `request.Fields.TemplateOrigins` knows it; with source
+`signatories` only when no place is known) every name once that has
 no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a field of the
 part (`part.` plus a name that `request.Fields.Part` has) or a constant of the theme (`theme.` plus a name that
 `request.Fields.Constants` has), as the expansion resolves them (a misspelled suffix is reported, because it would show
 nothing), a key of any signer of any group of the theme or `name`, `role`, `company` (`SignatoryModel.KnownKeys`, from
 the metadata of the whole theme, not only of the groups drawn, so a layer that shows one group does not warn about a key
 that only another group has), or a path (or wildcard) that the metadata has. A malformed name is left to the expansion,
-which reports it as `BadField`. The severity is Warning, and Error when `request.Fields.Strict`: the layouter chooses it
-itself, because the central escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and
-`MissingField` is not among them (raising it would turn every missing field of a project into an error). The table
-layout has no row templates and reports nothing. Duplicate reports from the several passes are removed by the caller, as
-for every other diagnostic.
+which reports it as `BadField`. The severity is that of every missing field, Info, and Warning when
+`request.Fields.Strict`, never Error: the layouter chooses it itself, because the central escalation of strict mode
+(`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among them (a missing field is
+never an error, in any stage). The table layout has no row templates and reports nothing. Duplicate reports from the
+several passes are removed by the caller, as for every other diagnostic.
 
 ###### Empty text of a group
 
@@ -867,8 +883,10 @@ as `ReportUnknownRowFields` is): a name that only a signer has (`name`, `role`, 
 `group`, `empty`, late fields, `part.x` and `theme.x` that exist, and metadata paths are defined, and a default makes a
 field deliberate) is `PM0015`, and the reserved names `index` and `n` (`SignerOnlyFieldNames`, the built-ins but
 `group`) are `PM0015` also when the metadata has a key of the name, because the metadata is not asked for them; a
-signature or date line is `PM0032` (the line is left out); both are a Warning, and an Error when the surface is strict,
-as `ReportUnknownRowFields` chooses. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
+signature or date line is `PM0032` (the line is left out); the `PM0015` report is Info, and a Warning when the surface
+is strict, as `ReportUnknownRowFields` chooses (never an Error) and is placed through `ReportPlace` like it, while the
+`PM0032` report stays a Warning, and an Error
+when the surface is strict. Widths and alignment words go through `ReportBadRowWidths` (`PM0016`) unchanged.
 The field `{empty}` in the rows of a signer is reserved to `empty-rows`: `ReportUnknownRowFields` reports it (`PM0015`)
 whatever the metadata or a signer has under the name, and adds that `{empty}` is a field of `empty-rows` only; so that
 the report is true, `SignerFieldContext` hides the key `empty` of the metadata and of the signer (`WithoutKeys`) and the

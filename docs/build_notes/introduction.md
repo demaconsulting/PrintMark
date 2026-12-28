@@ -17,6 +17,77 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.10
+
+Two fixes change the severity and the text of a report for existing input (#96, #97), the new optional keys change
+nothing until a document writes them (#99), and one fix changes the pages of a document whose stacked signatory row has
+a value with a line break (#100). A field without a value in the `output` file name is now an error, whatever the strict
+mode (see below). The pages of every other document, and everything else that is drawn, are unchanged. None of the
+themes and documents that the project builds itself (the default and bundled themes, `samples/`, and the documentation
+collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.9. Diagnostics never reach the
+file; only the text of a message (#96, #97), the severity of `PM0015`, the exit code of a strict build, and the refusal
+of an `output` with a missing field change.
+
+- `PM0015` (a field has no value) is now one rule everywhere (issue #96): information, a warning with `--strict`, and
+  never an error, with one exception, the `output` file name (see the next item). With 0.1.9 three places broke the
+  rule: a field in a signatory row that nothing defines, a field that only a signer has in `empty-rows` (and `{empty}`
+  in `rows`, `{index}` and `{n}` in `empty-rows`) were a warning and an error with `--strict`; and in a strict project a
+  missing field of the `pdf-title` template was an error, because strict mode turned every warning of the load into an
+  error. A strict build that failed on such a field now succeeds, with a warning that names the field, and the file is
+  written. The help card `theme signatories-empty` and the table of `help errors codes` now say what the tool does.
+  `PM0032` (a signature or date line in `empty-rows`) is not changed. Making a missing field an error, for a field that
+  a theme makes mandatory (a request of issue #96), is not part of this release: issue #98 will add a way to ask for it.
+  Until then, a build that must refuse a missing field has to check the metadata itself, and a strict build no longer
+  catches a misspelled field of a signatory row.
+- A field of the `output` file name that has no value is an error, with or without `--strict`. This is the one field
+  without a value that is not `PM0015`: the output path decides where the file is written, and a gap in it would leave a
+  name such as `.pdf` (a hidden file that replaces one that is there) or a name that is only the project folder. The
+  load now reports a `PM0012` error that names the field, the output, and the line of `output` in the project file
+  (`The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`), resolves no output path,
+  and the tool exits 1 and writes nothing, so an existing file is left as it is. An undefined theme constant in the
+  output is the same error, and so is a name that expands to no file name (`out/{x|}`). A default (`{rev|draft}`, or
+  `{rev|}` for an empty part) is a value and works as before, and a conditional group (`{title}{?-r{rev}}`) is left out
+  as before. With 0.1.9 a missing field there was a note, and the file was written under the name with the gap; a build
+  that relied on that must write a default. The `output` of the command line (`-o`) is used as written.
+- `PM0015` now names a place (issue #97). Every report starts with the file and the line where the metadata really is,
+  in the form that tools parse (`Warning: printmark.yaml:12: PM0015: ...`). Every key keeps the file and line it was
+  written at when the levels (front matter, `metadata-files`, the `metadata` of the project or of a Pandoc defaults file
+  and its frame, the command line) are layered, so the report names the key that the field sits below
+  (`{author.0.email}` names `author.0` in the file that wrote it), and otherwise the `metadata` key of the project or
+  defaults file (the defaults file, and not the frame, for a framed defaults file that has the metadata), else the last
+  metadata file, else the front matter of the first file that has some, else the command-line option `--meta` (shown as
+  `Info: --meta: PM0015: ...`, with no file and no line, like `--title` and `--author`), else the project file. Before,
+  the report of a header, a layer, or a signatory block named no file (`Warning: signatories: PM0015: ...`) and the
+  report of the `pdf-title` named the project file without a line. Where the theme file is known, the
+  message also says where the template is (`the template is at brand.theme.yaml:12`), which is where a default
+  `{name|default}` is written; an undefined theme constant (`{theme.company}`) is reported at that template instead.
+  The code is the same, the text of the message is longer, and the other diagnostics of a header, a layer, or a
+  signatory template (for example `PM0016`) now carry the theme file and line of the template too. Do not match on the
+  text of a message.
+- New metadata keys `pdf-author`, `pdf-subject`, and `pdf-keywords` (issue #99) set the author, the subject, and the
+  keywords of the PDF information and of the XMP metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`,
+  `/Keywords` and `pdf:Keywords`). Each is a field template like `pdf-title`, expanded against the metadata and the
+  theme constants, with the same reports (`PM0015` for a missing field and for a result that is empty, `PM0016` for a
+  late field). The default `authors` signers read `author`, so a name given there was always printed as a signer:
+  `pdf-author: "Example Co"` sets an author who does not sign, and with an `author` list the signers stay as they are. A
+  template that is absent, `none`, or expands to nothing leaves the information as before, so a document that does not
+  use the keys gives the same file as with 0.1.9. The order of precedence is the option of the compiler
+  (`CompileOptions.Author`, `Subject`, `Keywords`), then the template, then the key of the metadata. There is no
+  `--pdf-author` option and `--author` is unchanged: it sets the key `author` (so the person signs), and in a project a
+  `pdf-author` of the metadata wins over it for the PDF; set a template on the command line with
+  `--meta pdf-author=Example Co`. Write `{author.*.name}` for the names of a list of maps (`{author}` also has the
+  roles). The text of `pdf-keywords` is split at the commas.
+- A line break in a value (`<br>`, or a line ending of a quoted or block scalar) is now honored in a stacked signatory
+  row that is laid out in columns (issue #100). With 0.1.9 a row with a gap, a field with a width, or a line printed the
+  value on one line (`Job Title  Program Role` for a `<br>`, and `Job TitleProgram Role`, with no space, for a block
+  scalar), and the lines of a row without a gap started at the left edge of the block. Now the last text of the row
+  breaks at the line break, in the room that is left, and the next line starts under the first, after the gap or the
+  fields before it. A line break that cannot be honored (a text that a line or a field with a width follows, or a text
+  with no room left) is printed as one space and never joins two words. A field with a width breaks inside its width as
+  before. Several line breaks, an empty line between two of them, a line ending of Windows, and a value that is also too
+  long for the room that is left behave the same way, each line at the same x. Only a document that has a value with a
+  line break in such a row changes: none of the PDFs that the project builds does.
+
 ## Behavior Changes in 0.1.9
 
 Two fixes change the pages that carry the rest of a `signatories` layer for existing input, and one new optional key

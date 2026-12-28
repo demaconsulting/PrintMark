@@ -252,7 +252,7 @@ sections:
                 tests:
                   - ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues
                   - ProjectLoader_SanitizeFileNamePart_Value_IsHarmless
-                  - ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField
+                  - ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeading
 
               - id: PrintMark-ProjectLoader-OutputNameRefusals
                 title: >-
@@ -297,14 +297,38 @@ sections:
 
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
-                  The ProjectLoader shall report a field of the output name that the metadata does not have as a note
-                  (and as an error in strict mode).
+                  The ProjectLoader shall refuse an output name that uses a field that has no value (and no default, and
+                  that no conditional group left out) or a theme constant that is not defined, with an error that names
+                  the field, the output, and the line of the output in the project file, with or without strict mode,
+                  and no output path, so that nothing is written; a default (`{x|fallback}`, `{x|}`) is a value, and an
+                  output name that expands to no file name is refused the same way.
                 justification: |
-                  A missing title or version leaves a gap in the name that the author should know about, without being
-                  a reason to stop a build that did not ask for strictness.
+                  The output name decides where the file is written. A gap in it would leave a name such as `.pdf` that
+                  hides a file or replaces one that is there, so this is the one field without a value that is an error
+                  and not the note (a warning in strict mode) that PM0015 is everywhere else.
                 tests:
-                  - ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField
-                  - ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays
+                  - ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath
+                  - ProjectLoader_Load_OutputWithDefaultsOrUndefinedConstant_DefaultsResolveAndTheConstantIsAnError
+                  - ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeading
+
+              - id: PrintMark-ProjectLoader-MetadataPlace
+                title: >-
+                  The ProjectLoader shall keep the file and line of every key of the metadata when it layers the levels
+                  (the front matter, the metadata files, the `metadata` of the project or of a Pandoc defaults file and
+                  of its frame, and the command line) and shall locate a report of a field with no value (PM0015) at the
+                  nearest key that exists, else at the `metadata` key of the project or defaults file, else at the last
+                  metadata file, else at the first front matter block, else at the command-line option (`--meta`,
+                  `--title`, or `--author`, with no line), else at the project file.
+                justification: |
+                  The author must be sent to the file that holds the metadata, not to the project file, and a tool that
+                  reads `file:line:` must be able to attach the report to it.
+                tests:
+                  - ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey
+                  - ProjectLoader_Load_MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter
+                  - ProjectLoader_Load_MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey
+                  - ProjectLoader_Load_MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption
+                  - ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata
+                  - ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata
 
               - id: PrintMark-ProjectLoader-OutputNameCommandLine
                 title: >-
@@ -318,8 +342,11 @@ sections:
                 title: >-
                   The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every
                   warning of the load into an error, including a key that is not known (PM0013), leave a note as it is,
-                  and report the Pandoc keys that only steer Pandoc or its templates (the template, the filters, and the
-                  like, PM0014) as notes, so that they never fail a strict load.
+                  leave a missing field (PM0015, a note, and a warning in strict mode) a warning and never an error
+                  (the one field without a value that is an error is a field of the output name, which is reported
+                  as PM0012 and is an error in every mode), and report the Pandoc keys that only steer Pandoc or its
+                  templates (the template, the filters, and the like, PM0014) as notes, so that they never fail a strict
+                  load.
                 justification: |
                   A build of controlled documents must fail on what a casual build only mentions, but a definition
                   written for Pandoc must build strictly without being edited: what a theme replaces is not a mistake.

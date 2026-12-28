@@ -41,8 +41,7 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 
 - Every warning found while loading the project, its metadata, and its themes: `PM0013` (unknown key), `PM0017`, the
   `PM0012` warnings (a pattern that matches no file, a broken front matter block), `PM0037` (a
-  metadata override with a list index that cannot be applied), and `PM0015` for a field without a value in the `output`
-  file name of the project.
+  metadata override with a list index that cannot be applied).
 - `PM0006` and `PM0028`: a link that cannot be resolved. `PM0043` (an anchor that several other files have) is the same
   kind of finding and is an error too.
 - `PM0050`: text that looks like a Pandoc simple, headerless, or multiline table but fits none of the forms. It is
@@ -80,9 +79,11 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 
 ## What changes level without becoming an error
 
-`PM0015` (a field without a value) is information normally and a warning in strict mode when a header, a footer, or
-another page layer reads it, so a header that reads an optional field does not fail a strict build. Only the `output`
-file name of a project, which is expanded while the project loads, makes it an error.
+`PM0015` (a field without a value) is information normally and a warning in strict mode, and never an error, wherever
+the field is read: a header, a footer, another page layer, a signatory row, or a `pdf-*` template. A template that reads
+an optional field does not fail a strict build. The one exception is the `output` file name of a project: a field of it
+that has no value is a `PM0012` error in every mode, strict or not, and no file is written, because the name decides
+where the file goes; write `{name|default}` to give it one.
 
 ## What stays as it is
 

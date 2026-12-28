@@ -286,3 +286,11 @@ The style of cross-references is in `Theming/CrossReferenceStyleTests.cs`:
   defaults are Figure/Figures to Appendix/Appendices, links, ranges, `, `, an en dash, `{reference} on page {page}`, and
   no color or underline, a theme without the section has them; each kind has its words and the appendix words only for
   an appendix; and styles that differ in any of the thirteen values are not equal.
+
+The places of the templates are in `Theming/FieldTemplateLocationTests.cs`:
+
+- `Theme_TemplateOrigins_RecordsFileAndLineOfEachFieldTemplate` (`PrintMark-Theme-TemplateOrigins`): a theme with a
+  header cell and a footer cell that have the same text `Doc {docnumber}` records the file and line of the first of
+  them, records no place for a text without a field, and is equal to the same theme without the places (and has the same
+  hash code). `Theme_TemplateOrigins_TemplateWithOnlyAClosingBrace_IsRecorded`: a header cell that is only `}` and one
+  with a closing brace in the middle are recorded at their file and line.

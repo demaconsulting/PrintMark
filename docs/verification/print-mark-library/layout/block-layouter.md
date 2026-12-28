@@ -494,7 +494,7 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   (`PrintMark-BlockLayouter-StackedRowOmission`): of eight row templates, a signer without a role keeps the literal row,
   the row of a name and an empty role, the two rows with a line (one of them with an empty field), and `{{x}}`, and
   loses the row of literal text and an empty role, the row of a missing and an empty field, and the row whose only field
-  is white space; the signer with a role keeps all the rows with a value; the one report is the `MissingField` warning
+  is white space; the signer with a role keeps all the rows with a value; the one report is the `MissingField` note
   for the field `{ghost}` that nothing defines, and an omitted row adds none.
 - `BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact` (`PrintMark-BlockLayouter-StackedLines`): a rule
   is a box of the thickness and color of the line, 20 underscore widths or 50 points wide, at the baseline plus the drop
@@ -547,7 +547,7 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   `BlockLayouter_BuildSignatoryLayout_EmptyFieldInSignerRows_IsReportedWithAHint`,
   `BlockLayouter_BuildSignatoryLayout_LineInEmptyRows_IsReportedAndLeftOut`, and
   `BlockLayouter_BuildSignatoryLayout_BadWidthInEmptyRows_IsReported` (`PrintMark-BlockLayouter-SignatoryEmptyRows`):
-  `{name}`, `{index}`, and `{n}` in the empty rows are one `PM0015` each (a warning, an error with strict) while
+  `{name}`, `{index}`, and `{n}` in the empty rows are one `PM0015` each (a note, a warning with strict) while
   `{role|}`, a field of the metadata, `{group}`, and `{empty}` are not reported; `{empty}` in the rows of a signer is
   one `PM0015` that says it belongs to `empty-rows`; `{signature-line}` and `{date-line}` in the empty rows are one
   `PM0032` each (a warning, an error with strict) and no rule is drawn; the width `99xx` is one `PM0016` and the field
@@ -556,9 +556,9 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   `BlockLayouter_BuildSignatoryLayout_EmptyRowsWithIndexAndNInMetadata_AreStillReportedAndShowNothing`, and
   `BlockLayouter_BuildSignatoryLayout_IndexAndNInSignerRowsWithMetadataKeys_ShowTheSignerValues`
   (`PrintMark-BlockLayouter-SignatoryEmptyRows`): with a key `empty` in the metadata, `{empty}` in the rows of a signer
-  is still one `PM0015` (a warning, an error with strict) and shows nothing (no "LEAKED" text), while
+  is still one `PM0015` (a note, a warning with strict) and shows nothing (no "LEAKED" text), while
   `{empty|fallback}` is not reported and gives "fallback"; with keys `index` and `n` in the metadata, `{index}` and
-  `{n}` in the empty rows are still one `PM0015` each (a warning, an error with strict) that says they are reserved,
+  `{n}` in the empty rows are still one `PM0015` each (a note, a warning with strict) that says they are reserved,
   the empty group shows "xy" for `{index|x}{n|y}` and "Plan" for the ordinary key `{title}`, and no metadata value of
   the reserved names is drawn; the rows `{index}/{n}` of a signer still give `1/1` with the same keys in the metadata
   and no report.
@@ -623,7 +623,7 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   a group with a styled span and a field no signer has, and `x{? {signature-line:10ch}}`, a signer with a role and a
   company shows the name, a comma, and the role and a row with the company, a signer with neither shows only the name,
   the row with only a group that is left out is not there, the line token in a group is a line for each signer, and
-  the only report is the `MissingField` warning for `{docnumber}`, which nothing defines (a group that is left out
+  the only report is the `MissingField` note for `{docnumber}`, which nothing defines (a group that is left out
   does not hide a name that nothing defines).
 - `BlockLayouter_BuildSignatoryRows_Stacked_GroupField_StartsEverySigningLineWithTheHeading`
   (`PrintMark-BlockLayouter-SignatoryRowFields`): the issue 60 rows `{group}  {signature-line:200pt}  Date
@@ -637,17 +637,17 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryRows_Table_BuiltInFieldColumns_ShowGroupIndexAndNumber`
   (`PrintMark-BlockLayouter-SignatoryRowFields`): the columns `group`, `index`, `n`, and `name` of the table layout show
   `Author 1 1 Ann`, `Approver 1 2 Bob`, and `Approver own 3 Cy`.
-- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError`
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsInfoOrStrictWarning`
   (`PrintMark-BlockLayouter-SignatoryUnknownField`): of the fields `{group.heading}`, `{heading}` (twice),
   `{nickname}` in a group left out for every signer, `{x|}`, `{role}`, `{badge}` (only the second signer has it),
   `{title}`, `{part.p|}`, `{theme.t|}`, `{page}`, `{n}`, and `{author.0.name}`, exactly `{group.heading}`, `{heading}`,
-  and `{nickname}` are reported, once each, as `MissingField` warnings, and as errors when the context is strict; each
+  and `{nickname}` are reported, once each, as `MissingField` notes, and as warnings when the context is strict; each
   message names `{group}`.
-- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError` and
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsInfoOrStrictWarning` and
   `BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported`
   (`PrintMark-BlockLayouter-SignatoryUnknownField`): of `{part.approver}`, `{part.approvers}`, `{theme.company}`, and
   `{theme.companies}` with a part that has `approver` and a theme that has `company`, exactly the two misspelled names
-  are reported, once each, as `MissingField` warnings, and as errors when the context is strict; `{part.approver}`,
+  are reported, once each, as `MissingField` notes, and as warnings when the context is strict; `{part.approver}`,
   `{part.blank}` (a value that exists and is empty), `{theme.company}`, and `{theme.legal.line}` report nothing in a
   strict context. (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a
   misspelled field that two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports
@@ -788,6 +788,42 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   theory of the list of figures and the list of tables): with only `toc-title` set the title row of each list is that
   of the contents with the same text (centered, 14 points), and `list-title`, the per-list titles, restated as the
   contents title, change no row.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GapRow_BreaksAtTheLineBreakAndHangsAfterTheGap` and
+  `..._GapRow_LinesHaveTheTextAndTheXOfTheIndent` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`, in
+  `Layout/BlockLayouterSignatoryLineBreakTests.cs`): the issue 100 row `{gap:119pt}{name}{?, {role}}{?, {company}}`
+  with a role written with `<br>` and a role of a block scalar gives, for each, two lines of text, `Doe, Jane, Job
+  Title` or `Roe, Rick, Job Title` and `Program Role, Example Co.`, both at 119 points, the second below the first, a
+  row as tall as the two lines, and no doubled space and no joined words.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_RowWithoutGap_SecondLineStartsUnderTheFirstLineText`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in `{group:60pt}{name}{?, {role}}` the two lines of the text start
+  at the same x after the 60 points of the field, the second below the first.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakThatIsNotHonored_IsASpaceAndNeverNothing` and
+  `..._BreakWithoutRoom_IsASpace` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): a text followed by a signing line
+  and a text after a gap of the whole block stay one line with a single space where the break was, so the words are
+  never joined.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_FixedWidthField_StillBreaksInsideItsWidth` and
+  `..._ValueWithoutBreak_StaysOneLine` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): `{role:200pt}` still breaks
+  inside its width, and a value without a break is one line at 119 points as before.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LongValueWithBreak_BreaksThenWrapsAndHangs`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in a block of 269 points with the gap of 119 points, a role of
+  `Job Title <br> Program Role Leader of the Long Running Program Office` gives the line `Doe, Jane, Job Title`, then
+  the second part wrapped into at least two lines of no more than 150 points, every line at 119 points, each below the
+  one before, the words of the wrapped lines in order, and a row as tall as all the lines.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_SeveralBreaksAndAnEmptyLine_KeepEveryLineAtTheIndent`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): a role of `Lead<br>Program Role<br><br>Office` gives the four
+  lines `Doe, Jane, Lead`, `Program Role`, an empty line, and `Office`, all at 119 points, at an equal distance from the
+  one before (the empty line keeps its height), and a row as tall as the four lines.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_CarriageReturnLineEnding_BreaksLikeALineFeed`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`, a theory of CR LF, a lone CR, and a CR LF at the end): each gives
+  the two lines `Doe, Jane, Job Title` and `Program Role` at 119 points, with no carriage return in a line.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakInAnEarlierText_IsASpaceAndTheLaterTextFollows`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in `{gap:20pt}{role}{gap:10pt}{company} {signature-line:80pt}` the
+  break of the role (an earlier text, with a text and a line after it) is one space, so each row is one line `Job Title
+  Program Role` and `Example Co.` on the same top, with no doubled space.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakInEarlierAndLastText_OnlyTheLastBreaks`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): with a break in the role and another in the company of
+  `{gap:20pt}{role}{gap:10pt}{company}`, the role is one line `Job Title Program Role` and the company breaks into
+  `Example` and `Co.` at one x, the second below the first.
 - `BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins` (`PrintMark-BlockLayouter-PartTitleStyles`):
   `list-title` (12 points, right) styles both lists and not the contents title, and `list-of-tables-title` (9 points,
   left) wins for the list of tables only.

@@ -46,6 +46,11 @@ implicit run `main` always does); every attachment name that was written is a re
 
 #### Key Methods
 
+`ProjectFile` records the one-based line of the `output` key (`OutputLine`), which `ProjectLoader` uses as the place of
+the output template in a report. The place of the `metadata` key is kept by the `metadata` map itself (the place of its
+key, see `DocumentMetadata.FromEntry`), for a Pandoc defaults file the `metadata` or `variables` key, so that layering a
+frame over a defaults file keeps the place of whichever has the metadata.
+
 ##### ProjectFile.Parse(root, path, diagnostics, frame)
 
 Reads the map with a `YamlBinder`: warns about unknown keys, checks `printmark` is `1`, reads each top-level key

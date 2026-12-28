@@ -451,23 +451,93 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     Proves that the title falls back to the first heading for fields, and that a missing field is an Info.
+    ///     Proves that the title falls back to the first heading for the fields of the output.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField()
+    public void ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeading()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "printmark.yaml", "printmark: 1\noutput: \"{title}-{rev}.pdf\"\nfiles: [a.md]\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\noutput: \"{title}-{rev|draft}.pdf\"\nfiles: [a.md]\n");
         Write(scratch, "a.md", "# First Heading\n\ntext\n");
 
         // Act
         var project = Load(scratch, "printmark.yaml");
 
         // Assert
-        Assert.Equal("First Heading-.pdf", project.ResolvedOutputPath);
-        var info = Assert.Single(project.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.MissingField), (info.Severity, info.Code));
+        Assert.Equal("First Heading-draft.pdf", project.ResolvedOutputPath);
+        Assert.Empty(project.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a field of the output without a value is an error with or without strict mode (never PM0015, which is
+    ///     information or a warning), that the message names the field, the output, and the line of the output in the project
+    ///     file, and that no output path is resolved, so nothing can be written (not even a name such as <c>.pdf</c>).
+    /// </summary>
+    /// <param name="strict">Whether strict mode is on.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath(bool strict)
+    {
+        // Arrange: the first heading gives the title; 'rev' and 'only' have no value
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{title}-{rev}.pdf\"\n");
+        Write(scratch, "only.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{only}.pdf\"\n");
+        Write(scratch, "a.md", "# First Heading\n\ntext\n");
+        var overrides = new ProjectOverrides { Strict = strict };
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", overrides);
+        var only = Load(scratch, "only.yaml", overrides);
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Null(project.ResolvedOutputPath);
+        var error = Assert.Single(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 3), (error.Code, error.Line ?? 0));
+        Assert.EndsWith("printmark.yaml", error.Source, StringComparison.Ordinal);
+        Assert.Contains("output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value", error.Message, StringComparison.Ordinal);
+        Assert.Contains("also without strict mode", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(project.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.True(only.HasErrors);
+        Assert.Null(only.ResolvedOutputPath);
+        Assert.Contains("needs the field '{only}'", Assert.Single(only.Diagnostics, d => d.Severity == DiagnosticSeverity.Error).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an undefined theme constant in the output is an error too, and that a default (<c>{x|fallback}</c> or
+    ///     <c>{x|}</c>) is a value, so the output resolves with no report.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OutputWithDefaultsOrUndefinedConstant_DefaultsResolveAndTheConstantIsAnError()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "default.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{missing|fallback}.pdf\"\n");
+        Write(scratch, "empty.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"doc{missing|}.pdf\"\n");
+        Write(scratch, "constant.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{theme.nothing}.pdf\"\n");
+        Write(scratch, "blank.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"out/{missing|}\"\n");
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var withDefault = Load(scratch, "default.yaml", new ProjectOverrides { Strict = true });
+        var withEmpty = Load(scratch, "empty.yaml", new ProjectOverrides { Strict = true });
+        var constant = Load(scratch, "constant.yaml");
+        var blank = Load(scratch, "blank.yaml");
+
+        // Assert
+        Assert.False(withDefault.HasErrors);
+        Assert.EndsWith("fallback.pdf", withDefault.ResolvedOutputPath, StringComparison.Ordinal);
+        Assert.Empty(withDefault.Diagnostics);
+        Assert.False(withEmpty.HasErrors);
+        Assert.EndsWith("doc.pdf", withEmpty.ResolvedOutputPath, StringComparison.Ordinal);
+        Assert.True(constant.HasErrors);
+        Assert.Null(constant.ResolvedOutputPath);
+        Assert.Contains("needs the theme constant '{theme.nothing}'", Assert.Single(constant.Diagnostics, d => d.Severity == DiagnosticSeverity.Error).Message, StringComparison.Ordinal);
+        Assert.True(blank.HasErrors);
+        Assert.Null(blank.ResolvedOutputPath);
+        Assert.Contains("names no file", Assert.Single(blank.Diagnostics, d => d.Severity == DiagnosticSeverity.Error).Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -496,7 +566,7 @@ public class ProjectLoaderTests
     {
         // Arrange: one unknown key (warning) and one missing field (info)
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\noutput: \"{missing}.pdf\"\n");
+        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\nmetadata: {pdf-title: \"{missing}\"}\n");
         Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutputs: x\n");
         Write(scratch, "a.md", "x\n");
 
@@ -512,6 +582,172 @@ public class ProjectLoaderTests
         Assert.Contains(viaFile.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
         Assert.True(viaOption.HasErrors);
         Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity == DiagnosticSeverity.Info);
+        Assert.Contains(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.MissingField });
+        Assert.DoesNotContain(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.MissingField });
+    }
+
+    private static (string? Source, int? Line) MissingEdition(PrintMarkProject project)
+    {
+        var report = project.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{edition}", StringComparison.Ordinal));
+        return (report.Source, report.Line);
+    }
+
+    /// <summary>
+    ///     Proves that a missing field names the metadata file that holds the metadata when the project has no <c>metadata</c>
+    ///     key of its own (not the project file), and the project file at its <c>metadata</c> key when it has one, whatever
+    ///     the files hold.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "one.yaml", "version: \"1\"\n");
+        Write(scratch, "two.yaml", "\n\ntitle: T\npdf-title: \"{edition}\"\n");
+        Write(scratch, "files.yaml", "printmark: 1\nfiles: [a.md]\nmetadata-files: [one.yaml, two.yaml]\n");
+        Write(scratch, "both.yaml", "printmark: 1\nfiles: [a.md]\nmetadata-files: [one.yaml, two.yaml]\nmetadata:\n  version: \"2\"\n");
+
+        // Act
+        var viaFiles = Load(scratch, "files.yaml");
+        var viaBoth = Load(scratch, "both.yaml");
+
+        // Assert: the last metadata file wins, at the line of its first key; the project key wins over the files
+        var (fileSource, fileLine) = MissingEdition(viaFiles);
+        Assert.EndsWith("two.yaml", fileSource, StringComparison.Ordinal);
+        Assert.Equal(3, fileLine);
+        var (bothSource, bothLine) = MissingEdition(viaBoth);
+        Assert.EndsWith("both.yaml", bothSource, StringComparison.Ordinal);
+        Assert.Equal(4, bothLine);
+    }
+
+    /// <summary>
+    ///     Proves that a missing field names the front matter of the source that holds the metadata when neither the project
+    ///     nor a metadata file has any (the project file at line 1 is not the metadata).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: T\npdf-title: \"{edition}\"\n---\n\n# Intro\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert
+        var (source, line) = MissingEdition(project);
+        Assert.EndsWith("a.md", source, StringComparison.Ordinal);
+        Assert.Equal(2, line);
+    }
+
+    /// <summary>
+    ///     Proves that a key that exists keeps its own file and line when the levels are layered, so that a field below it
+    ///     names the level that really holds the key, not the project: a list of authors of a front matter, with a project
+    ///     that has its own metadata, and a key that <c>--meta</c> set.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey()
+    {
+        // Arrange: the list of authors is in the front matter (line 4); the project has metadata of its own (line 3)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: T\nauthor:\n  - name: Ann\n---\n\n# Intro\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata:\n  pdf-title: \"{edition} {author.0.email}\"\n  keywords: [a]\n");
+        Write(scratch, "meta.yaml", "printmark: 1\nfiles: [a.md]\nmetadata:\n  pdf-title: \"{approver.0.email}\"\n");
+        var overrides = new ProjectOverrides { Meta = new Dictionary<string, string> { ["approver.0.name"] = "Bob" } };
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+        var viaOption = Load(scratch, "meta.yaml", overrides);
+
+        // Assert: 'edition' has no key above it (the project metadata is named); 'author.0.email' sits below the author of the front matter
+        var edition = project.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{edition}", StringComparison.Ordinal));
+        Assert.EndsWith("printmark.yaml", edition.Source, StringComparison.Ordinal);
+        Assert.Equal(3, edition.Line);
+        var email = project.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{author.0.email}", StringComparison.Ordinal));
+        Assert.EndsWith("a.md", email.Source, StringComparison.Ordinal);
+        Assert.Equal(4, email.Line);
+        var approver = viaOption.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{approver.0.email}", StringComparison.Ordinal));
+        Assert.Equal(("--meta", (int?)null), (approver.Source, approver.Line));
+    }
+
+    /// <summary>
+    ///     Proves that metadata that only the command line gave (<c>--meta</c>, and <c>--author</c> with it) is named by the
+    ///     option, with no line.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        var meta = new ProjectOverrides { Meta = new Dictionary<string, string> { ["pdf-title"] = "{edition}" } };
+        var author = new ProjectOverrides { Author = "Ann", Meta = new Dictionary<string, string> { ["pdf-title"] = "{edition}" } };
+
+        // Act
+        var viaMeta = Load(scratch, "printmark.yaml", meta);
+        var viaAuthor = Load(scratch, "printmark.yaml", author);
+
+        // Assert
+        Assert.Equal(("--meta", (int?)null), MissingEdition(viaMeta));
+        Assert.Equal(("--meta", (int?)null), MissingEdition(viaAuthor));
+    }
+
+    /// <summary>
+    ///     Proves that a missing field of a Pandoc defaults file names the defaults file and the line of its
+    ///     <c>metadata</c> key, for the plain defaults file and for a frame that has no metadata (the frame is not the place
+    ///     of the metadata); and the frame at its own <c>metadata</c> key when the frame has one.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "plain.yaml", "input-files: [a.md]\n\nmetadata:\n  pdf-title: \"{edition}\"\n");
+        Write(scratch, "frame.yaml", "input-files: [a.md]\nmetadata:\n  pdf-title: \"{edition}\"\nx-printmark:\n  theme: [t.yaml]\n");
+        Write(scratch, "both.yaml", "input-files: [a.md]\nmetadata:\n  pdf-title: \"{edition}\"\nx-printmark:\n  theme: [t.yaml]\n  metadata:\n    version: \"1\"\n");
+
+        // Act
+        var plain = Load(scratch, "plain.yaml");
+        var frame = Load(scratch, "frame.yaml");
+        var both = Load(scratch, "both.yaml");
+
+        // Assert
+        var (plainSource, plainLine) = MissingEdition(plain);
+        Assert.EndsWith("plain.yaml", plainSource, StringComparison.Ordinal);
+        Assert.Equal(3, plainLine);
+        var (frameSource, frameLine) = MissingEdition(frame);
+        Assert.EndsWith("frame.yaml", frameSource, StringComparison.Ordinal);
+        Assert.Equal(2, frameLine);
+        var (bothSource, bothLine) = MissingEdition(both);
+        Assert.EndsWith("both.yaml", bothSource, StringComparison.Ordinal);
+        Assert.Equal(6, bothLine);
+    }
+
+    /// <summary>
+    ///     Proves that a frame that points at a native project (<c>x-printmark: {project: ...}</c>) with no metadata of its
+    ///     own names the defaults file that has the metadata, and not the project file or the frame.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "native.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(scratch, "d.yaml", "input-files: [a.md]\nmetadata:\n  pdf-title: \"{edition}\"\nx-printmark:\n  project: native.yaml\n");
+
+        // Act
+        var project = Load(scratch, "d.yaml");
+
+        // Assert
+        var (source, line) = MissingEdition(project);
+        Assert.EndsWith("d.yaml", source, StringComparison.Ordinal);
+        Assert.Equal(2, line);
     }
 
     /// <summary>

@@ -65,7 +65,7 @@ most of the keys below, with the file [[#guide]]. A document that needs only fil
 | Key | Value and default |
 | --- | --- |
 | `printmark: 1` | Required, at the top level of the map (it need not be the first line): the version of the format. |
-| `output` | Output path template with fields such as `{title}`. None by default. |
+| `output` | Output path template with fields such as `{title}`; a field with no value is an error. None by default. |
 | `language` | A language tag such as `de-DE`; default `en-US`. |
 | `metadata-files`, `metadata` | Metadata files and an inline map, see [[metadata]]. |
 | `theme`, `overrides` | Theme files (in order) and a partial theme that is applied last. |

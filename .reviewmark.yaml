@@ -180,6 +180,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPdfPropertiesTests.cs"  # unit tests (PDF properties)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (missing field)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAccessibilityTests.cs"  # unit tests (table findings)
@@ -395,6 +397,8 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs"                    # unit source
       - "src/DemaConsulting.PrintMark/MetaValue.cs"                                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs"  # unit tests (PDF)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (place)
 
   # PrintMarkLibrary-Navigation Review (one per subsystem)
   - id: PrintMarkLibrary-Navigation
@@ -488,6 +492,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs"                       # unit source
       - "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs"                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"                   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (template origins)
       - "test/DemaConsulting.PrintMark.Tests/Theming/FontWeightTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs"     # unit tests
@@ -594,6 +599,7 @@ reviews:
       - "docs/verification/print-mark-library/theming/field-template.md"              # unit verification
       - "src/DemaConsulting.PrintMark/Theming/FieldTemplate.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (missing field)
 
   # PrintMarkLibrary-Layout Review (one per subsystem)
   - id: PrintMarkLibrary-Layout
@@ -707,6 +713,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryAlignTests.cs"  # unit tests (row alignment)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryLineBreakTests.cs"  # unit tests (line breaks)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterEmptyRowsTests.cs"   # unit tests (empty rows)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTitleStyleTests.cs"  # unit tests (title styles)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
@@ -864,6 +871,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleGapTests.cs"  # unit (title gap)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs"  # unit (empty rows)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit (missing field)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)

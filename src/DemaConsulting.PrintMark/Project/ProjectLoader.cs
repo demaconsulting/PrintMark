@@ -177,7 +177,7 @@ internal static class ProjectLoader
             diagnostics.Add(Problem("The project has no input files.", SourceOf(model.Path)));
         }
 
-        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle);
+        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace);
         var info = DocumentMetadata.ToPdfInfo(metadata);
         if (info.Language is not null && !PrintMarkCompiler.IsLanguageTag(info.Language))
         {
@@ -190,11 +190,19 @@ internal static class ProjectLoader
         var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
         var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
 
-        // The template for the PDF title needs the theme constants; a title given on the command line (or in the overrides) is the title as is
-        if (overrides.Title is null)
-        {
-            info = info with { PdfTitle = DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, theme.Constants, strict, diagnostics, SourceOf(model.Path)) };
-        }
+        // The templates for the PDF information (pdf-title, pdf-author, pdf-subject, pdf-keywords) need the theme constants; a
+        // title given on the command line (or in the overrides) is the title as is. --author is the metadata key author, so it
+        // does not stop pdf-author: the template wins, and the author of the command line stays a signer
+        info = DocumentMetadata.ExpandPdfInformation(
+            info,
+            metadata,
+            fallbackTitle,
+            theme.Constants,
+            strict,
+            diagnostics,
+            SourceOf(model.Path),
+            metadataPlace,
+            skipTitle: overrides.Title is not null);
 
         var themeResolver = themeAssets.In(scope);
         var customFonts = CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics);
@@ -209,7 +217,7 @@ internal static class ProjectLoader
             images.TryGet(source, out _, out _);
         }
 
-        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics);
+        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics, metadataPlace);
 
         var themeFiles = model.ThemeFiles.Concat(overrides.ThemeFiles).ToList();
         var spec = new DocumentSpec(
@@ -224,6 +232,7 @@ internal static class ProjectLoader
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
+            MetadataPlace = metadataPlace,
             ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly()
         };
     }
@@ -682,6 +691,7 @@ internal static class ProjectLoader
     /// <param name="overrides">The command-line overrides.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="fallbackTitle">Receives the title to use for fields when the metadata has none.</param>
+    /// <param name="place">Receives the place of the metadata (file and line) that a report of a missing field names.</param>
     /// <returns>The metadata.</returns>
     private static MetaMap LayerMetadata(
         Scope scope,
@@ -689,19 +699,22 @@ internal static class ProjectLoader
         IReadOnlyList<MarkdownSource> sources,
         ProjectOverrides overrides,
         List<Diagnostic> diagnostics,
-        out string fallbackTitle)
+        out string fallbackTitle,
+        out SourcePlace? place)
     {
         // Level 1: the front matter of the input files, in order; a broken block is a warning, the file still prints
         var parsed = MarkdownParser.Parse(sources);
         var levels = DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics);
 
-        // Level 2: the metadata files, in order
+        // Level 2: the metadata files, in order; each key keeps the file and the line it was written at
+        var filePlaces = new List<SourcePlace>();
         foreach (var file in model.MetadataFiles)
         {
             if (ReadText(scope, file, diagnostics, "Metadata file") is { } text)
             {
                 var root = YamlReader.Read(text, file, diagnostics);
                 levels.Add(DocumentMetadata.FromRoot(root, diagnostics, DiagnosticSeverity.Error));
+                filePlaces.Add(new SourcePlace(file, root?.Line ?? 1));
             }
         }
 
@@ -723,15 +736,29 @@ internal static class ProjectLoader
 
         if (overrides.Title is not null)
         {
-            metadata = metadata.With("title", new MetaScalar(overrides.Title));
+            metadata = metadata.With("title", new MetaScalar(overrides.Title) { Place = new SourcePlace(DocumentMetadata.TitleOption, null) });
         }
 
         if (overrides.Author is not null)
         {
-            metadata = metadata.With("author", new MetaScalar(overrides.Author));
+            metadata = metadata.With("author", new MetaScalar(overrides.Author) { Place = new SourcePlace(DocumentMetadata.AuthorOption, null) });
         }
 
         fallbackTitle = FallbackTitle(parsed.Document, sources);
+        string? option = null;
+        if (overrides.Meta.Count > 0)
+        {
+            option = DocumentMetadata.MetaOption;
+        }
+        else if (overrides.Title is not null)
+        {
+            option = DocumentMetadata.TitleOption;
+        }
+        else if (overrides.Author is not null)
+        {
+            option = DocumentMetadata.AuthorOption;
+        }
+        place = DocumentMetadata.PlaceOfMetadata(model.Metadata.Place, filePlaces, model.Path, parsed.FrontMatter, sources, option);
         return metadata;
     }
 
@@ -748,7 +775,7 @@ internal static class ProjectLoader
     {
         try
         {
-            if (metadata.TryWith(key, new MetaScalar(value), out var changed, out var reason))
+            if (metadata.TryWith(key, new MetaScalar(value) { Place = new SourcePlace(DocumentMetadata.MetaOption, null) }, out var changed, out var reason))
             {
                 return changed;
             }
@@ -799,8 +826,9 @@ internal static class ProjectLoader
     /// <param name="metadata">The layered metadata.</param>
     /// <param name="fallbackTitle">The title to use for fields when the metadata has none.</param>
     /// <param name="sources">The input files.</param>
-    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="strict">Whether strict mode applies (a field of the output without a value is an error either way).</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="metadataPlace">The place of the metadata of the document, for the reports of the other templates.</param>
     /// <returns>The path, or null when there is none or it is unusable.</returns>
     private static string? ResolveOutput(
         Scope scope,
@@ -811,7 +839,8 @@ internal static class ProjectLoader
         string fallbackTitle,
         IReadOnlyList<MarkdownSource> sources,
         bool strict,
-        List<Diagnostic> diagnostics)
+        List<Diagnostic> diagnostics,
+        SourcePlace? metadataPlace)
     {
         // The command line is taken literally: the user wrote the path, and the scope decides whether it is allowed
         if (overrides.Output is not null)
@@ -837,10 +866,39 @@ internal static class ProjectLoader
             ? metadata.With("title", new MetaScalar(fallbackTitle))
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+
+        // The output path decides where the file is written, so a field of it without a value is an error (strict or not),
+        // never PM0015: it would leave a name such as '.pdf' that hides a file or replaces one that is there
+        var missing = new List<(string Name, bool IsConstant)>();
+        var expansion = new List<Diagnostic>();
         var expanded = FieldTemplate.Expand(
-            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants), diagnostics, SourceOf(model.Path), null, SanitizeFileNamePart);
+            model.Output,
+            new FieldContext(fieldValues, null, strict, theme.Constants) { MetadataPlace = metadataPlace, MissingFields = missing },
+            expansion,
+            SourceOf(model.Path),
+            model.OutputLine,
+            SanitizeFileNamePart);
+        diagnostics.AddRange(expansion.Where(d => d.Code != DiagnosticCodes.MissingField));
+        foreach (var (name, isConstant) in missing.Distinct())
+        {
+            var what = isConstant ? $"the theme constant '{{{name}}}', which is not defined" : $"the field '{{{name}}}', which has no value";
+            diagnostics.Add(Problem(
+                $"The output file name '{model.Output}' needs {what}, so no file name can be made and nothing is written; give it a value in the metadata or write '{{{name}|default}}' in the output. This is an error also without strict mode: the output decides where the file is written.",
+                SourceOf(model.Path),
+                model.OutputLine));
+        }
+
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
+            return null;
+        }
+
+        if (expanded.Length == 0 || expanded.EndsWith('/') || expanded.EndsWith('\\'))
+        {
+            diagnostics.Add(Problem(
+                $"The output file name '{model.Output}' expands to '{expanded}', which names no file; nothing is written.",
+                SourceOf(model.Path),
+                model.OutputLine));
             return null;
         }
 
@@ -885,10 +943,12 @@ internal static class ProjectLoader
     /// </summary>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <param name="strict">Whether strict mode applies.</param>
-    /// <returns>The diagnostics; Info is never changed.</returns>
+    /// <returns>The diagnostics; Info is never changed, and neither is PM0015 (a missing field is information, and a
+    /// warning in strict mode, never an error; the one field without a value that is an error is a field of the output
+    /// path, which is reported as PM0012 and not as PM0015).</returns>
     private static List<Diagnostic> ApplyStrict(List<Diagnostic> diagnostics, bool strict) =>
         strict
-            ? diagnostics.Select(d => d.Severity == DiagnosticSeverity.Warning ? d with { Severity = DiagnosticSeverity.Error } : d).ToList()
+            ? diagnostics.Select(d => d.Severity == DiagnosticSeverity.Warning && d.Code != DiagnosticCodes.MissingField ? d with { Severity = DiagnosticSeverity.Error } : d).ToList()
             : diagnostics;
 
     /// <summary>

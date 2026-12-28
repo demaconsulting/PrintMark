@@ -29,14 +29,14 @@ its vector drawing and is drawn as pixels (`PM0038`), an option of a picture tha
 that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
 that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a
 weight or slant that a style of the theme asks for and that a font has no face of (`PM0052`; never the text of a
-picture) are
-errors, the
-warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
-file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
-(`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
-without a value in a page header or footer is a warning instead of a note. The other warnings that are found later,
-while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font that was
-used). See *Command-Line Reference*.
+picture) are errors, the warnings that are found while a project or theme is loaded become errors (an unknown key, a
+file pattern that matches no file, a metadata override with a list index that cannot be applied, and the like), a
+finding of the PDF/A checker (`PM0034`) is an error. A field without a value (`PM0015`) is a note, and a warning in
+strict mode, wherever it is read (a page header or footer, a signatory row, a `pdf-*` template); it never becomes an
+error. The one exception is the output file name of a project, where a field without a value is an error with or without
+strict mode (`PM0012`) and nothing is written, because the name decides where the file goes. The other warnings that are
+found later, while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font
+that was used). See *Command-Line Reference*.
 
 ## The Codes
 
@@ -56,7 +56,7 @@ used). See *Command-Line Reference*.
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
-| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
+| `PM0015` | Info (Warning, strict) | A field has no value or is unknown in a signatory row; an error only in `output` |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
@@ -223,16 +223,27 @@ used). See *Command-Line Reference*.
 - `PM0014` is reported for the keys of a Pandoc defaults file that only steer Pandoc or its templates (`template`,
   `filters`, `css`, `pdf-engine`, and the like): always a note, never a warning, so that a definition written for Pandoc
   builds strictly. See *Importing Pandoc Defaults Files*.
-- `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
+- `PM0015` means that a field such as `{status}` has no value. The report is at the metadata, as
+  `Warning: printmark.yaml:12: PM0015: ...`, so a tool that reads `file:line:` can attach it to the file that lacks the
+  key. The file and line are those of the key the field sits below when it exists (for `{author.0.email}` the line of
+  `author.0` in the file that wrote it), and otherwise where the metadata really is: the `metadata` key of the project
+  (or of a Pandoc defaults file, also with a frame), else the last of the `metadata-files`, else the front matter of the
+  first file that has some, else `--meta` (shown as `Warning: --meta: PM0015: ...`, with no line, when the metadata came
+  only from `--meta`, `--title`, or `--author`, which are named by their option), else the project file. Its text names
+  the theme file and line of the template that reads the field. Add the value to the metadata, or write
   `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
   (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
-  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*). The same
-  holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`), and
-  for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are
-  reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
-  reported (an error in strict mode) and show nothing.
+  same code at the same level, a note, and a warning in strict mode (see *Signatories, Revisions, and Attachments*). The
+  same holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`),
+  and for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}`
+  are reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
+  reported (a warning in strict mode) and show nothing. A missing field is never an error: a strict build that has one
+  still succeeds, and the warning names the field. The one exception is a field of the `output` file name of a project:
+  it is an error (`PM0012`, `The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`)
+  with or without strict mode, at the line of `output` in the project file, with no output path, so that nothing is
+  written and a file that is already there is left as it is. Add the value, or write `{rev|draft}`.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as

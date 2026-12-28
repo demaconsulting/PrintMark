@@ -14,7 +14,28 @@ namespace DemaConsulting.PrintMark.Project;
 ///     The title of the PDF information that the <c>pdf-title</c> template expanded to, or null when there is no
 ///     <c>pdf-title</c> (or it was not expanded yet) and <paramref name="Title"/> is the PDF title.
 /// </param>
-internal sealed record PdfInfo(string? Title, string? Author, string? Subject, IReadOnlyList<string> Keywords, string? Language, string? PdfTitle = null);
+/// <param name="PdfAuthor">
+///     The author of the PDF information that the <c>pdf-author</c> template expanded to, or null when there is none (or it
+///     was not expanded yet, or it expanded to nothing) and <paramref name="Author"/> is the PDF author.
+/// </param>
+/// <param name="PdfSubject">
+///     The subject that the <c>pdf-subject</c> template expanded to, or null when <paramref name="Subject"/> is the PDF
+///     subject.
+/// </param>
+/// <param name="PdfKeywords">
+///     The keywords that the <c>pdf-keywords</c> template expanded to (split at the commas), or null when
+///     <paramref name="Keywords"/> are the PDF keywords.
+/// </param>
+internal sealed record PdfInfo(
+    string? Title,
+    string? Author,
+    string? Subject,
+    IReadOnlyList<string> Keywords,
+    string? Language,
+    string? PdfTitle = null,
+    string? PdfAuthor = null,
+    string? PdfSubject = null,
+    IReadOnlyList<string>? PdfKeywords = null);
 
 /// <summary>
 ///     Builds, layers, and interprets the metadata tree of a document.
@@ -39,18 +60,71 @@ internal static class DocumentMetadata
     internal const string PdfTitleKey = "pdf-title";
 
     /// <summary>
+    ///     The metadata key of the template for the author of the PDF information.
+    /// </summary>
+    internal const string PdfAuthorKey = "pdf-author";
+
+    /// <summary>
+    ///     The metadata key of the template for the subject of the PDF information.
+    /// </summary>
+    internal const string PdfSubjectKey = "pdf-subject";
+
+    /// <summary>
+    ///     The metadata key of the template for the keywords of the PDF information.
+    /// </summary>
+    internal const string PdfKeywordsKey = "pdf-keywords";
+
+    /// <summary>
+    ///     The name that stands for the place of a value that <c>--meta</c> set (it has no file and no line).
+    /// </summary>
+    internal const string MetaOption = "--meta";
+
+    /// <summary>
+    ///     The name that stands for the place of the title that <c>--title</c> set.
+    /// </summary>
+    internal const string TitleOption = "--title";
+
+    /// <summary>
+    ///     The name that stands for the place of the author that <c>--author</c> set.
+    /// </summary>
+    internal const string AuthorOption = "--author";
+
+    /// <summary>
     ///     Converts a YAML tree to a metadata value; the plain word <c>none</c> becomes empty text ("deliberately empty").
     /// </summary>
     /// <param name="node">The YAML node.</param>
     /// <returns>The metadata value.</returns>
-    public static MetaValue FromYaml(YamlNode node) =>
-        node switch
+    public static MetaValue FromYaml(YamlNode node) => FromYaml(node, null);
+
+    /// <summary>
+    ///     Converts a YAML tree to a metadata value that remembers where each value was written: the file and the line of
+    ///     its key (the line of the node for the root and for the item of a list), so that layering the levels of the
+    ///     metadata keeps the place of every key.
+    /// </summary>
+    /// <param name="node">The YAML node.</param>
+    /// <param name="keyLine">The line of the key that holds the node, or null for a node that is not the value of a key.</param>
+    /// <returns>The metadata value.</returns>
+    private static MetaValue FromYaml(YamlNode node, int? keyLine)
+    {
+        var place = new SourcePlace(node.Source, keyLine ?? node.Line);
+        return node switch
         {
-            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source),
-            YamlSequence sequence => new MetaList(sequence.Items.Select(FromYaml)),
-            YamlMap map => new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, FromYaml(entry.Value)))),
+            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source) { Place = place },
+            YamlSequence sequence => new MetaList(sequence.Items.Select(item => FromYaml(item, null))) { Place = place },
+            YamlMap map => new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, FromYaml(entry.Value, entry.Line)))) { Place = place },
             _ => throw new ArgumentException("Unknown YAML node.", nameof(node))
         };
+    }
+
+    /// <summary>
+    ///     Reads the value of a <c>metadata</c> key of a project or defaults file as a map whose place is the key (so that a
+    ///     report of a missing key names the line of <c>metadata:</c>, also when the map is empty or has no keys of its own).
+    /// </summary>
+    /// <param name="entry">The entry of the <c>metadata</c> (or <c>variables</c>) key.</param>
+    /// <param name="diagnostics">Receives a problem report.</param>
+    /// <returns>The map; empty when the value is not a map (reported).</returns>
+    public static MetaMap FromEntry(YamlEntry entry, List<Diagnostic> diagnostics) =>
+        new(FromRoot(entry.Value, diagnostics, DiagnosticSeverity.Error).Entries) { Place = new SourcePlace(entry.Value.Source, entry.Line) };
 
     /// <summary>
     ///     Converts the root of a metadata file or front matter block to a map, reporting a root of another kind.
@@ -107,6 +181,58 @@ internal static class DocumentMetadata
         levels.Aggregate(MetaMap.Empty, (lower, higher) => lower.Merge(higher));
 
     /// <summary>
+    ///     Chooses the place that a report of a missing field names as its file and line when no existing key is above the
+    ///     field: the place where the metadata of the document really is. In the order of priority it is the
+    ///     <c>metadata</c> key of the project or defaults file (the defaults file, and not the frame, for a framed Pandoc
+    ///     defaults file that has the metadata), else the last of the <c>metadata-files</c> (the one that wins), else the
+    ///     first block of front matter (at the line of its first key), else the command-line option that gave the metadata
+    ///     (<see cref="MetaOption"/>, <see cref="TitleOption"/>, or <see cref="AuthorOption"/>, which have no line), else the
+    ///     project file at line 1, else the first source at line 1.
+    /// </summary>
+    /// <param name="projectMetadata">The place of the <c>metadata</c> key of the project, or null when it has none.</param>
+    /// <param name="metadataFiles">The places of the metadata files that were read, in order.</param>
+    /// <param name="projectPath">The path of the project file, or empty for a plain list of sources.</param>
+    /// <param name="frontMatter">The front matter blocks in document order.</param>
+    /// <param name="sources">The sources in document order.</param>
+    /// <param name="commandLine">The name of the command-line option that gave metadata, or null when none did.</param>
+    /// <returns>The place, or null when there is no source at all.</returns>
+    internal static SourcePlace? PlaceOfMetadata(
+        SourcePlace? projectMetadata,
+        IReadOnlyList<SourcePlace> metadataFiles,
+        string projectPath,
+        IReadOnlyList<FrontMatter> frontMatter,
+        IReadOnlyList<MarkdownSource> sources,
+        string? commandLine = null)
+    {
+        if (projectMetadata is not null)
+        {
+            return projectMetadata;
+        }
+
+        if (metadataFiles.Count > 0)
+        {
+            return metadataFiles[^1];
+        }
+
+        if (frontMatter.Count > 0)
+        {
+            return new SourcePlace(frontMatter[0].Source, frontMatter[0].LineOffset + 1);
+        }
+
+        if (commandLine is not null)
+        {
+            return new SourcePlace(commandLine, null);
+        }
+
+        if (projectPath.Length > 0)
+        {
+            return new SourcePlace(projectPath, 1);
+        }
+
+        return sources.Count > 0 ? new SourcePlace(sources[0].Name, 1) : null;
+    }
+
+    /// <summary>
     ///     Maps the metadata to the PDF document information.
     /// </summary>
     /// <param name="metadata">The metadata.</param>
@@ -141,6 +267,10 @@ internal static class DocumentMetadata
     /// <param name="strict">Whether a missing field is a warning.</param>
     /// <param name="diagnostics">Receives the problems of the expansion.</param>
     /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">
+    ///     The place of the metadata (file and line), which a report of a missing field names as its location; or null, when
+    ///     the report names <paramref name="source"/> as before.
+    /// </param>
     /// <returns>The title, or null when <c>title</c> is the PDF title.</returns>
     public static string? ExpandPdfTitle(
         MetaMap metadata,
@@ -148,9 +278,165 @@ internal static class DocumentMetadata
         IReadOnlyDictionary<string, string>? constants,
         bool strict,
         List<Diagnostic> diagnostics,
-        string? source)
+        string? source,
+        SourcePlace? place = null) =>
+        ExpandPdfProperty(PdfTitleKey, "the title is", metadata, fallbackTitle, constants, strict, diagnostics, source, place);
+
+    /// <summary>
+    ///     Expands the <c>pdf-author</c> template of the metadata, the author of the PDF information (and of the XMP
+    ///     metadata) for a document whose author is not the signers (a tool-made report for an organization, a document that
+    ///     only approvers sign), by the rules of <see cref="ExpandPdfTitle"/>.
+    /// </summary>
+    /// <remarks>
+    ///     A list of authors is written <c>{author.*.name}</c> (a bare <c>{author}</c> of a list of maps expands to every
+    ///     text value, the roles too). The result is <see langword="null"/>, and the author of the metadata (the names at
+    ///     <c>author</c>) is the PDF author, when there is no template, when the expansion reported an error, or when it came
+    ///     out empty (which is reported).
+    /// </remarks>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansion.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">The place of the metadata, which a report of a missing field names; or null.</param>
+    /// <returns>The author, or null when the author of the metadata is the PDF author.</returns>
+    public static string? ExpandPdfAuthor(
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source,
+        SourcePlace? place = null) =>
+        ExpandPdfProperty(PdfAuthorKey, "the author is", metadata, fallbackTitle, constants, strict, diagnostics, source, place);
+
+    /// <summary>
+    ///     Expands the <c>pdf-subject</c> template of the metadata, the subject of the PDF information (and of the XMP
+    ///     metadata), by the rules of <see cref="ExpandPdfTitle"/>.
+    /// </summary>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansion.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">The place of the metadata, which a report of a missing field names; or null.</param>
+    /// <returns>The subject, or null when the <c>subject</c> (else <c>description</c>) of the metadata is the PDF subject.</returns>
+    public static string? ExpandPdfSubject(
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source,
+        SourcePlace? place = null) =>
+        ExpandPdfProperty(PdfSubjectKey, "the subject is", metadata, fallbackTitle, constants, strict, diagnostics, source, place);
+
+    /// <summary>
+    ///     Expands the <c>pdf-keywords</c> template of the metadata, the keywords of the PDF information (and of the XMP
+    ///     metadata), by the rules of <see cref="ExpandPdfTitle"/>; the text is split at the commas, each keyword is trimmed,
+    ///     and empty ones are dropped, as a <c>keywords</c> text of the metadata is read.
+    /// </summary>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansion.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">The place of the metadata, which a report of a missing field names; or null.</param>
+    /// <returns>The keywords, or null when the <c>keywords</c> of the metadata are the PDF keywords.</returns>
+    public static IReadOnlyList<string>? ExpandPdfKeywords(
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source,
+        SourcePlace? place = null)
     {
-        var template = TextOf(metadata, PdfTitleKey);
+        var text = ExpandPdfProperty(PdfKeywordsKey, "the keywords are", metadata, fallbackTitle, constants, strict, diagnostics, source, place);
+        if (text is null)
+        {
+            return null;
+        }
+
+        var keywords = text.Split(',').Select(keyword => keyword.Trim()).Where(keyword => keyword.Length > 0).ToList();
+        if (keywords.Count > 0)
+        {
+            return keywords;
+        }
+
+        ReportEmptyProperty(PdfKeywordsKey, TextOf(metadata, PdfKeywordsKey) ?? string.Empty, "the keywords are", strict, diagnostics, source, PlaceOfKey(metadata, PdfKeywordsKey, place));
+        return null;
+    }
+
+    /// <summary>
+    ///     Expands the four templates of the PDF information (<c>pdf-title</c>, <c>pdf-author</c>, <c>pdf-subject</c>, and
+    ///     <c>pdf-keywords</c>) into the information that the metadata gave, each by the rules of
+    ///     <see cref="ExpandPdfTitle"/>; a property whose template is not asked for, is absent, or gives nothing is left as
+    ///     it was.
+    /// </summary>
+    /// <param name="info">The information that the metadata gave.</param>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansions.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">The place of the metadata, which a report of a missing field names; or null.</param>
+    /// <param name="skipTitle">Whether the title is not expanded (a title was given by the caller).</param>
+    /// <param name="skipAuthor">Whether the author is not expanded (an author was given by the caller).</param>
+    /// <param name="skipSubject">Whether the subject is not expanded (a subject was given by the caller).</param>
+    /// <param name="skipKeywords">Whether the keywords are not expanded (keywords were given by the caller).</param>
+    /// <returns>The information with the expanded properties.</returns>
+    public static PdfInfo ExpandPdfInformation(
+        PdfInfo info,
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source,
+        SourcePlace? place,
+        bool skipTitle = false,
+        bool skipAuthor = false,
+        bool skipSubject = false,
+        bool skipKeywords = false) =>
+        info with
+        {
+            PdfTitle = skipTitle ? info.PdfTitle : ExpandPdfTitle(metadata, fallbackTitle, constants, strict, diagnostics, source, place),
+            PdfAuthor = skipAuthor ? info.PdfAuthor : ExpandPdfAuthor(metadata, fallbackTitle, constants, strict, diagnostics, source, place),
+            PdfSubject = skipSubject ? info.PdfSubject : ExpandPdfSubject(metadata, fallbackTitle, constants, strict, diagnostics, source, place),
+            PdfKeywords = skipKeywords ? info.PdfKeywords : ExpandPdfKeywords(metadata, fallbackTitle, constants, strict, diagnostics, source, place)
+        };
+
+    /// <summary>
+    ///     Expands the template of one property of the PDF information: a field template like the cells of a page header,
+    ///     against the metadata, with the theme constants.
+    /// </summary>
+    /// <param name="key">The metadata key of the template.</param>
+    /// <param name="what">The words that say which property is used when the template gives nothing (<c>the title is</c>, <c>the keywords are</c>).</param>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansion.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">The place of the metadata, or null.</param>
+    /// <returns>The text with its white space collapsed, or null when there is no template, the expansion reported an error, or it came out empty.</returns>
+    private static string? ExpandPdfProperty(
+        string key,
+        string what,
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source,
+        SourcePlace? place)
+    {
+        var template = TextOf(metadata, key);
         if (template is null)
         {
             return null;
@@ -160,26 +446,51 @@ internal static class DocumentMetadata
             ? metadata.With("title", new MetaScalar(fallbackTitle))
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
-        var expanded = FieldTemplate.Expand(template, new FieldContext(values, null, strict, constants), diagnostics, source);
+        var expanded = FieldTemplate.Expand(template, new FieldContext(values, null, strict, constants) { MetadataPlace = place }, diagnostics, source);
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
             return null;
         }
 
-        var title = string.Join(' ', expanded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        if (title.Length > 0)
+        var text = string.Join(' ', expanded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length > 0)
         {
-            return title;
+            return text;
         }
 
+        ReportEmptyProperty(key, template, what, strict, diagnostics, source, PlaceOfKey(metadata, key, place));
+        return null;
+    }
+
+    /// <summary>
+    ///     Gives the place where a key of the metadata was written, so that a report about the template it holds names that
+    ///     file and line.
+    /// </summary>
+    /// <param name="metadata">The metadata.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="fallback">The place to give when the key has none (the place of the metadata), or null.</param>
+    /// <returns>The place of the key, else the fallback.</returns>
+    private static SourcePlace? PlaceOfKey(MetaMap metadata, string key, SourcePlace? fallback) =>
+        metadata.TryGet(key, out var value) && value.Place is { } place ? place : fallback;
+
+    /// <summary>
+    ///     Reports a template of the PDF information that expands to nothing (PM0015, information; a warning in strict
+    ///     mode), so that the property of the metadata is used instead.
+    /// </summary>
+    /// <param name="key">The metadata key of the template.</param>
+    /// <param name="template">The template text.</param>
+    /// <param name="what">The words that say which property is used instead (<c>the title is</c>).</param>
+    /// <param name="strict">Whether the report is a warning.</param>
+    /// <param name="diagnostics">Receives the report.</param>
+    /// <param name="source">The file that holds the project, or null.</param>
+    /// <param name="place">The place of the key that holds the template (its file and line), which the report names, or null.</param>
+    private static void ReportEmptyProperty(string key, string template, string what, bool strict, List<Diagnostic> diagnostics, string? source, SourcePlace? place) =>
         diagnostics.Add(new Diagnostic(
             strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
             DiagnosticCodes.MissingField,
-            $"The '{PdfTitleKey}' template '{template}' expands to nothing; the title is used for the PDF information instead.",
-            source,
-            null));
-        return null;
-    }
+            $"The '{key}' template '{template}' expands to nothing; {what} used for the PDF information instead.",
+            place?.File ?? source,
+            place?.Line));
 
     /// <summary>
     ///     Reads the text at a path when it is a non-blank scalar.

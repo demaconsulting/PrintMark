@@ -83,23 +83,21 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
   out. Write `\{{?` for a literal `{?`, and `}}` for a literal `}` inside a group. The text is read from left to right,
   so in `{? a {x}}}` the `}` after the field closes the field, and the `}}` after it is a literal brace and does not
   close the group.
-- A field in a group that is left out is never reported as missing; a field in a group that is written is reported as
-  before, so write `{name|}` when empty is fine.
-
-The groups work in every place that reads fields: header and footer cells, layer text, `when`, and `src`, the title and
-rows of signatories, and the `output` of a project.
+- A field of a group that is left out is not reported as missing; one of a group that is written is, so write `{name|}`
+  when empty is fine.
 
 ## The PDF title
 
-`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it.
+`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it. `pdf-author`,
+`pdf-subject`, and `pdf-keywords` work the same; see [[metadata]].
 
 ## Line breaks in values
 
 A value may run over several lines where it is printed. Write `<br>` (also `<br/>` or `<br />`, in any case) in it, or
 let it hold a line ending: a `|` block scalar, or `\n` in a double-quoted string. The text is broken there, and the
 spaces around the break are dropped. `role: "Head of Design <br> Program Office"` prints as two lines in a signatory
-row or a header cell. The one line ending that a `|` scalar keeps at its end is dropped, so `role: |` followed by two
-lines gives two lines, and a folded or plain value that spans lines is folded into spaces by YAML as before. Only the
+row or a header cell. The one line ending that a `|` scalar keeps at its end is dropped. In a signatory row the next
+line starts under the first; a break that is not honored prints as a space. Only the
 values are read this way: a `<br>` in the text of a theme or of a constant is printed as written, and the PDF title
 keeps the text of the metadata as it was written.
 
@@ -119,8 +117,10 @@ while pages are laid out, so only headers, footers, and page layers can use them
 
 ## Defaults and diagnostics
 
-A field without a value expands to nothing: `PM0015` information, a warning in strict mode, so give the field a value or
-a default. A line whose fields are all empty is dropped, and a cell wider than its box is cut with an ellipsis. A
+A field without a value expands to nothing: `PM0015` information, a warning in strict mode, never an error, at
+the `file:line` where the metadata is, with the theme `file:line` of the template in the text, so give the field a
+value or a default. In the `output` of a project it is a `PM0012` error in every mode; use `{name|default}`. A line
+whose fields are all empty is dropped. A
 malformed field (a bad name, a `{` never closed, a `}` without `{`) or a late field in a static place, such as the
 output template, is the `PM0016` error. A theme constant that hides a metadata key of the same path is a `PM0016`
 warning, and the constant wins. A conditional group inside another group, or one that is never closed, is a `PM0016`

@@ -144,8 +144,8 @@ public partial class LayoutSubsystemTests
         Assert.Equal(2, SignRules(layout).Count);
 
         // Assert: the only report is the one for the field that nothing defines (issue 60), and the omitted rows add none
-        var reported = Assert.Single(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        Assert.Equal(DiagnosticCodes.MissingField, reported.Code);
+        var reported = Assert.Single(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info || d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.MissingField), (reported.Severity, reported.Code));
         Assert.Contains("'{ghost}'", reported.Message, StringComparison.Ordinal);
     }
 
@@ -180,8 +180,8 @@ public partial class LayoutSubsystemTests
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
 
         // Assert: the unknown field is reported once, whatever the number of signers
-        var report = Assert.Single(reported.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity != DiagnosticSeverity.Info);
-        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        var report = Assert.Single(reported.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal(DiagnosticSeverity.Info, report.Severity);
     }
 
     /// <summary>

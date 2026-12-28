@@ -489,6 +489,8 @@ package PrintMarkLibrary_Theme {
         attribute customStyles : BlockStyle [0..*];
         attribute admonitions : AdmonitionStyle [0..*];
         attribute spans : SpanStyle [0..*];
+        // The file and line of each theme text that has a field, by the text as written (not part of the equality of themes)
+        attribute templateOrigins : String [0..*];
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -503,6 +505,7 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/FontWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",

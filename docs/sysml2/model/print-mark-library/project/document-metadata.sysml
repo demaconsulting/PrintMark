@@ -3,7 +3,7 @@ package PrintMarkLibrary_DocumentMetadata {
     private import ScalarValues::*;
 
     attribute def MetaValue {
-        doc /* A node of the metadata tree: a text, a list, or a map. */
+        doc /* A node of the metadata tree: a text, a list, or a map. Each node remembers the file and line where it was written (or the command-line option that gave it), and the place stays with the node when the levels of the metadata are layered. */
     }
 
     attribute def MetaScalar :> MetaValue {
@@ -30,6 +30,11 @@ package PrintMarkLibrary_DocumentMetadata {
         attribute 'subject' : String [0..1];
         attribute keywords : String [0..*];
         attribute language : String [0..1];
+        // The title, author, subject, and keywords that the pdf-title, pdf-author, pdf-subject, and pdf-keywords templates expanded to
+        attribute pdfTitle : String [0..1];
+        attribute pdfAuthor : String [0..1];
+        attribute pdfSubject : String [0..1];
+        attribute pdfKeywords : String [0..*];
     }
 
     part def DocumentMetadata {
@@ -39,7 +44,10 @@ package PrintMarkLibrary_DocumentMetadata {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs",
                 "src/DemaConsulting.PrintMark/MetaValue.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs");
             designFiles = ("docs/design/print-mark-library/project/document-metadata.md");
             verificationFiles = ("docs/verification/print-mark-library/project/document-metadata.md");
             requirementFiles = ("docs/reqstream/print-mark-library/project/document-metadata.yaml");

@@ -26,6 +26,10 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
   `ArgumentNullException`; the last list index is found and an index past the end, a negative index, a non-numeric
   segment on a list, and an empty trailing segment find nothing.
 - `DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths`: every text value by sorted dotted path.
+- `DocumentMetadata_Layer_Levels_KeepTheFileAndLineOfEveryKey` (`PrintMark-DocumentMetadata-KeyPlaces`): with two files,
+  a key of the lower level that a map merge keeps has the place of the lower file, a replaced key and a merged map have
+  the place of the higher file, a path that was set by the command line has the place of that value (`--meta`, no line)
+  and the other keys keep their places, and a copy with line breaks keeps every place.
 - `MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal`: nested paths create maps, list items are addressed,
   the original is unchanged, and a path with an empty segment is refused.
 - `MetaMap_TryWith_IndexWithinList_SetsTheFieldAndKeepsTheOriginal`: an index within a list of three revisions sets one
@@ -82,6 +86,22 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
   `PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells` in the Compiler tests): an empty
   result falls back to `title` with a note, a missing field is a note and a strict warning, and a late field is a
   PM0016 error.
+
+The templates of the other PDF properties are in `Project/DocumentMetadataPdfPropertiesTests.cs`
+(`PrintMark-DocumentMetadata-PdfProperties`):
+
+- `DocumentMetadata_ExpandPdfProperties_NoTemplates_GiveNothing`: metadata without the three templates gives no value
+  and no diagnostic, and `ToPdfInfo` still maps `author`.
+- `DocumentMetadata_ExpandPdfProperties_Templates_ExpandLikeAHeaderCell`: `pdf-author` reads `{author.*.name}` and a
+  theme constant, `pdf-subject` drops a conditional group and uses a default and collapses white space, and
+  `pdf-keywords` splits a list and a literal at the commas, trims, and drops empty keywords.
+- `DocumentMetadata_ExpandPdfProperties_BadTemplates_AreReportedAtThePlaceOfTheMetadata`: a template that expands to
+  nothing is one PM0015 note that names the property ("the author is used", "the keywords are used"), a keywords text of
+  commas only is the same note, a missing field is PM0015, a late field is a PM0016 error, each at the metadata place
+  (`printmark.yaml`, line 4; the empty template at the line of its own key), a warning when strict, and the result is
+  null.
+- `DocumentMetadata_ExpandPdfInformation_SkippedProperties_AreNotExpanded`: a property whose skip flag is set is left as
+  it was and reports nothing (a template with a missing field does not report), the others are expanded.
 
 The parsing of front matter from a Markdown file is not a scenario of this unit: it is verified by
 `MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` in `MarkdownParserTests.cs`, which belongs to the

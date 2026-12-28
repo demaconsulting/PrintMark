@@ -456,10 +456,20 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle` (`PrintMark-Lib-Metadata`): A `pdf-title`
   template in the front matter is the title of the information dictionary and of the XMP metadata, the outline keeps
   the heading, the file is valid PDF/A-3 and PDF/UA, and a title option wins.
+- `PrintMarkLibrary_Metadata_PdfAuthorSubjectKeywords_FrontMatterTemplatesSetInfoAndXmp` (`PrintMark-Lib-Metadata`):
+  `pdf-author`, `pdf-subject`, and `pdf-keywords` templates in the front matter are the author, the subject, and the
+  keywords of the information dictionary and of the XMP metadata, the file is valid PDF/A-3 and PDF/UA, and the options
+  win.
 - `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
   the information dictionary.
+- `PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine`
+  (`PrintMark-Lib-MissingFieldLocation`): The tool run on a project whose header reads `{docnumber}` and whose signatory
+  group has the empty text `N/A: {reason}` prints two lines of the form `Info: file:line: PM0015: ...` (stdout) at the
+  project file and the line of its `metadata` key, `Warning:` lines with `--strict`, no `Error:` line, exits with 0 and
+  writes the file in both runs, and the messages name the theme file and line of each template; plain sources with a
+  theme give the report at the front matter of the first file.
 - `PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote` (`PrintMark-Lib-EmptyInput`): An empty source gives
   one valid blank page and a note.
 - `PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions`
@@ -845,15 +855,15 @@ reads the PDF file back.
   (`PrintMark-Lib-SignatoryRowFields`, a theory of the three PDF/A levels): the rows `{group} {index} (no. {n})` plus a
   line, with strict and a PDF/A level, give a valid file with no PDF/A or accessibility finding and no warning, the
   text `Author 1 (no. 1)`, `Approver 1 (no. 2)`, and `Approver 2 (no. 3)`, and the same bytes on a second run.
-- `PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
-  row `{group.heading} ...` of the issue gives one `MissingField` warning that names `{group.heading}` and a successful
-  build, and with strict the same report is an error and the build fails.
+- `PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`):
+  the row `{group.heading} ...` of the issue gives one `MissingField` note that names `{group.heading}` and a successful
+  build, and with strict the same report is a warning and the build still succeeds (never an error).
 - `PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField`
   (`PrintMark-Lib-SignatoryRowFields`): the tool run with the command of issue 60 (`--file-access within --allow-root
   docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, and has `Author`, `Approver`, and
   `Approver` before the anchors and `Date` of its three signing lines; with `{group.heading}` the strict run exits
-  with a non-zero code and reports `PM0015`, and the run without `--strict` exits with 0 and reports `PM0015` as a
-  warning.
+  with 0, writes the file, and reports `PM0015` as a warning, and the run without `--strict` exits with 0 and reports
+  `PM0015` as a note.
 - `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues`
   (`PrintMark-Lib-SignatoryLayerLimits`): the cover of issue 61 (a title, an approvals layer with `top: {below: title,
   gap: 12pt}`, `bottom: 66`, `height: auto`, and a Date layer above it; one author and twelve approvers; built with

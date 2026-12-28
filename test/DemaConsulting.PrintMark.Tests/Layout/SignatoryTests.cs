@@ -433,10 +433,11 @@ public class SignatoryTests
 
     /// <summary>
     ///     Proves that a field no signer or metadata defines (the <c>{group.heading}</c> of the issue) is reported with PM0015:
-    ///     a warning that leaves the build successful, and an error with --strict that fails it.
+    ///     information that leaves the build successful, and a warning with --strict that leaves it successful too (a
+    ///     missing field is never an error).
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode()
+    public void PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode()
     {
         // Arrange
         const string rows = "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}\"";
@@ -448,9 +449,10 @@ public class SignatoryTests
         // Assert
         Assert.True(lenient.Success);
         var warning = Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
-        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Equal(DiagnosticSeverity.Info, warning.Severity);
         Assert.Contains("{group.heading}", warning.Message, StringComparison.Ordinal);
-        Assert.False(strict.Success);
-        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity == DiagnosticSeverity.Error);
+        Assert.True(strict.Success);
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity == DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity == DiagnosticSeverity.Error);
     }
 }

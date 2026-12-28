@@ -868,6 +868,50 @@ sections:
               - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
               - PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
 
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`)
+              from the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the
+              front matter of plain sources, expanded with the theme constants, in this order of precedence: the option
+              of the compiler, the template, the key of the metadata (`author`, `subject` else `description`,
+              `keywords`), so that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives
+              nothing leaves the file byte for byte as it was, and the signers of the document are not changed by the
+              template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, and the `pdf-*` templates at the file and line where the metadata really is
+              (the nearest key that exists, else the project or defaults file at its `metadata` key, a metadata file,
+              the first front matter block, or the command-line option), naming in the message the theme file and line
+              of the template where they are known, as information and as a warning when the build is strict, so that a
+              strict build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists
+              - PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
+
           - id: PrintMark-Compiler-StrictMode
             title: >-
               The Compiler shall report a link to a heading or file of the document that cannot be found as an error

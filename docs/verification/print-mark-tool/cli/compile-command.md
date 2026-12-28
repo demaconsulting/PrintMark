@@ -429,6 +429,11 @@ the author of `--author`. This scenario is tested by `CompileCommand_Run_Project
 gives the expanded text as the title of the file; `--title` beats the template; and `--meta pdf-title=...` replaces the
 template. This scenario is tested by `CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins`.
 
+**CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner**: `--meta pdf-author=Example Co` sets
+the Author of the file without a signer of that name; `--author` alone sets the Author and a signer; and with a
+`pdf-author` in the project the Author is the template and the person of `--author` still signs. This scenario is tested
+by `CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner`.
+
 **CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf**: A project with a subject and a language is compiled with
 `--subject`, `--keywords`, and `--language`; the file keeps the title of the project and carries the subject, the
 keywords, and the language of the command line. This scenario is tested by
@@ -443,6 +448,14 @@ is tested by `CompileCommand_Run_ProjectWithMetaOption_OverridesMetadataAndOutpu
 without and with `--strict`; the first run writes a `Warning:` with code `PM0013` and exit code 0, and the second
 reports an `Error:` with the same code, exits with 1, and writes no file. This scenario is tested by
 `CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing`.
+
+**CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile**: A project whose output is
+`{rev}.pdf`, where `rev` has no value, is compiled in a folder that already holds a file named `.pdf`, without and with
+`--strict`; each run prints an `Error:` that says that the output file name needs the field `{rev}`, which has no value
+(and no `PM0015`), exits with 1, and writes no file, the folder holds the same files as before, and the existing file
+keeps its text. A second project with `{rev|draft}.pdf` writes `draft.pdf` and exits with 0, also with `--strict`, and
+still leaves the existing file as it was. This scenario is tested by
+`CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile`.
 
 **CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing**: A project whose Markdown links to an anchor
 that does not exist is compiled without and with `--strict`; the first run writes a `Warning:` with code `PM0028`, exits

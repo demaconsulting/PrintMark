@@ -77,8 +77,18 @@ before:
    source); every other problem about the project as a whole (a file listed twice, a pattern that matches nothing, no
    input file, a language that is not a language tag, an output problem, a name used twice for an attachment) takes its
    source the same way, through `SourceOf`. `DocumentMetadata.Layer` merges the levels. The PDF information is derived
-   and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfTitle` expands
-   the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is set.
+   and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfInformation`
+   expands the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is
+   set, and the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates into `PdfInfo.PdfAuthor`, `PdfSubject`, and
+   `PdfKeywords` (always: `--author` is the metadata key `author`, so it does not stop `pdf-author`, and the compiler
+   lets its own options win). `LayerMetadata` also chooses the place of the metadata
+   (`DocumentMetadata.PlaceOfMetadata`: the `metadata` key of the project or defaults file, else the last metadata file,
+   else the first front matter block, else the command-line option `--meta`/`--title`/`--author`, else the project
+   file), which the loader hands to the `pdf-*` expansions and keeps as `PrintMarkProject.MetadataPlace` for the
+   compiler: a report of a missing field (PM0015) is located at the nearest key that exists (every key keeps the file
+   and line it was written at when the levels are layered; `--meta`, `--title`, and `--author` values have the option as
+   their file and no line), else there. A frame of a Pandoc defaults file that has no metadata of its own leaves the
+   place of the defaults file in the merged map, so the report names the defaults file.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project and a `ThemeAssets` that collects the references that host themes name), heading numbering of the
@@ -99,10 +109,15 @@ before:
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`
-   for each value, a constant included (control and reserved characters become `-`, `..`
-   becomes `-`, trailing dots and spaces are removed, and a reserved device name is prefixed with `_`); a late field is
-   an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
-   so a link or hard link to an input counts).
+   for each value, a constant included (control and reserved characters become `-`, `..` becomes `-`, trailing dots and
+   spaces are removed, and a reserved device name is prefixed with `_`); a late field is an error; a field of the
+   template that has no value (no default, and not left out by a conditional group), and a theme constant that is not
+   defined, are an error with or without strict mode, a `PM0012` that names the field, the output, and the line of the
+   `output` key, and no path is resolved (the `FieldContext.MissingFields` collector gives the names, and the `PM0015`
+   reports of the expansion are dropped): the output decides where the file is written, so it is the one field without a
+   value that is not a note (a name such as `.pdf` would hide a file or replace one); an expansion that names no file
+   (empty, or ending at a folder) is an error too; the path is joined to the folder of the project and may not be an
+   input file (compared by `IdentityKey`, so a link or hard link to an input counts).
 7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. The root
    project file is read through the host scope when it is a host input, and so is a theme source made by
    `ThemeSource.FromHostFile` (through the scope that it carries); every other file, including the frame project of a
@@ -115,7 +130,9 @@ before:
    a project file, the embedded sources are named relative to the common folder of the inputs
    (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
    be read is an error; an extra file without a relationship has `Supplement`.
-8. `ApplyStrict` turns every warning into an error when `strict`; the project is created.
+8. `ApplyStrict` turns every warning into an error when `strict`, except PM0015 (a missing field), which stays a warning
+   in strict mode and is never an error (the output file name is the one exception and was refused in step 6, with
+   `PM0012`); the project is created.
 
 ##### Failed(overrides, diagnostics, rootStrict)
 
@@ -128,13 +145,15 @@ says the same.
 
 #### Strict Mode
 
-Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
-a pattern that matches nothing, a broken block of front matter, a
-metadata override whose list index cannot be applied (PM0037), and
-a missing output field (which the output step reports as a warning in strict mode). The ignored Pandoc keys (PM0014),
-the `template` included, are Info and never fail a strict load. It applies to a usable project and
-to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
-the loader and keep their severity.
+Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013), a
+pattern that matches nothing, a broken block of front matter, a metadata override whose list index cannot be applied
+(PM0037), and a missing field is not among them: PM0015 is Info, and a Warning in strict mode (reported so by the
+`pdf-*` expansions, left alone by `ApplyStrict`), never an Error. The one exception is a field of the output file name
+that has no value, which is an Error in every mode (`PM0012`, no output path) because the name decides where the file is
+written. The ignored Pandoc keys
+(PM0014), the `template` included, are Info and never fail a strict load. It applies to a usable project and to a
+project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by the
+loader and keep their severity.
 
 #### Error Handling
 

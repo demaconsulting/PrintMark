@@ -599,14 +599,14 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   (`PrintMark-Layout-StackedSignatoryRowOmission`): of seven row templates (literal text, literal text with a role, a
   missing field with a role, a field with a white space value, a name and a role, a line, and two braces) the signer
   without a role keeps the literal row, the name row, the line row, and the braces, the signer with a role also keeps
-  the two rows with the role, and the only report is the `MissingField` warning for the missing field, which nothing
+  the two rows with the role, and the only report is the `MissingField` note for the missing field, which nothing
   defines, that the omitted rows do not add to.
 - `LayoutSubsystem_StackedSignatories_RowFields_GroupIndexAndNumber_AreOnEverySignersRow`
   (`PrintMark-Layout-SignatoryRowFields`): with one author and thirty approvers and the row `{group} {index}/{n}` plus a
   line, every one of the 31 signing lines starts with its own group (`Author 1/1`, `Approver 1/2`, ... `Approver
   30/31`), the place restarts in each group, the number counts over the document, the group that needs a second page
   repeats the label on its rows there, nothing is reported, and a row with `{group.heading}` is reported once as a
-  `MissingField` warning for all signers.
+  `MissingField` note for all signers.
 - `LayoutSubsystem_SignatoriesLayerBox_BottomAnchoredWithoutMax_GrowsOnlyToTheContentTop`,
   `LayoutSubsystem_SignatoriesLayerBox_TopAnchoredWithoutHeight_StopsAtTheContentBottom`,
   `LayoutSubsystem_SignatoriesLayerBox_ExactFit_NeverDropsASigner`,
@@ -641,6 +641,11 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   inside the width and never cutting, the gap, the units, every kind of field, the last text, the anchors and signature
   fields, and rows without widths as before; `PrintMark-BlockLayouter-SignatoryBadRowWidth`: `PM0016` for a malformed
   width and no `PM0015` for a field with a width).
+- `PrintMark-Layout-SignatoryRowLineBreaks` has no test of its own: it is proved by the tests of its child, the
+  `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`: the break of the last text of a row with a
+  gap, a width, or a line at the line feeds of a value, the next line at the x of the first, a line feed that is not
+  honored as a space, a value that is also too long, several breaks with an empty line, a line ending of Windows, a
+  break in an earlier text of the row, and the fixed-width field and a value without a break as before).
 - `PrintMark-Layout-SignatoryRowAlign` has no test of its own: it is proved by the tests of its children, the
   `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowAlign`: right, center, and left inside the width, line by
   line for wrapped text, the lines not moved, a group and a default; `PrintMark-BlockLayouter-SignatoryBadRowAlign`:

@@ -242,6 +242,53 @@ others, or a diagnostic out of the order of the stages is a failure.
   `A3u`): a `pdf-title` with `&`, `<`, `>`, both quotes, accented and CJK letters, and an emoji is the Info title and
   the XMP `dc:title` unchanged, the XMP packet is well-formed UTF-8 XML with the metacharacters escaped, and the PDF/A
   and accessibility checks pass.
+- `PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner` and
+  `PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners`
+  (`PrintMark-Compiler-PdfProperties`; the two cases of issue 99): a project with `pdf-author: Example Co`, no `author`,
+  and an approver has the Info `/Author` and the XMP `dc:creator` "Example Co" and prints no such signer; with an
+  `author` list, the PDF author is the template and the pages (the text of every page) are those of the same document
+  without it, the signer unchanged.
+- `PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp`: `pdf-subject` and `pdf-keywords` give the Info
+  `/Subject` and `/Keywords` and the XMP `dc:description` and `pdf:Keywords`, the keywords split, trimmed, and joined
+  with a comma and a space, over a `subject` and `keywords` of the metadata.
+- `PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte`: a document with the
+  templates absent, `none`, or expanding to nothing is byte for byte the same file, with the author, the subject, and
+  the keywords of the metadata, and the last case reports one PM0015 note for each template.
+- `PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle`: a missing field is a note at line 3
+  (the `metadata` key) and a warning in a strict project that still builds, and a late field is a PM0016 error that
+  leaves the author of the metadata.
+- `PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates`: the author, subject, and keywords of the options are the
+  PDF information of a project and of plain sources, the templates of the plain sources are not expanded (no report),
+  and without the options the plain sources use the templates.
+- `PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames`,
+  `PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree` (a theory of `A3a` and
+  `A3u`), and `PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor`: `{author.*.name}` and
+  `{theme.company}` expand, special characters, accents, and CJK letters are the same in Info and XMP for PDF/A, and the
+  front matter of plain sources is read.
+- `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`,
+  `PrintMark-DocumentMetadata-KeyPlaces`): the place of the metadata is the place of the `metadata` key of the project
+  or defaults file, else the last metadata file, else the line of the first key of the first front matter block, else
+  the command-line option (`--meta`, with no line), else the project file at line 1, else the first source at line 1,
+  and none when there is no source.
+- `Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell`
+  (`PrintMark-Compiler-MissingFieldLocation`): a header cell that reads a missing field is reported at the metadata
+  place of the layout options (information; a warning when strict) with the theme file and line of the cell in the
+  message, and a layout without a place keeps the surface name.
+- `PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject` (a theory of lenient
+  and strict projects),
+  `PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate` (the same),
+  and `PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter`: the report is at the
+  project file and the line of its `metadata` key (4 or 5 in the fixtures), or at the front matter of the first plain
+  source, as information and as a warning when strict, the build succeeds, the message names the theme file and line of
+  the header cell, of the signatory `rows` template, and of the `empty-rows` template. The places of the other sources
+  of metadata (a metadata file, the front matter of a project, `--meta`, a Pandoc defaults file with or without a frame)
+  are verified at the `ProjectLoader` unit (`PrintMark-ProjectLoader-MetadataPlace`).
+  `PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists` (with the tool as a process): a
+  missing field of a signatory row or of `empty-rows` is reported in the form `Info: file:line: PM0015:` at the file
+  and line of its nearest key that exists (`author.0` for `{author.0.email}`, the empty `approver` list for
+  `{approver.0.email}`), and a missing theme constant at the theme file and line of its template.
+  `PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine`: a header cell that is only `}`
+  is reported as `PM0016` at the theme file and line, not at the surface name.
 - `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
   the title of the project overrides win over the template, the template wins over `title`, and the front matter of
   plain sources works the same way.

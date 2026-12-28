@@ -239,22 +239,27 @@ sections:
                   - CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins
                   - CompileCommand_Run_MetaWithoutDirectOption_BeatsProject
                   - CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins
+                  - CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner
               - id: PrintMark-CompileCommand-Strict
                 title: >-
                   The CompileCommand class shall, when the strict flag of the context is set, make errors of the
                   findings that strict mode covers (a link or anchor that has no target, a picture or page-layer image
-                  that is missing or cannot be read, the warnings about the project,
-                  metadata, and theme files, a missing field of the output file name template, and a PDF/A finding),
-                  report each with its code, exit with 1, and write no file, and shall leave those findings warnings
-                  otherwise; the other warnings that arise while the pages are laid out stay warnings.
+                  that is missing or cannot be read, the warnings about the project, metadata, and theme files, and a
+                  PDF/A finding), report each with its code, exit with 1, and write no file, and shall leave those
+                  findings warnings otherwise; a missing field, PM0015, is a warning and never an error, except a field
+                  of the output file name, which is an error in every mode; the other warnings that arise while the
+                  pages are laid out stay warnings. The output file name that needs a field without a value is refused
+                  with exit code 1 with or without the flag, and no file is written or replaced.
                 justification: |
                   A release build must not ship a document with a broken link or an ignored key. Strict mode turns the
                   findings that a draft tolerates into failures of the build, and a build without the flag must keep
                   succeeding with the same warnings. The scope is stated exactly (owner decision D4) so that nobody
-                  expects strict mode to catch what it does not.
+                  expects strict mode to catch what it does not. The output file name decides where the file is written,
+                  so a gap in it can never be a warning.
                 tests:
                   - CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing
                   - CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing
+                  - CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile
 
               - id: PrintMark-CompileCommand-StrictFiles
                 title: >-

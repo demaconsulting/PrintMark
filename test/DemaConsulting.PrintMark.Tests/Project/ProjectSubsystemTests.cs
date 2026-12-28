@@ -603,15 +603,15 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that strict mode, from the file or from the command line, makes every warning an error (and a missing
-    ///     field, a note otherwise, a warning and so an error), and that without it the same project loads.
+    ///     Proves that strict mode, from the file or from the command line, makes every warning an error except a missing
+    ///     field (a note, and a warning in strict mode, never an error), and that without it the same project loads.
     /// </summary>
     [Fact]
-    public void ProjectSubsystem_Load_Strict_WarningsBecomeErrors()
+    public void ProjectSubsystem_Load_Strict_WarningsBecomeErrorsExceptMissingField()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\noutput: \"{missing}.pdf\"\n");
+        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\nmetadata: {pdf-title: \"{missing}\"}\n");
         Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutputs: x\n");
         Write(scratch, "a.md", "x\n");
 
@@ -627,8 +627,8 @@ public class ProjectSubsystemTests
         Assert.True(viaFile.HasErrors);
         Assert.Contains(viaFile.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
         Assert.True(viaOption.HasErrors);
-        Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity != DiagnosticSeverity.Error);
-        Assert.Contains(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.MissingField });
+        Assert.DoesNotContain(viaOption.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Code != DiagnosticCodes.MissingField);
+        Assert.Contains(viaOption.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.MissingField });
     }
 
     /// <summary>

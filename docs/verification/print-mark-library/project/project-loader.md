@@ -96,13 +96,36 @@ diagnostic is a failure.
   none is an exception.
 - `ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues`,
   `ProjectLoader_SanitizeFileNamePart_Value_IsHarmless`, `ProjectLoader_Load_BadOutput_IsError`,
-  `ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField`, and
+  `ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeading`, and
   `ProjectLoader_Load_OutputOverride_IsUsedLiterally`: hostile field values, reserved names, rooted and parent paths, a
-  late field, an output that is an input, the title fallback and the note for a missing field, and the literal
-  command-line path.
+  late field, an output that is an input, the title fallback (with a default for another field, so no report), and the
+  literal command-line path.
+- `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath`
+  (`PrintMark-ProjectLoader-OutputNameMissingField`, a theory of lenient and strict mode): `{title}-{rev}.pdf` with no
+  `rev`, and `{only}.pdf`, are each one `PM0012` error that names the field, the output, and the line of `output` in the
+  project file and says that it is an error also without strict mode, there is no `PM0015` for the output, no output
+  path is resolved, and the load has errors.
+- `ProjectLoader_Load_OutputWithDefaultsOrUndefinedConstant_DefaultsResolveAndTheConstantIsAnError`:
+  `{missing|fallback}` and `doc{missing|}` resolve to `fallback.pdf` and `doc.pdf` with no report, also in strict mode;
+  an undefined theme constant is an error that names the constant; `out/{missing|}`, which names no file, is an error,
+  and none of the refused outputs has a path.
 - `ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays`: a lax project loads with a warning (an unknown key) and
-  a note; from the file or the command line, strict mode makes the unknown key an error, makes it have errors, and
-  leaves no note.
+  a note (a missing field of the `pdf-title` template); from the file or the command line, strict mode makes the
+  unknown key an error, makes it have errors, and turns the note into a warning that stays a warning (PM0015 is never
+  an error; the output name is the one exception and is covered above).
+- `ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey`,
+  `..._MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter`,
+  `..._MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey`,
+  `..._MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption`,
+  `..._MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata`, and
+  `..._MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata`
+  (`PrintMark-ProjectLoader-MetadataPlace`): a `pdf-title` template that reads `{edition}`, which nothing defines, is
+  reported (`PM0015`) at `two.yaml` line 3 when the last of two metadata files holds the metadata, at the `metadata` key
+  of the project (line 4) when it has one, at line 2 of the Markdown file when only a front matter has metadata, at
+  `--meta` with no line when only `--meta` gave it, at the defaults file and the line of its `metadata` key (3 for a
+  plain defaults file, 2 for a defaults file with a frame that has no metadata and for a frame that names a project, 6
+  for the frame that has a `metadata` key of its own), and, for `{author.0.email}` and `{approver.0.email}`, at the line
+  of `author.0` in the front matter and at `--meta`, the files that wrote the nearest key.
 - `ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError`: the definition of the
   issue (a template, filters, a contents page with a depth, and numbered sections) loads with no error under strict mode
   from the command line and only notes (`PM0014`), while an unknown key in a definition with a template is an error

@@ -940,8 +940,9 @@ sections:
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
           creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
           deterministic output), in the PDF file, shall name itself and its version as the producer, and shall derive
-          a title when none is given, and shall set the title of the PDF information from a `pdf-title` template of the
-          metadata when the document has one.
+          a title when none is given, and shall set the title, the author, the subject, and the keywords of the PDF
+          information from the `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata
+          when the document has them (an author that does not sign, for example), the options of the caller winning.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
@@ -954,11 +955,37 @@ sections:
           - PrintMark-Rendering-MetadataEscaping
           - PrintMark-Compiler-Title
           - PrintMark-Compiler-PdfTitle
+          - PrintMark-Compiler-PdfProperties
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
           - PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle
+          - PrintMarkLibrary_Metadata_PdfAuthorSubjectKeywords_FrontMatterTemplatesSetInfoAndXmp
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
+
+      - id: PrintMark-Lib-MissingFieldLocation
+        title: >-
+          The library shall report a field with no value (PM0015) as information, and as a warning when the build is
+          strict, never as an error, at the file and line where the metadata really is (the nearest key that exists,
+          else the `metadata` key of the project or defaults file, a metadata file, the front matter, or the
+          command-line option `--meta`, so that a tool that reads `Severity: file:line: PM0015:` can attach it), naming
+          in the message the theme file and line of the template that reads the field where they are known; the one
+          exception is a field of the output file name, which is an error with or without strict mode and writes
+          nothing.
+        tags: [system]
+        justification: |
+          A missing field is easy to overlook and hard to find without a place; the report must say which file lacks the
+          key and where the template is, and an optional field must not fail a strict build. The output file name
+          decides where the file is written, so a gap in it must stop the build instead of writing under a surprising
+          name or replacing a file.
+        children:
+          - PrintMark-Compiler-MissingFieldLocation
+          - PrintMark-FieldTemplate-MissingFieldLocation
+          - PrintMark-Theme-TemplateOrigins
+          - PrintMark-Project-MetadataPlace
+          - PrintMark-Project-OutputName
+        tests:
+          - PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine
 
       - id: PrintMark-Lib-EmptyInput
         title: >-
@@ -1952,6 +1979,7 @@ sections:
           - PrintMark-FieldTemplate-LineBreaksOnlyValues
           - PrintMark-FieldTemplate-LineBreaksCopy
           - PrintMark-LineBreaker-LineFeedBreaks
+          - PrintMark-Layout-SignatoryRowLineBreaks
         tests:
           - PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines
 
@@ -3895,8 +3923,8 @@ sections:
           over the document (`{n}`), also in a conditional group and as a column of the table layout, so that every
           signing line can begin with its group; let a key of the signer win over these fields and these fields win over
           a key of the document; and report a field of a row that no signer, no row field, and no metadata defines, and
-          that has no default, as PM0015, a warning that is an error in a strict build; and give a file that stays
-          PDF/A and accessible and is the same for the same input.
+          that has no default, as PM0015, a note, and a warning (never an error) in a strict build; and give a
+          file that stays PDF/A and accessible and is the same for the same input.
         tags: [system]
         justification: |
           A controlled document shows the group (Author, Approver) beside every signing line; without a field for it
@@ -3908,7 +3936,7 @@ sections:
         tests:
           - PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup
           - PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic
-          - PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode
+          - PrintMarkLibrary_Signatories_StackedUnknownField_IsInfoAndWarnsInStrictMode
           - PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField
 
       - id: PrintMark-Lib-SignatoryLayerLimits

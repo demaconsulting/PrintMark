@@ -28,12 +28,14 @@ inputs are:
   signature-field settings.
 - **`LayoutOptions`** (record): the numbering runs by name (style, start number, blank-page policy, and prefix), the
   side of the first physical page, whether page labels are written, the images that layers draw, and the number of
-  passes after which the page numbers of a generated part are given up as unstable (5 by default).
-  `LayoutOptions.Default` is one arabic run `main` whose first page is a right-hand page, with no page labels. The
-  rule for page labels is one rule: every page is numbered in its run (a document without runs is one arabic run in
-  which a cover counts as page 1), and the ranges of PDF page labels are written from those runs exactly when the
-  options ask for labels (a project with page runs does); otherwise no labels are written and the viewer shows the
-  physical order.
+  passes after which the page numbers of a generated part are given up as unstable (5 by default), and the place of the
+  metadata of the document (`MetadataPlace`: file and line), which every `FieldContext` of the layout carries (with the
+  `TemplateOrigins` of the theme) so that a report of a missing field in the page furniture, a page layer, or a
+  signatory block is located at the metadata and names the theme template. `LayoutOptions.Default` is one arabic run
+  `main` whose first page is a right-hand page, with no page labels. The rule for page labels is one rule: every page is
+  numbered in its run (a document without runs is one arabic run in which a cover counts as page 1), and the ranges of
+  PDF page labels are written from those runs exactly when the options ask for labels (a project with page runs does);
+  otherwise no labels are written and the viewer shows the physical order.
 
 Internally an `Entry` is one row with its part, the template of the page it would start, whether it forces a break, and
 the side it must start on; a `PartPlan` is one part with the templates, content width, and rows that pass 1 decided; a

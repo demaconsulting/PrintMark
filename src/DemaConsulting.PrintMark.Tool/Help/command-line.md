@@ -100,16 +100,17 @@ layer (`PM0019`, `PM0024`, `PM0025`); a diagram that cannot be drawn (`PM0026`) 
 picture option that does nothing (`PM0044`); an equation shown as TeX source (`PM0045`); a character that no font has
 (`PM0035`); a theme weight or style with no font face (`PM0052`); clipped text or a signer block that does not fit
 (`PM0022`); a cross-reference to nothing (`PM0039`, `PM0040`, `PM0041`); a Pandoc table that fits no form (`PM0050`);
-every warning found while the project, its metadata, and its themes are loaded; a field without a value in the `output`
-file name; and a PDF/A finding (`PM0034`). An error exits 1 and writes no PDF file. Other warnings and raw HTML stay
+every warning found while the project, its metadata, and its themes are loaded; and a PDF/A finding (`PM0034`). An error
+exits 1 and writes no PDF file. `PM0015` (a field without a value) is never an error, except in the `output` file name:
+an error also without `--strict`. Other warnings and raw HTML stay
 warnings, and information stays information (`PM0046`); see [[errors/strict]].
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths
 that the content may use, see [[files]]. The theme, project, output, log, and results files are not confined;
 the last three never replace an input, a theme, or each other.
 
-**Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) becomes readable text and a
-`Warning: file:line: PM0003: message` on stderr; an `Error:` line (a missing input file) exits 1.
+**Diagnostics.** Markdown that the tool cannot render becomes readable text and a `Warning: file:line: PM0003: message`
+on stderr; an `Error:` line (a missing input file) exits 1.
 
 **Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC from 0 to
 253402300799, sets the creation date of the PDF file. Without it (or when empty) the file has no date, so the same
@@ -117,7 +118,7 @@ input, options, and .NET runtime give the same file. Any other value is an error
 
 **Order and errors.** `--version` alone prints only the version; otherwise the tool prints a banner and handles the
 first of `--help`, `--validate`, or the compilation. An unknown argument or an option without its value is an
-`Error: ...` printed before `--silent` and `--log` take effect, so it is never logged.
+`Error: ...` printed before `--silent` and `--log` take effect.
 
 **Exit codes.** 0 means success; 1 means failure of any kind.
 

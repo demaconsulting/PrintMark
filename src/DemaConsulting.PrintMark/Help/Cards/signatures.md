@@ -102,9 +102,9 @@ and tags move with their signer.
 ## Row fields
 
 A stacked row has `{group}` (the group heading), `{index}` (the place in the group, from 1), and `{n}` (the number
-over all groups), besides the keys of the signer, which win. A field that nothing defines is reported with `PM0015` (a
-warning, an error with `strict`); write `{x|}` for a field that may be missing. `{group}` prints the heading even when
-a theme hides the heading block.
+over all groups), besides the keys of the signer, which win. A field that nothing defines is reported with `PM0015`
+(information; a warning with `strict`); write `{x|}` for a field that may be missing. `{group}` prints the heading
+even when a theme hides the heading block.
 
 A field can have a width (`{group:60pt}`, `{name:30ch}`): it takes exactly that width, and longer text wraps inside it
 and is never cut, so signing lines start at one place. `{gap:60pt}` is empty space, as in `{gap:60pt}{name}`. A bad

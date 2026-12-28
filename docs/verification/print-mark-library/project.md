@@ -81,6 +81,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
+- `PrintMark-Project-MetadataPlace` has no test of its own: it is proved by the tests of its child, the `ProjectLoader`
+  unit (`PrintMark-ProjectLoader-MetadataPlace`: a report of a field without a value names the metadata file, the
+  front matter, the command-line option, or the defaults file and its line that really holds the metadata, and the
+  file and line of the nearest key that exists).
 - `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
   (`PrintMark-Project-OutputNameConditionalGroups`): a group in the output name is part of the name only when a field in
   it has a value.
@@ -88,8 +92,9 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   files are read with their names and media types; a missing extra file is an error.
 - `ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine`: an unknown key with the suggestion and its line, a
   missing input file, a null value rejected with advice at its line, and a missing project file; none throws.
-- `ProjectSubsystem_Load_Strict_WarningsBecomeErrors`: the same project with a warning and a missing field loads in lax
-  mode, and has only errors when strict is set in the file or on the command line.
+- `ProjectSubsystem_Load_Strict_WarningsBecomeErrorsExceptMissingField`: the same project with a warning and a missing
+  field loads in lax mode; when strict is set in the file or on the command line, the warning is an error and the
+  missing field is a warning (PM0015 is never an error).
 - `ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_TemplateStaysInfo`: strict mode leaves the ignored Pandoc
   template and the note for another ignored key as notes (no error, no warning), and a project file that cannot be used
   reports its unknown-key warning as an error when strict is asked for and as a warning otherwise.
