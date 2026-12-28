@@ -105,19 +105,23 @@ sections:
 
               - id: PrintMark-FieldTemplate-MissingFieldLocation
                 title: >-
-                  The FieldTemplate shall report a field that has no value (PM0015) at the file and line of the metadata
-                  of the document when the context knows that place, shall name in the message the file and line of the
-                  template that reads the field when the caller gives one, shall report an undefined theme constant at
-                  the template when its place is known, and shall report at the place the caller gave, as before, when
-                  the context does not know the place of the metadata.
+                  The FieldTemplate shall report a field that has no value (PM0015) at the file and line of the nearest key
+                  of the metadata that exists (the place a key keeps from the file that wrote it), else at the place of the
+                  metadata of the document when the context knows that place, shall name in the message the file and line
+                  of the template that reads the field when the caller gives one, shall report an undefined theme constant
+                  at the template when its place is known, shall report at the place the caller gave, as before, when the
+                  context does not know any place, and shall list the names of the fields without a value for a caller that
+                  asks (the output name, which must not go on with one).
                 justification: |
-                  A tool that reads `file:line:` must be able to attach the report to the file that lacks the key, and a
-                  reader must be able to find the template where a default is written.
+                  A tool that reads `file:line:` must be able to attach the report to the file that lacks the key, a
+                  reader must be able to find the template where a default is written, and the output name decides where
+                  the file is written, so it must be able to refuse a gap.
                 tests:
                   - FieldTemplate_Expand_MissingFieldWithMetadataPlace_IsReportedAtTheMetadataAndNamesTheTemplate
                   - FieldTemplate_Expand_MissingFieldWithMetadataPlaceAndNoTemplateLine_NamesNoTemplate
                   - FieldTemplate_Expand_UndefinedConstant_IsReportedAtTheTemplateWhenKnownAndAtTheMetadataOtherwise
                   - FieldTemplate_Expand_MissingFieldWithoutMetadataPlace_KeepsTheCallerSourceAndLine
+                  - FieldTemplate_Expand_MissingFieldsCollector_ListsTheFieldsWithoutValueButNotTheOnesOfALeftOutGroup
 
               - id: PrintMark-FieldTemplate-DeliberateEmpty
                 title: >-

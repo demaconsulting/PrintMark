@@ -7,8 +7,10 @@ package PrintMarkLibrary_FieldTemplate {
         // The fields of the current part by name without the prefix part and a dot
         attribute partFields : String [0..*];
         attribute strict : Boolean;
-        // The file and line of the metadata of the document, where a report of a missing field is located
+        // The file and line of the metadata of the document, where a report of a missing field is located when no existing key lies above the field (an existing key keeps the file and line it was written at, per key)
         attribute metadataPlace : String [0..1];
+        // The names of the fields that have no value, which a caller that must not go on with one (the output path) reads
+        attribute missingFields : String [0..*];
         // The files and lines of the theme templates, so that a report can name the template
         attribute templateOrigins : String [0..*];
     }

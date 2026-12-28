@@ -203,4 +203,135 @@ public class BlockLayouterSignatoryLineBreakTests
         Assert.Equal("Doe, Jane, Job Title, Example Co.", text.Line.Text);
         Assert.Equal(119, text.X, 6);
     }
+
+    /// <summary>
+    ///     Proves that a value that has a line break and is also too long for the room that is left breaks at the line break
+    ///     and wraps each part in the room, every line hanging at the x of the indent, and that the row is as tall as all the
+    ///     lines.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_Stacked_LongValueWithBreak_BreaksThenWrapsAndHangs()
+    {
+        // Arrange: 150 points of room after the gap, a first line that fits and a second one that does not
+        var theme = Stacked("  rows: [\"{gap:119pt}{name}{?, {role}}\"]\n");
+        var metadata = People(("author", [Person(
+            ("name", "Doe, Jane"),
+            ("role", "Job Title <br> Program Role Leader of the Long Running Program Office"))]));
+
+        // Act
+        var rows = Lay(theme, metadata, 269);
+
+        // Assert
+        var row = rows[0];
+        var items = TextsOf(row);
+        Assert.True(items.Count >= 3, $"the long second line wraps: {string.Join(" | ", items.Select(item => item.Line.Text))}");
+        Assert.Equal("Doe, Jane, Job Title", items[0].Line.Text);
+        Assert.StartsWith("Program Role", items[1].Line.Text, StringComparison.Ordinal);
+        Assert.Equal("Program Role Leader of the Long Running Program Office", string.Join(" ", items.Skip(1).Select(item => item.Line.Text)));
+        Assert.All(items, item => Assert.Equal(119, item.X, 6));
+        Assert.All(items, item => Assert.True(item.Line.Width <= 150 + 0.001, $"'{item.Line.Text}' is {item.Line.Width} wide"));
+        for (var i = 1; i < items.Count; i++)
+        {
+            Assert.True(items[i].Top > items[i - 1].Top);
+        }
+
+        Assert.True(row.Height >= items[^1].Top + items[^1].Height - 0.001);
+    }
+
+    /// <summary>
+    ///     Proves several breaks of one value, with an empty line between two of them: every part is a line of its own at the
+    ///     x of the indent, the empty line keeps its height, and no line starts or ends with a space.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_Stacked_SeveralBreaksAndAnEmptyLine_KeepEveryLineAtTheIndent()
+    {
+        // Arrange
+        var theme = Stacked("  rows: [\"{gap:119pt}{name}{?, {role}}\"]\n");
+        var metadata = People(("author", [Person(("name", "Doe, Jane"), ("role", "Lead<br>Program Role<br><br>Office"))]));
+
+        // Act
+        var rows = Lay(theme, metadata);
+
+        // Assert: the lines of the value are 'Doe, Jane, Lead', 'Program Role', an empty line, and 'Office'
+        var row = rows[0];
+        var items = row.Items.OfType<RowText>().ToList();
+        Assert.Equal(["Doe, Jane, Lead", "Program Role", string.Empty, "Office"], items.Select(item => item.Line.Text).ToArray());
+        Assert.All(items, item => Assert.Equal(119, item.X, 6));
+        for (var i = 1; i < items.Count; i++)
+        {
+            Assert.Equal(items[i].Top - items[i - 1].Top, items[1].Top - items[0].Top, 6);
+        }
+
+        Assert.True(row.Height >= items[^1].Top + items[^1].Height - 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a line ending of Windows (CR LF) and a lone carriage return break a line exactly like a line feed, with
+    ///     no carriage return left in a line.
+    /// </summary>
+    [Theory]
+    [InlineData("Job Title\r\nProgram Role")]
+    [InlineData("Job Title\rProgram Role")]
+    [InlineData("Job Title\r\nProgram Role\r\n")]
+    public void BlockLayouter_BuildSignatoryLayout_Stacked_CarriageReturnLineEnding_BreaksLikeALineFeed(string role)
+    {
+        // Arrange
+        var theme = Stacked("  rows: [\"{gap:119pt}{name}{?, {role}}\"]\n");
+        var metadata = People(("author", [Person(("name", "Doe, Jane"), ("role", role))]));
+
+        // Act
+        var row = Lay(theme, metadata)[0];
+
+        // Assert
+        var items = row.Items.OfType<RowText>().ToList();
+        Assert.Equal(["Doe, Jane, Job Title", "Program Role"], items.Select(item => item.Line.Text).ToArray());
+        Assert.All(items, item => Assert.DoesNotContain('\r', item.Line.Text));
+        Assert.All(items, item => Assert.Equal(119, item.X, 6));
+    }
+
+    /// <summary>
+    ///     Proves a break in a text that is not the last one of the row, with another text and a line after it: the break is a
+    ///     space (never nothing, never two spaces), the row stays one line, and the later text is untouched.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_Stacked_BreakInAnEarlierText_IsASpaceAndTheLaterTextFollows()
+    {
+        // Arrange: the role (with the break) is an earlier text; the company is the last text, after a gap
+        var theme = Stacked("  rows: [\"{gap:20pt}{role}{gap:10pt}{company} {signature-line:80pt}\"]\n");
+
+        // Act
+        var rows = Lay(theme, Reproduction);
+
+        // Assert
+        Assert.Equal(2, rows.Count);
+        foreach (var row in rows)
+        {
+            var items = TextsOf(row);
+            Assert.Equal(["Job Title Program Role", "Example Co."], items.Select(item => item.Line.Text).ToArray());
+            Assert.All(items, item => Assert.DoesNotContain("  ", item.Line.Text, StringComparison.Ordinal));
+            Assert.Equal(items[0].Top, items[1].Top, 6);
+        }
+    }
+
+    /// <summary>
+    ///     Proves a break in an earlier text and another break in the last text of the same row: only the last text breaks,
+    ///     hanging where it starts, and the earlier one stands as a space.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_Stacked_BreakInEarlierAndLastText_OnlyTheLastBreaks()
+    {
+        // Arrange
+        var theme = Stacked("  rows: [\"{gap:20pt}{role}{gap:10pt}{company}\"]\n");
+        var metadata = People(("author", [Person(("name", "Doe, Jane"), ("role", "Job Title<br>Program Role"), ("company", "Example<br>Co."))]));
+
+        // Act
+        var row = Lay(theme, metadata)[0];
+
+        // Assert
+        var items = row.Items.OfType<RowText>().ToList();
+        Assert.Equal(["Job Title Program Role", "Example", "Co."], items.Select(item => item.Line.Text).ToArray());
+        Assert.Equal(items[1].X, items[2].X, 6);
+        Assert.True(items[2].Top > items[1].Top);
+        Assert.Equal(items[0].Top, items[1].Top, 6);
+    }
 }

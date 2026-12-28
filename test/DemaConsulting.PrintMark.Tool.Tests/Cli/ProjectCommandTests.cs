@@ -235,6 +235,44 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that a field of the <c>output</c> without a value is an error with or without --strict: exit code 1, the
+    ///     message names the field, no file is written, and a file that is already there (the <c>.pdf</c> that the empty name
+    ///     would have replaced) is left as it was. A default (<c>{x|fallback}</c>) still works.
+    /// </summary>
+    /// <param name="strict">Whether --strict is given.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile(bool strict)
+    {
+        // Arrange: the project folder already holds a '.pdf' (the name that '{rev}.pdf' would be without its field)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{rev}.pdf\"\nmetadata: {title: T}\n");
+        var withDefault = folder.WriteText("default.yaml", "printmark: 1\nfiles: [a.md]\noutput: \"{rev|draft}.pdf\"\nmetadata: {title: T}\n");
+        var existing = folder.PathOf(".pdf");
+        File.WriteAllText(existing, "precious");
+        var before = Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order().ToArray();
+        string[] extra = strict ? ["--strict"] : [];
+
+        // Act
+        var missing = Run([project, .. extra]);
+        var afterMissing = Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order().ToArray();
+        var defaulted = Run([withDefault, .. extra]);
+
+        // Assert
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("Error:", missing.Error, StringComparison.Ordinal);
+        Assert.Contains("needs the field '{rev}', which has no value", missing.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0015", missing.Error, StringComparison.Ordinal);
+        Assert.Equal(before, afterMissing);
+        Assert.Equal("precious", File.ReadAllText(existing));
+        Assert.Equal(0, defaulted.ExitCode);
+        Assert.True(File.Exists(folder.PathOf("draft.pdf")));
+        Assert.Equal("precious", File.ReadAllText(existing));
+    }
+
+    /// <summary>
     ///     Test that two project files are refused with an error and exit code 1, and nothing is written.
     /// </summary>
     [Fact]

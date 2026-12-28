@@ -269,7 +269,8 @@ sections:
             title: >-
               The Cli subsystem shall make the findings that strict mode covers (a link or anchor that has no target,
               a picture or page-layer image that is missing or cannot be read, the warnings about the project,
-              metadata, and theme files, and a PDF/A finding; a missing field is a warning and never an error) errors
+              metadata, and theme files, and a PDF/A finding; a missing field is a warning and never an error, except a
+              field of the output file name, which is an error with or without the flag) errors
               when `--strict` is given, for a project and for Markdown files
               alike: the error is reported on the error channel with exit code 1 and no PDF file is written, while
               without the flag the same findings leave the exit code at 0; the other warnings that arise while the

@@ -102,7 +102,10 @@ Reading the files is done with these rules:
   metadata files, the project, or `--meta`) can change a constant. Like every other field value, the value of a
   constant is sanitized as a file name part (characters that a file name cannot hold become `-`, and the value cannot
   contain `..`), and a constant that is not defined is a missing field (`PM0015`, an information, expanded to its
-  default or to nothing), not an error (a note, or a warning in strict mode).
+  default or to nothing), not an error (a note, or a warning in strict mode); the exception is the output name, where
+  a field without a value and a constant that is not defined are an error in every mode (a `PM0012` that names the field
+  and the line of `output`, and no path), because the output name decides where the file is written (see *ProjectLoader
+  Design*, step 6).
 
 #### The part key toc
 
@@ -131,7 +134,8 @@ offset of the block so that the line is the line of the Markdown file.
 The last step of loading applies strict mode, which is asked for by `strict: true` in the project file or by the command
 line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a pattern that matches nothing,
 and the like, except a missing field (`PM0015`), which is Info, and a Warning in strict mode, and never an Error (the
-`ApplyStrict` step leaves it alone). Info stays Info (the ignored Pandoc keys, `PM0014`, `template`
+`ApplyStrict` step leaves it alone; the output name is the one exception: a field of it without a value is refused with
+`PM0012` in every mode before that step). Info stays Info (the ignored Pandoc keys, `PM0014`, `template`
 included, are Info and never fail a strict load),
 and the warnings of the layout stage are not seen by the loader and stay warnings (the compiler makes the image problems
 of that stage errors in a strict project, see *Compiler Design*); in strict mode the Markdown parser makes an unresolved

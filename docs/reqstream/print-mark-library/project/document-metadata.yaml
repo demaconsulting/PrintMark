@@ -264,6 +264,21 @@ sections:
                   - PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules
                   - PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells
 
+              - id: PrintMark-DocumentMetadata-KeyPlaces
+                title: >-
+                  The DocumentMetadata shall remember the file and the line of every key it reads (the line of the key
+                  in its file, or the command-line option that gave it, with no line), keep them when it layers the
+                  levels, sets a path, or copies a tree with its line breaks, and choose the place of the metadata of a
+                  document as the `metadata` key of the project or defaults file, else the last metadata file, else the
+                  first block of front matter, else the command-line option, else the project file, else the first
+                  source.
+                justification: |
+                  A report about a key must name the level that holds the key; layering the levels into one tree must
+                  not lose where each key was written.
+                tests:
+                  - DocumentMetadata_Layer_Levels_KeepTheFileAndLineOfEveryKey
+                  - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+
               - id: PrintMark-DocumentMetadata-PdfProperties
                 title: >-
                   The DocumentMetadata shall expand the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the

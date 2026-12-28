@@ -64,6 +64,12 @@ is a failure.
   metadata is not what is missing, and at the metadata place otherwise.
 - `FieldTemplate_Expand_MissingFieldWithoutMetadataPlace_KeepsTheCallerSourceAndLine`: a context that does not know the
   place of the metadata reports at the source and the line the caller gave, as before.
+- `FieldTemplate_Expand_MissingFieldsCollector_ListsTheFieldsWithoutValueButNotTheOnesOfALeftOutGroup`
+  (`PrintMark-FieldTemplate-MissingFieldLocation`): with a collector in the context, a field without a value and an
+  undefined theme constant are listed in the order written (`rev`, `theme.nothing`, `author.0.email`), a default
+  (`{kept|x}`) and the field of a conditional group that is left out are not, and the place for a field is the
+  nearest key that exists (line 4 of the front matter for `author.0.email`, line 3 for a wildcard below `author`, line 2
+  for `title.x`) else the place of the metadata.
 - `FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion`: an unclosed field, a stray closing brace, an empty
   name, and an empty path segment are each reported as one error with the bad-field code, and the text around them is
   still expanded (the malformed part expands to nothing).

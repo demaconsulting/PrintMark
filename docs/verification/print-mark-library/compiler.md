@@ -265,10 +265,11 @@ others, or a diagnostic out of the order of the stages is a failure.
   `A3u`), and `PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor`: `{author.*.name}` and
   `{theme.company}` expand, special characters, accents, and CJK letters are the same in Info and XMP for PDF/A, and the
   front matter of plain sources is read.
-- `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`):
-  the place of the metadata is the project file at the line of its `metadata` key (line 1 without the key), for plain
-  sources the line of the first key of the first front matter block, else the first source at line 1, and none when
-  there is no source.
+- `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`,
+  `PrintMark-DocumentMetadata-KeyPlaces`): the place of the metadata is the place of the `metadata` key of the project
+  or defaults file, else the last metadata file, else the line of the first key of the first front matter block, else
+  the command-line option (`--meta`, with no line), else the project file at line 1, else the first source at line 1,
+  and none when there is no source.
 - `Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell`
   (`PrintMark-Compiler-MissingFieldLocation`): a header cell that reads a missing field is reported at the metadata
   place of the layout options (information; a warning when strict) with the theme file and line of the cell in the
@@ -279,7 +280,9 @@ others, or a diagnostic out of the order of the stages is a failure.
   and `PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter`: the report is at the
   project file and the line of its `metadata` key (4 or 5 in the fixtures), or at the front matter of the first plain
   source, as information and as a warning when strict, the build succeeds, the message names the theme file and line of
-  the header cell, of the signatory `rows` template, and of the `empty-rows` template.
+  the header cell, of the signatory `rows` template, and of the `empty-rows` template. The places of the other sources
+  of metadata (a metadata file, the front matter of a project, `--meta`, a Pandoc defaults file with or without a frame)
+  are verified at the `ProjectLoader` unit (`PrintMark-ProjectLoader-MetadataPlace`).
 - `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
   the title of the project overrides win over the template, the template wins over `title`, and the front matter of
   plain sources works the same way.

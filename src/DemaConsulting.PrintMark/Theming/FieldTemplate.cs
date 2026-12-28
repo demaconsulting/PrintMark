@@ -7,15 +7,19 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     of a source, or the <c>metadata</c> key of a project or defaults file) and the template of a theme that reads a
 ///     field, so that a diagnostic about a field can be followed to where the fix is written.
 /// </summary>
-/// <param name="File">The name of the file as it was read.</param>
-/// <param name="Line">The one-based line in the file.</param>
-internal sealed record SourcePlace(string File, int Line)
+/// <param name="File">
+///     The name of the file as it was read; for a value that no file holds, the name of the command-line option that gave it
+///     (<c>--meta</c>, <c>--title</c>, or <c>--author</c>).
+/// </param>
+/// <param name="Line">The one-based line in the file, or <see langword="null"/> for a command-line option, which has no line.</param>
+internal sealed record SourcePlace(string File, int? Line)
 {
     /// <summary>
-    ///     Gets the place as <c>file:line</c>.
+    ///     Gets the place as <c>file:line</c>, or only the name when there is no line.
     /// </summary>
     /// <returns>The text.</returns>
-    public override string ToString() => $"{File}:{Line.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+    public override string ToString() =>
+        Line is { } line ? $"{File}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : File;
 }
 
 /// <summary>
@@ -94,6 +98,40 @@ internal class FieldContext
     ///     the caller gave the expansion, as before).
     /// </summary>
     public SourcePlace? MetadataPlace { get; init; }
+
+    /// <summary>
+    ///     Gets the collector of the names of the fields that have no value (no default, and not left out with a conditional
+    ///     group), or <see langword="null"/> when the caller does not ask. A call site that must not go on with a missing
+    ///     field (the output path, which decides where the file is written) reads it to refuse the field instead of reporting
+    ///     <see cref="DiagnosticCodes.MissingField"/>.
+    /// </summary>
+    public List<(string Name, bool IsConstant)>? MissingFields { get; init; }
+
+    /// <summary>
+    ///     Gives the place that a report of a missing field names: where the metadata of the field's nearest existing key
+    ///     was written (the file and line of that key, kept per key when the levels of the metadata were layered, so that
+    ///     <c>author.0.email</c> of a list that a front matter wrote names that front matter), and for a key with nothing
+    ///     above it, the place of the metadata of the document (<see cref="MetadataPlace"/>).
+    /// </summary>
+    /// <param name="name">The dotted name of the field.</param>
+    /// <returns>The place, or <see langword="null"/> when none is known.</returns>
+    public SourcePlace? PlaceOfField(string name)
+    {
+        MetaValue current = Metadata;
+        SourcePlace? nearest = null;
+        foreach (var segment in name.Split('.'))
+        {
+            if (segment == "*" || current.Child(segment) is not { } next)
+            {
+                break;
+            }
+
+            current = next;
+            nearest = next.Place ?? nearest;
+        }
+
+        return nearest ?? MetadataPlace;
+    }
 
     /// <summary>
     ///     Gets the places of the templates that the theme was read from, so that a call site can name the theme file and
@@ -402,7 +440,7 @@ internal static class FieldTemplate
                 {
                     fieldCount++;
                     scratch.Clear();
-                    var value = ExpandField(expression, template, context, scratch, source, line, widths);
+                    var value = ExpandField(expression, template, context, scratch, source, line, widths, note: false);
                     hasValue |= value.Length > 0;
 
                     // Only a problem with the field itself is kept; the missing value of a field is no problem here
@@ -478,6 +516,10 @@ internal static class FieldTemplate
     /// <param name="source">The file name for diagnostics.</param>
     /// <param name="line">The line for diagnostics.</param>
     /// <param name="widths">Whether a width and alignment suffix (<c>name:60pt:right</c>) is cut off the name.</param>
+    /// <param name="note">
+    ///     Whether a missing field is noted in <see cref="FieldContext.MissingFields"/>; off for the trial expansion that
+    ///     decides a conditional group, whose fields are not part of the text unless the group stays.
+    /// </param>
     /// <returns>The value.</returns>
     private static string ExpandField(
         string expression,
@@ -486,7 +528,8 @@ internal static class FieldTemplate
         List<Diagnostic> diagnostics,
         string? source,
         int? line,
-        bool widths)
+        bool widths,
+        bool note = true)
     {
         var bar = expression.IndexOf('|', StringComparison.Ordinal);
         var name = (bar < 0 ? expression : expression[..bar]).Trim();
@@ -540,6 +583,11 @@ internal static class FieldTemplate
         // A value that exists but is empty is deliberate (the keyword none); only a value that is missing is reported
         if (value is null)
         {
+            if (note)
+            {
+                context.MissingFields?.Add((name, isConstant));
+            }
+
             diagnostics.Add(MissingField(name, isConstant, context, source, line));
         }
 
@@ -563,7 +611,15 @@ internal static class FieldTemplate
     internal static Diagnostic MissingField(string name, bool isConstant, FieldContext context, string? source, int? line)
     {
         var template = source is not null && line is not null ? new SourcePlace(source, line.Value) : null;
-        var metadata = isConstant && template is not null ? null : context.MetadataPlace;
+        SourcePlace? metadata;
+        if (isConstant)
+        {
+            metadata = template is null ? context.MetadataPlace : null;
+        }
+        else
+        {
+            metadata = context.PlaceOfField(name);
+        }
         var where = template is null ? string.Empty : $" (the template is at {template})";
         var give = metadata is null ? string.Empty : " in the metadata (the location of this message)";
         var message = isConstant
@@ -574,7 +630,7 @@ internal static class FieldTemplate
             DiagnosticCodes.MissingField,
             message,
             metadata?.File ?? source,
-            metadata?.Line ?? line);
+            metadata is null ? line : metadata.Line);
     }
 
     /// <summary>
@@ -669,11 +725,11 @@ internal static class FieldTemplate
         {
             case MetaScalar scalar:
                 var broken = BreakLines(scalar.Text);
-                return broken == scalar.Text ? scalar : new MetaScalar(broken, scalar.Origin);
+                return broken == scalar.Text ? scalar : new MetaScalar(broken, scalar.Origin) { Place = scalar.Place };
             case MetaList list:
-                return new MetaList(list.Items.Select(WithLineBreaks));
+                return new MetaList(list.Items.Select(WithLineBreaks)) { Place = list.Place };
             case MetaMap map:
-                return new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, WithLineBreaks(entry.Value))));
+                return new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, WithLineBreaks(entry.Value)))) { Place = map.Place };
             default:
                 return value;
         }

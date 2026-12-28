@@ -449,6 +449,14 @@ without and with `--strict`; the first run writes a `Warning:` with code `PM0013
 reports an `Error:` with the same code, exits with 1, and writes no file. This scenario is tested by
 `CompileCommand_Run_StrictProjectWithWarning_ExitsOneAndWritesNothing`.
 
+**CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile**: A project whose output is
+`{rev}.pdf`, where `rev` has no value, is compiled in a folder that already holds a file named `.pdf`, without and with
+`--strict`; each run prints an `Error:` that says that the output file name needs the field `{rev}`, which has no value
+(and no `PM0015`), exits with 1, and writes no file, the folder holds the same files as before, and the existing file
+keeps its text. A second project with `{rev|draft}.pdf` writes `draft.pdf` and exits with 0, also with `--strict`, and
+still leaves the existing file as it was. This scenario is tested by
+`CompileCommand_Run_OutputFieldWithoutValue_ExitsOneWritesNothingAndKeepsTheExistingFile`.
+
 **CompileCommand_Run_StrictProjectWithBrokenLink_ExitsOneAndWritesNothing**: A project whose Markdown links to an anchor
 that does not exist is compiled without and with `--strict`; the first run writes a `Warning:` with code `PM0028`, exits
 with 0, and writes the file, and the second reports an `Error:` with that code, exits with 1, and writes no file. This

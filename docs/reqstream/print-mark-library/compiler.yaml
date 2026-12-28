@@ -895,9 +895,9 @@ sections:
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
-              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
-              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
-              block of plain sources, else the first source), naming in the message the theme file and line of the
+              signatory rows and empty text, and the `pdf-*` templates at the file and line where the metadata really is
+              (the nearest key that exists, else the project or defaults file at its `metadata` key, a metadata file, the
+              first front matter block, or the command-line option), naming in the message the theme file and line of the
               template where they are known, as information and as a warning when the build is strict, so that a strict
               build that has one still succeeds.
             justification: |

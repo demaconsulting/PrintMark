@@ -804,6 +804,26 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_BuildSignatoryLayout_Stacked_FixedWidthField_StillBreaksInsideItsWidth` and
   `..._ValueWithoutBreak_StaysOneLine` (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): `{role:200pt}` still breaks
   inside its width, and a value without a break is one line at 119 points as before.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_LongValueWithBreak_BreaksThenWrapsAndHangs`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in a block of 269 points with the gap of 119 points, a role of
+  `Job Title <br> Program Role Leader of the Long Running Program Office` gives the line `Doe, Jane, Job Title`, then the
+  second part wrapped into at least two lines of no more than 150 points, every line at 119 points, each below the one
+  before, the words of the wrapped lines in order, and a row as tall as all the lines.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_SeveralBreaksAndAnEmptyLine_KeepEveryLineAtTheIndent`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): a role of `Lead<br>Program Role<br><br>Office` gives the four
+  lines `Doe, Jane, Lead`, `Program Role`, an empty line, and `Office`, all at 119 points, at an equal distance from the
+  one before (the empty line keeps its height), and a row as tall as the four lines.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_CarriageReturnLineEnding_BreaksLikeALineFeed`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`, a theory of CR LF, a lone CR, and a CR LF at the end): each gives
+  the two lines `Doe, Jane, Job Title` and `Program Role` at 119 points, with no carriage return in a line.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakInAnEarlierText_IsASpaceAndTheLaterTextFollows`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in `{gap:20pt}{role}{gap:10pt}{company} {signature-line:80pt}` the
+  break of the role (an earlier text, with a text and a line after it) is one space, so each row is one line `Job Title
+  Program Role` and `Example Co.` on the same top, with no doubled space.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_BreakInEarlierAndLastText_OnlyTheLastBreaks`
+  (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): with a break in the role and another in the company of
+  `{gap:20pt}{role}{gap:10pt}{company}`, the role is one line `Job Title Program Role` and the company breaks into
+  `Example` and `Co.` at one x, the second below the first.
 - `BlockLayouter_TitleStyles_ListTitle_StylesBothListsAndPerListWins` (`PrintMark-BlockLayouter-PartTitleStyles`):
   `list-title` (12 points, right) styles both lists and not the contents title, and `list-of-tables-title` (9 points,
   left) wins for the list of tables only.

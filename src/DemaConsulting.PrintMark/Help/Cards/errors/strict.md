@@ -80,8 +80,10 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 ## What changes level without becoming an error
 
 `PM0015` (a field without a value) is information normally and a warning in strict mode, and never an error, wherever
-the field is read: a header, a footer, another page layer, a signatory row, or the `output` file name of a project. A
-template that reads an optional field does not fail a strict build.
+the field is read: a header, a footer, another page layer, a signatory row, or a `pdf-*` template. A template that reads
+an optional field does not fail a strict build. The one exception is the `output` file name of a project: a field of it
+that has no value is a `PM0012` error in every mode, strict or not, and no file is written, because the name decides
+where the file goes; write `{name|default}` to give it one.
 
 ## What stays as it is
 

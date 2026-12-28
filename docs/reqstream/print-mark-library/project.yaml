@@ -389,15 +389,31 @@ sections:
             title: >-
               The Project subsystem shall work out the output path of a project from a name that may contain fields of
               the metadata, with the characters that a file name cannot hold replaced, relative to the folder of the
-              project.
+              project, and shall refuse a name that uses a field without a value (with an error, with or without strict
+              mode) instead of making a name with a gap in it.
             justification: |
               Documents are named by title and version, so the name of the file is made from the metadata and must be a
-              name that every platform can hold.
+              name that every platform can hold; a gap in it would write a file under a surprising name or replace one.
             tests:
               - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
             children:
               - PrintMark-ProjectLoader-OutputName
               - PrintMark-ProjectLoader-OutputNameMissingField
+
+          - id: PrintMark-Project-MetadataPlace
+            title: >-
+              The Project subsystem shall locate a report of a field with no value (PM0015) at the place where the
+              metadata really is, whatever the metadata comes from: the file and line of the nearest key that exists
+              (each key keeps the file and line it was written at when the levels are layered), else the `metadata` key
+              of the project or Pandoc defaults file, else the last metadata file, else the first block of front matter,
+              else the command-line option (`--meta`, `--title`, or `--author`, with no line), else the project file.
+            justification: |
+              A report that names the wrong file sends the author to a place where the fix does not belong, so the
+              location must follow the metadata through metadata files, Pandoc defaults files and their frames, front
+              matter, and the command line.
+            children:
+              - PrintMark-ProjectLoader-MetadataPlace
+              - PrintMark-DocumentMetadata-KeyPlaces
 
           - id: PrintMark-Project-OutputNameOutsideFolder
             title: >-
@@ -579,8 +595,9 @@ sections:
             title: >-
               The Project subsystem shall, in strict mode (asked for by the project file or by the command line), make
               every warning of the load an error, including a key that it does not know, also when the project file
-              cannot be used, except a missing field (PM0015), which is a warning at most, and leave a note as it is
-              (the Pandoc keys that only steer Pandoc or its templates, the template included, are notes).
+              cannot be used, except a missing field (PM0015), which is a warning at most (and a field of the output
+              name that has no value, which is an error in every mode), and leave a note as it is (the Pandoc keys that
+              only steer Pandoc or its templates, the template included, are notes).
             justification: |
               A controlled build must be able to refuse a project that a casual build only warns about; the refusal must
               not depend on whether the rest of the file was usable.

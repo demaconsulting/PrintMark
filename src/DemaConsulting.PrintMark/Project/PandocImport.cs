@@ -174,7 +174,6 @@ internal static partial class PandocImport
         return new ProjectFile(
             path, fileFolder, null, null, metadataFiles, metadata, [], null, resourcePath, numberHeadings, runs, null, false, parts)
         {
-            MetadataLine = (root.Find("metadata") ?? root.Find("variables"))?.Line,
             LinkRootFolder = baseFolder,
             PandocInputFiles = inputs,
             PandocHintFolder = hintFolder,
@@ -191,7 +190,7 @@ internal static partial class PandocImport
     /// <returns>The metadata; empty when the key is absent.</returns>
     private static MetaMap ReadMap(YamlMap root, string key, List<Diagnostic> diagnostics) =>
         root.Find(key) is { } entry
-            ? DocumentMetadata.FromRoot(entry.Value, diagnostics, DiagnosticSeverity.Error)
+            ? DocumentMetadata.FromEntry(entry, diagnostics)
             : MetaMap.Empty;
 
     /// <summary>

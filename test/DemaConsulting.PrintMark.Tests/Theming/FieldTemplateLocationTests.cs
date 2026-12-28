@@ -99,6 +99,33 @@ public class FieldTemplateLocationTests
     }
 
     /// <summary>
+    ///     Proves that a caller that asks gets the names of the fields without a value (a default is a value, and the fields
+    ///     of a conditional group that is left out are not listed), and that the nearest existing key of the field gives
+    ///     the place of a report, else the place of the metadata.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_MissingFieldsCollector_ListsTheFieldsWithoutValueButNotTheOnesOfALeftOutGroup()
+    {
+        // Arrange: 'author.0' was written at line 4 of a front matter
+        var diagnostics = new List<Diagnostic>();
+        var root = YamlReader.Read("title: T\nauthor:\n  - name: Ann\n", "a.md", diagnostics, 1);
+        var metadata = DocumentMetadata.FromRoot(root, diagnostics, DiagnosticSeverity.Error);
+        var missing = new List<(string Name, bool IsConstant)>();
+        var context = new FieldContext(metadata, null, false, new Dictionary<string, string>()) { MetadataPlace = Metadata, MissingFields = missing };
+
+        // Act
+        var text = FieldTemplate.Expand("{title}{rev}{kept|x}{? {group}}{theme.nothing}{author.0.email}", context, diagnostics);
+
+        // Assert
+        Assert.Equal("Tx", text);
+        Assert.Equal([("rev", false), ("theme.nothing", true), ("author.0.email", false)], missing);
+        Assert.Equal(Metadata, context.PlaceOfField("rev"));
+        Assert.Equal(new SourcePlace("a.md", 4), context.PlaceOfField("author.0.email"));
+        Assert.Equal(new SourcePlace("a.md", 3), context.PlaceOfField("author.*.email"));
+        Assert.Equal(new SourcePlace("a.md", 2), context.PlaceOfField("title.x"));
+    }
+
+    /// <summary>
     ///     Proves that a context without a metadata place reports at the place the caller gave, as before.
     /// </summary>
     [Fact]
@@ -174,19 +201,27 @@ public class FieldTemplateLocationTests
         // Arrange
         var front = new FrontMatter("docs/a.md", "title: T\n", 1);
         MarkdownSource[] sources = [new MarkdownSource("docs/a.md", "x"), new MarkdownSource("docs/b.md", "y")];
+        SourcePlace[] files = [new SourcePlace("m1.yaml", 1), new SourcePlace("m2.yaml", 3)];
 
         // Act
-        var fromFront = DocumentMetadata.PlaceOfMetadata(string.Empty, null, [front], sources);
-        var fromSource = DocumentMetadata.PlaceOfMetadata(string.Empty, null, [], sources);
-        var fromNothing = DocumentMetadata.PlaceOfMetadata(string.Empty, null, [], []);
-        var fromProject = DocumentMetadata.PlaceOfMetadata("printmark.yaml", 7, [front], sources);
-        var fromProjectWithoutKey = DocumentMetadata.PlaceOfMetadata("printmark.yaml", null, [], sources);
+        var fromFront = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [front], sources);
+        var fromSource = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [], sources);
+        var fromNothing = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [], []);
+        var fromProject = DocumentMetadata.PlaceOfMetadata(new SourcePlace("printmark.yaml", 7), files, "printmark.yaml", [front], sources, "--meta");
+        var fromFiles = DocumentMetadata.PlaceOfMetadata(null, files, "printmark.yaml", [front], sources, "--meta");
+        var fromProjectFront = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [front], sources, "--meta");
+        var fromOption = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [], sources, "--meta");
+        var fromProjectWithoutKey = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [], sources);
 
         // Assert
         Assert.Equal(new SourcePlace("docs/a.md", 2), fromFront);
         Assert.Equal(new SourcePlace("docs/a.md", 1), fromSource);
         Assert.Null(fromNothing);
         Assert.Equal(new SourcePlace("printmark.yaml", 7), fromProject);
+        Assert.Equal(new SourcePlace("m2.yaml", 3), fromFiles);
+        Assert.Equal(new SourcePlace("docs/a.md", 2), fromProjectFront);
+        Assert.Equal(new SourcePlace("--meta", null), fromOption);
+        Assert.Equal("--meta", fromOption!.ToString());
         Assert.Equal(new SourcePlace("printmark.yaml", 1), fromProjectWithoutKey);
     }
 

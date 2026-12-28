@@ -75,18 +75,56 @@ internal static class DocumentMetadata
     internal const string PdfKeywordsKey = "pdf-keywords";
 
     /// <summary>
+    ///     The name that stands for the place of a value that <c>--meta</c> set (it has no file and no line).
+    /// </summary>
+    internal const string MetaOption = "--meta";
+
+    /// <summary>
+    ///     The name that stands for the place of the title that <c>--title</c> set.
+    /// </summary>
+    internal const string TitleOption = "--title";
+
+    /// <summary>
+    ///     The name that stands for the place of the author that <c>--author</c> set.
+    /// </summary>
+    internal const string AuthorOption = "--author";
+
+    /// <summary>
     ///     Converts a YAML tree to a metadata value; the plain word <c>none</c> becomes empty text ("deliberately empty").
     /// </summary>
     /// <param name="node">The YAML node.</param>
     /// <returns>The metadata value.</returns>
-    public static MetaValue FromYaml(YamlNode node) =>
-        node switch
+    public static MetaValue FromYaml(YamlNode node) => FromYaml(node, null);
+
+    /// <summary>
+    ///     Converts a YAML tree to a metadata value that remembers where each value was written: the file and the line of
+    ///     its key (the line of the node for the root and for the item of a list), so that layering the levels of the
+    ///     metadata keeps the place of every key.
+    /// </summary>
+    /// <param name="node">The YAML node.</param>
+    /// <param name="keyLine">The line of the key that holds the node, or null for a node that is not the value of a key.</param>
+    /// <returns>The metadata value.</returns>
+    private static MetaValue FromYaml(YamlNode node, int? keyLine)
+    {
+        var place = new SourcePlace(node.Source, keyLine ?? node.Line);
+        return node switch
         {
-            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source),
-            YamlSequence sequence => new MetaList(sequence.Items.Select(FromYaml)),
-            YamlMap map => new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, FromYaml(entry.Value)))),
+            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source) { Place = place },
+            YamlSequence sequence => new MetaList(sequence.Items.Select(item => FromYaml(item, null))) { Place = place },
+            YamlMap map => new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, FromYaml(entry.Value, entry.Line)))) { Place = place },
             _ => throw new ArgumentException("Unknown YAML node.", nameof(node))
         };
+    }
+
+    /// <summary>
+    ///     Reads the value of a <c>metadata</c> key of a project or defaults file as a map whose place is the key (so that a
+    ///     report of a missing key names the line of <c>metadata:</c>, also when the map is empty or has no keys of its own).
+    /// </summary>
+    /// <param name="entry">The entry of the <c>metadata</c> (or <c>variables</c>) key.</param>
+    /// <param name="diagnostics">Receives a problem report.</param>
+    /// <returns>The map; empty when the value is not a map (reported).</returns>
+    public static MetaMap FromEntry(YamlEntry entry, List<Diagnostic> diagnostics) =>
+        new(FromRoot(entry.Value, diagnostics, DiagnosticSeverity.Error).Entries) { Place = new SourcePlace(entry.Value.Source, entry.Line) };
 
     /// <summary>
     ///     Converts the root of a metadata file or front matter block to a map, reporting a root of another kind.
@@ -143,30 +181,52 @@ internal static class DocumentMetadata
         levels.Aggregate(MetaMap.Empty, (lower, higher) => lower.Merge(higher));
 
     /// <summary>
-    ///     Chooses the place that a report of a missing field names as its file and line: the metadata of the document. For
-    ///     a project (or an imported Pandoc defaults file) it is the project file at the line of its <c>metadata</c> key
-    ///     (line 1 when it has none); for plain sources it is the first block of front matter (the line of its first key),
-    ///     else the first source at line 1.
+    ///     Chooses the place that a report of a missing field names as its file and line when no existing key is above the
+    ///     field: the place where the metadata of the document really is. In the order of priority it is the
+    ///     <c>metadata</c> key of the project or defaults file (the defaults file, and not the frame, for a framed Pandoc
+    ///     defaults file that has the metadata), else the last of the <c>metadata-files</c> (the one that wins), else the
+    ///     first block of front matter (at the line of its first key), else the command-line option that gave the metadata
+    ///     (<see cref="MetaOption"/>, <see cref="TitleOption"/>, or <see cref="AuthorOption"/>, which have no line), else the
+    ///     project file at line 1, else the first source at line 1.
     /// </summary>
+    /// <param name="projectMetadata">The place of the <c>metadata</c> key of the project, or null when it has none.</param>
+    /// <param name="metadataFiles">The places of the metadata files that were read, in order.</param>
     /// <param name="projectPath">The path of the project file, or empty for a plain list of sources.</param>
-    /// <param name="metadataLine">The line of the <c>metadata</c> key of the project file, or null when it has none.</param>
     /// <param name="frontMatter">The front matter blocks in document order.</param>
     /// <param name="sources">The sources in document order.</param>
+    /// <param name="commandLine">The name of the command-line option that gave metadata, or null when none did.</param>
     /// <returns>The place, or null when there is no source at all.</returns>
     internal static SourcePlace? PlaceOfMetadata(
+        SourcePlace? projectMetadata,
+        IReadOnlyList<SourcePlace> metadataFiles,
         string projectPath,
-        int? metadataLine,
         IReadOnlyList<FrontMatter> frontMatter,
-        IReadOnlyList<MarkdownSource> sources)
+        IReadOnlyList<MarkdownSource> sources,
+        string? commandLine = null)
     {
-        if (projectPath.Length > 0)
+        if (projectMetadata is not null)
         {
-            return new SourcePlace(projectPath, metadataLine ?? 1);
+            return projectMetadata;
+        }
+
+        if (metadataFiles.Count > 0)
+        {
+            return metadataFiles[^1];
         }
 
         if (frontMatter.Count > 0)
         {
             return new SourcePlace(frontMatter[0].Source, frontMatter[0].LineOffset + 1);
+        }
+
+        if (commandLine is not null)
+        {
+            return new SourcePlace(commandLine, null);
+        }
+
+        if (projectPath.Length > 0)
+        {
+            return new SourcePlace(projectPath, 1);
         }
 
         return sources.Count > 0 ? new SourcePlace(sources[0].Name, 1) : null;
@@ -307,7 +367,7 @@ internal static class DocumentMetadata
             return keywords;
         }
 
-        ReportEmptyProperty(PdfKeywordsKey, TextOf(metadata, PdfKeywordsKey) ?? string.Empty, "the keywords are", strict, diagnostics, source, place);
+        ReportEmptyProperty(PdfKeywordsKey, TextOf(metadata, PdfKeywordsKey) ?? string.Empty, "the keywords are", strict, diagnostics, source, PlaceOfKey(metadata, PdfKeywordsKey, place));
         return null;
     }
 
@@ -398,9 +458,20 @@ internal static class DocumentMetadata
             return text;
         }
 
-        ReportEmptyProperty(key, template, what, strict, diagnostics, source, place);
+        ReportEmptyProperty(key, template, what, strict, diagnostics, source, PlaceOfKey(metadata, key, place));
         return null;
     }
+
+    /// <summary>
+    ///     Gives the place where a key of the metadata was written, so that a report about the template it holds names that
+    ///     file and line.
+    /// </summary>
+    /// <param name="metadata">The metadata.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="fallback">The place to give when the key has none (the place of the metadata), or null.</param>
+    /// <returns>The place of the key, else the fallback.</returns>
+    private static SourcePlace? PlaceOfKey(MetaMap metadata, string key, SourcePlace? fallback) =>
+        metadata.TryGet(key, out var value) && value.Place is { } place ? place : fallback;
 
     /// <summary>
     ///     Reports a template of the PDF information that expands to nothing (PM0015, information; a warning in strict
@@ -412,7 +483,7 @@ internal static class DocumentMetadata
     /// <param name="strict">Whether the report is a warning.</param>
     /// <param name="diagnostics">Receives the report.</param>
     /// <param name="source">The file that holds the project, or null.</param>
-    /// <param name="place">The place of the metadata, or null.</param>
+    /// <param name="place">The place of the key that holds the template (its file and line), which the report names, or null.</param>
     private static void ReportEmptyProperty(string key, string template, string what, bool strict, List<Diagnostic> diagnostics, string? source, SourcePlace? place) =>
         diagnostics.Add(new Diagnostic(
             strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,

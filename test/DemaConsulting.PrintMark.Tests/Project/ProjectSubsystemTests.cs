@@ -611,7 +611,7 @@ public class ProjectSubsystemTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\noutput: \"{missing}.pdf\"\n");
+        Write(scratch, "lax.yaml", "printmark: 1\nfiles: [a.md]\noutputs: x\nmetadata: {pdf-title: \"{missing}\"}\n");
         Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\noutputs: x\n");
         Write(scratch, "a.md", "x\n");
 

@@ -88,7 +88,12 @@ public class DocumentMetadataPdfPropertiesTests
         Assert.Contains(lenient, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("'pdf-author' template", StringComparison.Ordinal) && d.Message.Contains("the author is used", StringComparison.Ordinal));
         Assert.Contains(lenient, d => d is { Code: DiagnosticCodes.MissingField } && d.Message.Contains("'pdf-keywords' template", StringComparison.Ordinal) && d.Message.Contains("the keywords are used", StringComparison.Ordinal));
         Assert.Contains(lenient, d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error });
-        Assert.All(lenient.Where(d => d.Code == DiagnosticCodes.MissingField), d => Assert.Equal(("printmark.yaml", 4), (d.Source, d.Line)));
+        // The missing field is at the place of the metadata; the note for a template that came out empty is at the key of the template
+        Assert.All(lenient.Where(d => d.Code == DiagnosticCodes.MissingField && d.Message.StartsWith("The field", StringComparison.Ordinal)), d => Assert.Equal(("printmark.yaml", 4), (d.Source, d.Line)));
+        var authorNote = Assert.Single(lenient, d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("'pdf-author' template", StringComparison.Ordinal));
+        var keywordsNote = Assert.Single(lenient, d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("'pdf-keywords' template", StringComparison.Ordinal));
+        Assert.Equal(("m.yaml", 2), (authorNote.Source, authorNote.Line));
+        Assert.Equal(("m.yaml", 4), (keywordsNote.Source, keywordsNote.Line));
         Assert.All(strict.Where(d => d.Code == DiagnosticCodes.MissingField), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
     }
 

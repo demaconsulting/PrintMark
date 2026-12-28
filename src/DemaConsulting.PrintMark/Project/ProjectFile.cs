@@ -141,12 +141,6 @@ internal sealed record ProjectFile(
     IReadOnlyList<PartSpec> Parts)
 {
     /// <summary>
-    ///     Gets the one-based line of the <c>metadata</c> key in the file, or <see langword="null"/> when the file has none:
-    ///     the place that a report of a field with no value names.
-    /// </summary>
-    public int? MetadataLine { get; init; }
-
-    /// <summary>
     ///     Gets the one-based line of the <c>output</c> key in the file, or <see langword="null"/> when the file has none: the
     ///     place of the template that a report of a field with no value names.
     /// </summary>
@@ -296,7 +290,7 @@ internal sealed record ProjectFile(
         var themeFiles = ReadPaths(root, "theme", binder, folder);
         var resourcePath = ReadPaths(root, "resource-path", binder, folder);
         var metadata = root.Find("metadata") is { } metadataEntry
-            ? DocumentMetadata.FromRoot(metadataEntry.Value, diagnostics, DiagnosticSeverity.Error)
+            ? DocumentMetadata.FromEntry(metadataEntry, diagnostics)
             : MetaMap.Empty;
         var (numberHeadings, headingDepth) = ReadHeadingNumbers(root, binder);
         var runs = ReadPageRuns(root, binder);
@@ -331,7 +325,6 @@ internal sealed record ProjectFile(
             path, folder, output, language, metadataFiles, metadata, themeFiles, overrides, resourcePath,
             numberHeadings, runs, side, strict, parts)
         {
-            MetadataLine = root.Find("metadata")?.Line,
             OutputLine = root.Find("output")?.Line,
             HeadingDepth = headingDepth,
             TocDepth = tocDepth,

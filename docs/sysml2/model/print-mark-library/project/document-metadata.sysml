@@ -3,7 +3,7 @@ package PrintMarkLibrary_DocumentMetadata {
     private import ScalarValues::*;
 
     attribute def MetaValue {
-        doc /* A node of the metadata tree: a text, a list, or a map. */
+        doc /* A node of the metadata tree: a text, a list, or a map. Each node remembers the file and line where it was written (or the command-line option that gave it), and the place stays with the node when the levels of the metadata are layered. */
     }
 
     attribute def MetaScalar :> MetaValue {
@@ -30,7 +30,8 @@ package PrintMarkLibrary_DocumentMetadata {
         attribute 'subject' : String [0..1];
         attribute keywords : String [0..*];
         attribute language : String [0..1];
-        // The author, subject, and keywords that the pdf-author, pdf-subject, and pdf-keywords templates expanded to
+        // The title, author, subject, and keywords that the pdf-title, pdf-author, pdf-subject, and pdf-keywords templates expanded to
+        attribute pdfTitle : String [0..1];
         attribute pdfAuthor : String [0..1];
         attribute pdfSubject : String [0..1];
         attribute pdfKeywords : String [0..*];

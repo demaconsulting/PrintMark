@@ -83,8 +83,8 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
   out. Write `\{{?` for a literal `{?`, and `}}` for a literal `}` inside a group. The text is read from left to right,
   so in `{? a {x}}}` the `}` after the field closes the field, and the `}}` after it is a literal brace and does not
   close the group.
-- A field in a group that is left out is never reported as missing; a field in a group that is written is reported as
-  before, so write `{name|}` when empty is fine.
+- A field of a group that is left out is not reported as missing; one of a group that is written is, so write `{name|}`
+  when empty is fine.
 
 ## The PDF title
 
@@ -118,8 +118,9 @@ while pages are laid out, so only headers, footers, and page layers can use them
 ## Defaults and diagnostics
 
 A field without a value expands to nothing: `PM0015` information, a warning in strict mode, never an error, at
-the `file:line` of the metadata, with the theme `file:line` of the template in the text, so give the field a value or a
-default. A line whose fields are all empty is dropped, and a cell wider than its box is cut with an ellipsis. A
+the `file:line` where the metadata is, with the theme `file:line` of the template in the text, so give the field a
+value or a default. In the `output` of a project it is a `PM0012` error in every mode; use `{name|default}`. A line
+whose fields are all empty is dropped. A
 malformed field (a bad name, a `{` never closed, a `}` without `{`) or a late field in a static place, such as the
 output template, is the `PM0016` error. A theme constant that hides a metadata key of the same path is a `PM0016`
 warning, and the constant wins. A conditional group inside another group, or one that is never closed, is a `PM0016`

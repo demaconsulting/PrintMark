@@ -644,7 +644,8 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
 - `PrintMark-Layout-SignatoryRowLineBreaks` has no test of its own: it is proved by the tests of its child, the
   `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`: the break of the last text of a row with a
   gap, a width, or a line at the line feeds of a value, the next line at the x of the first, a line feed that is not
-  honored as a space, and the fixed-width field and a value without a break as before).
+  honored as a space, a value that is also too long, several breaks with an empty line, a line ending of Windows, a break
+  in an earlier text of the row, and the fixed-width field and a value without a break as before).
 - `PrintMark-Layout-SignatoryRowAlign` has no test of its own: it is proved by the tests of its children, the
   `BlockLayouter` unit (`PrintMark-BlockLayouter-SignatoryRowAlign`: right, center, and left inside the width, line by
   line for wrapped text, the lines not moved, a group and a default; `PrintMark-BlockLayouter-SignatoryBadRowAlign`:

@@ -333,11 +333,14 @@ signer: the signatory groups read `author` and not `pdf-author`.
 
 #### Where a missing field is reported
 
-A field with no value (PM0015) is located at the metadata of the document: `CreateLayoutOptions` gives the layout the
-`MetadataPlace` of the project (`PrintMarkProject.MetadataPlace`), and a plain compilation chooses it with
+A field with no value (PM0015) is located where the metadata really is: at the nearest key that exists, with the file and line
+it was written at, else at the metadata place. `CreateLayoutOptions` gives the layout the
+`MetadataPlace` of the project (`PrintMarkProject.MetadataPlace`: the `metadata` key of the project or defaults file, else the
+last metadata file, else the first front matter block, else the command-line option), and a plain compilation chooses it with
 `DocumentMetadata.PlaceOfMetadata` from the first front matter block (also for the expansion of `pdf-title`). The layout
 adds the theme file and line of the template to the message (see *FieldTemplate Design* and *Theme Design*). The
-severity is the same everywhere (Info, Warning in strict mode, never Error).
+severity is the same everywhere (Info, Warning in strict mode, never Error); the one field without a value that is an
+error is a field of the output file name (see *ProjectLoader Design*).
 
 #### Plain sources and front matter
 

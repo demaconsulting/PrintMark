@@ -1,4 +1,5 @@
 using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests.Project;
 
@@ -73,6 +74,45 @@ public class DocumentMetadataTests
         Assert.False(result.ContainsKey("keywords.1"));
         Assert.Equal("N", result["co.name"]);
         Assert.Equal("D", result["co.city"]);
+    }
+
+    /// <summary>
+    ///     Proves that layering keeps the file and line of every key (a key of a lower level keeps its own place when a map
+    ///     merges, a replaced key takes the place of the higher level), that setting a path keeps the places of the other keys
+    ///     and gives a created path the place of the new value, and that a copy with line breaks keeps the places.
+    /// </summary>
+    [Fact]
+    public void DocumentMetadata_Layer_Levels_KeepTheFileAndLineOfEveryKey()
+    {
+        // Arrange: two files, the second one replacing a scalar and merging into a map
+        var diagnostics = new List<Diagnostic>();
+        var low = DocumentMetadata.FromRoot(YamlReader.Read("title: Low\nco:\n  name: N\n  city: C\n", "low.yaml", diagnostics), diagnostics, DiagnosticSeverity.Error);
+        var high = DocumentMetadata.FromRoot(YamlReader.Read("\ntitle: High\nco: {city: D}\nlist:\n  - x\n", "high.yaml", diagnostics), diagnostics, DiagnosticSeverity.Error);
+        Assert.Empty(diagnostics);
+        var command = new SourcePlace("--meta", null);
+
+        // Act
+        var layered = DocumentMetadata.Layer([low, high]);
+        var set = layered.With("co.zip", new MetaScalar("1") { Place = command }).With("list.1", new MetaScalar("y") { Place = command });
+        var broken = FieldTemplate.WithLineBreaks(set);
+
+        // Assert
+        Assert.Equal(new SourcePlace("high.yaml", 2), PlaceAt(layered, "title"));
+        Assert.Equal(new SourcePlace("low.yaml", 3), PlaceAt(layered, "co.name"));
+        Assert.Equal(new SourcePlace("high.yaml", 3), PlaceAt(layered, "co.city"));
+        Assert.Equal(new SourcePlace("high.yaml", 5), PlaceAt(layered, "list.0"));
+        Assert.Equal(new SourcePlace("high.yaml", 3), PlaceAt(layered, "co"));
+        Assert.Equal(command, PlaceAt(set, "co.zip"));
+        Assert.Equal(new SourcePlace("low.yaml", 3), PlaceAt(set, "co.name"));
+        Assert.Equal(command, PlaceAt(set, "list.1"));
+        Assert.Equal(new SourcePlace("high.yaml", 4), PlaceAt(broken, "list"));
+        Assert.Equal(new SourcePlace("high.yaml", 3), PlaceAt(broken, "co.city"));
+    }
+
+    private static SourcePlace? PlaceAt(MetaMap map, string path)
+    {
+        Assert.True(map.TryGet(path, out var value));
+        return value.Place;
     }
 
     /// <summary>
