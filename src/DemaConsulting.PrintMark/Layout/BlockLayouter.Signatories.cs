@@ -562,22 +562,25 @@ internal sealed partial class BlockLayouter
     {
         var run = CreateRunStyle(style.Text, null);
 
+        // The place of the template in the theme (as written) names where a field is read
+        var (source, templateLine) = fields?.PlaceOfTemplate(text, "signatories") ?? ("signatories", null);
+
         // Conditional groups are decided before the template is split into character styles, so no span can start inside a group
         if (fields is not null)
         {
-            text = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+            text = FieldTemplate.ResolveGroups(text, fields, _diagnostics, source, templateLine);
         }
 
         var pieces = FieldTemplate.SplitSpans(text);
         List<IInlineItem> textItems;
         if (pieces is [{ Class: null }])
         {
-            var plain = fields is null ? text : FieldTemplate.Expand(text, fields, _diagnostics, "signatories");
+            var plain = fields is null ? text : FieldTemplate.Expand(text, fields, _diagnostics, source, templateLine);
             textItems = [new TextItem(MakeShowable(run.Face, TextTransforms.Apply(plain, run.Transform), null, null), run)];
         }
         else
         {
-            textItems = TemplateItems(pieces, run, fields, "signatories");
+            textItems = TemplateItems(pieces, run, fields, source, templateLine);
         }
 
         var lines = LineBreaker.Break(textItems, Math.Max(width, 1), false);
@@ -685,17 +688,39 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
+                var (reportSource, reportLine) = ReportPlace(request.Fields);
                 _diagnostics.Add(new Diagnostic(
                     request.Fields.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
                     DiagnosticCodes.MissingField,
-                    reserved
+                    (reserved
                         ? $"The field '{{{field.Name}}}' in a signatory row shows nothing: '{{empty}}' is a field of 'empty-rows' only (the text of a group without signers) and is reserved to it, so a key of the metadata or of a signer with the same name does not give it a value in a row of a signer; write '{{{field.Name}|}}' when it is meant to be optional."
-                        : $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.",
-                    "signatories",
-                    null));
+                        : $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.")
+                    + TemplateAt(request.Fields, template),
+                    reportSource,
+                    reportLine));
             }
         }
     }
+
+    /// <summary>
+    ///     Gives the place that a report of a field with no value names as its file and line: the metadata of the document
+    ///     when it is known, and otherwise the surface (<c>signatories</c>) with no line.
+    /// </summary>
+    /// <param name="fields">The values of the surface.</param>
+    /// <returns>The source and the line of the diagnostic.</returns>
+    private static (string Source, int? Line) ReportPlace(FieldContext fields) =>
+        fields.MetadataPlace is { } place ? (place.File, place.Line) : ("signatories", null);
+
+    /// <summary>
+    ///     Names the file and line of the theme where a template is written, as a sentence that ends a message.
+    /// </summary>
+    /// <param name="fields">The values of the surface, which know where the templates were read from.</param>
+    /// <param name="template">The template as it is written.</param>
+    /// <returns>The sentence, or nothing when the place is not known.</returns>
+    private static string TemplateAt(FieldContext fields, string template) =>
+        fields.TemplateOrigins is not null && fields.TemplateOrigins.TryGet(template, out var place)
+            ? $" The template is at {place}."
+            : string.Empty;
 
     /// <summary>
     ///     The name of the field of <c>empty-rows</c> that is the empty text of the group.
@@ -737,11 +762,12 @@ internal sealed partial class BlockLayouter
     /// <returns>The plain text.</returns>
     private string ExpandEmptyText(string text, FieldContext fields)
     {
-        var resolved = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+        var (source, templateLine) = fields.PlaceOfTemplate(text, "signatories");
+        var resolved = FieldTemplate.ResolveGroups(text, fields, _diagnostics, source, templateLine);
         var plain = new StringBuilder();
         foreach (var piece in FieldTemplate.SplitSpans(resolved))
         {
-            plain.Append(FieldTemplate.Expand(piece.Text, fields, _diagnostics, "signatories"));
+            plain.Append(FieldTemplate.Expand(piece.Text, fields, _diagnostics, source, templateLine));
         }
 
         return plain.ToString();
@@ -812,14 +838,16 @@ internal sealed partial class BlockLayouter
                     continue;
                 }
 
+                var (reportSource, reportLine) = ReportPlace(request.Fields);
                 _diagnostics.Add(new Diagnostic(
                     fieldSeverity,
                     DiagnosticCodes.MissingField,
                     $"The field '{{{field.Name}}}' in 'empty-rows' has no value for a group without signers, so it shows nothing; only '{{group}}' (the group heading), '{{empty}}' (the empty text of the group), a field of the metadata, '{{part.x}}', and '{{theme.x}}' have one"
                     + (reserved ? $" ('{{{string.Join("}', '{", SignerOnlyFieldNames)}}}' belong to a signer and are reserved to the rows of a signer, so a key of the metadata with the same name does not give a value)" : string.Empty)
-                    + $"; write '{{{field.Name}|}}' when it is meant to be optional.",
-                    "signatories",
-                    null));
+                    + $"; write '{{{field.Name}|}}' when it is meant to be optional."
+                    + TemplateAt(request.Fields, template),
+                    reportSource,
+                    reportLine));
             }
         }
     }
@@ -990,6 +1018,8 @@ internal sealed partial class BlockLayouter
                 surface.Constants)
         {
             _surface = surface;
+            MetadataPlace = surface.MetadataPlace;
+            TemplateOrigins = surface.TemplateOrigins;
         }
 
         /// <inheritdoc />
@@ -1024,6 +1054,8 @@ internal sealed partial class BlockLayouter
                 surface.Constants)
         {
             _surface = surface;
+            MetadataPlace = surface.MetadataPlace;
+            TemplateOrigins = surface.TemplateOrigins;
         }
 
         /// <inheritdoc />
@@ -1240,12 +1272,16 @@ internal sealed partial class BlockLayouter
         filled = 0;
         var literal = new StringBuilder();
 
+        // The place of the template in the theme (as written) names where a malformed field is read
+        var (source, templateLine) = context.PlaceOfTemplate(template, "signatories");
+
         // Conditional groups are decided first (the line tokens are not fields), so that only the groups that stay are read
         template = FieldTemplate.ResolveGroups(
             template,
             context,
             _diagnostics,
-            "signatories",
+            source,
+            templateLine,
             isNotAField: SignatoryRowToken.IsNotAField,
             widths: true);
         foreach (var piece in FieldTemplate.SplitSpans(template))
@@ -1268,7 +1304,7 @@ internal sealed partial class BlockLayouter
                 }
                 else if (c == '}')
                 {
-                    _ = FieldTemplate.Expand("}", context, _diagnostics, "signatories");
+                    _ = FieldTemplate.Expand("}", context, _diagnostics, source, templateLine);
                     index++;
                 }
                 else if (c == '{')
@@ -1276,7 +1312,7 @@ internal sealed partial class BlockLayouter
                     var end = text.IndexOf('}', index + 1);
                     if (end < 0)
                     {
-                        _ = FieldTemplate.Expand(text[index..], context, _diagnostics, "signatories");
+                        _ = FieldTemplate.Expand(text[index..], context, _diagnostics, source, templateLine);
                         break;
                     }
 
@@ -1303,7 +1339,7 @@ internal sealed partial class BlockLayouter
                     {
                         fieldCount++;
                         var scratch = new List<Diagnostic>();
-                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, "signatories", widths: true);
+                        var value = FieldTemplate.Expand("{" + expression + "}", context, scratch, source, templateLine, widths: true);
                         _diagnostics.AddRange(scratch.Where(diagnostic => diagnostic.Code != DiagnosticCodes.MissingField));
                         if (value.Length > 0)
                         {

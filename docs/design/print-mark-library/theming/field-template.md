@@ -25,6 +25,9 @@ template is expanded against:
 | `Part` | the static fields of the current part by name, without the prefix `part.` |
 | `Constants` | the constants of the theme by name, without the prefix `theme.` (empty when none are given) |
 | `Strict` | whether a missing field is reported as a warning instead of information |
+| `MetadataPlace` | optional `SourcePlace` (file and line) of the metadata of the document: where a report of a missing field is located |
+| `TemplateOrigins` | optional index of the files and lines of the theme templates, so that a call site can name the template it expands |
+| `PlaceOfTemplate(template, surface)` | the theme file and line of a template as written, else the name of the surface and no line |
 | `TryGetLateField` | virtual; supplies a field known only while pages are laid out; the base class knows none |
 | `LateFieldNames` | the names of the late fields, listed below |
 
@@ -158,7 +161,13 @@ field with an empty name or path segment, and a late field used where it is not 
 errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a
 conditional group that is nested or never closed is the same error and the group is left out; a theme constant that
 hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing field is
-reported with the code for a missing field. Only a null argument is an exception, because it is a programming error of
+reported with the code for a missing field (`FieldTemplate.MissingField`: Info, Warning when strict, never an error). That
+report is located at the `MetadataPlace` of the context (the file and line of the metadata of the document, so that a
+tool that reads `file:line:` attaches it to the file that lacks the key) and, when the caller gave a file and a line for
+the template (a theme template found through `PlaceOfTemplate`), its message ends with the theme file and line of the
+template, where a default is written. An undefined theme constant is located at the template when that place is known,
+because the metadata is not what is missing. A context without a place reports at the `source` and `line` of the call,
+as before. `SourcePlace` is a small record declared in this unit. Only a null argument is an exception, because it is a programming error of
 the caller.
 
 #### Dependencies

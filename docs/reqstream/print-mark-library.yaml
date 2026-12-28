@@ -960,6 +960,23 @@ sections:
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
+      - id: PrintMark-Lib-MissingFieldLocation
+        title: >-
+          The library shall report a field with no value (PM0015) as information, and as a warning when the build is
+          strict, never as an error, at the file and line of the metadata of the document (so that a tool that reads
+          `Severity: file:line: PM0015:` can attach it), naming in the message the theme file and line of the template
+          that reads the field where they are known.
+        tags: [system]
+        justification: |
+          A missing field is easy to overlook and hard to find without a place; the report must say which file lacks the
+          key and where the template is, and an optional field must not fail a strict build.
+        children:
+          - PrintMark-Compiler-MissingFieldLocation
+          - PrintMark-FieldTemplate-MissingFieldLocation
+          - PrintMark-Theme-TemplateOrigins
+        tests:
+          - PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine
+
       - id: PrintMark-Lib-EmptyInput
         title: >-
           The library shall compile sources without content into a document of one blank page and shall report a note.

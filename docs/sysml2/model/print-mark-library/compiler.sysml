@@ -142,6 +142,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
+                "
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAccessibilityTests.cs",

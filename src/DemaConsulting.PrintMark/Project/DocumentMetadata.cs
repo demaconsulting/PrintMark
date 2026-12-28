@@ -107,6 +107,36 @@ internal static class DocumentMetadata
         levels.Aggregate(MetaMap.Empty, (lower, higher) => lower.Merge(higher));
 
     /// <summary>
+    ///     Chooses the place that a report of a missing field names as its file and line: the metadata of the document. For
+    ///     a project (or an imported Pandoc defaults file) it is the project file at the line of its <c>metadata</c> key
+    ///     (line 1 when it has none); for plain sources it is the first block of front matter (the line of its first key),
+    ///     else the first source at line 1.
+    /// </summary>
+    /// <param name="projectPath">The path of the project file, or empty for a plain list of sources.</param>
+    /// <param name="metadataLine">The line of the <c>metadata</c> key of the project file, or null when it has none.</param>
+    /// <param name="frontMatter">The front matter blocks in document order.</param>
+    /// <param name="sources">The sources in document order.</param>
+    /// <returns>The place, or null when there is no source at all.</returns>
+    internal static SourcePlace? PlaceOfMetadata(
+        string projectPath,
+        int? metadataLine,
+        IReadOnlyList<FrontMatter> frontMatter,
+        IReadOnlyList<MarkdownSource> sources)
+    {
+        if (projectPath.Length > 0)
+        {
+            return new SourcePlace(projectPath, metadataLine ?? 1);
+        }
+
+        if (frontMatter.Count > 0)
+        {
+            return new SourcePlace(frontMatter[0].Source, frontMatter[0].LineOffset + 1);
+        }
+
+        return sources.Count > 0 ? new SourcePlace(sources[0].Name, 1) : null;
+    }
+
+    /// <summary>
     ///     Maps the metadata to the PDF document information.
     /// </summary>
     /// <param name="metadata">The metadata.</param>
@@ -141,6 +171,10 @@ internal static class DocumentMetadata
     /// <param name="strict">Whether a missing field is a warning.</param>
     /// <param name="diagnostics">Receives the problems of the expansion.</param>
     /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <param name="place">
+    ///     The place of the metadata (file and line), which a report of a missing field names as its location; or null, when
+    ///     the report names <paramref name="source"/> as before.
+    /// </param>
     /// <returns>The title, or null when <c>title</c> is the PDF title.</returns>
     public static string? ExpandPdfTitle(
         MetaMap metadata,
@@ -148,7 +182,8 @@ internal static class DocumentMetadata
         IReadOnlyDictionary<string, string>? constants,
         bool strict,
         List<Diagnostic> diagnostics,
-        string? source)
+        string? source,
+        SourcePlace? place = null)
     {
         var template = TextOf(metadata, PdfTitleKey);
         if (template is null)
@@ -160,7 +195,7 @@ internal static class DocumentMetadata
             ? metadata.With("title", new MetaScalar(fallbackTitle))
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
-        var expanded = FieldTemplate.Expand(template, new FieldContext(values, null, strict, constants), diagnostics, source);
+        var expanded = FieldTemplate.Expand(template, new FieldContext(values, null, strict, constants) { MetadataPlace = place }, diagnostics, source);
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
             return null;
@@ -176,8 +211,8 @@ internal static class DocumentMetadata
             strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
             DiagnosticCodes.MissingField,
             $"The '{PdfTitleKey}' template '{template}' expands to nothing; the title is used for the PDF information instead.",
-            source,
-            null));
+            place?.File ?? source,
+            place?.Line));
         return null;
     }
 

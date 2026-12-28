@@ -17,6 +17,36 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.10
+
+Two fixes change the severity and the text of a report for existing input, and the new optional keys change nothing until
+a document writes them. The pages of every document, and everything else that is drawn, are unchanged. None of the
+themes and documents that the project builds itself (the default and bundled themes, `samples/`, and the documentation
+collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.9. Diagnostics never reach the
+file; only the text of a message and the exit code of a strict build change.
+
+- `PM0015` (a field has no value) is now one rule everywhere (issue #96): information, a warning with `--strict`, and
+  never an error. With 0.1.9 three places broke the rule: a field in a signatory row that nothing defines, a field that
+  only a signer has in `empty-rows` (and `{empty}` in `rows`, `{index}` and `{n}` in `empty-rows`) were a warning and an
+  error with `--strict`; and in a strict project a missing field of the `output` file name or of the `pdf-title`
+  template was an error, because strict mode turned every warning of the load into an error. A strict build that
+  failed on a missing field now succeeds, with a warning that names the field, and the file is written. The help card
+  `theme signatories-empty` and the table of `help errors codes` now say what the tool does. `PM0032` (a signature or
+  date line in `empty-rows`) is not changed. Making a missing field an error, for a field that a theme makes mandatory
+  (a request of issue #96), is not part of this release: issue #98 will add a way to ask for it. Until then, a build
+  that must refuse a missing field has to check the metadata itself, and a strict build no longer catches a misspelled
+  field of a signatory row.
+- `PM0015` now names a place (issue #97). Every report starts with the file and the line of the metadata of the
+  document, in the form that tools parse (`Warning: printmark.yaml:12: PM0015: ...`): the project file (or the Pandoc
+  defaults file) at its `metadata` key, or, for a list of Markdown files, the front matter of the first file. Before,
+  the report of a header, a layer, or a signatory block named no file (`Warning: signatories: PM0015: ...`) and the
+  report of the `output` and `pdf-title` named the project file without a line. Where the theme file is known, the
+  message also says where the template is (`the template is at brand.theme.yaml:12`), which is where a default
+  `{name|default}` is written; an undefined theme constant (`{theme.company}`) is reported at that template instead.
+  The code is the same, the text of the message is longer, and the other diagnostics of a header, a layer, or a
+  signatory template (for example `PM0016`) now carry the theme file and line of the template too. Do not match on the
+  text of a message.
+
 ## Behavior Changes in 0.1.9
 
 Two fixes change the pages that carry the rest of a `signatories` layer for existing input, and one new optional key

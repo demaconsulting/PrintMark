@@ -56,7 +56,7 @@ used). See *Command-Line Reference*.
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
-| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
+| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row); never an error |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
@@ -223,7 +223,10 @@ used). See *Command-Line Reference*.
 - `PM0014` is reported for the keys of a Pandoc defaults file that only steer Pandoc or its templates (`template`,
   `filters`, `css`, `pdf-engine`, and the like): always a note, never a warning, so that a definition written for Pandoc
   builds strictly. See *Importing Pandoc Defaults Files*.
-- `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
+- `PM0015` means that a field such as `{status}` has no value. The report is at the metadata, as
+  `Warning: printmark.yaml:12: PM0015: ...` (the project file at its `metadata` key, or the front matter of the first
+  Markdown file), so a tool that reads `file:line:` can attach it to the file that lacks the key, and its text names the
+  theme file and line of the template that reads the field. Add the value to the metadata, or write
   `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field

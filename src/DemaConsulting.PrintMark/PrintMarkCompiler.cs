@@ -402,6 +402,7 @@ public sealed class PrintMarkCompiler
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
         // lowest level of a project, read the same way); the options still win over it, as they win over a project
         var plainMetadata = MetaMap.Empty;
+        var plainPlace = project is null ? DocumentMetadata.PlaceOfMetadata(string.Empty, null, parsed.FrontMatter, sources) : null;
         if (project is null)
         {
             plainMetadata = DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics));
@@ -445,7 +446,7 @@ public sealed class PrintMarkCompiler
         if (_options.Title is null)
         {
             pdfTitle = (project is null
-                ? DocumentMetadata.ExpandPdfTitle(plainMetadata, title, theme.Constants, false, diagnostics, null)
+                ? DocumentMetadata.ExpandPdfTitle(plainMetadata, title, theme.Constants, false, diagnostics, null, plainPlace)
                 : project.Info.PdfTitle) ?? title;
         }
 
@@ -462,7 +463,7 @@ public sealed class PrintMarkCompiler
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
         var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
         var layoutOptions = project is null
-            ? LayoutOptions.Default with { Images = images }
+            ? LayoutOptions.Default with { Images = images, MetadataPlace = plainPlace }
             : CreateLayoutOptions(project);
         var layout = Paginator.Paginate(CreateParts(parsed, project, theme, metadata), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(ApplyStrictToLayout(layout.Diagnostics, project?.Spec.Strict ?? false));
@@ -572,7 +573,11 @@ public sealed class PrintMarkCompiler
 
         // A library caches what it draws and is not safe for concurrent use, but a loaded project may be compiled by several
         // threads at once, so every compilation lays out with a library of its own (the layer images read at load are shared)
-        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images.ForCompilation() };
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true)
+        {
+            Images = project.Images.ForCompilation(),
+            MetadataPlace = project.MetadataPlace
+        };
     }
 
     /// <summary>

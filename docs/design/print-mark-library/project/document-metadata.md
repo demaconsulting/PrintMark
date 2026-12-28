@@ -28,7 +28,7 @@ consistent.
 - **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle` (the expanded
   `pdf-title`, null until a caller sets it with `with`).
 - **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`,
-  `ExpandPdfTitle`, and `TextOf`.
+  `ExpandPdfTitle`, `PlaceOfMetadata`, and `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -99,7 +99,15 @@ a missing field is PM0015 (Info, Warning when strict, never Error, also in a str
 PM0016 error. `title` falls back to `fallbackTitle` (the first heading, else the first file name) like it does for the
 output name. White space of the result is collapsed to single spaces. The result is null, which leaves `title` as the
 PDF title, when there is no template, when the expansion added an error, and when the text is empty (then a PM0015 note
-says so). The method is a pure function of its arguments, so the output stays deterministic.
+says so). The report of a missing field, and the note for an empty result, are located at the optional `place` (see below). The
+method is a pure function of its arguments, so the output stays deterministic.
+
+##### DocumentMetadata.PlaceOfMetadata(projectPath, metadataLine, frontMatter, sources)
+
+Chooses the place that a report of a missing field (PM0015) names as its file and line: the project file at the line of
+its `metadata` key (line 1 when it has none) for a project or an imported Pandoc defaults file, else for plain sources the
+line of the first key of the first front matter block (`LineOffset + 1`), else the first source at line 1, else null.
+`ProjectLoader` and `PrintMarkCompiler` both call it, so a project and a plain compilation agree.
 
 #### Error Handling
 

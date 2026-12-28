@@ -7,6 +7,10 @@ package PrintMarkLibrary_FieldTemplate {
         // The fields of the current part by name without the prefix part and a dot
         attribute partFields : String [0..*];
         attribute strict : Boolean;
+        // The file and line of the metadata of the document, where a report of a missing field is located
+        attribute metadataPlace : String [0..1];
+        // The files and lines of the theme templates, so that a report can name the template
+        attribute templateOrigins : String [0..*];
     }
 
     part def FieldTemplate {
@@ -16,7 +20,9 @@ package PrintMarkLibrary_FieldTemplate {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Theming/FieldTemplate.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateTests.cs",
+                "
             designFiles = ("docs/design/print-mark-library/theming/field-template.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/field-template.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/field-template.yaml");

@@ -3,6 +3,22 @@ using DemaConsulting.PrintMark.Project;
 namespace DemaConsulting.PrintMark.Theming;
 
 /// <summary>
+///     A place in a file: the name of the file and a one-based line. It names the metadata of a document (the front matter
+///     of a source, or the <c>metadata</c> key of a project or defaults file) and the template of a theme that reads a
+///     field, so that a diagnostic about a field can be followed to where the fix is written.
+/// </summary>
+/// <param name="File">The name of the file as it was read.</param>
+/// <param name="Line">The one-based line in the file.</param>
+internal sealed record SourcePlace(string File, int Line)
+{
+    /// <summary>
+    ///     Gets the place as <c>file:line</c>.
+    /// </summary>
+    /// <returns>The text.</returns>
+    public override string ToString() => $"{File}:{Line.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>
 ///     The values a field template is expanded against, and the seam through which later stages add fields.
 /// </summary>
 /// <remarks>
@@ -70,6 +86,30 @@ internal class FieldContext
     ///     Gets a value indicating whether a missing field is reported as a warning instead of a note.
     /// </summary>
     public bool Strict { get; }
+
+    /// <summary>
+    ///     Gets the place of the metadata of the document (the front matter of a source, or the <c>metadata</c> key of the
+    ///     project or defaults file), which every report of a missing field (<see cref="DiagnosticCodes.MissingField"/>)
+    ///     names as its file and line, or <see langword="null"/> when it is not known (the report then names the place that
+    ///     the caller gave the expansion, as before).
+    /// </summary>
+    public SourcePlace? MetadataPlace { get; init; }
+
+    /// <summary>
+    ///     Gets the places of the templates that the theme was read from, so that a call site can name the theme file and
+    ///     line of the template it expands, or <see langword="null"/> when they are not known.
+    /// </summary>
+    public TemplateOrigins? TemplateOrigins { get; init; }
+
+    /// <summary>
+    ///     Gives the place to name for a template that a theme wrote: the file and line of the theme when they are known, and
+    ///     otherwise the given name of the surface (such as <c>page furniture</c>) with no line.
+    /// </summary>
+    /// <param name="template">The template as it is written in the theme.</param>
+    /// <param name="surface">The name of the surface that expands the template, used when the theme place is not known.</param>
+    /// <returns>The source and the line to hand to the expansion.</returns>
+    public (string Source, int? Line) PlaceOfTemplate(string template, string surface) =>
+        TemplateOrigins is not null && TemplateOrigins.TryGet(template, out var place) ? (place.File, place.Line) : (surface, null);
 
     /// <summary>
     ///     Supplies the value of a late field.
@@ -500,18 +540,41 @@ internal static class FieldTemplate
         // A value that exists but is empty is deliberate (the keyword none); only a value that is missing is reported
         if (value is null)
         {
-            var message = isConstant
-                ? $"The theme constant '{{{name}}}' is not defined; define it under 'constants' in the theme or write '{{{name}|default}}'."
-                : $"The field '{{{name}}}' has no value and expands to nothing; give it a value or write '{{{name}|default}}'.";
-            diagnostics.Add(new Diagnostic(
-                context.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
-                DiagnosticCodes.MissingField,
-                message,
-                source,
-                line));
+            diagnostics.Add(MissingField(name, isConstant, context, source, line));
         }
 
         return string.Empty;
+    }
+
+    /// <summary>
+    ///     Makes the report of a field that has no value: information, and a warning when the context is strict, never an
+    ///     error. The report names the metadata of the document (the file and line of its place) as its location, so that
+    ///     a tool that reads <c>file:line:</c> can attach it to the file that lacks the key, and the message names the file
+    ///     and line of the theme template that reads the field, where they are known, since that is where a default is
+    ///     written. An undefined theme constant is not a fault of the metadata: its location is the template that reads it,
+    ///     when known.
+    /// </summary>
+    /// <param name="name">The name of the field.</param>
+    /// <param name="isConstant">Whether the name is a theme constant (<c>theme.x</c>).</param>
+    /// <param name="context">The values, which may know the place of the metadata.</param>
+    /// <param name="source">The file or surface the template was written in, or null.</param>
+    /// <param name="line">The line of the template in that file when it is a file of the theme, or null.</param>
+    /// <returns>The diagnostic.</returns>
+    internal static Diagnostic MissingField(string name, bool isConstant, FieldContext context, string? source, int? line)
+    {
+        var template = source is not null && line is not null ? new SourcePlace(source, line.Value) : null;
+        var metadata = isConstant && template is not null ? null : context.MetadataPlace;
+        var where = template is null ? string.Empty : $" (the template is at {template})";
+        var give = metadata is null ? string.Empty : " in the metadata (the location of this message)";
+        var message = isConstant
+            ? $"The theme constant '{{{name}}}' is not defined; define it under 'constants' in the theme or write '{{{name}|default}}'{where}."
+            : $"The field '{{{name}}}' has no value and expands to nothing; give it a value{give} or write '{{{name}|default}}'{where}.";
+        return new Diagnostic(
+            context.Strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
+            DiagnosticCodes.MissingField,
+            message,
+            metadata?.File ?? source,
+            metadata?.Line ?? line);
     }
 
     /// <summary>

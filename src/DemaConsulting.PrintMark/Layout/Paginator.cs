@@ -112,6 +112,13 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
     ///     Gets the number of layout passes after which the page numbers of a table of contents are given up as unstable.
     /// </summary>
     public int MaxTocPasses { get; init; } = 5;
+
+    /// <summary>
+    ///     Gets the place of the metadata of the document (the front matter of a source, or the <c>metadata</c> key of the
+    ///     project or defaults file), which a report of a field with no value names as its file and line; <see langword="null"/>
+    ///     when it is not known.
+    /// </summary>
+    public SourcePlace? MetadataPlace { get; init; }
 }
 
 /// <summary>
@@ -308,14 +315,18 @@ internal static partial class Paginator
     /// <summary>
     ///     Makes the field values of a page.
     /// </summary>
-    private static PageFieldContext FieldsOf(PageBuild build, PageState state, MetaMap metadata, bool strict, Theme theme)
+    private static PageFieldContext FieldsOf(PageBuild build, PageState state, MetaMap metadata, bool strict, Theme theme, SourcePlace? metadataPlace)
     {
         var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
         {
             ["id"] = state.Identity.PartId,
             ["index"] = (state.Identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
         };
-        return new PageFieldContext(metadata, part, strict, state.Identity, state.InRun, state.Total, state.SectionText, state.SectionNumber, theme.Constants);
+        return new PageFieldContext(metadata, part, strict, state.Identity, state.InRun, state.Total, state.SectionText, state.SectionNumber, theme.Constants)
+        {
+            MetadataPlace = metadataPlace,
+            TemplateOrigins = theme.TemplateOrigins
+        };
     }
 
     /// <summary>
@@ -460,7 +471,11 @@ internal static partial class Paginator
                         width,
                         part.Anchors ?? signatories.Anchors.Enabled,
                         part.Groups is not null,
-                        new FieldContext(metadata, part.Fields, strict, partTheme.Constants))
+                        new FieldContext(metadata, part.Fields, strict, partTheme.Constants)
+                        {
+                            MetadataPlace = options.MetadataPlace,
+                            TemplateOrigins = partTheme.TemplateOrigins
+                        })
                     {
                         SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled,
                         PageHeight = ContentHeightOf(template, firstTemplate, context)
@@ -571,7 +586,7 @@ internal static partial class Paginator
             var state = hints is not null && physical <= hints.Count
                 ? hints[physical - 1]
                 : new PageState(new PageIdentity(physical, side, part.Id, part.Index, build.Role, build.Run, 0, string.Empty), 0, 0, string.Empty, string.Empty);
-            var fields = FieldsOf(build, state, metadata, strict, theme);
+            var fields = FieldsOf(build, state, metadata, strict, theme, options.MetadataPlace);
             var frame = template.Margins.Frame(template.Geometry, side);
             var planned = new List<Diagnostic>();
             var rollovers = PageLayerPainter.PlanRollover(template, template.Geometry, frame, side, fields, context, planned);
@@ -768,7 +783,7 @@ internal static partial class Paginator
                 }
 
                 var side = states[index].Identity.Side;
-                var fields = FieldsOf(build, states[index], metadata, strict, theme);
+                var fields = FieldsOf(build, states[index], metadata, strict, theme, options.MetadataPlace);
                 var frame = template.Margins.Frame(template.Geometry, side);
                 var rollovers = PageLayerPainter.PlanRollover(template, template.Geometry, frame, side, fields, context, []);
                 if (RolloverSignature(template, rollovers) != build.PlannedRollover)
@@ -905,7 +920,7 @@ internal static partial class Paginator
                         nav.Depth <= theme.Navigation.Bookmarks.OpenDepth)));
             }
 
-            var fields = FieldsOf(build, state, metadata, strict, theme);
+            var fields = FieldsOf(build, state, metadata, strict, theme, options.MetadataPlace);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
 
             PageLayerPainter.Paint(template, template.Geometry, frame, identity.Side, fields, context, under, over);

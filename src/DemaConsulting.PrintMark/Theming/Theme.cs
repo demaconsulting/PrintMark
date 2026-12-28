@@ -819,6 +819,13 @@ internal sealed record Theme(
     } = FrozenDictionary<string, PageTemplate>.Empty;
 
     /// <summary>
+    ///     Gets the places in the theme files of the field templates the theme was read from, so that a report about a field
+    ///     can name the theme file and line of the template that reads it. It is derived from the files and is not part of
+    ///     what makes two themes equal.
+    /// </summary>
+    public TemplateOrigins TemplateOrigins { get; init; } = TemplateOrigins.None;
+
+    /// <summary>
     ///     Gets the templates that parts use when they name none.
     /// </summary>
     public ThemeDefaults Defaults { get; init; } = ThemeDefaults.Default;
@@ -1142,4 +1149,48 @@ internal sealed record Theme(
         hash.Add(ThemeCollections.HashEntries(Styles));
         return hash.ToHashCode();
     }
+}
+
+/// <summary>
+///     Where the field templates of a theme were written: the file and line of each text of the theme that has a field
+///     (<c>{...}</c>), by the text as it was written, the first place in the layered files winning.
+/// </summary>
+/// <remarks>
+///     The index is derived from the files, so any two indexes are equal (it is not part of what makes two themes equal,
+///     like a cache). A text that is written in several places has the place of the first, which is only a hint for the
+///     message of a report.
+/// </remarks>
+internal sealed class TemplateOrigins
+{
+    /// <summary>
+    ///     The index of a theme that was not read from files: it knows no template and is never added to.
+    /// </summary>
+    public static readonly TemplateOrigins None = new();
+
+    /// <summary>
+    ///     The places by template text.
+    /// </summary>
+    private readonly Dictionary<string, SourcePlace> _places = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Records the place of a template; the first place of a text is kept.
+    /// </summary>
+    /// <param name="template">The template as it was written.</param>
+    /// <param name="file">The name of the file.</param>
+    /// <param name="line">The one-based line.</param>
+    public void Add(string template, string file, int line) => _places.TryAdd(template, new SourcePlace(file, line));
+
+    /// <summary>
+    ///     Finds the place of a template.
+    /// </summary>
+    /// <param name="template">The template as it was written.</param>
+    /// <param name="place">Receives the place.</param>
+    /// <returns><see langword="true"/> when the theme files have the text.</returns>
+    public bool TryGet(string template, out SourcePlace place) => _places.TryGetValue(template, out place!);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is TemplateOrigins;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => 0;
 }

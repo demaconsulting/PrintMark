@@ -721,3 +721,14 @@ sections:
                 tests:
                   - ThemeBinder_TableAlign_Equality_ComparesTheKeys
                   - ThemeBinder_TableAlign_GeneratedColumns_AreUnsetUnlessTheThemeGivesOne
+
+              - id: PrintMark-Theme-TemplateOrigins
+                title: >-
+                  The Theme shall hold the file and line of each text of the theme files that has a field, by the text as
+                  written (the first place of a text winning), so that a report about a field can name the theme file and
+                  line of the template that reads it, and shall not count the places in the comparison of two themes.
+                justification: |
+                  A reader who sees a missing field needs to know which template reads it and where a default is written;
+                  the places are derived from the files and say nothing about how the theme looks.
+                tests:
+                  - Theme_TemplateOrigins_RecordsFileAndLineOfEachFieldTemplate

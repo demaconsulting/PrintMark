@@ -152,7 +152,10 @@ inside a group, and a group works everywhere a field does: in headers, footers, 
 literal brace, which leaves the group open.
 
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
-nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A
+nothing and is reported as a note (`PM0015`), or as a warning in strict mode (never an error), so a typo does not go unnoticed.
+The report is located at the metadata, in the form `Info: printmark.yaml:12: PM0015: ...`, where `printmark.yaml:12` is
+the project file at its `metadata` key (for a list of Markdown files, the front matter of the first file), and its text
+names the theme file and line of the template that reads the field, where you write a default. A
 template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
 
 A value may run over several lines where it is printed. Write `<br>` (or `<br/>`, `<br />`, in any case) in it, or give

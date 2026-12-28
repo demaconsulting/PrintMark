@@ -242,6 +242,20 @@ others, or a diagnostic out of the order of the stages is a failure.
   `A3u`): a `pdf-title` with `&`, `<`, `>`, both quotes, accented and CJK letters, and an emoji is the Info title and
   the XMP `dc:title` unchanged, the XMP packet is well-formed UTF-8 XML with the metacharacters escaped, and the PDF/A
   and accessibility checks pass.
+- `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`):
+  the place of the metadata is the project file at the line of its `metadata` key (line 1 without the key), for plain
+  sources the line of the first key of the first front matter block, else the first source at line 1, and none when
+  there is no source.
+- `Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell`
+  (`PrintMark-Compiler-MissingFieldLocation`): a header cell that reads a missing field is reported at the metadata place
+  of the layout options (information; a warning when strict) with the theme file and line of the cell in the message, and
+  a layout without a place keeps the surface name.
+- `PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject` (a theory of lenient
+  and strict projects), `PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate`
+  (the same), and `PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter`: the report
+  is at the project file and the line of its `metadata` key (4 or 5 in the fixtures), or at the front matter of the first
+  plain source, as information and as a warning when strict, the build succeeds, the message names the theme file and
+  line of the header cell, of the signatory `rows` template, and of the `empty-rows` template.
 - `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
   the title of the project overrides win over the template, the template wins over `title`, and the front matter of
   plain sources works the same way.

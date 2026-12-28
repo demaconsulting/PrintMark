@@ -177,7 +177,7 @@ internal static class ProjectLoader
             diagnostics.Add(Problem("The project has no input files.", SourceOf(model.Path)));
         }
 
-        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle);
+        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace);
         var info = DocumentMetadata.ToPdfInfo(metadata);
         if (info.Language is not null && !PrintMarkCompiler.IsLanguageTag(info.Language))
         {
@@ -193,7 +193,7 @@ internal static class ProjectLoader
         // The template for the PDF title needs the theme constants; a title given on the command line (or in the overrides) is the title as is
         if (overrides.Title is null)
         {
-            info = info with { PdfTitle = DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, theme.Constants, strict, diagnostics, SourceOf(model.Path)) };
+            info = info with { PdfTitle = DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, theme.Constants, strict, diagnostics, SourceOf(model.Path), metadataPlace) };
         }
 
         var themeResolver = themeAssets.In(scope);
@@ -209,7 +209,7 @@ internal static class ProjectLoader
             images.TryGet(source, out _, out _);
         }
 
-        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics);
+        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics, metadataPlace);
 
         var themeFiles = model.ThemeFiles.Concat(overrides.ThemeFiles).ToList();
         var spec = new DocumentSpec(
@@ -224,6 +224,7 @@ internal static class ProjectLoader
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
+            MetadataPlace = metadataPlace,
             ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly()
         };
     }
@@ -682,6 +683,7 @@ internal static class ProjectLoader
     /// <param name="overrides">The command-line overrides.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="fallbackTitle">Receives the title to use for fields when the metadata has none.</param>
+    /// <param name="place">Receives the place of the metadata (file and line) that a report of a missing field names.</param>
     /// <returns>The metadata.</returns>
     private static MetaMap LayerMetadata(
         Scope scope,
@@ -689,7 +691,8 @@ internal static class ProjectLoader
         IReadOnlyList<MarkdownSource> sources,
         ProjectOverrides overrides,
         List<Diagnostic> diagnostics,
-        out string fallbackTitle)
+        out string fallbackTitle,
+        out SourcePlace? place)
     {
         // Level 1: the front matter of the input files, in order; a broken block is a warning, the file still prints
         var parsed = MarkdownParser.Parse(sources);
@@ -732,6 +735,7 @@ internal static class ProjectLoader
         }
 
         fallbackTitle = FallbackTitle(parsed.Document, sources);
+        place = DocumentMetadata.PlaceOfMetadata(model.Path, model.MetadataLine, parsed.FrontMatter, sources);
         return metadata;
     }
 
@@ -801,6 +805,7 @@ internal static class ProjectLoader
     /// <param name="sources">The input files.</param>
     /// <param name="strict">Whether a missing field is a warning.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="metadataPlace">The place of the metadata, which a report of a missing field names.</param>
     /// <returns>The path, or null when there is none or it is unusable.</returns>
     private static string? ResolveOutput(
         Scope scope,
@@ -811,7 +816,8 @@ internal static class ProjectLoader
         string fallbackTitle,
         IReadOnlyList<MarkdownSource> sources,
         bool strict,
-        List<Diagnostic> diagnostics)
+        List<Diagnostic> diagnostics,
+        SourcePlace? metadataPlace)
     {
         // The command line is taken literally: the user wrote the path, and the scope decides whether it is allowed
         if (overrides.Output is not null)
@@ -838,7 +844,7 @@ internal static class ProjectLoader
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
         var expanded = FieldTemplate.Expand(
-            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants), diagnostics, SourceOf(model.Path), null, SanitizeFileNamePart);
+            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants) { MetadataPlace = metadataPlace }, diagnostics, SourceOf(model.Path), model.OutputLine, SanitizeFileNamePart);
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
             return null;

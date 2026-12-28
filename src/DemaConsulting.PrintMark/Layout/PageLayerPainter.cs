@@ -107,8 +107,13 @@ internal static partial class PageLayerPainter
             return false;
         }
 
-        return layer.When is not { } when
-            || FieldTemplate.Expand(when, fields, diagnostics, "page layer").Trim().Length > 0;
+        if (layer.When is not { } when)
+        {
+            return true;
+        }
+
+        var (source, line) = fields.PlaceOfTemplate(when, "page layer");
+        return FieldTemplate.Expand(when, fields, diagnostics, source, line).Trim().Length > 0;
     }
 
     /// <summary>
@@ -194,7 +199,8 @@ internal static partial class PageLayerPainter
         bool over,
         List<PlacedItem> items)
     {
-        var source = FieldTemplate.Expand(layer.Src, fields, context.Diagnostics, "page layer").Trim();
+        var (templateSource, templateLine) = fields.PlaceOfTemplate(layer.Src, "page layer");
+        var source = FieldTemplate.Expand(layer.Src, fields, context.Diagnostics, templateSource, templateLine).Trim();
         var images = context.Images ?? ImageLibrary.None;
         if (!images.TryGet(source, out var image, out var problem))
         {
@@ -759,11 +765,12 @@ internal static partial class PageLayerPainter
             var items = new List<IInlineItem>();
 
             // Conditional groups are decided before the entry is split into spans, so that no span can start inside a group
-            var entryText = FieldTemplate.ResolveGroups(entry.Text, fields, context.Diagnostics, "page layer");
+            var (entrySource, entryLine) = fields.PlaceOfTemplate(entry.Text, "page layer");
+            var entryText = FieldTemplate.ResolveGroups(entry.Text, fields, context.Diagnostics, entrySource, entryLine);
             var pieces = FieldTemplate.SplitSpans(entryText);
             if (pieces is [{ Class: null }])
             {
-                var expanded = FieldTemplate.Expand(entryText, fields, context.Diagnostics, "page layer");
+                var expanded = FieldTemplate.Expand(entryText, fields, context.Diagnostics, entrySource, entryLine);
                 var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
                 if (text.Trim().Length == 0)
                 {
@@ -790,7 +797,7 @@ internal static partial class PageLayerPainter
                 foreach (var piece in pieces)
                 {
                     var pieceRun = LayerPainters.SpanRun(baseRun, piece.Class, theme, context);
-                    var expanded = FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, "page layer");
+                    var expanded = FieldTemplate.Expand(piece.Text, fields, context.Diagnostics, entrySource, entryLine);
                     var text = context.MakeShowable(pieceRun.Face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), pieceRun.Transform));
                     plain.Append(text);
                     var parts = text.Split('\n');

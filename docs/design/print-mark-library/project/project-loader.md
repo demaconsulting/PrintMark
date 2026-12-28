@@ -79,6 +79,10 @@ before:
    source the same way, through `SourceOf`. `DocumentMetadata.Layer` merges the levels. The PDF information is derived
    and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfTitle` expands
    the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is set.
+   `LayerMetadata` also chooses the place of the metadata (`DocumentMetadata.PlaceOfMetadata`: the project file at its
+   `metadata` key, or the first front matter block), which the loader hands to the `pdf-title` expansion and to the
+   `output` expansion (with the line of the `output` key as the template place) and keeps as
+   `PrintMarkProject.MetadataPlace` for the compiler: a report of a missing field (PM0015) is located there.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project and a `ThemeAssets` that collects the references that host themes name), heading numbering of the

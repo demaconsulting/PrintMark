@@ -868,6 +868,24 @@ sections:
               - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
               - PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
 
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
+
           - id: PrintMark-Compiler-StrictMode
             title: >-
               The Compiler shall report a link to a heading or file of the document that cannot be found as an error
@@ -877,6 +895,24 @@ sections:
               cross-reference, while an author who is still writing wants to see the document with a warning.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModeImages
             title: >-
@@ -896,6 +932,24 @@ sections:
               - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
               - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
 
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
+
           - id: PrintMark-Compiler-StrictModeImagesPlain
             title: >-
               The Compiler shall report a picture that is missing, when it compiles Markdown sources without a project,
@@ -904,6 +958,24 @@ sections:
               Strict mode is a property of a project; a list of files compiled without one has not asked for it.
             tests:
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModeFaces
             title: >-
@@ -931,6 +1003,24 @@ sections:
               - PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport
               - PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported
 
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
+
           - id: PrintMark-Compiler-StrictModeOthersStay
             title: >-
               The Compiler shall leave the other warnings of the layout stage as warnings in strict mode, except those
@@ -944,6 +1034,24 @@ sections:
               not stop a release, and a host that must fail on it checks the result itself.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModePictureOptions
             title: >-
@@ -961,6 +1069,24 @@ sections:
               - PrintMarkCompiler_Compile_UnknownAttribute_IsPM0044InMemory
               - PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild
               - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModeMath
             title: >-
@@ -1008,6 +1134,24 @@ sections:
               - PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText
               - PrintMarkCompiler_Compile_Currency_IsNotMath
 
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
+
           - id: PrintMark-Compiler-StrictModeCharacters
             title: >-
               The Compiler shall report a character that no font face can show (PM0035) as an error when the project is
@@ -1019,6 +1163,24 @@ sections:
               document with a warning, and strict mode is a property of a project, as it is for links and images.
             tests:
               - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModeOverflow
             title: >-
@@ -1035,6 +1197,24 @@ sections:
               - PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict
               - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
+
+          - id: PrintMark-Compiler-MissingFieldLocation
+            title: >-
+              The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
+              signatory rows and empty text, the output name, and the `pdf-title` template at the file and line of the
+              metadata of the document (the project or defaults file at its `metadata` key, or the first front matter
+              block of plain sources, else the first source), naming in the message the theme file and line of the
+              template where they are known, as information and as a warning when the build is strict, so that a strict
+              build that has one still succeeds.
+            justification: |
+              A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
+              form that tools parse, and an optional field in a template must not fail a strict build.
+            tests:
+              - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
+              - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter
 
           - id: PrintMark-Compiler-StrictModeLinkText
             title: >-

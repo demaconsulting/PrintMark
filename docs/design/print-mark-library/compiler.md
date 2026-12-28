@@ -319,6 +319,14 @@ plain sources are expanded in stage 2 after the theme is bound, because the temp
 `ProjectOverrides.Title` was given; otherwise the title above. The title above, not the template, is still what the
 fields of headers and footers read as `{title}`.
 
+#### Where a missing field is reported
+
+A field with no value (PM0015) is located at the metadata of the document: `CreateLayoutOptions` gives the layout the
+`MetadataPlace` of the project (`PrintMarkProject.MetadataPlace`), and a plain compilation chooses it with
+`DocumentMetadata.PlaceOfMetadata` from the first front matter block (also for the expansion of `pdf-title`). The layout
+adds the theme file and line of the template to the message (see *FieldTemplate Design* and *Theme Design*). The
+severity is the same everywhere (Info, Warning in strict mode, never Error).
+
 #### Plain sources and front matter
 
 Without a project the compiler reads the front matter of the sources itself, so that a Markdown file gives the same

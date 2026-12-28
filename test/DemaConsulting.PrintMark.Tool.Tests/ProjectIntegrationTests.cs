@@ -1419,6 +1419,62 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process (issues 96 and 97), that every PM0015 line has the form
+    ///     <c>Severity: file:line: PM0015:</c> that a tool can parse: the metadata file and the line of its <c>metadata</c>
+    ///     key, with the theme file and line of the template in the message, for a header cell and for the empty text of a
+    ///     signatory group; that it is information normally and a warning with --strict, never an error; and that the strict
+    ///     build exits with 0 and writes the file. For plain sources the file is the front matter of the first source.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_MissingFieldReports_AreParsableWithTheMetadataFileAndLine()
+    {
+        // Arrange: a header that reads {docnumber} and a group whose empty text reads {reason}, neither in the metadata
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nmetadata:\n  title: T\n  approver: []\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\n");
+        Write(folder, "docs/a.md", "---\ntitle: Plain\n---\n\n# Hi\n\ntext\n");
+        Write(
+            folder,
+            "docs/t.theme.yaml",
+            "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all: {left: \"Doc {docnumber}\"}\n"
+            + "signatories:\n  layout: stacked\n  groups: [{id: approvers, key: approver, heading: Approver, empty: \"N/A: {reason}\"}]\n  rows: [\"{name}\"]\n");
+
+        // Act
+        var lenient = Runner.RunSeparately(out var lenientOutput, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
+        var strict = Runner.RunSeparately(out var strictOutput, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "-o", "strict.pdf");
+        var plain = Runner.RunSeparately(out var plainOutput, out _, folder.Path, "dotnet", _dllPath, "docs/a.md", "--theme", "docs/t.theme.yaml", "-o", "plain.pdf");
+
+        // Assert: both builds succeed and write the file
+        Assert.Equal([0, 0, 0], [lenient, strict, plain]);
+        Assert.True(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.DoesNotContain("Error:", lenientOutput + lenientError + strictOutput + strictError, StringComparison.Ordinal);
+
+        // Assert: the form of each report, its place, and its level
+        static List<Match> Reports(string text) =>
+            Regex.Matches(text, @"^(?<severity>Info|Warning|Error): (?<file>.+?):(?<line>\d+): PM0015: (?<message>.*)$", RegexOptions.Multiline, TimeSpan.FromSeconds(5)).Cast<Match>().ToList();
+        var lenientReports = Reports(lenientOutput + lenientError);
+        var strictReports = Reports(strictOutput + strictError);
+        Assert.Equal(2, lenientReports.Count);
+        Assert.Equal(2, strictReports.Count);
+        Assert.All(lenientReports, report => Assert.Equal("Info", report.Groups["severity"].Value));
+        Assert.All(strictReports, report => Assert.Equal("Warning", report.Groups["severity"].Value));
+        foreach (var report in lenientReports.Concat(strictReports))
+        {
+            Assert.EndsWith("docs/printmark.yaml", report.Groups["file"].Value, StringComparison.Ordinal);
+            Assert.Equal("3", report.Groups["line"].Value);
+        }
+
+        // Assert: the message names the theme file and line of the template that reads the field
+        Assert.Contains(lenientReports, report => report.Groups["message"].Value.Contains("{docnumber}", StringComparison.Ordinal) && report.Groups["message"].Value.Contains("t.theme.yaml:5", StringComparison.Ordinal));
+        Assert.Contains(lenientReports, report => report.Groups["message"].Value.Contains("{reason}", StringComparison.Ordinal) && report.Groups["message"].Value.Contains("t.theme.yaml:8", StringComparison.Ordinal));
+
+        // Assert: plain sources name the front matter of the first file, at the line of its first key
+        var plainReport = Assert.Single(Reports(plainOutput), report => report.Groups["message"].Value.Contains("{docnumber}", StringComparison.Ordinal));
+        Assert.Equal("Info", plainReport.Groups["severity"].Value);
+        Assert.EndsWith("docs/a.md", plainReport.Groups["file"].Value, StringComparison.Ordinal);
+        Assert.Equal("2", plainReport.Groups["line"].Value);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 64 (--file-access within --allow-root docs --strict), that
     ///     a theme that turns the group headings off builds strict clean with the label of each group in its rows only
     ///     (Author once, Approver for each approver), that two runs give the same bytes, and that a heading switch that is not

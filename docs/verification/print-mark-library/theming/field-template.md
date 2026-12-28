@@ -53,6 +53,17 @@ is a failure.
   value.
 - `FieldTemplate_Expand_UnknownPartField_ReportsMissingField`: a part field that the part does not have is reported
   like a missing field.
+- `FieldTemplate_Expand_MissingFieldWithMetadataPlace_IsReportedAtTheMetadataAndNamesTheTemplate` (a theory of lenient
+  and strict contexts; `PrintMark-FieldTemplate-MissingFieldLocation`): with a metadata place (`printmark.yaml`, line
+  5) the missing field is reported at that file and line as information, or as a warning when strict (never an error),
+  and the message names the theme file and line that the caller gave for the template.
+- `FieldTemplate_Expand_MissingFieldWithMetadataPlaceAndNoTemplateLine_NamesNoTemplate`: a template that has only a
+  surface name and no line is still reported at the metadata place and the message names no template place.
+- `FieldTemplate_Expand_UndefinedConstant_IsReportedAtTheTemplateWhenKnownAndAtTheMetadataOtherwise`: an undefined
+  `{theme.company}` is reported at the template (theme file and line) when the template place is given, since the
+  metadata is not what is missing, and at the metadata place otherwise.
+- `FieldTemplate_Expand_MissingFieldWithoutMetadataPlace_KeepsTheCallerSourceAndLine`: a context that does not know the
+  place of the metadata reports at the source and the line the caller gave, as before.
 - `FieldTemplate_Expand_BadSyntax_IsPm0016ErrorWithEmptyExpansion`: an unclosed field, a stray closing brace, an empty
   name, and an empty path segment are each reported as one error with the bad-field code, and the text around them is
   still expanded (the malformed part expands to nothing).

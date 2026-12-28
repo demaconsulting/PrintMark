@@ -39,7 +39,9 @@ package PrintMarkLibrary_DocumentMetadata {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs",
                 "src/DemaConsulting.PrintMark/MetaValue.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs",
+                "
             designFiles = ("docs/design/print-mark-library/project/document-metadata.md");
             verificationFiles = ("docs/verification/print-mark-library/project/document-metadata.md");
             requirementFiles = ("docs/reqstream/print-mark-library/project/document-metadata.yaml");

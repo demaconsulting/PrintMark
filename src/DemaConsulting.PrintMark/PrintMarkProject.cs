@@ -1,6 +1,7 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark;
 
@@ -82,6 +83,12 @@ public sealed class PrintMarkProject
     ///     Gets the project file, theme files, and extra files that the project embeds besides the Markdown sources.
     /// </summary>
     internal IReadOnlyList<AttachmentFile> Attachments { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the place of the metadata of the document (the project file at its <c>metadata</c> key, or the front matter
+    ///     of the first source), which a report of a field with no value names as its file and line; or <see langword="null"/>.
+    /// </summary>
+    internal SourcePlace? MetadataPlace { get; init; }
 
     /// <summary>
     ///     Gets the custom fonts that the theme defines, loaded when the project was loaded.

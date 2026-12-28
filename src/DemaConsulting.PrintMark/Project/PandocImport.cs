@@ -174,6 +174,7 @@ internal static partial class PandocImport
         return new ProjectFile(
             path, fileFolder, null, null, metadataFiles, metadata, [], null, resourcePath, numberHeadings, runs, null, false, parts)
         {
+            MetadataLine = (root.Find("metadata") ?? root.Find("variables"))?.Line,
             LinkRootFolder = baseFolder,
             PandocInputFiles = inputs,
             PandocHintFolder = hintFolder,
