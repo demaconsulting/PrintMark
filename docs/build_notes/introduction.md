@@ -22,35 +22,33 @@ This build notes report covers:
 Two fixes change the severity and the text of a report for existing input (#96, #97), the new optional keys change
 nothing until a document writes them (#99), and one fix changes the pages of a document whose stacked signatory row has
 a value with a line break (#100). A field without a value in the `output` file name is now an error, whatever the strict
-mode (see below). The pages of every other document, and everything else that is drawn, are unchanged.
-None of the
+mode (see below). The pages of every other document, and everything else that is drawn, are unchanged. None of the
 themes and documents that the project builds itself (the default and bundled themes, `samples/`, and the documentation
 collections) is changed by them: all of their PDFs are byte for byte the same as with 0.1.9. Diagnostics never reach the
-file; only the text of a message (#96, #97), the severity of `PM0015`, the exit code of a strict build, and the refusal of
-an `output` with a missing field change.
+file; only the text of a message (#96, #97), the severity of `PM0015`, the exit code of a strict build, and the refusal
+of an `output` with a missing field change.
 
 - `PM0015` (a field has no value) is now one rule everywhere (issue #96): information, a warning with `--strict`, and
-  never an error, with one exception, the `output` file name (see the next item). With 0.1.9 three places broke the rule:
-  a field in a signatory row that nothing defines, a field that
-  only a signer has in `empty-rows` (and `{empty}` in `rows`, `{index}` and `{n}` in `empty-rows`) were a warning and an
-  error with `--strict`; and in a strict project a missing field of the `pdf-title` template was an error, because
-  strict mode turned every warning of the load into an error. A strict build that
-  failed on such a field now succeeds, with a warning that names the field, and the file is written. The help card
-  `theme signatories-empty` and the table of `help errors codes` now say what the tool does. `PM0032` (a signature or
-  date line in `empty-rows`) is not changed. Making a missing field an error, for a field that a theme makes mandatory
-  (a request of issue #96), is not part of this release: issue #98 will add a way to ask for it. Until then, a build
-  that must refuse a missing field has to check the metadata itself, and a strict build no longer catches a misspelled
-  field of a signatory row.
+  never an error, with one exception, the `output` file name (see the next item). With 0.1.9 three places broke the
+  rule: a field in a signatory row that nothing defines, a field that only a signer has in `empty-rows` (and `{empty}`
+  in `rows`, `{index}` and `{n}` in `empty-rows`) were a warning and an error with `--strict`; and in a strict project a
+  missing field of the `pdf-title` template was an error, because strict mode turned every warning of the load into an
+  error. A strict build that failed on such a field now succeeds, with a warning that names the field, and the file is
+  written. The help card `theme signatories-empty` and the table of `help errors codes` now say what the tool does.
+  `PM0032` (a signature or date line in `empty-rows`) is not changed. Making a missing field an error, for a field that
+  a theme makes mandatory (a request of issue #96), is not part of this release: issue #98 will add a way to ask for it.
+  Until then, a build that must refuse a missing field has to check the metadata itself, and a strict build no longer
+  catches a misspelled field of a signatory row.
 - A field of the `output` file name that has no value is an error, with or without `--strict`. This is the one field
   without a value that is not `PM0015`: the output path decides where the file is written, and a gap in it would leave a
   name such as `.pdf` (a hidden file that replaces one that is there) or a name that is only the project folder. The
-  load now reports a `PM0012` error that names the field, the output, and the line of `output` in the project file (`The
-  output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`), resolves no output path, and the
-  tool exits 1 and writes nothing, so an existing file is left as it is. An undefined theme constant in the output is the
-  same error, and so is a name that expands to no file name (`out/{x|}`). A default (`{rev|draft}`, or `{rev|}` for an
-  empty part) is a value and works as before, and a conditional group (`{title}{?-r{rev}}`) is left out as before. With
-  0.1.9 a missing field there was a note, and the file was written under the name with the gap; a build that relied on
-  that must write a default. The `output` of the command line (`-o`) is used as written.
+  load now reports a `PM0012` error that names the field, the output, and the line of `output` in the project file
+  (`The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`), resolves no output path,
+  and the tool exits 1 and writes nothing, so an existing file is left as it is. An undefined theme constant in the
+  output is the same error, and so is a name that expands to no file name (`out/{x|}`). A default (`{rev|draft}`, or
+  `{rev|}` for an empty part) is a value and works as before, and a conditional group (`{title}{?-r{rev}}`) is left out
+  as before. With 0.1.9 a missing field there was a note, and the file was written under the name with the gap; a build
+  that relied on that must write a default. The `output` of the command line (`-o`) is used as written.
 - `PM0015` now names a place (issue #97). Every report starts with the file and the line where the metadata really is,
   in the form that tools parse (`Warning: printmark.yaml:12: PM0015: ...`). Every key keeps the file and line it was
   written at when the levels (front matter, `metadata-files`, the `metadata` of the project or of a Pandoc defaults file
@@ -86,9 +84,9 @@ an `output` with a missing field change.
   breaks at the line break, in the room that is left, and the next line starts under the first, after the gap or the
   fields before it. A line break that cannot be honored (a text that a line or a field with a width follows, or a text
   with no room left) is printed as one space and never joins two words. A field with a width breaks inside its width as
-  before. Several line breaks, an empty line between two of them, a line ending of Windows, and a value that is also
-  too long for the room that is left behave the same way, each line at the same x. Only a document that has a value with a line break in such a row changes: none of the PDFs that the project
-  builds does.
+  before. Several line breaks, an empty line between two of them, a line ending of Windows, and a value that is also too
+  long for the room that is left behave the same way, each line at the same x. Only a document that has a value with a
+  line break in such a row changes: none of the PDFs that the project builds does.
 
 ## Behavior Changes in 0.1.9
 

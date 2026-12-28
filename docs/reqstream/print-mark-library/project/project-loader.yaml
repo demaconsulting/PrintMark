@@ -298,10 +298,10 @@ sections:
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
                   The ProjectLoader shall refuse an output name that uses a field that has no value (and no default, and
-                  that no conditional group left out) or a theme constant that is not defined, with an error that names the
-                  field, the output, and the line of the output in the project file, with or without strict mode, and no
-                  output path, so that nothing is written; a default (`{x|fallback}`, `{x|}`) is a value, and an output
-                  name that expands to no file name is refused the same way.
+                  that no conditional group left out) or a theme constant that is not defined, with an error that names
+                  the field, the output, and the line of the output in the project file, with or without strict mode,
+                  and no output path, so that nothing is written; a default (`{x|fallback}`, `{x|}`) is a value, and an
+                  output name that expands to no file name is refused the same way.
                 justification: |
                   The output name decides where the file is written. A gap in it would leave a name such as `.pdf` that
                   hides a file or replaces one that is there, so this is the one field without a value that is an error
@@ -314,8 +314,8 @@ sections:
               - id: PrintMark-ProjectLoader-MetadataPlace
                 title: >-
                   The ProjectLoader shall keep the file and line of every key of the metadata when it layers the levels
-                  (the front matter, the metadata files, the `metadata` of the project or of a Pandoc defaults file and of
-                  its frame, and the command line) and shall locate a report of a field with no value (PM0015) at the
+                  (the front matter, the metadata files, the `metadata` of the project or of a Pandoc defaults file and
+                  of its frame, and the command line) and shall locate a report of a field with no value (PM0015) at the
                   nearest key that exists, else at the `metadata` key of the project or defaults file, else at the last
                   metadata file, else at the first front matter block, else at the command-line option (`--meta`,
                   `--title`, or `--author`, with no line), else at the project file.

@@ -28,8 +28,8 @@ consistent.
 - **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle`, `PdfAuthor`,
   `PdfSubject`, and `PdfKeywords` (the expanded `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords`, null until
   a caller sets them with `with`, and null again when the template is absent, `none`, or gives nothing).
-- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromEntry`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`,
-  `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`,
+- **`DocumentMetadata`** (static, internal): `FromYaml`, `FromEntry`, `FromRoot`, `FrontMatterLevels`, `Layer`,
+  `ToPdfInfo`, `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`,
   `PlaceOfMetadata`, and `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
@@ -111,14 +111,15 @@ deterministic.
 `pdf-keywords` templates by the one private routine that `ExpandPdfTitle` also uses (`ExpandPdfProperty`), so the
 syntax, the constants, the collapsing of white space, the diagnostics (PM0015 for a missing field and for an empty
 result, PM0016 for a late field), the place of the report (a missing field at the nearest key that exists, else the
-place of the metadata; the note for an empty result at the key of the template), and the null result are those of the title; only the key and
-the words of the PM0015 note (`the author is used for the PDF information instead`) differ. `ExpandPdfKeywords` splits
-the collapsed text at the commas, trims each keyword, and drops the empty ones, as a text of the key `keywords` is read,
-so Info and XMP both write the keywords joined with a comma and a space; when nothing is left it reports the note and
-gives null. `ExpandPdfInformation` calls the four expansions into a `PdfInfo` (`PdfTitle`, `PdfAuthor`, `PdfSubject`,
-`PdfKeywords`), leaving a property alone when its `skip` flag says that the caller has a value for it (a title option or
-override, an author, a subject, or keywords option of a compilation of plain sources). `{author}` of a list of maps
-expands to every text value, the roles too, so the documentation recommends `{author.*.name}`.
+place of the metadata; the note for an empty result at the key of the template), and the null result are those of the
+title; only the key and the words of the PM0015 note (`the author is used for the PDF information instead`) differ.
+`ExpandPdfKeywords` splits the collapsed text at the commas, trims each keyword, and drops the empty ones, as a text of
+the key `keywords` is read, so Info and XMP both write the keywords joined with a comma and a space; when nothing is
+left it reports the note and gives null. `ExpandPdfInformation` calls the four expansions into a `PdfInfo` (`PdfTitle`,
+`PdfAuthor`, `PdfSubject`, `PdfKeywords`), leaving a property alone when its `skip` flag says that the caller has a
+value for it (a title option or override, an author, a subject, or keywords option of a compilation of plain sources).
+`{author}` of a list of maps expands to every text value, the roles too, so the documentation recommends
+`{author.*.name}`.
 
 ##### DocumentMetadata.PlaceOfMetadata(projectMetadata, metadataFiles, projectPath, frontMatter, sources, commandLine)
 
@@ -127,24 +128,26 @@ the field (the place of a key is kept per key, see `MetaValue.Place`): the place
 of the imported Pandoc defaults file (`projectMetadata`: the place that the layered `metadata` map of the project
 carries, so a framed defaults file that has the metadata gives the defaults file and not the frame), else the place of
 the last metadata file that was read (the one that wins, at the line of its first key), else the first front matter
-block (`LineOffset + 1`), else the command-line option that gave metadata (`--meta`, else `--title`, else `--author`, with
-no line), else the project file at line 1, else the first source at line 1, else null. `ProjectLoader` and
+block (`LineOffset + 1`), else the command-line option that gave metadata (`--meta`, else `--title`, else `--author`,
+with no line), else the project file at line 1, else the first source at line 1, else null. `ProjectLoader` and
 `PrintMarkCompiler` both call it, so a project and a plain compilation agree.
 
 ##### Places of the keys (MetaValue.Place)
 
 Every `MetaValue` carries an internal `Place` (`SourcePlace`: the file, and the line of the key, or of the item of a
 list; no line for a command-line option). `FromYaml` records it for every scalar, list, and map from the YAML node (the
-line of the key that holds the value); `FromEntry` gives the `metadata` (or `variables`) map of a project or defaults file
-the place of the key itself. `MetaMap.Merge` keeps the node of each key as it was, so a key of a lower level keeps its own
-file and line, and a merged map takes the place of the higher level that has one. `TryWith` keeps the places of the keys it
-does not set and gives a map or list that the path creates the place of the new value (`--meta` for a command-line value);
-`FieldTemplate.WithLineBreaks` copies the places. The places are never part of equality and never change the output.
+line of the key that holds the value); `FromEntry` gives the `metadata` (or `variables`) map of a project or defaults
+file the place of the key itself. `MetaMap.Merge` keeps the node of each key as it was, so a key of a lower level keeps
+its own file and line, and a merged map takes the place of the higher level that has one. `TryWith` keeps the places of
+the keys it does not set and gives a map or list that the path creates the place of the new value (`--meta` for a
+command-line value); `FieldTemplate.WithLineBreaks` copies the places. The places are never part of equality and never
+change the output.
 
 ##### DocumentMetadata.FromEntry(entry, diagnostics)
 
-Reads the value of the `metadata` key of a project or a Pandoc defaults file with `FromRoot` (a root that is not a map is
-`PM0012`) and gives the map the place of the key, so a report names the line of `metadata:` also for a map that is empty.
+Reads the value of the `metadata` key of a project or a Pandoc defaults file with `FromRoot` (a root that is not a map
+is `PM0012`) and gives the map the place of the key, so a report names the line of `metadata:` also for a map that is
+empty.
 
 #### Error Handling
 

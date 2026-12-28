@@ -896,10 +896,10 @@ sections:
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
               signatory rows and empty text, and the `pdf-*` templates at the file and line where the metadata really is
-              (the nearest key that exists, else the project or defaults file at its `metadata` key, a metadata file, the
-              first front matter block, or the command-line option), naming in the message the theme file and line of the
-              template where they are known, as information and as a warning when the build is strict, so that a strict
-              build that has one still succeeds.
+              (the nearest key that exists, else the project or defaults file at its `metadata` key, a metadata file,
+              the first front matter block, or the command-line option), naming in the message the theme file and line
+              of the template where they are known, as information and as a warning when the build is strict, so that a
+              strict build that has one still succeeds.
             justification: |
               A missing field is a mistake of the metadata, so the report must name the file that lacks the key in the
               form that tools parse, and an optional field in a template must not fail a strict build.

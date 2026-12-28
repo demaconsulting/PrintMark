@@ -966,11 +966,12 @@ sections:
       - id: PrintMark-Lib-MissingFieldLocation
         title: >-
           The library shall report a field with no value (PM0015) as information, and as a warning when the build is
-          strict, never as an error, at the file and line where the metadata really is (the nearest key that exists, else
-          the `metadata` key of the project or defaults file, a metadata file, the front matter, or the command-line option
-          `--meta`, so that a tool that reads `Severity: file:line: PM0015:` can attach it), naming in the message the
-          theme file and line of the template that reads the field where they are known; the one exception is a field of
-          the output file name, which is an error with or without strict mode and writes nothing.
+          strict, never as an error, at the file and line where the metadata really is (the nearest key that exists,
+          else the `metadata` key of the project or defaults file, a metadata file, the front matter, or the
+          command-line option `--meta`, so that a tool that reads `Severity: file:line: PM0015:` can attach it), naming
+          in the message the theme file and line of the template that reads the field where they are known; the one
+          exception is a field of the output file name, which is an error with or without strict mode and writes
+          nothing.
         tags: [system]
         justification: |
           A missing field is easy to overlook and hard to find without a place; the report must say which file lacks the

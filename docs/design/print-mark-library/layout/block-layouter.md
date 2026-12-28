@@ -806,16 +806,17 @@ around it, and starts the next line at the x where the text starts, after the ga
 `CutRow` marks such a text (`RowPart.HasLineFeed`) and makes its one-line segments from `FlattenLineFeeds`, which turns
 every run of white space that holds a line feed into one space: a line feed that is not honored (a text before a line or
 a field with a width, or a text that has no room, less than a point) is a space and never nothing, so a block scalar
-never joins two words. The cases that the tests pin down (`BlockLayouterSignatoryLineBreakTests`): a value that has a line
-feed and is also too long wraps each part in the room, every line at the same x; several line feeds, and an empty line
-between two of them, give one line each (the empty line keeps its height); a line ending of Windows or a lone carriage
-return is turned into a line feed by `FieldTemplate.WithLineBreaks` before the layout and so breaks the same way; and only
-the last text breaks, a line feed of an earlier text of the row being one space. The cell of a field with a width is unchanged. The row is as tall as its tallest cell, the lines,
-anchors, and signature fields are laid out on the first line of text (the height of the text of one line is that of a
-row without wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and
-each wrapped line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to
-right. The row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty
-texts, the anchors, and the names of signature fields do not read widths.
+never joins two words. The cases that the tests pin down (`BlockLayouterSignatoryLineBreakTests`): a value that has a
+line feed and is also too long wraps each part in the room, every line at the same x; several line feeds, and an empty
+line between two of them, give one line each (the empty line keeps its height); a line ending of Windows or a lone
+carriage return is turned into a line feed by `FieldTemplate.WithLineBreaks` before the layout and so breaks the same
+way; and only the last text breaks, a line feed of an earlier text of the row being one space. The cell of a field with
+a width is unchanged. The row is as tall as its tallest cell, the lines, anchors, and signature fields are laid out on
+the first line of text (the height of the text of one line is that of a row without wrapping, so the lines of all
+signers have the same x and the same offset from the top of their row), and each wrapped line is a `RowText` of the
+paragraph of the row, in the order of the cells, so the reading order is left to right. The row is one `FlowRow` that
+keeps with the rows of its signer. The table layout, the group headings, the empty texts, the anchors, and the names of
+signature fields do not read widths.
 
 The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
 signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that

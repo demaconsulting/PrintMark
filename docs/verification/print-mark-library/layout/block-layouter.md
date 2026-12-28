@@ -806,9 +806,9 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   inside its width, and a value without a break is one line at 119 points as before.
 - `BlockLayouter_BuildSignatoryLayout_Stacked_LongValueWithBreak_BreaksThenWrapsAndHangs`
   (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): in a block of 269 points with the gap of 119 points, a role of
-  `Job Title <br> Program Role Leader of the Long Running Program Office` gives the line `Doe, Jane, Job Title`, then the
-  second part wrapped into at least two lines of no more than 150 points, every line at 119 points, each below the one
-  before, the words of the wrapped lines in order, and a row as tall as all the lines.
+  `Job Title <br> Program Role Leader of the Long Running Program Office` gives the line `Doe, Jane, Job Title`, then
+  the second part wrapped into at least two lines of no more than 150 points, every line at 119 points, each below the
+  one before, the words of the wrapped lines in order, and a row as tall as all the lines.
 - `BlockLayouter_BuildSignatoryLayout_Stacked_SeveralBreaksAndAnEmptyLine_KeepEveryLineAtTheIndent`
   (`PrintMark-BlockLayouter-SignatoryRowLineBreaks`): a role of `Lead<br>Program Role<br><br>Office` gives the four
   lines `Doe, Jane, Lead`, `Program Role`, an empty line, and `Office`, all at 119 points, at an equal distance from the

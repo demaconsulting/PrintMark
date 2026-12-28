@@ -100,14 +100,15 @@ diagnostic is a failure.
   `ProjectLoader_Load_OutputOverride_IsUsedLiterally`: hostile field values, reserved names, rooted and parent paths, a
   late field, an output that is an input, the title fallback (with a default for another field, so no report), and the
   literal command-line path.
-- `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath` (`PrintMark-ProjectLoader-OutputNameMissingField`,
-  a theory of lenient and strict mode): `{title}-{rev}.pdf` with no `rev`, and `{only}.pdf`, are each one `PM0012` error
-  that names the field, the output, and the line of `output` in the project file and says that it is an error also
-  without strict mode, there is no `PM0015` for the output, no output path is resolved, and the load has errors.
-- `ProjectLoader_Load_OutputWithDefaultsOrUndefinedConstant_DefaultsResolveAndTheConstantIsAnError`: `{missing|fallback}`
-  and `doc{missing|}` resolve to `fallback.pdf` and `doc.pdf` with no report, also in strict mode; an undefined theme
-  constant is an error that names the constant; `out/{missing|}`, which names no file, is an error, and none of the
-  refused outputs has a path.
+- `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath`
+  (`PrintMark-ProjectLoader-OutputNameMissingField`, a theory of lenient and strict mode): `{title}-{rev}.pdf` with no
+  `rev`, and `{only}.pdf`, are each one `PM0012` error that names the field, the output, and the line of `output` in the
+  project file and says that it is an error also without strict mode, there is no `PM0015` for the output, no output
+  path is resolved, and the load has errors.
+- `ProjectLoader_Load_OutputWithDefaultsOrUndefinedConstant_DefaultsResolveAndTheConstantIsAnError`:
+  `{missing|fallback}` and `doc{missing|}` resolve to `fallback.pdf` and `doc.pdf` with no report, also in strict mode;
+  an undefined theme constant is an error that names the constant; `out/{missing|}`, which names no file, is an error,
+  and none of the refused outputs has a path.
 - `ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays`: a lax project loads with a warning (an unknown key) and
   a note (a missing field of the `pdf-title` template); from the file or the command line, strict mode makes the
   unknown key an error, makes it have errors, and turns the note into a warning that stays a warning (PM0015 is never

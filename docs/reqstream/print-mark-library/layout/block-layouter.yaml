@@ -1843,8 +1843,8 @@ sections:
                   feed as before; a value that has a line feed and is also too long for the room breaks at the line feed
                   and wraps every part in the room (all the lines hanging at the same x, the row as tall as the lines),
                   several line feeds and an empty line between two of them keep each line, a line ending of Windows or a
-                  lone carriage return breaks like a line feed, and a line feed of a text that is not the last text of the
-                  row is one space while the last text still breaks.
+                  lone carriage return breaks like a line feed, and a line feed of a text that is not the last text of
+                  the row is one space while the last text still breaks.
                 justification: |
                   A role written over two lines must break in a row that has a gap, as the help says, and a block
                   scalar must never join two words.

@@ -98,7 +98,8 @@ The templates of the other PDF properties are in `Project/DocumentMetadataPdfPro
 - `DocumentMetadata_ExpandPdfProperties_BadTemplates_AreReportedAtThePlaceOfTheMetadata`: a template that expands to
   nothing is one PM0015 note that names the property ("the author is used", "the keywords are used"), a keywords text of
   commas only is the same note, a missing field is PM0015, a late field is a PM0016 error, each at the metadata place
-  (`printmark.yaml`, line 4; the empty template at the line of its own key), a warning when strict, and the result is null.
+  (`printmark.yaml`, line 4; the empty template at the line of its own key), a warning when strict, and the result is
+  null.
 - `DocumentMetadata_ExpandPdfInformation_SkippedProperties_AreNotExpanded`: a property whose skip flag is set is left as
   it was and reports nothing (a template with a missing field does not report), the others are expanded.
 
