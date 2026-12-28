@@ -180,6 +180,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPdfPropertiesTests.cs"  # unit tests (PDF properties)
       - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (location of a missing field)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
@@ -396,6 +397,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs"                    # unit source
       - "src/DemaConsulting.PrintMark/MetaValue.cs"                                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs"  # unit tests (PDF properties)
       - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (place of the metadata)
 
   # PrintMarkLibrary-Navigation Review (one per subsystem)

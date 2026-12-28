@@ -442,13 +442,27 @@ public sealed class PrintMarkCompiler
 
         // The title of the PDF information: the title of the options, else the pdf-title template of the metadata (a project
         // expanded it when it was loaded), else the title that the metadata and the fields use
-        var pdfTitle = title;
-        if (_options.Title is null)
-        {
-            pdfTitle = (project is null
-                ? DocumentMetadata.ExpandPdfTitle(plainMetadata, title, theme.Constants, false, diagnostics, null, plainPlace)
-                : project.Info.PdfTitle) ?? title;
-        }
+        // The author, the subject, and the keywords of the PDF information likewise: the option, else the pdf-author,
+        // pdf-subject, or pdf-keywords template, else the metadata (a project expanded the templates when it was loaded)
+        var pdfInfo = project is null
+            ? DocumentMetadata.ExpandPdfInformation(
+                new PdfInfo(null, null, null, [], null),
+                plainMetadata,
+                title,
+                theme.Constants,
+                false,
+                diagnostics,
+                null,
+                plainPlace,
+                skipTitle: _options.Title is not null,
+                skipAuthor: _options.Author is not null,
+                skipSubject: _options.Subject is not null,
+                skipKeywords: _options.KeywordsSet)
+            : project.Info;
+        var pdfTitle = _options.Title is null ? pdfInfo.PdfTitle ?? title : title;
+        var pdfAuthor = _options.Author ?? pdfInfo.PdfAuthor ?? options.Author;
+        var pdfSubject = _options.Subject ?? pdfInfo.PdfSubject ?? options.Subject;
+        var pdfKeywords = _options.KeywordsSet ? options.Keywords : pdfInfo.PdfKeywords ?? options.Keywords;
 
         // A plain compilation reads the fonts of its theme sources here (a project loaded its fonts), and the images of the
         // layers through the library below. A theme source with a resolver of its own has its assets read through it when
@@ -479,9 +493,9 @@ public sealed class PrintMarkCompiler
 
         var settings = new RenderSettings(
             pdfTitle,
-            options.Author,
-            options.Subject,
-            options.Keywords,
+            pdfAuthor,
+            pdfSubject,
+            pdfKeywords,
             options.Language,
             pdfa == PdfALevel.None ? options.CreationDate : documentDate,
             options.CompressStreams,

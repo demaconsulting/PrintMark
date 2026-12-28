@@ -30,6 +30,10 @@ package PrintMarkLibrary_DocumentMetadata {
         attribute 'subject' : String [0..1];
         attribute keywords : String [0..*];
         attribute language : String [0..1];
+        // The author, subject, and keywords that the pdf-author, pdf-subject, and pdf-keywords templates expanded to
+        attribute pdfAuthor : String [0..1];
+        attribute pdfSubject : String [0..1];
+        attribute pdfKeywords : String [0..*];
     }
 
     part def DocumentMetadata {
@@ -41,6 +45,7 @@ package PrintMarkLibrary_DocumentMetadata {
                 "src/DemaConsulting.PrintMark/MetaValue.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs",
                 "
             designFiles = ("docs/design/print-mark-library/project/document-metadata.md");
             verificationFiles = ("docs/verification/print-mark-library/project/document-metadata.md");

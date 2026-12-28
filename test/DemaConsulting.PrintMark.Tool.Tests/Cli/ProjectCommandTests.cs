@@ -173,6 +173,41 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that the metadata key pdf-author is set with --meta (there is no option of its own) and sets the Author of
+    ///     the PDF without listing a signer, that --author still sets the key author (so the named person signs, and the
+    ///     Author is theirs when the project has no pdf-author), and that a pdf-author of the project wins for the Author
+    ///     while --author stays a signer.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\nmetadata: {title: Report}\n");
+        var withTemplate = folder.WriteText("template.yaml", "printmark: 1\nparts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\nmetadata: {title: Report, pdf-author: Project Co}\n");
+        var viaMeta = folder.PathOf("meta.pdf");
+        var viaOption = folder.PathOf("option.pdf");
+        var both = folder.PathOf("both.pdf");
+
+        // Act
+        var first = Run("--project", project, "-o", viaMeta, "--meta", "pdf-author=Example Co");
+        var second = Run("--project", project, "-o", viaOption, "--author", "Ann Author");
+        var third = Run("--project", withTemplate, "-o", both, "--author", "Ann Author");
+
+        // Assert
+        Assert.Equal((0, 0, 0), (first.ExitCode, second.ExitCode, third.ExitCode));
+        using var metaDocument = PdfDocument.Open(File.ReadAllBytes(viaMeta));
+        using var optionDocument = PdfDocument.Open(File.ReadAllBytes(viaOption));
+        using var bothDocument = PdfDocument.Open(File.ReadAllBytes(both));
+        Assert.Equal("Example Co", metaDocument.Info.Author);
+        Assert.DoesNotContain("Example Co", PdfFile.AllText(metaDocument), StringComparison.Ordinal);
+        Assert.Equal("Ann Author", optionDocument.Info.Author);
+        Assert.Equal("Project Co", bothDocument.Info.Author);
+        Assert.Contains("Ann Author", PdfFile.AllText(bothDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --strict turns the warnings of a project into errors and writes nothing.
     /// </summary>
     [Fact]

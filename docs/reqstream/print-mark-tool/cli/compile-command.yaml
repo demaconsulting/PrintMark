@@ -239,6 +239,7 @@ sections:
                   - CompileCommand_Run_MetaCollidingWithDirectOptions_OptionsWinAndLastRepeatWins
                   - CompileCommand_Run_MetaWithoutDirectOption_BeatsProject
                   - CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins
+                  - CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner
               - id: PrintMark-CompileCommand-Strict
                 title: >-
                   The CompileCommand class shall, when the strict flag of the context is set, make errors of the

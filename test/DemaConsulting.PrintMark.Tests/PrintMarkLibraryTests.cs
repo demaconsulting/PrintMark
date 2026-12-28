@@ -1529,6 +1529,33 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that the <c>pdf-author</c>, <c>pdf-subject</c>, and <c>pdf-keywords</c> templates in the front matter become
+    ///     the author, the subject, and the keywords of the information dictionary and of the XMP metadata alike (the author
+    ///     does not need to be a signer), that the file is valid PDF/A-3 and PDF/UA, and that the options win.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Metadata_PdfAuthorSubjectKeywords_FrontMatterTemplatesSetInfoAndXmp()
+    {
+        // Arrange
+        const string Markdown = "---\ntitle: Report\ncompany: Example Co\npdf-author: \"{company}\"\npdf-subject: \"{title} of {company}\"\npdf-keywords: \"report, {company}\"\ndate: 2026-11-30\n---\n\n# Report\n\nText\n";
+        var options = new CompileOptions { PdfA = PdfALevel.A3u, CompressStreams = false };
+
+        // Act
+        using var pdf = Compile(Markdown, options, out var result);
+        using var overridden = Compile(Markdown, new CompileOptions { Author = "Option", Subject = "Option subject", Keywords = ["option"], CompressStreams = false });
+
+        // Assert
+        Assert.True(result.Success);
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.Equal(("Example Co", "Report of Example Co", "report, Example Co"), (pdf.Document.Info.Author, pdf.Document.Info.Subject, pdf.Document.Info.Keywords));
+        Assert.Equal(["Example Co"], xmp?.Creators);
+        Assert.Equal(("Report of Example Co", "report, Example Co"), (xmp?.Description, xmp?.Keywords));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(1, xmp?.PdfUaPart);
+        Assert.Equal(("Option", "Option subject", "option"), (overridden.Document.Info.Author, overridden.Document.Info.Subject, overridden.Document.Info.Keywords));
+    }
+
+    /// <summary>
     ///     Proves that a file made with the default options names the library and the release that made it, in the
     ///     information dictionary and in the XMP metadata alike, without the build metadata of the version.
     /// </summary>

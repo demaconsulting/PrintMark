@@ -319,6 +319,18 @@ plain sources are expanded in stage 2 after the theme is bound, because the temp
 `ProjectOverrides.Title` was given; otherwise the title above. The title above, not the template, is still what the
 fields of headers and footers read as `{title}`.
 
+The author, the subject, and the keywords of the PDF information (Info `/Author`, `/Subject`, `/Keywords`; XMP `dc:creator`,
+`dc:description`, `pdf:Keywords`) have the same shape, with one more step: the option of the compiler
+(`CompileOptions.Author`, `Subject`, `Keywords`, as `MergeInfo` reads them: `_options.Author ?? info.Author`), else the
+`pdf-author`, `pdf-subject`, or `pdf-keywords` template of the metadata, expanded by
+`DocumentMetadata.ExpandPdfInformation` (a project expanded them when it was loaded into `PdfInfo.PdfAuthor`,
+`PdfSubject`, and `PdfKeywords`; plain sources are expanded in stage 2 after the theme is bound, each skipped when its
+option is set, so that a template that the option replaces reports nothing), else the key of the metadata (`author`,
+`subject` else `description`, `keywords`), which `MergeInfo` had put in the options. `PdfRenderer` writes the one value
+to the Info dictionary and to the XMP packet, so the two agree. A template that is absent, `none`, or empty leaves the
+value of the metadata, so the file is byte for byte the file of a document without the key. The template changes no
+signer: the signatory groups read `author` and not `pdf-author`.
+
 #### Where a missing field is reported
 
 A field with no value (PM0015) is located at the metadata of the document: `CreateLayoutOptions` gives the layout the

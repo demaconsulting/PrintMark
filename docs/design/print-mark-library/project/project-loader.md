@@ -77,8 +77,11 @@ before:
    source); every other problem about the project as a whole (a file listed twice, a pattern that matches nothing, no
    input file, a language that is not a language tag, an output problem, a name used twice for an attachment) takes its
    source the same way, through `SourceOf`. `DocumentMetadata.Layer` merges the levels. The PDF information is derived
-   and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfTitle` expands
-   the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is set.
+   and the language must be a language tag. After the theme is typed (step 5), `DocumentMetadata.ExpandPdfInformation` expands
+   the `pdf-title` template with the theme constants into `PdfInfo.PdfTitle`, unless `ProjectOverrides.Title` is set, and
+   the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates into `PdfInfo.PdfAuthor`, `PdfSubject`, and
+   `PdfKeywords` (always: `--author` is the metadata key `author`, so it does not stop `pdf-author`, and the compiler
+   lets its own options win).
    `LayerMetadata` also chooses the place of the metadata (`DocumentMetadata.PlaceOfMetadata`: the project file at its
    `metadata` key, or the first front matter block), which the loader hands to the `pdf-title` expansion and to the
    `output` expansion (with the line of the `output` key as the template place) and keeps as

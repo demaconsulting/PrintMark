@@ -242,6 +242,29 @@ others, or a diagnostic out of the order of the stages is a failure.
   `A3u`): a `pdf-title` with `&`, `<`, `>`, both quotes, accented and CJK letters, and an emoji is the Info title and
   the XMP `dc:title` unchanged, the XMP packet is well-formed UTF-8 XML with the metacharacters escaped, and the PDF/A
   and accessibility checks pass.
+- `PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner` and
+  `PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners`
+  (`PrintMark-Compiler-PdfProperties`; the two cases of issue 99): a project with `pdf-author: Example Co`, no
+  `author`, and an approver has the Info `/Author` and the XMP `dc:creator` "Example Co" and prints no such signer; with an
+  `author` list, the PDF author is the template and the pages (the text of every page) are those of the same document
+  without it, the signer unchanged.
+- `PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp`: `pdf-subject` and `pdf-keywords` give the Info
+  `/Subject` and `/Keywords` and the XMP `dc:description` and `pdf:Keywords`, the keywords split, trimmed, and joined
+  with a comma and a space, over a `subject` and `keywords` of the metadata.
+- `PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte`: a document with the
+  templates absent, `none`, or expanding to nothing is byte for byte the same file, with the author, the subject, and
+  the keywords of the metadata, and the last case reports one PM0015 note for each template.
+- `PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle`: a missing field is a note at line 3
+  (the `metadata` key) and a warning in a strict project that still builds, and a late field is a PM0016 error that
+  leaves the author of the metadata.
+- `PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates`: the author, subject, and keywords of the options are the PDF
+  information of a project and of plain sources, the templates of the plain sources are not expanded (no report), and
+  without the options the plain sources use the templates.
+- `PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames`,
+  `PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree` (a theory of `A3a` and
+  `A3u`), and `PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor`: `{author.*.name}` and
+  `{theme.company}` expand, special characters, accents, and CJK letters are the same in Info and XMP for PDF/A, and the
+  front matter of plain sources is read.
 - `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`):
   the place of the metadata is the project file at the line of its `metadata` key (line 1 without the key), for plain
   sources the line of the first key of the first front matter block, else the first source at line 1, and none when

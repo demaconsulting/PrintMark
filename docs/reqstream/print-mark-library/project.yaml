@@ -330,6 +330,7 @@ sections:
             children:
               - PrintMark-DocumentMetadata-PdfInformation
               - PrintMark-DocumentMetadata-PdfTitle
+              - PrintMark-DocumentMetadata-PdfProperties
 
           - id: PrintMark-Project-Parts
             title: >-

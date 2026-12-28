@@ -429,6 +429,11 @@ the author of `--author`. This scenario is tested by `CompileCommand_Run_Project
 gives the expanded text as the title of the file; `--title` beats the template; and `--meta pdf-title=...` replaces the
 template. This scenario is tested by `CompileCommand_Run_ProjectWithPdfTitle_ExpandsTemplateAndTitleOptionWins`.
 
+**CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner**: `--meta pdf-author=Example Co` sets
+the Author of the file without a signer of that name; `--author` alone sets the Author and a signer; and with a
+`pdf-author` in the project the Author is the template and the person of `--author` still signs. This scenario is tested
+by `CompileCommand_Run_ProjectWithPdfAuthor_MetaSetsItAndAuthorOptionStaysASigner`.
+
 **CompileCommand_Run_ProjectWithDocumentOptions_AppliedToPdf**: A project with a subject and a language is compiled with
 `--subject`, `--keywords`, and `--language`; the file keeps the title of the project and carries the subject, the
 keywords, and the language of the command line. This scenario is tested by

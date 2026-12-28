@@ -25,10 +25,12 @@ consistent.
   collection with a key index), never in a hash table whose enumeration order is not specified. A key that is added
   again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
   keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
-- **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle` (the expanded
-  `pdf-title`, null until a caller sets it with `with`).
+- **`PdfInfo`** (record, internal): `Title`, `Author`, `Subject`, `Keywords`, `Language`, and `PdfTitle`, `PdfAuthor`,
+  `PdfSubject`, and `PdfKeywords` (the expanded `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords`, null until a
+  caller sets them with `with`, and null again when the template is absent, `none`, or gives nothing).
 - **`DocumentMetadata`** (static, internal): `FromYaml`, `FromRoot`, `FrontMatterLevels`, `Layer`, `ToPdfInfo`,
-  `ExpandPdfTitle`, `PlaceOfMetadata`, and `TextOf`.
+  `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`, `PlaceOfMetadata`, and
+  `TextOf`.
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -101,6 +103,20 @@ output name. White space of the result is collapsed to single spaces. The result
 PDF title, when there is no template, when the expansion added an error, and when the text is empty (then a PM0015 note
 says so). The report of a missing field, and the note for an empty result, are located at the optional `place` (see below). The
 method is a pure function of its arguments, so the output stays deterministic.
+
+##### DocumentMetadata.ExpandPdfAuthor, ExpandPdfSubject, ExpandPdfKeywords, and ExpandPdfInformation
+
+`ExpandPdfAuthor`, `ExpandPdfSubject`, and `ExpandPdfKeywords` expand the `pdf-author`, `pdf-subject`, and `pdf-keywords`
+templates by the one private routine that `ExpandPdfTitle` also uses (`ExpandPdfProperty`), so the syntax, the constants,
+the collapsing of white space, the diagnostics (PM0015 for a missing field and for an empty result, PM0016 for a late
+field), the place of the report, and the null result are those of the title; only the key and the words of the PM0015
+note (`the author is used for the PDF information instead`) differ. `ExpandPdfKeywords` splits the collapsed text at the
+commas, trims each keyword, and drops the empty ones, as a text of the key `keywords` is read, so Info and XMP both write
+the keywords joined with a comma and a space; when nothing is left it reports the note and gives null.
+`ExpandPdfInformation` calls the four expansions into a `PdfInfo` (`PdfTitle`, `PdfAuthor`, `PdfSubject`, `PdfKeywords`),
+leaving a property alone when its `skip` flag says that the caller has a value for it (a title option or override, an
+author, a subject, or keywords option of a compilation of plain sources). `{author}` of a list of maps expands to every
+text value, the roles too, so the documentation recommends `{author.*.name}`.
 
 ##### DocumentMetadata.PlaceOfMetadata(projectPath, metadataLine, frontMatter, sources)
 

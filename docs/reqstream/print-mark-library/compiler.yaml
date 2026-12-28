@@ -868,6 +868,29 @@ sections:
               - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
               - PrintMarkCompiler_CompileProject_PdfTitleWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
 
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
+
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
@@ -895,6 +918,29 @@ sections:
               cross-reference, while an author who is still writing wants to see the document with a warning.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
@@ -932,6 +978,29 @@ sections:
               - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
               - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
 
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
+
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
@@ -958,6 +1027,29 @@ sections:
               Strict mode is a property of a project; a list of files compiled without one has not asked for it.
             tests:
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
@@ -1003,6 +1095,29 @@ sections:
               - PrintMarkLibrary_SvgTextNextToThemeRequest_DoesNotChangeTheOncePerKeyReport
               - PrintMarkLibrary_LayerTextWeightTheFamilyLacks_IsReported
 
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
+
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
@@ -1034,6 +1149,29 @@ sections:
               not stop a release, and a host that must fail on it checks the result itself.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
@@ -1069,6 +1207,29 @@ sections:
               - PrintMarkCompiler_Compile_UnknownAttribute_IsPM0044InMemory
               - PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild
               - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
@@ -1134,6 +1295,29 @@ sections:
               - PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText
               - PrintMarkCompiler_Compile_Currency_IsNotMath
 
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
+
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
@@ -1163,6 +1347,29 @@ sections:
               document with a warning, and strict mode is a property of a project, as it is for links and images.
             tests:
               - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-
@@ -1197,6 +1404,29 @@ sections:
               - PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict
               - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
+
+          - id: PrintMark-Compiler-PdfProperties
+            title: >-
+              The Compiler shall write the author, the subject, and the keywords of the PDF information and of the XMP
+              metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`) from
+              the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates of the metadata of a project or of the front
+              matter of plain sources, expanded with the theme constants, in this order of precedence: the option of the
+              compiler, the template, the key of the metadata (`author`, `subject` else `description`, `keywords`), so
+              that both agree, the file stays valid PDF/A and PDF/UA, a template that is absent or gives nothing leaves
+              the file byte for byte as it was, and the signers of the document are not changed by the template.
+            justification: |
+              A document may need an author that does not sign, and the person who calls the compiler must still have
+              the last word; a document that does not use the templates must not change.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithoutAuthor_IsInfoAndXmpAndNotASigner
+              - PrintMarkCompiler_CompileProject_PdfAuthorWithAuthorList_WinsForThePdfAndLeavesTheSigners
+              - PrintMarkCompiler_CompileProject_PdfSubjectAndKeywords_AreInfoAndXmp
+              - PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte
+              - PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle
+              - PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates
+              - PrintMarkCompiler_CompileProject_PdfAuthorReadsConstantsAndAuthorNames
+              - PrintMarkCompiler_CompileProject_PdfPropertiesWithXmlAndNonAsciiCharacters_InfoAndXmpAgree
+              - PrintMarkCompiler_Compile_PlainSourcesFrontMatterPdfAuthor_IsTheAuthor
 
           - id: PrintMark-Compiler-MissingFieldLocation
             title: >-

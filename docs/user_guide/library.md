@@ -409,7 +409,8 @@ error). The options are set when
 the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
 change later has no effect. The PDF title is the `Title` option, else (and also in the `Title` of
 `ProjectOverrides`, which wins too) the `pdf-title` template of the metadata, else the title above; see *Metadata and
-Fields*.
+Fields*. The `Author`, `Subject`, and `Keywords` options likewise win over the `pdf-author`, `pdf-subject`, and
+`pdf-keywords` templates of the metadata, which win over the `author`, `subject`, and `keywords` keys.
 
 ### Installed Fonts
 

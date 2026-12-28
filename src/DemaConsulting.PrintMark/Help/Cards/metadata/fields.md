@@ -88,7 +88,8 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 
 ## The PDF title
 
-`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it.
+`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it. `pdf-author`,
+`pdf-subject`, and `pdf-keywords` work the same; see [[metadata]].
 
 ## Line breaks in values
 

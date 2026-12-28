@@ -88,9 +88,12 @@ Most keys are yours to choose. These are read by PrintMark itself:
 | ------------------------------ | ------------------------------------------------------------------------------ |
 | `title` | The PDF title (unless `pdf-title` is set), the header text, and the `{title}` field |
 | `pdf-title` | A field template for the PDF title (Info and XMP), such as `"{docnumber} {title}{? - {subtitle}}"` |
-| `author` | The PDF author: a text, a list of texts, or a list of maps with `name`, joined with ", " |
-| `subject`, else `description` | The PDF subject |
-| `keywords` | The PDF keywords: a list, or one comma-separated text |
+| `pdf-author` | A field template for the PDF author (Info and XMP), for an author who does not sign, such as `"Example Co"` |
+| `pdf-subject` | A field template for the PDF subject, such as `"{title} of {company}"` |
+| `pdf-keywords` | A field template for the PDF keywords, split at the commas, such as `"{docnumber}, report"` |
+| `author` | The PDF author (unless `pdf-author` is set): a text, a list of texts, or a list of maps with `name`, joined with ", " |
+| `subject`, else `description` | The PDF subject (unless `pdf-subject` is set) |
+| `keywords` | The PDF keywords (unless `pdf-keywords` is set): a list, or one comma-separated text |
 | `language`, else `lang` | The language of the text, a tag such as `en-GB`, for screen readers |
 | `date` | The document date that PDF/A and attachments record, in an ISO format such as `2026-11-30` |
 | `author`, `reviewer`, `approver` | The default signature groups, see *Signatories, Revisions, and Attachments* |
@@ -120,6 +123,41 @@ field that exists only while pages are laid out (`{page}`) is a `PM0016` error, 
 is a `PM0015` note and leaves `title` as the PDF title. A title given with `--title` (or `Title` in the library options
 or overrides) wins over `pdf-title`. Both the Info title and the XMP `dc:title` carry the same text, so PDF/A and PDF/UA
 checks stay valid.
+
+### The Author, Subject, and Keywords of the PDF
+
+`pdf-author`, `pdf-subject`, and `pdf-keywords` are field templates for the other properties of the PDF information, and
+work like `pdf-title`: the same syntax, the same reports (`PM0015` for a missing field, `PM0016` for a late field, and a
+`PM0015` note when the result is empty), the theme constants as `{theme.name}`, and the same text in the Info dictionary
+and in the XMP metadata (`/Author` and `dc:creator`, `/Subject` and `dc:description`, `/Keywords` and `pdf:Keywords`). When
+a template expands to text, that text is the property; when it is absent, `none`, or expands to nothing, the property is
+what the document says as before (`author`, `subject` else `description`, `keywords`), so no existing document changes.
+The text of `pdf-keywords` is split at the commas, and a keyword is trimmed.
+
+The signers of the default `authors` group read the key `author`, so a name given there is also printed as a signer.
+`pdf-author` sets an author who does not sign:
+
+```yaml
+metadata:
+  title: Quarterly Report
+  pdf-author: "Example Co"        # the Author of the PDF; no signer
+  approver: [{name: Bob Boss, role: Director}]
+```
+
+With an `author` list the signers stay as they are, and `pdf-author` wins for the PDF only:
+
+```yaml
+metadata:
+  author: [{name: Ann Author, role: Lead}]
+  pdf-author: "{author.*.name} for {theme.company}"
+```
+
+Write `{author.*.name}` for the names of a list of maps: a bare `{author}` expands to every text value, the roles too.
+There is no option for the template: set it in the metadata, or on the command line with `--meta pdf-author=Example Co`
+(`--meta` is the highest level of the metadata). `--author` still sets the key `author`, so the person it names signs, and
+in a project a `pdf-author` of the metadata wins over it for the PDF; `--subject` and `--keywords` set `subject` and
+`keywords` the same way. The options of the library (`CompileOptions.Author`, `Subject`, and `Keywords`) and the options of
+a compilation of plain files win over the templates, which are then not expanded.
 
 `canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
 `--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.

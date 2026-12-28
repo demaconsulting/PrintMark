@@ -456,6 +456,10 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle` (`PrintMark-Lib-Metadata`): A `pdf-title`
   template in the front matter is the title of the information dictionary and of the XMP metadata, the outline keeps
   the heading, the file is valid PDF/A-3 and PDF/UA, and a title option wins.
+- `PrintMarkLibrary_Metadata_PdfAuthorSubjectKeywords_FrontMatterTemplatesSetInfoAndXmp` (`PrintMark-Lib-Metadata`):
+  `pdf-author`, `pdf-subject`, and `pdf-keywords` templates in the front matter are the author, the subject, and the
+  keywords of the information dictionary and of the XMP metadata, the file is valid PDF/A-3 and PDF/UA, and the options
+  win.
 - `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
