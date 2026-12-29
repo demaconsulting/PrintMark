@@ -16,8 +16,8 @@ folder is `Project/`; the value types of the metadata (`MetaValue.cs`) and the p
 
 The subsystem has five units:
 
-- **YamlReader**: reads the restricted YAML of project, metadata, and front matter files into a tree of nodes with
-  positions (`YamlNode`), and gives typed access to the tree with diagnostics (`YamlBinder`).
+- **YamlReader**: reads the strict YAML 1.2 (Core schema) of project, metadata, and front matter files into a tree of
+  nodes with positions (`YamlNode`), and gives typed access to the tree with diagnostics (`YamlBinder`).
 - **ProjectFile**: binds the tree of a native project file to the model of the project (`ProjectFile`, `PartSpec`,
   `RunSpec`, `AttachmentSpec`) and resolves its paths (`ProjectPaths`); also holds the specification that the pipeline
   uses (`DocumentSpec`).
@@ -28,7 +28,7 @@ The subsystem has five units:
 - **DocumentMetadata**: the metadata tree, its layering, and its mapping to the PDF document information.
 
 The central design choice is that every file of a project is *data from outside the program*. The reader therefore
-accepts a small subset of YAML with hard limits and gives a tree that the binders interpret; the binders never throw for
+accepts YAML 1.2 with hard limits and gives a tree that the binders interpret; the binders never throw for
 a mistake of the author but report it; and all file access goes through the `Scope` that the caller owns, so the
 caller's link mode and roots govern what a project may read.
 
@@ -48,7 +48,7 @@ project files, theme files, and files that themes extend, which the load read). 
 (`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the PDF information,
 the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
 
-Consumed: the file scope (FileScope), YamlDotNet (through the reader only), `MarkdownParser` (to obtain the front matter
+Consumed: the file scope (FileScope), SharpYaml (through the reader only), `MarkdownParser` (to obtain the front matter
 of the sources), the theme layering and binding of the Theming subsystem, `FieldTemplate` (to expand the output name),
 `CustomFonts` and `ImageLibrary` (Layout), and `PrintMarkCompiler.IsLanguageTag`.
 

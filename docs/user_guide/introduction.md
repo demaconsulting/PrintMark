@@ -9,14 +9,14 @@ browser, and no WeasyPrint.
 The diagram below shows how the tool, or your own application, calls the library: Markdown files, a project file, theme
 files, and options go in, and a tagged PDF file, optional PDF/A identification and attachments, the page count, and
 diagnostics come out. The Compiler runs the Project, Markdown parser, layout, and rendering stages in order, supported
-by Navigation and Theming, and they are built on Markdig, YamlDotNet, the DemaConsulting.Fonts packages,
+by Navigation and Theming, and they are built on Markdig, SharpYaml, the DemaConsulting.Fonts packages,
 DemaConsulting.PdfKit,
 DemaConsulting.FileScope, and DemaConsulting.CanvasNet.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
 stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
-attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Fonts packages, PdfKit, FileScope, and
+attachments, the page count, and diagnostics; Markdig, SharpYaml, the Fonts packages, PdfKit, FileScope, and
 CanvasNet are the runtime dependencies](architecture.svg)
 
 ## Purpose

@@ -57,7 +57,7 @@ NuGet restores the other items as dependencies of the PrintMark packages (the to
 dependencies and ships the license files of the font packages):
 
 - **Markdig** — Markdown parser (library)
-- **YamlDotNet** — YAML parser (library)
+- **SharpYaml** — YAML parser (library)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, vector content, navigation, attachments, PDF/A-3, and
   signature fields
   (library)
@@ -168,7 +168,7 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items (Markdig, YamlDotNet, TestResults, HelpCards) and of the PdfKit, Fonts,
+- Tests of runtime OTS items (Markdig, SharpYaml, TestResults, HelpCards) and of the PdfKit, Fonts,
   FileScope, and CanvasNet shared packages: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 

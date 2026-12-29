@@ -37,6 +37,14 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Tells whether a diagnostic reports one of the limits of the YAML reader: the size of the text, the number of
+    ///     nodes, or the nesting depth.
+    /// </summary>
+    private static bool IsLimitProblem(Diagnostic diagnostic) =>
+        diagnostic.Message.Contains("limit of", StringComparison.Ordinal) ||
+        diagnostic.Message.Contains("nesting depth", StringComparison.Ordinal);
+
+    /// <summary>
     ///     Reads a scalar of the metadata of a project.
     /// </summary>
     private static string Scalar(PrintMarkProject project, string path) =>
@@ -691,7 +699,7 @@ public class ProjectSubsystemTests
 
     /// <summary>
     ///     Proves that hostile or malformed YAML in any file of a project is rejected with a diagnostic and does not
-    ///     throw: an alias, a merge key, a duplicate key, nesting beyond the limit, and invalid syntax.
+    ///     throw: an alias of an unknown anchor, a merge key, a duplicate key, nesting beyond the limit, invalid syntax, a tag, a null, and a second document.
     /// </summary>
     [Fact]
     public void ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics()
@@ -701,13 +709,13 @@ public class ProjectSubsystemTests
         Write(scratch, "a.md", "x\n");
         var cases = new Dictionary<string, string>
         {
-            ["alias.yaml"] = "printmark: 1\nfiles: &list [a.md]\nmetadata: {x: *list}\n",
+            ["alias.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {x: *missing}\n",
             ["merge.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {<<: {a: b}}\n",
             ["duplicate.yaml"] = "printmark: 1\nfiles: [a.md]\nfiles: [a.md]\n",
             ["deep.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: " + new string('[', 40) + new string(']', 40) + "\n",
             ["syntax.yaml"] = "printmark: 1\nfiles: [a.md\nmetadata: {\n",
             ["tag.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: !!str Tagged}\n",
-            ["anchor.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: &t Anchored}\n",
+            ["second-document.yaml"] = "printmark: 1\nfiles: [a.md]\n---\nprintmark: 1\n",
             ["null-value.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: ~}\n",
             ["null-key.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {null: x}\n",
             ["nodes.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {list: [" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes)) + "]}\n",
@@ -747,7 +755,7 @@ public class ProjectSubsystemTests
             ["nodes-at.yaml"] = (Nodes(YamlReader.MaxNodes - 6), string.Empty),
             ["nodes-over.yaml"] = (Nodes(YamlReader.MaxNodes - 5), "limit of 50000 nodes"),
             ["depth-at.yaml"] = (Depth(YamlReader.MaxDepth - 1), string.Empty),
-            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "limit of 32 levels"),
+            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "nesting depth of 32"),
             ["size-at.yaml"] = (Size(YamlReader.MaxTextLength), string.Empty),
             ["size-over.yaml"] = (Size(YamlReader.MaxTextLength + 1), "limit of 1048576 characters")
         };
@@ -764,11 +772,11 @@ public class ProjectSubsystemTests
             var project = Load(scratch, name);
             if (limit.Length == 0)
             {
-                Assert.DoesNotContain(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+                Assert.DoesNotContain(project.Diagnostics, d => IsLimitProblem(d));
                 continue;
             }
 
-            var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+            var problem = Assert.Single(project.Diagnostics, IsLimitProblem);
             Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, name), (problem.Severity, problem.Code, problem.Source));
             Assert.Contains(limit, problem.Message, StringComparison.Ordinal);
             Assert.True(problem.Line > 0);

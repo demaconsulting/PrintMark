@@ -17,6 +17,38 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.2.0
+
+PrintMark now reads every YAML input with SharpYaml instead of YamlDotNet: project files (`printmark.yaml`), themes,
+defaults files, Markdown front matter, imported Pandoc `definition.yaml` and defaults files, and metadata files. The
+YAML is strict YAML 1.2 with the Core schema and nothing is relaxed: there are no YAML 1.1 booleans (`yes`, `no`, `on`,
+`off`), no YAML 1.1 octal numbers (`0777`), and no merge keys, and the text of every scalar is kept as written. The
+pages of every document, and everything that is drawn, are unchanged. None of the documents that the project builds
+itself or that the DEMA Consulting repositories build is changed: all of their PDFs are byte for byte the same as with
+0.1.11, and every YAML file and every front matter block of those repositories (6,623 inputs) is read into the same
+tree, with the same lines and columns, as before. Diagnostics never reach the file; only the file, the line, and the
+text of a message can change.
+
+- Anchors and aliases are now accepted (YAML 1.2, chapter 7.1). With 0.1.11 an anchor, and an alias, was a `PM0012`
+  error. Now `files: &list [a.md]` and a later `*list` give the same value. Every node that an alias repeats counts
+  against the limit of 50,000 nodes of a file, so an alias bomb is stopped at the limit (`PM0012`), and an alias of an
+  anchor that is not defined earlier, or of a node that contains the alias, is a `PM0012` error at the alias. A key that
+  an alias repeats counts as a duplicate key. A value that is an alias reports the line and column of its anchor,
+  because that is where the node is written.
+- The text of the `PM0012` message for a file that is not valid YAML, and for nesting beyond 32 levels, is now the
+  reason of SharpYaml (`The YAML is not valid: While parsing a flow sequence, did not find expected ',' or ']'.`,
+  `The YAML is not valid: The maximum nesting depth of 32 has been exceeded.`), and the line is the line where its
+  parser notices the problem. The same texts are errors as before; they are worded and placed by the other parser. A
+  scalar that is nested one level beyond the limit is still reported by PrintMark
+  (`The nesting is deeper than the limit of 32 levels.`). Do not match on the text of a message.
+- Still refused with `PM0012`, as with 0.1.11: tags (`!!str`), the merge key `<<` (YAML 1.2 does not define it, and it
+  is refused instead of being read as a key so that nobody expects a merge), null values and null keys, keys that are
+  not text, duplicate keys, and a second document that has content. These are rules of PrintMark and not of the YAML
+  library, which reads the first document only and accepts a repeated key, so PrintMark checks them itself.
+- A file that wrote a YAML 1.1 boolean such as `yes` for a setting was already an error with 0.1.11 (a boolean is the
+  plain word `true` or `false`), and it still is; `yes` or `0777` as metadata text stays the text that is written, and
+  is never a boolean or a number.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

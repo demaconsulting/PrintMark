@@ -104,10 +104,13 @@ The page style is the built-in theme, then each project theme file (after the th
 `heading-numbers`, then `overrides`, then the host's
 options for page size, justification, and numbering.
 
-## Strict and the YAML subset
+## Strict and the YAML rules
 
 A strict project (`strict: true`, or strict set by the host) turns every warning found while loading into an error;
-information stays information. The YAML reader accepts a subset: text of at most {{yamlMaxChars}} characters,
-nesting of at most {{yamlMaxDepth}} levels, and at most {{yamlMaxNodes}} nodes. It rejects anchors, aliases, tags, merge
-keys, empty values, `null` and `~`, duplicate keys, and a second document. Every value is text, and `none` means
-deliberately empty. Problems are `PM0012` errors that name the file and line.
+information stays information. The YAML reader reads strict YAML 1.2 with the Core schema, and nothing of YAML 1.1:
+`yes`, `no`, `on`, `off`, and `0777` are plain text, and `<<` is not a merge. It accepts text of at most
+{{yamlMaxChars}} characters, nesting of at most {{yamlMaxDepth}} levels, and at most {{yamlMaxNodes}} nodes (a node
+that an alias repeats counts each time). Anchors and aliases are allowed within these limits. It rejects tags, merge
+keys, empty values, `null` and `~`, duplicate keys, an alias of an unknown anchor, and a second document that has
+content. Every value is text, and `none` means deliberately empty. Problems are `PM0012` errors that name the file
+and line.

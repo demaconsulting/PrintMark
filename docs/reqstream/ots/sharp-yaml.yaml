@@ -1,0 +1,118 @@
+---
+# SharpYaml OTS Software Requirements
+#
+# Requirements for the SharpYaml YAML library, which PrintMark ships and uses to read project, theme, metadata, and
+# front matter files. Each requirement names a capability that PrintMark relies on and is a child of the YamlReader
+# requirement that uses it. The requirements are verified by tests in test/OtsSoftwareTests that call SharpYaml
+# directly, with the serializer and the event parser that the reader uses. No requirement names a version of the
+# library: the item is identified by what it is and what it does.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpYaml Requirements
+        requirements:
+          - id: PrintMark-OTS-SharpYaml-Identity
+            title: >-
+              SharpYaml shall provide, in one assembly named SharpYaml, the serializer (YamlSerializer), the model of
+              nodes (YamlElement and its kinds), the event parser (Parser), and the exception (YamlException) that
+              PrintMark uses to read YAML.
+            justification: |
+              The reader is written against these types, so the library that supplies them must be the one that this
+              item names; a different library with similar names must not be mistaken for it.
+            tags: [ots]
+            tests:
+              - SharpYaml_Identity_IsTheSharpYamlAssemblyWithTheSerializerModelAndParser
+
+          - id: PrintMark-OTS-SharpYaml-Model
+            title: >-
+              SharpYaml shall read YAML text, whether written in block style or in flow style, into a model of
+              sequences, mappings, and scalars that has the same shape for both styles and keeps the order of the text.
+            justification: |
+              The reader builds its own small tree from the model, so that the same data must give the same tree in
+              both styles, and the binders can read the tree without interpreting the text.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_BlockAndFlowCollections_ProduceTheSameModel
+
+          - id: PrintMark-OTS-SharpYaml-CoreSchema
+            title: >-
+              SharpYaml shall, with the Core schema, keep each scalar as the text that was written with the style it
+              was written in (plain, single quoted, double quoted, literal, or folded), shall decode the escapes of a
+              double quoted scalar, shall keep the line breaks of a literal block, and shall give no special meaning to
+              the booleans, octal numbers, and null words of YAML 1.1.
+            justification: |
+              Settings such as `12`, `true`, and `none` are interpreted by the binders that know what the setting
+              means, `yes` and `0777` must stay text, and the quoted text `"null"` must be told apart from a missing
+              value, which only the style of the scalar does.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_CoreSchemaScalars_KeepTheWrittenTextAndStyle
+
+          - id: PrintMark-OTS-SharpYaml-SourceMarks
+            title: >-
+              SharpYaml shall report the line and column where each node of the model starts, counted from zero, for
+              scalars, sequences, and mappings, and the same for the position of a syntax error.
+            justification: |
+              A problem in a file is reported with the line that caused it, so that the author finds it without
+              searching, so every kind of node must carry its position.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_Nodes_CarryTheLineAndColumnWhereTheyStart
+
+          - id: PrintMark-OTS-SharpYaml-Aliases
+            title: >-
+              SharpYaml shall resolve an alias to the node that its anchor names, shall report the tag of a node and
+              keep the merge key as an ordinary key, and shall refuse an alias of an unknown anchor and an alias of a
+              node that contains it with a reason and a position.
+            justification: |
+              The reader accepts anchors and aliases within its limits and refuses tags and the merge key, which it can
+              do only when a tag is visible in the model and the merge key is not silently merged; an alias that cannot
+              be resolved must be an error, not a missing value.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_AnchorsAliasesTagsAndMergeKeys_AreVisibleInTheModel
+              - SharpYaml_Deserialize_UnknownAndRecursiveAliases_AreRefusedWithAPosition
+
+          - id: PrintMark-OTS-SharpYaml-Limits
+            title: >-
+              SharpYaml shall refuse, with a YamlException that names the limit, a document that is nested deeper than
+              the maximum depth that the caller sets (also a text that is nested 100 000 levels deep, without ending
+              the process) and a document whose aliases expand to more nodes than the limit that the caller sets, and
+              shall accept a document nested exactly to the depth limit.
+            justification: |
+              A file from outside the organization must not be able to overflow the stack or to allocate without limit
+              through nesting or through an alias bomb; the limits are the only protection between a hostile file and a
+              process that cannot catch the failure.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_NestingAndAliasExpansionBeyondTheLimits_AreRefused
+
+          - id: PrintMark-OTS-SharpYaml-Documents
+            title: >-
+              SharpYaml shall read the first document of a stream into the model (a repeated key is not refused, and
+              later documents are not read), shall give no node for an empty text or a text of only comments and an
+              empty plain scalar for a marker alone, and shall report each document of a stream with its own start and
+              end events in the event parser.
+            justification: |
+              A metadata file starts and ends with a document marker, and a repeated key and a second document must be
+              found by the reader itself, which can do so only when the events show every document and the model is
+              known to leave them unchecked.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_RepeatedKeyAndSecondDocument_AreNotRefusedButTheEventsShowThem
+              - SharpYaml_Deserialize_EmptyTextAndMarker_GiveNoNodeAndAnEmptyScalar
+
+          - id: PrintMark-OTS-SharpYaml-SyntaxErrors
+            title: >-
+              SharpYaml shall refuse malformed YAML text with a YamlException (or a subclass of it) that carries the
+              zero-based line and column where the problem starts and a reason without a position of its own, for an
+              unclosed quote, a tab used for indentation, an inconsistent indentation, and an unclosed flow
+              collection, in the serializer and in the event parser alike.
+            justification: |
+              A file with a syntax error is reported as a diagnostic of the project, with the line, and never ends the
+              run with an unexpected failure; a single exception type with a position and a reason lets the reader
+              report every syntax error the same way.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_MalformedText_ThrowsExceptionWithPositionAndReason

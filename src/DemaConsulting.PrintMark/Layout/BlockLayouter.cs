@@ -531,7 +531,12 @@ internal sealed partial class BlockLayouter
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
         }
 
-        var widest = markers.Length == 0 ? 0 : markers.Max(marker => markerStyle.Measure(marker));
+        var widest = 0.0;
+        foreach (var marker in markers)
+        {
+            widest = Math.Max(widest, markerStyle.Measure(marker));
+        }
+
         var indent = Math.Max(style.Indent, widest + MarkerGap);
 
         for (var i = 0; i < list.Items.Count; i++)

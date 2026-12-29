@@ -26,7 +26,7 @@ package PrintMarkLibrary_YamlReader {
     }
 
     part def YamlReader {
-        doc /* Reads the restricted YAML of project, metadata, and front matter files into a tree with positions, rejects everything that could make a value mean something other than what it shows (anchors, aliases, tags, merge keys, null values and keys, duplicate keys) or exhaust the process (text over 1,048,576 characters, nesting over 32 levels, more than 50,000 nodes; each limit inclusive), and gives typed access to the tree with diagnostics. */
+        doc /* Reads the strict YAML 1.2 (Core schema) of project, metadata, and front matter files into a tree with positions, rejects everything that could make a value mean something other than what it shows (tags, merge keys, null values and keys, duplicate keys, a second document) or exhaust the process (text over 1,048,576 characters, nesting over 32 levels, more than 50,000 nodes; each limit inclusive), and gives typed access to the tree with diagnostics. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -39,8 +39,8 @@ package PrintMarkLibrary_YamlReader {
             requirementFiles = ("docs/reqstream/print-mark-library/project/yaml-reader.yaml");
         }
 
-        // The reader builds its tree from the event parser of the YAML library and reports with the diagnostic types of the compiler
-        dependency YamlReader to OtsDependencies::YamlDotNet;
+        // The reader builds its tree from the model that the serializer of the YAML library gives and reports with the diagnostic types of the compiler
+        dependency YamlReader to OtsDependencies::SharpYaml;
         dependency YamlReader to PrintMarkLibrary_Compiler::Compiler;
     }
 }

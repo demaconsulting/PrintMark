@@ -89,7 +89,7 @@ PrintMark is one repository with two software systems that are packaged separate
   `DemaConsulting.PrintMark.Tool`), which uses the public API of the library
 - `test/DemaConsulting.PrintMark.Tests/`: tests of the library
 - `test/DemaConsulting.PrintMark.Tool.Tests/`: tests of the tool
-- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig, YamlDotNet, TestResults, and
+- `test/OtsSoftwareTests/`: tests of the runtime OTS items (Markdig, SharpYaml, TestResults, and
   HelpCards) and of the Shared Packages (PdfKit, Fonts, FileScope, and CanvasNet)
 - `docs/`: user guide, design and verification documents, requirements, the SysML2 architecture model, and the project
   files (`docs/*/printmark.yaml`) with the theme (`docs/theme/`) that PrintMark itself builds the documents with

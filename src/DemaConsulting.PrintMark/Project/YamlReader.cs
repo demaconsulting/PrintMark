@@ -1,28 +1,43 @@
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
+using YamlElement = SharpYaml.Model.YamlElement;
+using YamlMapping = SharpYaml.Model.YamlMapping;
+using YamlSequenceElement = SharpYaml.Model.YamlSequence;
+using YamlValue = SharpYaml.Model.YamlValue;
 
 namespace DemaConsulting.PrintMark.Project;
 
 /// <summary>
-///     Reads the restricted YAML that PrintMark accepts in project, metadata, and front matter files into a
+///     Reads the YAML that PrintMark accepts in project, metadata, and front matter files into a
 ///     <see cref="YamlNode"/> tree, and reports everything it rejects as diagnostics with the line of the problem.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The reader uses the event parser of the YAML library and builds its own tree, so no input can make the
-///         library allocate or recurse beyond the caps here: the text may be at most <see cref="MaxTextLength"/>
-///         (1,048,576) characters, nested at most <see cref="MaxDepth"/> (32) levels, and contain at most
-///         <see cref="MaxNodes"/> (50,000) nodes. Each limit is inclusive: text of exactly that many characters, a node at
+///         The text is parsed as strict YAML 1.2 with the Core schema by <c>YamlSerializer.Deserialize&lt;YamlElement&gt;</c>
+///         of SharpYaml with explicit options: the nesting limit <see cref="MaxDepth"/> (a deeper document would
+///         overflow the stack), an alias expansion limit of <see cref="MaxNodes"/> nodes (an alias bomb), and the name
+///         of the file. Nothing is relaxed or rewritten before parsing, so <c>yes</c>, <c>on</c>, <c>0777</c>, and
+///         <c>&lt;&lt;</c> have no special meaning (they are plain text), and the text of every scalar is kept as
+///         written. The library builds the tree of the first document only, accepts a repeated key, and does not look
+///         at the start of the document stream again, so the reader adds the few checks that it does not make (below).
+///         The model of the library, and not a typed model, is the target because every node of PrintMark's own tree
+///         carries <c>file:line:column</c> for the diagnostics of the binders, which a typed object cannot give.
+///     </para>
+///     <para>
+///         Limits: the text may be at most <see cref="MaxTextLength"/> (1,048,576) characters, nested at most
+///         <see cref="MaxDepth"/> (32) levels, and contain at most <see cref="MaxNodes"/> (50,000) nodes (a node that an
+///         alias repeats counts each time). Each limit is inclusive: text of exactly that many characters, a node at
 ///         exactly that depth (the root is depth 1), and exactly that many nodes are accepted, and one more is rejected
 ///         with <see cref="DiagnosticCodes.ProjectFileProblem"/> naming the limit.
 ///     </para>
 ///     <para>
-///         The accepted language is a plain subset: anchors, aliases, tags, merge keys (<c>&lt;&lt;</c>), null values
-///         and null keys (an empty value, <c>~</c>, <c>null</c>, <c>Null</c>, or <c>NULL</c>; the message advises
-///         <c>none</c>), non-text keys, and duplicate
-///         keys are all rejected with <see cref="DiagnosticCodes.ProjectFileProblem"/>. All scalars stay text: the
-///         plain keyword <c>none</c> is preserved (see <see cref="YamlScalar.IsNone"/>) and a binder decides what
-///         <c>true</c> or <c>12</c> mean in its place.
+///         The accepted language is the YAML 1.2 Core schema as a plain subset: a repeated key in one map (also one
+///         that an alias or a quoted spelling repeats), tags, the merge key (<c>&lt;&lt;</c>, which YAML 1.2 does not
+///         define), null values and null keys (an empty value, <c>~</c>, <c>null</c>, <c>Null</c>, or <c>NULL</c>; the
+///         message advises <c>none</c>), and non-text keys are rejected with
+///         <see cref="DiagnosticCodes.ProjectFileProblem"/>. Anchors and aliases are accepted within the limits. All
+///         scalars stay text: the plain keyword <c>none</c> is preserved (see <see cref="YamlScalar.IsNone"/>) and a binder
+///         decides what <c>true</c> or <c>12</c> mean in its place.
 ///     </para>
 ///     <para>
 ///         A document that starts with <c>---</c> and ends with a second <c>---</c> (the metadata file style) yields
@@ -80,20 +95,34 @@ internal static class YamlReader
 
         try
         {
-            return builder.ReadDocuments(new Parser(new StringReader(text)));
+            // Strict YAML 1.2, Core schema, bounded depth and alias expansion; the first document only
+            var options = new YamlSerializerOptions
+            {
+                Schema = YamlSchemaKind.Core,
+                MaxDepth = MaxDepth,
+                MaxAliasExpansion = MaxNodes,
+                SourceName = source,
+            };
+            var root = YamlSerializer.Deserialize<YamlElement>(text, options);
+
+            // The deserializer ignores everything after the first document
+            builder.CheckSingleDocument(text);
+
+            // An empty document (a file with no content, or only a marker) is "nothing", not a null value
+            return root is null or YamlValue { Scalar: { Style: ScalarStyle.Plain, Value: null or "" } }
+                ? null
+                : builder.Convert(root, 1);
         }
         catch (RejectedException)
         {
             // The problem was reported where it was found
             return null;
         }
-        catch (Exception ex) when (ex is YamlException or InvalidOperationException)
+        catch (YamlException ex)
         {
-            // The scanner of the YAML library raises a plain InvalidOperationException for some malformed flow
-            // collections, and YamlException for everything else it detects; both mean "this is not valid YAML"
-            var line = ex is YamlException yaml ? (int)yaml.Start.Line : 1;
-            var message = ex is YamlException syntax ? syntax.Message : "The text is not valid YAML.";
-            builder.Report(line, $"The YAML is not valid: {message}");
+            // Everything that the parser and the deserializer refuse is a YamlException with the place of the problem
+            var message = string.IsNullOrEmpty(ex.Reason) ? ex.Message : ex.Reason;
+            builder.Report(ex.Start.Line + 1, $"The YAML is not valid: {message}");
             return null;
         }
     }
@@ -111,7 +140,7 @@ internal static class YamlReader
     }
 
     /// <summary>
-    ///     Builds the tree from the events of one parse.
+    ///     Checks the document stream and converts the model of SharpYaml into the tree of PrintMark.
     /// </summary>
     private sealed class TreeBuilder(string source, List<Diagnostic> diagnostics, int lineOffset, DiagnosticSeverity severity)
     {
@@ -119,11 +148,6 @@ internal static class YamlReader
         ///     The number of nodes built so far.
         /// </summary>
         private int _nodes;
-
-        /// <summary>
-        ///     The event source of the parse in progress.
-        /// </summary>
-        private Parser _parser = null!;
 
         /// <summary>
         ///     Adds a diagnostic for a line of the text.
@@ -134,203 +158,189 @@ internal static class YamlReader
             diagnostics.Add(new Diagnostic(severity, DiagnosticCodes.ProjectFileProblem, message, source, line + lineOffset));
 
         /// <summary>
-        ///     Reads all documents of the stream; the first gives the tree.
+        ///     Rejects a second document that has content; empty documents (the closing marker of a metadata file) pass.
         /// </summary>
-        /// <param name="parser">The parser positioned before the first event.</param>
-        /// <returns>The root of the first document, or null when it is empty.</returns>
-        public YamlNode? ReadDocuments(Parser parser)
+        /// <param name="text">The YAML text.</param>
+        /// <exception cref="RejectedException">Thrown, after the problem is reported, when a later document has content.</exception>
+        public void CheckSingleDocument(string text)
         {
-            _parser = parser;
-            YamlNode? root = null;
-            var index = 0;
+            using var reader = new StringReader(text);
+            var parser = Parser.CreateParser(reader, MaxDepth);
+            var documents = 0;
 
-            while (Next() is { } current)
+            while (parser.MoveNext())
             {
-                if (current is StreamEnd)
-                {
-                    break;
-                }
-
-                if (current is not DocumentStart)
+                if (parser.Current is not DocumentStart || ++documents == 1)
                 {
                     continue;
                 }
 
-                var first = Next() ?? throw new RejectedException();
-                var empty = first is Scalar { Style: ScalarStyle.Plain, Value.Length: 0 };
-
-                if (index == 0)
-                {
-                    // An empty first document (a file with no content) is "nothing", not a null value
-                    root = empty ? null : ReadNode(first, 1);
-                }
-                else if (!empty)
+                // A later document must be empty: its first event is an empty plain scalar
+                if (parser.MoveNext() &&
+                    parser.Current is { } first and not Scalar { Style: ScalarStyle.Plain, Value: null or "", Tag: null or "", Anchor: null or "" })
                 {
                     throw Reject(first.Start, "Only one YAML document is allowed; remove the extra '---' section.");
                 }
-
-                // Consume the closing event of the document
-                Next();
-                index++;
             }
-
-            return root;
         }
 
         /// <summary>
-        ///     Moves to the next event.
+        ///     Builds the node of an element.
         /// </summary>
-        /// <returns>The event, or null at the end.</returns>
-        private ParsingEvent? Next() => _parser.MoveNext() ? _parser.Current : null;
+        /// <param name="element">The element of the model.</param>
+        /// <param name="depth">The nesting depth of the node, from one.</param>
+        /// <returns>The node.</returns>
+        public YamlNode Convert(YamlElement element, int depth)
+        {
+            var start = StartOf(element);
+            if (depth > MaxDepth)
+            {
+                throw Reject(start, $"The nesting is deeper than the limit of {MaxDepth} levels.");
+            }
+
+            if (++_nodes > MaxNodes)
+            {
+                throw Reject(start, $"The file has more than the limit of {MaxNodes} nodes.");
+            }
+
+            RejectTag(element, start);
+            return element switch
+            {
+                YamlValue value => ConvertScalar(value),
+                YamlSequenceElement sequence => ConvertSequence(sequence, depth),
+                YamlMapping mapping => ConvertMap(mapping, depth),
+                _ => throw Reject(start, "Unexpected YAML construct."),
+            };
+        }
 
         /// <summary>
-        ///     Creates the exception that stops reading.
+        ///     Gets the place where an element starts.
         /// </summary>
-        /// <returns>The exception.</returns>
-        private static RejectedException RejectedAt() => new();
+        /// <param name="element">The element.</param>
+        /// <returns>The mark; the first position for an element of an unknown kind.</returns>
+        private static Mark StartOf(YamlElement element) =>
+            element switch
+            {
+                YamlValue value => value.Scalar.Start,
+                YamlSequenceElement sequence => sequence.SequenceStart.Start,
+                YamlMapping mapping => mapping.MappingStart.Start,
+                _ => default,
+            };
 
         /// <summary>
-        ///     Reports a rejected construct.
+        ///     Creates the exception that stops reading, after reporting the problem.
         /// </summary>
         /// <param name="mark">The place of the construct.</param>
         /// <param name="message">The message.</param>
         /// <returns>The exception to throw to stop reading.</returns>
         private RejectedException Reject(Mark mark, string message)
         {
-            Report((int)mark.Line, message);
-            return RejectedAt();
+            Report(mark.Line + 1, message);
+            return new RejectedException();
         }
 
         /// <summary>
-        ///     Builds the node that starts with an event.
+        ///     Rejects a tag: a tag changes what a value means, and PrintMark keeps every scalar as text.
         /// </summary>
-        /// <param name="current">The first event of the node.</param>
-        /// <param name="depth">The nesting depth of the node, from one.</param>
-        /// <returns>The node.</returns>
-        private YamlNode ReadNode(ParsingEvent current, int depth)
+        /// <param name="element">The element.</param>
+        /// <param name="mark">The place of the element.</param>
+        private void RejectTag(YamlElement element, Mark mark)
         {
-            if (depth > MaxDepth)
-            {
-                throw Reject(current.Start, $"The nesting is deeper than the limit of {MaxDepth} levels.");
-            }
-
-            if (++_nodes > MaxNodes)
-            {
-                throw Reject(current.Start, $"The file has more than the limit of {MaxNodes} nodes.");
-            }
-
-            switch (current)
-            {
-                case AnchorAlias:
-                    throw Reject(current.Start, "Aliases are not supported; write the value out.");
-
-                case Scalar scalar:
-                    return ReadScalar(scalar);
-
-                case SequenceStart sequence:
-                    RejectDecoration(sequence.Anchor, sequence.Tag, sequence.Start);
-                    return ReadSequence(sequence, depth);
-
-                case MappingStart mapping:
-                    RejectDecoration(mapping.Anchor, mapping.Tag, mapping.Start);
-                    return ReadMap(mapping, depth);
-            }
-
-            throw Reject(current.Start, "Unexpected YAML construct.");
-        }
-
-        /// <summary>
-        ///     Rejects an anchor or a tag.
-        /// </summary>
-        /// <param name="anchor">The anchor of the node.</param>
-        /// <param name="tag">The tag of the node.</param>
-        /// <param name="mark">The place of the node.</param>
-        private void RejectDecoration(AnchorName anchor, TagName tag, Mark mark)
-        {
-            if (!anchor.IsEmpty)
-            {
-                throw Reject(mark, "Anchors are not supported; write the value out.");
-            }
-
-            if (!tag.IsEmpty)
+            if (!string.IsNullOrEmpty(element.Tag))
             {
                 throw Reject(mark, "Tags are not supported; remove the tag.");
             }
         }
 
         /// <summary>
+        ///     Tells whether plain text is a null of the Core schema.
+        /// </summary>
+        /// <param name="text">The text of a plain scalar.</param>
+        /// <returns><see langword="true"/> for an empty text, <c>~</c>, <c>null</c>, <c>Null</c>, and <c>NULL</c>.</returns>
+        private static bool IsNull(string? text) => text is null or "" or "~" or "null" or "Null" or "NULL";
+
+        /// <summary>
         ///     Builds a scalar and rejects nulls.
         /// </summary>
-        /// <param name="scalar">The scalar event.</param>
+        /// <param name="value">The scalar element.</param>
         /// <returns>The scalar node.</returns>
-        private YamlScalar ReadScalar(Scalar scalar)
+        private YamlScalar ConvertScalar(YamlValue value)
         {
-            RejectDecoration(scalar.Anchor, scalar.Tag, scalar.Start);
+            var scalar = value.Scalar;
             var plain = scalar.Style == ScalarStyle.Plain;
-            if (plain && scalar.Value is "" or "~" or "null" or "Null" or "NULL")
+            if (plain && IsNull(scalar.Value))
             {
                 throw Reject(scalar.Start, "A null (empty) value is not supported; use 'none', 'enabled: false', or omit the key.");
             }
 
-            return new YamlScalar(source, (int)scalar.Start.Line + lineOffset, (int)scalar.Start.Column, scalar.Value, plain);
+            return new YamlScalar(source, scalar.Start.Line + 1 + lineOffset, scalar.Start.Column + 1, scalar.Value ?? string.Empty, plain);
         }
 
         /// <summary>
         ///     Builds a sequence.
         /// </summary>
-        /// <param name="start">The start event.</param>
+        /// <param name="sequence">The sequence element.</param>
         /// <param name="depth">The depth of the sequence.</param>
         /// <returns>The sequence node.</returns>
-        private YamlSequence ReadSequence(SequenceStart start, int depth)
+        private YamlSequence ConvertSequence(YamlSequenceElement sequence, int depth)
         {
-            var items = new List<YamlNode>();
-            while (Next() is { } current && current is not SequenceEnd)
+            var items = new List<YamlNode>(sequence.Count);
+            foreach (var item in sequence)
             {
-                items.Add(ReadNode(current, depth + 1));
+                // A null element is an item with no value: the same null that a scalar can be
+                items.Add(item is null
+                    ? throw Reject(sequence.SequenceStart.Start, "A null (empty) value is not supported; use 'none', 'enabled: false', or omit the key.")
+                    : Convert(item, depth + 1));
             }
 
-            return new YamlSequence(source, (int)start.Start.Line + lineOffset, (int)start.Start.Column, items);
+            var start = sequence.SequenceStart.Start;
+            return new YamlSequence(source, start.Line + 1 + lineOffset, start.Column + 1, items);
         }
 
         /// <summary>
-        ///     Builds a map and rejects merge keys, non-text keys, and duplicate keys.
+        ///     Builds a map and rejects merge keys, non-text keys, null keys, and duplicate keys.
         /// </summary>
-        /// <param name="start">The start event.</param>
+        /// <param name="mapping">The map element.</param>
         /// <param name="depth">The depth of the map.</param>
         /// <returns>The map node.</returns>
-        private YamlMap ReadMap(MappingStart start, int depth)
+        private YamlMap ConvertMap(YamlMapping mapping, int depth)
         {
-            var entries = new List<YamlEntry>();
+            var entries = new List<YamlEntry>(mapping.Count);
             var keys = new HashSet<string>(StringComparer.Ordinal);
 
-            while (Next() is { } current && current is not MappingEnd)
+            foreach (var (keyElement, valueElement) in mapping)
             {
-                if (current is not Scalar key)
+                if (keyElement is not YamlValue { Scalar: var key })
                 {
-                    throw Reject(current.Start, "Map keys must be text.");
+                    throw Reject(StartOf(keyElement), "Map keys must be text.");
                 }
 
-                RejectDecoration(key.Anchor, key.Tag, key.Start);
-                if (key.Style == ScalarStyle.Plain && key.Value == "<<")
+                RejectTag(keyElement, key.Start);
+                var plain = key.Style == ScalarStyle.Plain;
+                if (plain && key.Value == "<<")
                 {
                     throw Reject(key.Start, "Merge keys ('<<') are not supported; write the entries out.");
                 }
 
-                if (key.Style == ScalarStyle.Plain && key.Value is "" or "~" or "null" or "Null" or "NULL")
+                if (plain && IsNull(key.Value))
                 {
                     throw Reject(key.Start, "A null (empty) key is not supported.");
                 }
 
-                if (!keys.Add(key.Value))
+                var keyText = key.Value ?? string.Empty;
+                if (!keys.Add(keyText))
                 {
-                    throw Reject(key.Start, $"The key '{key.Value}' appears more than once in the same map.");
+                    throw Reject(key.Start, $"The key '{keyText}' appears more than once in the same map.");
                 }
 
-                var valueEvent = Next() ?? throw new RejectedException();
-                entries.Add(new YamlEntry(key.Value, (int)key.Start.Line + lineOffset, (int)key.Start.Column, ReadNode(valueEvent, depth + 1)));
+                var value = valueElement is null
+                    ? throw Reject(key.Start, "A null (empty) value is not supported; use 'none', 'enabled: false', or omit the key.")
+                    : Convert(valueElement, depth + 1);
+                entries.Add(new YamlEntry(keyText, key.Start.Line + 1 + lineOffset, key.Start.Column + 1, value));
             }
 
-            return new YamlMap(source, (int)start.Start.Line + lineOffset, (int)start.Start.Column, entries);
+            var start = mapping.MappingStart.Start;
+            return new YamlMap(source, start.Line + 1 + lineOffset, start.Column + 1, entries);
         }
     }
 }

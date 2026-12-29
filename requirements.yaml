@@ -60,7 +60,7 @@ includes:
   - docs/reqstream/print-mark-tool/self-test.yaml
   - docs/reqstream/print-mark-tool/self-test/validation.yaml
   - docs/reqstream/ots/markdig.yaml
-  - docs/reqstream/ots/yaml-dot-net.yaml
+  - docs/reqstream/ots/sharp-yaml.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/shared/pdf-kit.yaml

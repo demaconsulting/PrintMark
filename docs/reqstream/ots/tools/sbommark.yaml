@@ -15,7 +15,7 @@ sections:
               DemaConsulting.SbomMark.MSBuild runs during 'dotnet pack' and embeds a CycloneDX 1.6 and
               an SPDX 2.3 SBOM in each NuGet package. It reads the restore graph of the packed project and follows the
               project reference of the tool into the library, so the SBOM of the tool lists every package that the tool
-              ships (Markdig, YamlDotNet, PdfKit, FileScope, CanvasNet, Fonts, and the others), not only its direct
+              ships (Markdig, SharpYaml, PdfKit, FileScope, CanvasNet, Fonts, and the others), not only its direct
               references. The DemaConsulting.SbomMark.Tool command 'sbommark' then verifies that the SBOMs still
               describe the files of each package and checks them against the NTIA 2021 profile. The tool's
               self-validation covers SBOM generation and package verification, and FileAssert checks that the packages

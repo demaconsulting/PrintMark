@@ -5,9 +5,9 @@ namespace DemaConsulting.PrintMark.Project;
 ///     place in the file where it starts, so that every later problem can name <c>file:line</c>.
 /// </summary>
 /// <remarks>
-///     PrintMark builds its own tree instead of using the representation model of the YAML library, so the shape of
-///     the data is limited to what PrintMark accepts (no anchors, aliases, tags, merge keys, nulls, or duplicate keys)
-///     and recursion over the tree is bounded by the depth cap of the reader.
+///     PrintMark converts the model of the YAML library into its own tree, so the shape of the data is limited to what
+///     PrintMark accepts (no tags, merge keys, nulls, or duplicate keys, and an alias is replaced by the node it stands
+///     for) and recursion over the tree is bounded by the depth cap of the reader.
 /// </remarks>
 internal abstract class YamlNode
 {

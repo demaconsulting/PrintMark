@@ -64,7 +64,7 @@ parts:
       - print-mark-tool/self-test/validation.md
       - ots.md
       - ots/markdig.md
-      - ots/yaml-dot-net.md
+      - ots/sharp-yaml.md
       - ots/help-cards.md
       - ots/test-results.md
       - ots/tools/apimark.md

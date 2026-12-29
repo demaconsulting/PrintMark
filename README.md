@@ -17,7 +17,7 @@ browser, or WeasyPrint. A project file joins the Markdown files into one documen
 revision history, and signature blocks, and a YAML theme sets the page templates, headers, footers, and styles. It is a
 .NET library (`DemaConsulting.PrintMark`) and a command-line tool (`printmark`), for automated documentation builds and
 regulated compliance workflows. It is built on [DemaConsulting.PdfKit][link-pdfkit] (PDF writing),
-[Markdig][link-markdig] (Markdown parsing), [YamlDotNet][link-yamldotnet] (project and theme files),
+[Markdig][link-markdig] (Markdown parsing), [SharpYaml][link-sharpyaml] (project and theme files),
 [DemaConsulting.FileScope][link-filescope] (safe file access), and [CanvasNet][link-canvasnet] (diagrams).
 
 The diagram below shows how the tool or your application calls the library. The library takes Markdown files, a
@@ -27,7 +27,7 @@ produces a tagged PDF file, optional PDF/A-3 identification and attachments, and
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
 stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
-attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Fonts packages, PdfKit, FileScope, and
+attachments, the page count, and diagnostics; Markdig, SharpYaml, the Fonts packages, PdfKit, FileScope, and
 CanvasNet are the runtime dependencies][architecture]
 
 ## Features
@@ -378,7 +378,7 @@ of the fonts.
 <!-- Link References -->
 [link-filescope]: https://github.com/demaconsulting/FileScope
 [link-canvasnet]: https://github.com/demaconsulting/CanvasNet
-[link-yamldotnet]: https://github.com/aaubry/YamlDotNet
+[link-sharpyaml]: https://github.com/xoofx/SharpYaml
 [link-samples]: https://github.com/demaconsulting/PrintMark/tree/main/samples
 [link-forks]: https://github.com/demaconsulting/PrintMark/network/members
 [link-stars]: https://github.com/demaconsulting/PrintMark/stargazers
