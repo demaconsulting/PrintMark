@@ -75,17 +75,17 @@ The keys that are honored are listed per section of the theme file:
   of a header or footer also has `content-gap`).
 
 Text style keys are `font`, `size`, `color`, `line-height`, `weight`, `bold`, and `italic`. `weight` is read by
-`FontWeight.TryParse` (a keyword, or a whole number from 100 to 900 that is not quoted; anything else is a `PM0012`
-error that names the style and the allowed values, and the other key or the inherited weight stays), `bold` is 700 or
-400, and when a style states both, `weight` wins and a disagreement (`bold: true` with a weight below 600, `bold: false`
-with 600 or more) is a `PM0012` warning at the weight. Block styles add `space-before`,
-`space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`), `text-transform` (`none`,
-`uppercase`, or `lowercase`), `letter-spacing`, `font-variant` (`normal` or `small-caps`), `small-caps-size`, and
-`keep-space-at-top` (a boolean; not on `caption`); the styles `toc-1` to `toc-6` also take `indent`, and the `table`
-style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size` too. A character style
-(`styles.spans.<class>`) takes `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, `text-transform`,
-`letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into
-the values that *PageTemplate Design* describes.
+`FontWeight.TryParse` (a keyword, or a whole number from 100 to 900 (a Core decimal integer, signed or not) that is not
+quoted; anything else is a `PM0012` error that names the style and the allowed values, and the other key or the
+inherited weight stays), `bold` is 700 or 400, and when a style states both, `weight` wins and a disagreement
+(`bold: true` with a weight below 600, `bold: false` with 600 or more) is a `PM0012` warning at the weight. Block styles
+add `space-before`, `space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`),
+`text-transform` (`none`, `uppercase`, or `lowercase`), `letter-spacing`, `font-variant` (`normal` or `small-caps`),
+`small-caps-size`, and `keep-space-at-top` (a boolean; not on `caption`); the styles `toc-1` to `toc-6` also take
+`indent`, and the `table` style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size` too. A
+character style (`styles.spans.<class>`) takes `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`,
+`text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into the
+values that *PageTemplate Design* describes.
 
 **The key table** (`Theming/ThemeKeys.cs`) is the one list of the keys that a theme file accepts. It is a static class
 of sets, one for each place of the file at which the binder checks keys (the root, a font family, `typography`, a style

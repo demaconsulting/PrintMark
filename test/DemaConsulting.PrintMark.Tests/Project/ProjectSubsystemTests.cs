@@ -737,6 +737,36 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the typed values of a project, a theme, and front matter follow the YAML 1.2 Core schema: a project
+    ///     that writes <c>strict: TRUE</c> is strict, a theme that writes <c>justify: True</c> and a signed number
+    ///     <c>widows: +3</c> is bound, and the booleans of YAML 1.1 (<c>yes</c>) are errors, never booleans.
+    /// </summary>
+    [Fact]
+    public void YamlScalar_TypedValues_FollowTheCoreSchemaInProjectThemeAndFrontMatter()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: Core\ntoggle: yes\n---\n\nx\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\ntypography: {justify: True, widows: +3}\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: TRUE\nfiles: [a.md]\ntheme: [t.yaml]\noutputs: x\n");
+        Write(scratch, "old.yaml", "printmark: 1\nstrict: yes\nfiles: [a.md]\ntheme: [t.yaml]\n");
+        Write(scratch, "bad-theme.yaml", "printmark-theme: 1\ntypography: {justify: yes}\n");
+        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [bad-theme.yaml]\n");
+
+        // Act
+        var strict = Load(scratch, "strict.yaml");
+        var old = Load(scratch, "old.yaml");
+        var bad = Load(scratch, "bad.yaml");
+
+        // Assert: TRUE makes the project strict (its unknown key is an error), the theme values are bound, and yes is an error
+        Assert.True(strict.Spec.Theme.Typography.Justify);
+        Assert.Equal(3, strict.Spec.Theme.Typography.Widows);
+        Assert.Contains(strict.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
+        Assert.Contains(old.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.ProjectFileProblem });
+        Assert.Contains(bad.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.ProjectFileProblem } && d.Message.Contains("true or false", StringComparison.Ordinal));
+        Assert.Equal("Core", Scalar(strict, "title"));
+    }
+    /// <summary>
     ///     Proves that the three limits of the YAML reader are inclusive through the loader: a project file of exactly
     ///     1,048,576 characters, with nodes at exactly 50,000, and nested to exactly 32 levels is read without a limit
     ///     problem, and one more of each is a PM0012 error that names the limit and carries a line.

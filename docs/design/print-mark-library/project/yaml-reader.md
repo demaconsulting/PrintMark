@@ -61,14 +61,16 @@ verified together in one test so that each is known to give `PM0012` with a line
 ##### YamlBinder accessors and CheckKeys
 
 An accessor returns the value when the node has the shape and null after reporting an error that names the setting and
-the shape found (`'x' must be a map, not a list.`). `AsBool` accepts only the plain words `true` and `false`; `AsInt`
-accepts only a plain (unquoted) scalar of digits within the range, because a quoted number is text and has no numeric
-meaning; `AsTextList` accepts one text as a list of one. `CheckKeys(map, known, place)` warns
-(`PM0013`) about each key that is not in `known` and does not start with `x-`, naming the place and, through `Suggest`,
-the known key with the smallest edit distance when that distance is at most one third of the length of the key (at least
-two). The warning has the line of the key and the file of the **value of the key**, not the file of the map: a theme
-that is layered from several files is one merged map that carries the name of the last file, while each entry and its
-value keep the file where they were written, so a key is reported in its own file.
+the shape found (`'x' must be a map, not a list.`). `AsBool` accepts only the plain words of the YAML 1.2 Core schema
+(`true`, `True`, `TRUE`, `false`, `False`, and `FALSE`; `yes`, `on`, `y`, and the like are text and are refused);
+`AsInt` accepts only a plain (unquoted) scalar that is a Core decimal integer (`[-+]?[0-9]+`, so `+3` is accepted; the
+octal and hexadecimal forms are not) within the range, because a quoted number is text and has no numeric meaning;
+`AsTextList` accepts one text as a list of one. `CheckKeys(map, known, place)` warns (`PM0013`) about each key that is
+not in `known` and does not start with `x-`, naming the place and, through `Suggest`, the known key with the smallest
+edit distance when that distance is at most one third of the length of the key (at least two). The warning has the line
+of the key and the file of the **value of the key**, not the file of the map: a theme that is layered from several files
+is one merged map that carries the name of the last file, while each entry and its value keep the file where they were
+written, so a key is reported in its own file.
 
 #### Error Handling
 

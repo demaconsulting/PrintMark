@@ -45,9 +45,12 @@ text of a message can change.
   is refused instead of being read as a key so that nobody expects a merge), null values and null keys, keys that are
   not text, duplicate keys, and a second document that has content. These are rules of PrintMark and not of the YAML
   library, which reads the first document only and accepts a repeated key, so PrintMark checks them itself.
-- A file that wrote a YAML 1.1 boolean such as `yes` for a setting was already an error with 0.1.11 (a boolean is the
-  plain word `true` or `false`), and it still is; `yes` or `0777` as metadata text stays the text that is written, and
-  is never a boolean or a number.
+- A setting that needs a boolean now takes every plain boolean of the YAML 1.2 Core schema: `true`, `True`, `TRUE`,
+  `false`, `False`, and `FALSE` (0.1.11 took only `true` and `false`), and a setting that needs a whole number takes a
+  Core decimal integer with an optional sign, so `+3` is read as 3. A YAML 1.1 boolean such as `yes`, `on`, or `y` was
+  an error for a setting with 0.1.11 and still is; `yes` or `0777` as metadata text stays the text that is written,
+  and is never a boolean or a number. The octal and hexadecimal forms of the Core schema (`0o14`, `0x1F`) are not
+  numbers for a setting, and a quoted `"true"` or `"3"` is text and is refused, as before.
 
 ## Behavior Changes in 0.1.11
 

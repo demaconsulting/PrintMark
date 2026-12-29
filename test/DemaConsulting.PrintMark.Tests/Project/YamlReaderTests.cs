@@ -651,4 +651,79 @@ public class YamlReaderTests
         Assert.Equal([2, 3], diagnostics.Select(d => d.Line ?? 0));
         Assert.All(diagnostics, d => Assert.Contains("whole number from 1 to 5", d.Message, StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Proves that a boolean is a plain word of the YAML 1.2 Core schema: the six spellings are accepted, and the
+    ///     booleans of YAML 1.1, other cases, numbers, and quoted words are refused.
+    /// </summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("false", false)]
+    [InlineData("False", false)]
+    [InlineData("FALSE", false)]
+    [InlineData("yes", null)]
+    [InlineData("No", null)]
+    [InlineData("on", null)]
+    [InlineData("OFF", null)]
+    [InlineData("y", null)]
+    [InlineData("n", null)]
+    [InlineData("tRue", null)]
+    [InlineData("1", null)]
+    [InlineData("\"true\"", null)]
+    [InlineData("'True'", null)]
+    public void YamlBinder_AsBool_CoreSchemaSpellings_AreAcceptedAndYaml11Refused(string written, bool? expected)
+    {
+        // Arrange
+        var (node, _) = Read($"flag: {written}\n");
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var value = new YamlBinder(diagnostics).AsBool(((YamlMap)node!).Find("flag")!.Value, "'flag'");
+
+        // Assert: the boolean, or null with one PM0012 error at line 1
+        Assert.Equal(expected, value);
+        if (expected is null)
+        {
+            var diagnostic = Assert.Single(diagnostics);
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 1), (diagnostic.Severity, diagnostic.Code, diagnostic.Line));
+        }
+        else
+        {
+            Assert.Empty(diagnostics);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a whole number is a decimal integer of the YAML 1.2 Core schema (an optional sign and digits), checked
+    ///     against the range, and that every other spelling is refused.
+    /// </summary>
+    [Theory]
+    [InlineData("3", 3)]
+    [InlineData("+3", 3)]
+    [InlineData("-3", -3)]
+    [InlineData("007", 7)]
+    [InlineData("0o14", null)]
+    [InlineData("0x1F", null)]
+    [InlineData("1.0", null)]
+    [InlineData("1e1", null)]
+    [InlineData("+", null)]
+    [InlineData("--3", null)]
+    [InlineData("99999999999", null)]
+    [InlineData("\"3\"", null)]
+    [InlineData("12", null)]
+    public void YamlBinder_AsInt_CoreDecimalIntegers_AreAcceptedAndOtherFormsRefused(string written, int? expected)
+    {
+        // Arrange: the range is -5 to 10
+        var (node, _) = Read($"n: {written}\n");
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var value = new YamlBinder(diagnostics).AsInt(((YamlMap)node!).Find("n")!.Value, "'n'", -5, 10);
+
+        // Assert
+        Assert.Equal(expected, value);
+        Assert.Equal(expected is null ? 1 : 0, diagnostics.Count);
+    }
 }

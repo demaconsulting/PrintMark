@@ -61,6 +61,15 @@ valid, a limit that is off by one, a line that is wrong, or an exception that le
   value of the wrong shape is an error with the line and the name of the setting; one text is a list of one.
 - `YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted`: a plain number is accepted at both ends of the range
   and a number in double or single quotes is refused with an error.
+- `YamlBinder_AsBool_CoreSchemaSpellings_AreAcceptedAndYaml11Refused`: `true`, `True`, `TRUE`, `false`, `False`, and
+  `FALSE` are booleans; `yes`, `No`, `on`, `off`, `y`, `n`, `tRue`, `1`, and the quoted `"true"` are refused with an
+  error.
+- `YamlBinder_AsInt_CoreDecimalIntegers_AreAcceptedAndOtherFormsRefused`: `3`, `+3`, `-3`, and `007` are integers where
+  the range allows them; `0o14`, `0x1F`, `1.0`, `1e1`, `3 `, `+`, and a number beyond the range of an integer are
+  refused.
+- `YamlScalar_TypedValues_FollowTheCoreSchemaInProjectThemeAndFrontMatter`: `strict: TRUE` in a project file, a theme
+  setting `justify: True` and a `weight: +400`, and a front matter `title` are read through the loaders with the Core
+  forms.
 - `YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm`: a typo gets a suggestion, a far-off key none,
   and an `x-` key no report.
 - `YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey`: in a map that carries the name of the second of two

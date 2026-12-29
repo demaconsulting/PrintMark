@@ -34,11 +34,12 @@ caller's link mode and roots govern what a project may read.
 
 The limits of the reader are fixed numbers and each is inclusive: a text of at most 1,048,576 characters (1 MiB), a
 nesting of at most 32 levels (the root map is level 1, and a scalar counts as a level), and at most 50,000 nodes (every
-scalar, sequence, and map counts). A text, nesting, or node count of exactly the limit is accepted; one more is
-rejected with a `PM0012` error that names the limit and the line, and no tree. The reader also refuses what a project
-does not need and could use to hide content: aliases, anchors, tags, merge keys, duplicate keys, a second document with
-content, and the null spellings `~`, `null`, `Null`, and `NULL` both as a value and as a key (a quoted spelling is
-text).
+scalar, sequence, and map counts). A text, nesting, or node count of exactly the limit is accepted; one more is rejected
+with a `PM0012` error that names the limit and the line, and no tree. Anchors and aliases are accepted within these
+limits, because every node that an alias repeats counts against the node limit, so an alias bomb is stopped at the
+limit; an alias of an unknown anchor, or of a node that contains it, is refused. The reader also refuses what a project
+does not need and could use to hide content: tags, merge keys, duplicate keys, a second document with content, and the
+null spellings `~`, `null`, `Null`, and `NULL` both as a value and as a key (a quoted spelling is text).
 
 ### Interfaces
 
@@ -115,9 +116,10 @@ contract is:
 - **Allowed kinds**: a content part, a signatories part, and a revisions part (these can have headings). The key on any
   other kind (a cover, a back cover, a table of contents, a list of figures, or a list of tables) is a `PM0012` error
   with the file and the line of the key that names the kind of the part.
-- **Value and default**: `true` or `false` (the YAML booleans); a value that is neither is a `PM0012` error with the
-  file and line of the value, and the part stays listed (it is never hidden by a value that was not understood). A part
-  that does not write the key is listed (`true`).
+- **Value and default**: `true` or `false` (the booleans of the YAML 1.2 Core schema, also written `True`, `TRUE`,
+  `False`, or `FALSE`; `yes` and the other booleans of YAML 1.1 are text); a value that is neither is a `PM0012` error
+  with the file and line of the value, and the part stays listed (it is never hidden by a value that was not
+  understood). A part that does not write the key is listed (`true`).
 - **Propagation**: `ProjectFile` stores the value as `PartSpec.InToc`; an each-file part is expanded into one part per
   file and every expanded part carries the value of the part it came from (also when the key is not written, which gives
   `true`). The compiler copies `InToc` into `PartInput.InToc`, and the Paginator leaves the heading marks of a part

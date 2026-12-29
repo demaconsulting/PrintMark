@@ -54,11 +54,12 @@ examples:
       printmark: 1
       files: [intro.md, usage.md]
 ---
-A project file is a YAML map. Booleans are the plain words `true` and `false`, and whole numbers are plain digits;
-`yes`, `"true"`, and `"3"` are errors. A key that PrintMark does not know is the warning `PM0013` with a hint such as
-"Did you mean 'output'?"; keys that start with `x-` are free for your own data. The example [[#project]] uses
-most of the keys below, with the file [[#guide]]. A document that needs only files can use the short form
-[[#shorthand]].
+A project file is a YAML map. Booleans are the plain words of the YAML 1.2 Core schema (`true`, `True`, `TRUE`,
+`false`, `False`, or `FALSE`), and whole numbers are plain decimal integers with an optional sign (`3`, `+3`);
+`yes`, `"true"`, and `"3"` are errors. A key that PrintMark does not know is the warning `PM0013` with a hint
+such as "Did you mean 'output'?"; keys that start with `x-` are free for your own data. The example
+[[#project]] uses most of the keys below, with the file
+[[#guide]]. A document that needs only files can use the short form [[#shorthand]].
 
 ## Keys
 
