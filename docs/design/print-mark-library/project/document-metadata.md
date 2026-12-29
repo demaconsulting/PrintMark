@@ -121,15 +121,16 @@ value for it (a title option or override, an author, a subject, or keywords opti
 `{author}` of a list of maps expands to every text value, the roles too, so the documentation recommends
 `{author.*.name}`.
 
-##### DocumentMetadata.PlaceOfMetadata(projectMetadata, metadataFiles, projectPath, frontMatter, sources, commandLine)
+##### DocumentMetadata.PlaceOfMetadata(projectPath, frontMatter, sources, commandLine)
 
 Chooses the place that a report of a missing field (PM0015) names as its file and line when no existing key lies above
-the field (the place of a key is kept per key, see `MetaValue.Place`): the place of the `metadata` key of the project or
-of the imported Pandoc defaults file (`projectMetadata`: the place that the layered `metadata` map of the project
-carries, so a framed defaults file that has the metadata gives the defaults file and not the frame), else the place of
-the last metadata file that was read (the one that wins, at the line of its first key), else the first front matter
-block (`LineOffset + 1`), else the command-line option that gave metadata (`--meta`, else `--title`, else `--author`,
-with no line), else the project file at line 1, else the first source at line 1, else null. `ProjectLoader` and
+the field, that is, for a key that is set in no file (the place of a key that exists is kept per key, see
+`MetaValue.Place`): the metadata source of the document itself, never the `metadata` key of the project (a value that
+was set there would be the value of every document that shares the project, and the report would hide the failure
+for all of them, #103), and never a metadata file. In order it is the first front matter block (`LineOffset + 1`), else
+the command-line option that gave metadata (`--meta`, else `--title`, else `--author`, with no line), else the project
+or defaults file (the definition of the document) at line 1, else the first source at line 1, else null, so the place
+does not depend on whether the project has a `metadata` key. `ProjectLoader` and
 `PrintMarkCompiler` both call it, so a project and a plain compilation agree.
 
 ##### Places of the keys (MetaValue.Place)

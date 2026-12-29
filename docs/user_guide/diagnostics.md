@@ -226,24 +226,26 @@ that was used). See *Command-Line Reference*.
 - `PM0015` means that a field such as `{status}` has no value. The report is at the metadata, as
   `Warning: printmark.yaml:12: PM0015: ...`, so a tool that reads `file:line:` can attach it to the file that lacks the
   key. The file and line are those of the key the field sits below when it exists (for `{author.0.email}` the line of
-  `author.0` in the file that wrote it), and otherwise where the metadata really is: the `metadata` key of the project
-  (or of a Pandoc defaults file, also with a frame), else the last of the `metadata-files`, else the front matter of the
-  first file that has some, else `--meta` (shown as `Warning: --meta: PM0015: ...`, with no line, when the metadata came
-  only from `--meta`, `--title`, or `--author`, which are named by their option), else the project file. Its text names
-  the theme file and line of the template that reads the field. Add the value to the metadata, or write
-  `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
-  same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
-  `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
-  (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
-  same code at the same level, a note, and a warning in strict mode (see *Signatories, Revisions, and Attachments*). The
-  same holds in the `empty-rows` of a group without signers for a field that only a signer has (`{name}`, `{index}`),
-  and for `{empty}` in the `rows` of a signer, which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}`
-  are reserved there: a metadata key of the same name does not give them a value or satisfy the check, so they are
-  reported (a warning in strict mode) and show nothing. A missing field is never an error: a strict build that has one
-  still succeeds, and the warning names the field. The one exception is a field of the `output` file name of a project:
-  it is an error (`PM0012`, `The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`)
-  with or without strict mode, at the line of `output` in the project file, with no output path, so that nothing is
-  written and a file that is already there is left as it is. Add the value, or write `{rev|draft}`.
+  `author.0` in the file that wrote it), and for a key that is set in no file the metadata of the document itself: the
+  front matter of the first file that has some, else `--meta` (shown as `Warning: --meta: PM0015: ...`, with no line,
+  when the metadata came only from `--meta`, `--title`, or `--author`, which are named by their option), else the
+  project file at line 1. It is never the `metadata` key of the project, which other documents may share (a value set
+  there would be the value of every document and hide the failure for all of them), so it does not depend on whether the
+  project has one. Its text names the theme file and line of the template that reads the field. Add the value to the
+  metadata of this document (the location of the message), or write `{status|draft}`, or `{status|}` when empty is fine.
+  The value `none` is empty on purpose and is not reported. The same report is made for a theme constant such as
+  `{theme.template-pn}` that the theme does not define: add it under `constants` in the theme, or write a default. A
+  field of a stacked signatory row that no signer, no built-in row field (`{group}`, `{index}`, `{n}`), and no metadata
+  defines, such as the `{group.heading}` of a row, is reported with the same code at the same level, a note, and a
+  warning in strict mode (see *Signatories, Revisions, and Attachments*). The same holds in the `empty-rows` of a group
+  without signers for a field that only a signer has (`{name}`, `{index}`), and for `{empty}` in the `rows` of a signer,
+  which is a field of `empty-rows` only. `{empty}`, `{index}`, and `{n}` are reserved there: a metadata key of the same
+  name does not give them a value or satisfy the check, so they are reported (a warning in strict mode) and show
+  nothing. A missing field is never an error: a strict build that has one still succeeds, and the warning names the
+  field. The one exception is a field of the `output` file name of a project: it is an error (`PM0012`,
+  `The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`) with or without strict
+  mode, at the line of `output` in the project file, with no output path, so that nothing is written and a file that is
+  already there is left as it is. Add the value, or write `{rev|draft}`.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -274,7 +276,9 @@ that was used). See *Command-Line Reference*.
 
 - `PM0024` means that the picture of a figure was not found next to the Markdown file, in the `resource-path`, or as
   written, or that the file scope refused it (the message gives the reason, for example that the file is outside the
-  allowed roots or too large; the search stops at the first refusal). It is also the code of a file that an SVG or a
+  allowed roots or too large; the search stops at the first refusal). A picture that is nowhere is reported as not found
+  in the same words with `--file-access within` as without: the roots are named only when the path that you wrote
+  leaves them, or the scope refuses a file that is there. It is also the code of a file that an SVG or a
   picture links to and the scope refuses: the picture is drawn without it. A line such as `[Image: alt text]` takes the
   place of a picture that is lost. It is a warning, so a draft still builds, and an error in a strict build, so a
   document with a missing figure is not published.

@@ -593,12 +593,12 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     Proves that a missing field names the metadata file that holds the metadata when the project has no <c>metadata</c>
-    ///     key of its own (not the project file), and the project file at its <c>metadata</c> key when it has one, whatever
-    ///     the files hold.
+    ///     Proves that a key that is set in no file is reported at the project file (the definition of the document, at line
+    ///     1) when there is no front matter, whatever the project holds: not at a metadata file, and not at the shared
+    ///     <c>metadata</c> key of the project, so that the place does not depend on whether the project has such a key.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey()
+    public void ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheProjectFileNotTheSharedMetadata()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -612,13 +612,13 @@ public class ProjectLoaderTests
         var viaFiles = Load(scratch, "files.yaml");
         var viaBoth = Load(scratch, "both.yaml");
 
-        // Assert: the last metadata file wins, at the line of its first key; the project key wins over the files
+        // Assert: the same place with and without a metadata key of the project
         var (fileSource, fileLine) = MissingEdition(viaFiles);
-        Assert.EndsWith("two.yaml", fileSource, StringComparison.Ordinal);
-        Assert.Equal(3, fileLine);
+        Assert.EndsWith("files.yaml", fileSource, StringComparison.Ordinal);
+        Assert.Equal(1, fileLine);
         var (bothSource, bothLine) = MissingEdition(viaBoth);
         Assert.EndsWith("both.yaml", bothSource, StringComparison.Ordinal);
-        Assert.Equal(4, bothLine);
+        Assert.Equal(1, bothLine);
     }
 
     /// <summary>
@@ -661,10 +661,11 @@ public class ProjectLoaderTests
         var project = Load(scratch, "printmark.yaml");
         var viaOption = Load(scratch, "meta.yaml", overrides);
 
-        // Assert: 'edition' has no key above it (the project metadata is named); 'author.0.email' sits below the author of the front matter
+        // Assert: 'edition' is set in no file, so it is at the document's own metadata source (the front matter, a.md line 2),
+        // not at the shared project metadata (line 3); 'author.0.email' sits below the author of the front matter
         var edition = project.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{edition}", StringComparison.Ordinal));
-        Assert.EndsWith("printmark.yaml", edition.Source, StringComparison.Ordinal);
-        Assert.Equal(3, edition.Line);
+        Assert.EndsWith("a.md", edition.Source, StringComparison.Ordinal);
+        Assert.Equal(2, edition.Line);
         var email = project.Diagnostics.First(d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{author.0.email}", StringComparison.Ordinal));
         Assert.EndsWith("a.md", email.Source, StringComparison.Ordinal);
         Assert.Equal(4, email.Line);
@@ -696,12 +697,12 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     Proves that a missing field of a Pandoc defaults file names the defaults file and the line of its
-    ///     <c>metadata</c> key, for the plain defaults file and for a frame that has no metadata (the frame is not the place
-    ///     of the metadata); and the frame at its own <c>metadata</c> key when the frame has one.
+    ///     Proves that a key that is set in no file is reported at the defaults file (the definition of the document, at line
+    ///     1) for a plain Pandoc defaults file, for a frame that has no metadata, and for a frame that has its own
+    ///     <c>metadata</c> key: never at the <c>metadata</c> key, so the place does not depend on whether the file has one.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata()
+    public void ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefinitionFile()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -717,23 +718,18 @@ public class ProjectLoaderTests
         var both = Load(scratch, "both.yaml");
 
         // Assert
-        var (plainSource, plainLine) = MissingEdition(plain);
-        Assert.EndsWith("plain.yaml", plainSource, StringComparison.Ordinal);
-        Assert.Equal(3, plainLine);
-        var (frameSource, frameLine) = MissingEdition(frame);
-        Assert.EndsWith("frame.yaml", frameSource, StringComparison.Ordinal);
-        Assert.Equal(2, frameLine);
-        var (bothSource, bothLine) = MissingEdition(both);
-        Assert.EndsWith("both.yaml", bothSource, StringComparison.Ordinal);
-        Assert.Equal(6, bothLine);
+        Assert.Equal(("plain.yaml", 1), (Path.GetFileName(MissingEdition(plain).Source), MissingEdition(plain).Line));
+        Assert.Equal(("frame.yaml", 1), (Path.GetFileName(MissingEdition(frame).Source), MissingEdition(frame).Line));
+        Assert.Equal(("both.yaml", 1), (Path.GetFileName(MissingEdition(both).Source), MissingEdition(both).Line));
     }
 
     /// <summary>
-    ///     Proves that a frame that points at a native project (<c>x-printmark: {project: ...}</c>) with no metadata of its
-    ///     own names the defaults file that has the metadata, and not the project file or the frame.
+    ///     Proves that a frame that points at a native project (<c>x-printmark: {project: ...}</c>) is reported, for a key
+    ///     that is set in no file, at that project file (the model's definition of the document, at line 1), and not at the
+    ///     <c>metadata</c> key of the defaults file.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata()
+    public void ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefinitionFile()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -746,8 +742,8 @@ public class ProjectLoaderTests
 
         // Assert
         var (source, line) = MissingEdition(project);
-        Assert.EndsWith("d.yaml", source, StringComparison.Ordinal);
-        Assert.Equal(2, line);
+        Assert.EndsWith("native.yaml", source, StringComparison.Ordinal);
+        Assert.Equal(1, line);
     }
 
     /// <summary>

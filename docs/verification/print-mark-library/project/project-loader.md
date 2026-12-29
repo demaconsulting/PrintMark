@@ -113,19 +113,19 @@ diagnostic is a failure.
   a note (a missing field of the `pdf-title` template); from the file or the command line, strict mode makes the
   unknown key an error, makes it have errors, and turns the note into a warning that stays a warning (PM0015 is never
   an error; the output name is the one exception and is covered above).
-- `ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey`,
+- `ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheProjectFileNotTheSharedMetadata`,
   `..._MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter`,
   `..._MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey`,
   `..._MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption`,
-  `..._MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata`, and
-  `..._MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata`
+  `..._MissingFieldInFramedPandocDefaults_IsReportedAtTheDefinitionFile`, and
+  `..._MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefinitionFile`
   (`PrintMark-ProjectLoader-MetadataPlace`): a `pdf-title` template that reads `{edition}`, which nothing defines, is
-  reported (`PM0015`) at `two.yaml` line 3 when the last of two metadata files holds the metadata, at the `metadata` key
-  of the project (line 4) when it has one, at line 2 of the Markdown file when only a front matter has metadata, at
-  `--meta` with no line when only `--meta` gave it, at the defaults file and the line of its `metadata` key (3 for a
-  plain defaults file, 2 for a defaults file with a frame that has no metadata and for a frame that names a project, 6
-  for the frame that has a `metadata` key of its own), and, for `{author.0.email}` and `{approver.0.email}`, at the line
-  of `author.0` in the front matter and at `--meta`, the files that wrote the nearest key.
+  reported (`PM0015`) at line 1 of the project file whether or not the project has a `metadata` key or metadata files
+  (`files.yaml` and `both.yaml`), at line 2 of the Markdown file when a front matter has metadata (also when the
+  project has a `metadata` key, which is not named), at `--meta` with no line when only `--meta` gave it, at line 1 of
+  the defaults file for a plain defaults file and for a frame with or without a `metadata` key of its own, and at line
+  1 of the native project that a frame names; and, for `{author.0.email}` and `{approver.0.email}`, a key that exists
+  below, at the line of `author.0` in the front matter and at `--meta`, the files that wrote the nearest key.
 - `ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError`: the definition of the
   issue (a template, filters, a contents page with a depth, and numbered sections) loads with no error under strict mode
   from the command line and only notes (`PM0014`), while an unknown key in a definition with a template is an error

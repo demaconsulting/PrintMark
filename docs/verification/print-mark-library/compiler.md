@@ -254,8 +254,9 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_CompileProject_EmptyOrAbsentTemplates_FallBackToTheMetadataByteForByte`: a document with the
   templates absent, `none`, or expanding to nothing is byte for byte the same file, with the author, the subject, and
   the keywords of the metadata, and the last case reports one PM0015 note for each template.
-- `PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle`: a missing field is a note at line 3
-  (the `metadata` key) and a warning in a strict project that still builds, and a late field is a PM0016 error that
+- `PrintMarkCompiler_CompileProject_PdfAuthorBadFields_AreReportedAsInPdfTitle`: a missing field is a note at line 1 of
+  the project file (the metadata source of the document, since there is no front matter; not the `metadata` key) and a
+  warning in a strict project that still builds, and a late field is a PM0016 error that
   leaves the author of the metadata.
 - `PrintMarkCompiler_Compile_OptionsWinOverThePdfTemplates`: the author, subject, and keywords of the options are the
   PDF information of a project and of plain sources, the templates of the plain sources are not expanded (no report),
@@ -266,23 +267,30 @@ others, or a diagnostic out of the order of the stages is a failure.
   `{theme.company}` expand, special characters, accents, and CJK letters are the same in Info and XMP for PDF/A, and the
   front matter of plain sources is read.
 - `DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile` (`PrintMark-Compiler-MissingFieldLocation`,
-  `PrintMark-DocumentMetadata-KeyPlaces`): the place of the metadata is the place of the `metadata` key of the project
-  or defaults file, else the last metadata file, else the line of the first key of the first front matter block, else
-  the command-line option (`--meta`, with no line), else the project file at line 1, else the first source at line 1,
-  and none when there is no source.
+  `PrintMark-DocumentMetadata-KeyPlaces`): for a key that is set in no file, the place of the metadata is the line of
+  the first key of the first front matter block, else the command-line option (`--meta`, with no line), else the
+  project file at line 1, else the first source at line 1, and none when there is no source; it is never the
+  `metadata` key of the project or a metadata file.
 - `Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell`
   (`PrintMark-Compiler-MissingFieldLocation`): a header cell that reads a missing field is reported at the metadata
   place of the layout options (information; a warning when strict) with the theme file and line of the cell in the
   message, and a layout without a place keeps the surface name.
-- `PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject` (a theory of lenient
-  and strict projects),
-  `PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate` (the same),
+- `PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheProjectFileNotTheSharedMetadataKey` (a theory of
+  lenient and strict projects),
+  `PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheProjectFileAndNameTheTemplate` (the same),
   and `PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter`: the report is at the
-  project file and the line of its `metadata` key (4 or 5 in the fixtures), or at the front matter of the first plain
+  project file at line 1 (there is no front matter in the fixtures; the line of the `metadata` key is not used), or at
+  the front matter of the first plain
   source, as information and as a warning when strict, the build succeeds, the message names the theme file and line of
   the header cell, of the signatory `rows` template, and of the `empty-rows` template. The places of the other sources
   of metadata (a metadata file, the front matter of a project, `--meta`, a Pandoc defaults file with or without a frame)
   are verified at the `ProjectLoader` unit (`PrintMark-ProjectLoader-MetadataPlace`).
+  `PrintMarkCompiler_CompileProject_SignatoriesEmptyKeySetNowhere_IsReportedAtTheFrontMatterOfTheDocument` (a theory,
+  with and without a `metadata` block in the project; #103): `{reason}` in the `empty` text of a signatory group, set
+  in no file, is reported at `a.md` line 2, the front matter of the document, in both runs, and the message asks for
+  the value "in the metadata of this document (the location of this message)" and names no project file.
+  `PrintMarkCompiler_CompileProject_SignatoriesEmptyIndexOutOfRange_IsReportedAtTheKeyOfTheList`: `{approver.0.name}`
+  with `approver: []` in the project is still reported at the line of the `approver` key, with the earlier message.
   `PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists` (with the tool as a process): a
   missing field of a signatory row or of `empty-rows` is reported in the form `Info: file:line: PM0015:` at the file
   and line of its nearest key that exists (`author.0` for `{author.0.email}`, the empty `approver` list for

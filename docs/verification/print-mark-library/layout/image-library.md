@@ -379,8 +379,18 @@ memory, and memory over a contained scope.
 - `ImageLibrary_PictureSearch_Memory_ReferrerFolderThenResourceFolderThenAsWritten`: in a resolver that holds the files
   in memory a picture is found next to the Markdown file first, then in the resource folders in order, then as written,
   and a file that is in none of them is a miss that names where it was looked for.
-- `ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason`: a refusal (anything that is not a miss) ends the
-  search and is the reason, even when a later place has the picture: another folder does not work around it.
+- `ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason`: a refusal of the path that the author wrote (the
+  first place, outside the roots) ends the search and is the reason, even when a later place has the picture: another
+  folder does not work around it.
+- `ImageLibrary_PictureSearch_MissingPictureUnderContainedScope_IsNotFoundAsWithoutConfinement`
+  (`PrintMark-ImageLibrary-SearchRefusal`): with a Markdown file in `docs`, the only root, a picture `nope.png` that is
+  nowhere is "was not found (looked next to the Markdown file, in the resource path, and as written)" with the same
+  words as without a scope that confines, because the last place, `nope.png` against the base folder, lies outside the
+  roots and was never looked at (#104).
+- `ImageLibrary_PictureSearch_ExistingPictureOutsideTheRoots_IsRefusedWithTheHintOnce`
+  (`PrintMark-ImageLibrary-SearchRefusal`): a picture that exists beside the root and is named by `../secret.png` is
+  refused with "outside the allowed roots", and the sentence of the fix ("add a folder that contains it to the allowed
+  roots") is in the message once, not twice (#104).
 - `ImageLibrary_PictureSearch_NoResolver_NamesTheMissingResolver`: a library with no resolver says that there is none,
   and what to do about it.
 - `ImageLibrary_LayerResolver_ServesTheImagesOfLayersAndNeverThePicturesOfTheDocument`: with a layer resolver that holds

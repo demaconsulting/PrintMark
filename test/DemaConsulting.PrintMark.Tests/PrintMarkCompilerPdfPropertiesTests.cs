@@ -137,7 +137,8 @@ public class PrintMarkCompilerPdfPropertiesTests
 
     /// <summary>
     ///     Proves that the templates follow the rules of <c>pdf-title</c>: a missing field is PM0015 (information; a warning
-    ///     when the project is strict, which still builds) at the metadata key of the project, and a late field such as
+    ///     when the project is strict, which still builds) at the metadata source of the document itself (here the project
+    ///     file at line 1, since no front matter exists; never the shared <c>metadata</c> key), and a late field such as
     ///     <c>{page}</c> is a PM0016 error of the project, which leaves the property as the metadata gives it.
     /// </summary>
     [Fact]
@@ -158,7 +159,8 @@ public class PrintMarkCompilerPdfPropertiesTests
 
         // Assert
         var note = Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{who}", StringComparison.Ordinal));
-        Assert.Equal((DiagnosticSeverity.Info, 3), (note.Severity, note.Line));
+        Assert.Equal((DiagnosticSeverity.Info, 1), (note.Severity, note.Line));
+        Assert.EndsWith("lenient.yaml", note.Source, StringComparison.Ordinal);
         Assert.False(lenient.HasErrors);
         Assert.Equal("Co", lenient.Info.PdfAuthor);
         Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Warning });

@@ -17,6 +17,44 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Behavior Changes in 0.1.11
+
+Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and
+everything that is drawn, are unchanged. None of the themes and documents that the project builds itself (the default
+and bundled themes, `samples/`, and the documentation collections) is changed by them: all of their PDFs are byte for
+byte the same as with 0.1.10. Diagnostics never reach the file; only the file, the line, and the text of a message
+change.
+
+- `PM0015` for a key that is set in no file now names the metadata of the document itself (issue #103). With 0.1.10 the
+  location was the `metadata` key of the project file, and the message said to give the value "in the metadata (the
+  location of this message)": advice that is harmful for a value that belongs to one document, because a value set in a
+  project that other documents share is the value of every document and hides the failure for all of them. And when the
+  project had no `metadata` key the report was at the front matter instead, so the place depended on an unrelated detail
+  of the project file. Now the report is at the front matter of the first file that has some (the line of its first
+  key), else at `--meta` (with no line), else at the project or Pandoc defaults file at line 1, whether or not the
+  project has a `metadata` key or `metadata-files`, and the message says
+  `give it a value in the metadata of this document (the location of this message)`. A key that exists keeps its place
+  and its message: `{approver.0.name}` with `approver: []` is still at the line of `approver`, and `{author.0.email}` is
+  at the line of `author.0` in the file that wrote it. A tool that attached the report to the `metadata` line of the
+  project now finds it at the front matter of the document (or at line 1 of the project file when no file has front
+  matter). Do not match on the text of a message.
+- A picture that is nowhere is now reported as not found, with the same words under `--file-access within` or `block` as
+  without (issue #104):
+  `The image 'nope.png' was not found (looked next to the Markdown file, in the resource path, and as written).` With
+  0.1.10 the last place that is tried, the path as written against the base folder, lies outside the roots when the
+  Markdown file is in a root below it, and the refusal of that place (`outside the allowed roots`) was the reason, which
+  sent the author to the roots instead of to the missing picture. A place that lies outside the roots, after the first,
+  is refused from its path alone, before any file is looked for, so it counts as a place that was not looked at. The
+  reason `outside the allowed roots` is given for the path that you wrote when it leaves the roots (`../secret.png`),
+  and for any other refusal of a file that is there (a link that is not followed, too large). The sentence that suggests
+  the fix was printed twice
+  (`...add a folder that contains it to the allowed roots. add a folder that contains it to the allowed roots`) because
+  the message of the decision of the file scope already ends with it and PrintMark added the hint again; it is now said
+  once, and the decisions that PrintMark makes itself (no file scope, a theme that reads outside its folder) have their
+  hint in the message in the same way. The other lookups of a file (the inputs, metadata files, defaults files, themes,
+  fonts, and attachments) try one path, not several places, so they have no such pattern; the images of a page layer use
+  the same search as a figure and are fixed with it.
+
 ## Behavior Changes in 0.1.10
 
 Two fixes change the severity and the text of a report for existing input (#96, #97), the new optional keys change

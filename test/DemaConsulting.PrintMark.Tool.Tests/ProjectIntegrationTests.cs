@@ -1419,9 +1419,10 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test, with the tool as a process (issues 96 and 97), that every PM0015 line has the form
-    ///     <c>Severity: file:line: PM0015:</c> that a tool can parse: the metadata file and the line of its <c>metadata</c>
-    ///     key, with the theme file and line of the template in the message, for a header cell and for the empty text of a
+    ///     Test, with the tool as a process (issues 96, 97, and 103), that every PM0015 line has the form
+    ///     <c>Severity: file:line: PM0015:</c> that a tool can parse: for a field that is set in no file the front matter of
+    ///     the document (and not the shared <c>metadata</c> key of the project), with the theme file and line of the template
+    ///     in the message, for a header cell and for the empty text of a
     ///     signatory group; that it is information normally and a warning with --strict, never an error; and that the strict
     ///     build exits with 0 and writes the file. For plain sources the file is the front matter of the first source.
     /// </summary>
@@ -1459,8 +1460,9 @@ public class ProjectIntegrationTests
         Assert.All(strictReports, report => Assert.Equal("Warning", report.Groups["severity"].Value));
         foreach (var report in lenientReports.Concat(strictReports))
         {
-            Assert.EndsWith("docs/printmark.yaml", report.Groups["file"].Value, StringComparison.Ordinal);
-            Assert.Equal("3", report.Groups["line"].Value);
+            // Both fields are set in no file, so they are at the metadata of the document itself (the front matter of a.md), not at the shared 'metadata' key of the project (line 3)
+            Assert.EndsWith("docs/a.md", report.Groups["file"].Value, StringComparison.Ordinal);
+            Assert.Equal("2", report.Groups["line"].Value);
         }
 
         // Assert: the message names the theme file and line of the template that reads the field

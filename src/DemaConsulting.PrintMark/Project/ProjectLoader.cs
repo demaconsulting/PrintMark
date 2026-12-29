@@ -707,14 +707,12 @@ internal static class ProjectLoader
         var levels = DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics);
 
         // Level 2: the metadata files, in order; each key keeps the file and the line it was written at
-        var filePlaces = new List<SourcePlace>();
         foreach (var file in model.MetadataFiles)
         {
             if (ReadText(scope, file, diagnostics, "Metadata file") is { } text)
             {
                 var root = YamlReader.Read(text, file, diagnostics);
                 levels.Add(DocumentMetadata.FromRoot(root, diagnostics, DiagnosticSeverity.Error));
-                filePlaces.Add(new SourcePlace(file, root?.Line ?? 1));
             }
         }
 
@@ -758,7 +756,7 @@ internal static class ProjectLoader
         {
             option = DocumentMetadata.AuthorOption;
         }
-        place = DocumentMetadata.PlaceOfMetadata(model.Metadata.Place, filePlaces, model.Path, parsed.FrontMatter, sources, option);
+        place = DocumentMetadata.PlaceOfMetadata(model.Path, parsed.FrontMatter, sources, option);
         return metadata;
     }
 

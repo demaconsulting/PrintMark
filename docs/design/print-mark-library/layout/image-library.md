@@ -168,12 +168,18 @@ looked for in this order, each place as a candidate that is opened from the root
 (`ProjectPaths.TryResolve` makes the candidates): next to the Markdown file named by `sourceName`, then in each resource
 folder in order, then as written. A candidate that is not there (`PathDecision` that `IsMissing()`: not found, hidden)
 leads on to the next place; a candidate that exists but cannot be read (an I/O failure) is remembered and the next place
-is tried; **any other refusal** (outside the roots, a link that is not followed, too large, too many, a reference that
-is never local such as a remote address) **stops the search** and is the problem, reported as `PM0024` with the words of
-the resolver ("was not found or may not be read through the file scope" and the reason). Stopping is deliberate: the
-caller who refused a file must be able to rely on it, and a second place must not be tried after a refusal. With no
-resolver the problem says so. A file that was found is copied to memory (within the size limit of the resolver) and
-keeps the location it was found at.
+is tried; **a refusal of an entry that was looked at** (a link that is not followed, too large, too many, a reference
+that is never local such as a remote address) and a refusal of the roots for **the first place** (the path of the author
+leaves the roots) **stop the search** and are the problem, reported as `PM0024` with the words of the resolver ("was not
+found or may not be read through the file scope" and the message of the decision, which already ends with the fix that
+it suggests, so the hint is not added again; the decisions that PrintMark makes itself, of `NoResources` and
+`ThemeAssets`, are worded the same way). A later place that lies outside the roots (the path as written against the base
+folder, when the Markdown file is in a root below it) is refused by the resolver from the path alone, before any file is
+looked for, so it was not looked at: it counts as a miss, and a picture that is nowhere is "not found (looked next to
+the Markdown file, in the resource path, and as written)" with the same words as without a confining scope (#104).
+Stopping is deliberate: the caller who refused a file must be able to rely on it, and a second place must not be tried
+after a refusal. With no resolver the problem says so. A file that was found is copied to memory (within the size limit
+of the resolver) and keeps the location it was found at.
 
 Every source that is not a raster file then goes the vector route first (see *Drawing a vector source*): when it gives a
 drawing, the picture is that drawing, the same for the natural size and for any placed width, whatever its natural size

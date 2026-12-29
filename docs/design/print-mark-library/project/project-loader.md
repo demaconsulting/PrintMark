@@ -82,13 +82,13 @@ before:
    set, and the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates into `PdfInfo.PdfAuthor`, `PdfSubject`, and
    `PdfKeywords` (always: `--author` is the metadata key `author`, so it does not stop `pdf-author`, and the compiler
    lets its own options win). `LayerMetadata` also chooses the place of the metadata
-   (`DocumentMetadata.PlaceOfMetadata`: the `metadata` key of the project or defaults file, else the last metadata file,
-   else the first front matter block, else the command-line option `--meta`/`--title`/`--author`, else the project
-   file), which the loader hands to the `pdf-*` expansions and keeps as `PrintMarkProject.MetadataPlace` for the
+   (`DocumentMetadata.PlaceOfMetadata`: for a key that is set in no file the metadata source of the document itself, the
+   first front matter block, else the command-line option `--meta`/`--title`/`--author`, else the project file at
+   line 1; never the `metadata` key of the project, which other documents may share, or a metadata file),
+   which the loader hands to the `pdf-*` expansions and keeps as `PrintMarkProject.MetadataPlace` for the
    compiler: a report of a missing field (PM0015) is located at the nearest key that exists (every key keeps the file
    and line it was written at when the levels are layered; `--meta`, `--title`, and `--author` values have the option as
-   their file and no line), else there. A frame of a Pandoc defaults file that has no metadata of its own leaves the
-   place of the defaults file in the merged map, so the report names the defaults file.
+   their file and no line), else there.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project and a `ThemeAssets` that collects the references that host themes name), heading numbering of the

@@ -192,13 +192,14 @@ literal brace, which leaves the group open.
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
 nothing and is reported as a note (`PM0015`), or as a warning in strict mode (never an error), so a typo does not go
 unnoticed. The report is located at the metadata, in the form `Info: printmark.yaml:12: PM0015: ...`, where
-`printmark.yaml:12` is the file and line where the metadata really is: the key that the field sits below, else the
-`metadata` key of the project or of a Pandoc defaults file, the last `metadata-files` entry, the front matter of the
-first file that has some, or `--meta` (shown as `Info: --meta: PM0015: ...`, with no line, when only the command line
-gave metadata), and its text names the theme file and line of the template that reads the field, where you write a
-default. The one exception is the `output` of a project: there a field without a value is an error with or without
-strict mode, and nothing is written, because the name decides where the file goes (write `{x|default}`). A template with
-a brace that does not pair, or a bad field name, is an error (`PM0016`).
+`printmark.yaml:12` is the file and line where the metadata really is: the key that the field sits below, else (for a
+field that is set in no file) the metadata of this document itself: the front matter of its first file, or `--meta`
+(shown as `Info: --meta: PM0015: ...`, with no line, when only the command line gave metadata), or the project file at
+line 1; never the `metadata` key of the project, which other documents may share. Give the value in the metadata of this
+document, where the message points. Its text names the theme file and line of the template that reads the field, where
+you write a default. The one exception is the `output` of a project: there a field without a value is an error with or
+without strict mode, and nothing is written, because the name decides where the file goes (write `{x|default}`). A
+template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
 
 A value may run over several lines where it is printed. Write `<br>` (or `<br/>`, `<br />`, in any case) in it, or give
 it a line ending, with a `|` block scalar or `\n` in a double-quoted string, and the text is broken there:

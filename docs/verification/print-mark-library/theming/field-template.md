@@ -57,6 +57,10 @@ is a failure.
   and strict contexts; `PrintMark-FieldTemplate-MissingFieldLocation`): with a metadata place (`printmark.yaml`, line
   5) the missing field is reported at that file and line as information, or as a warning when strict (never an error),
   and the message names the theme file and line that the caller gave for the template.
+- `FieldTemplate_Expand_KeySetNowhere_AsksForAValueInTheMetadataOfThisDocument`: a key that is set in no file is
+  reported at the metadata place of the document with "give it a value in the metadata of this document (the location
+  of this message)", and a list index below an existing `approver: []` at that key with the earlier words "in the
+  metadata (the location of this message)".
 - `FieldTemplate_Expand_MissingFieldWithMetadataPlaceAndNoTemplateLine_NamesNoTemplate`: a template that has only a
   surface name and no line is still reported at the metadata place and the message names no template place.
 - `FieldTemplate_Expand_UndefinedConstant_IsReportedAtTheTemplateWhenKnownAndAtTheMetadataOtherwise`: an undefined

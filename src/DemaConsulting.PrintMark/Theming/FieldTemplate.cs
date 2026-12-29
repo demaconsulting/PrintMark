@@ -92,10 +92,11 @@ internal class FieldContext
     public bool Strict { get; }
 
     /// <summary>
-    ///     Gets the place of the metadata of the document (the front matter of a source, or the <c>metadata</c> key of the
-    ///     project or defaults file), which every report of a missing field (<see cref="DiagnosticCodes.MissingField"/>)
-    ///     names as its file and line, or <see langword="null"/> when it is not known (the report then names the place that
-    ///     the caller gave the expansion, as before).
+    ///     Gets the place of the metadata source of the document itself (the front matter of its first source, or its
+    ///     project or defaults file), which every report of a missing field (<see cref="DiagnosticCodes.MissingField"/>) for
+    ///     a key that is set in no file names as its file and line, or <see langword="null"/> when it is not known (the
+    ///     report then names the place that the caller gave the expansion, as before). It is never the <c>metadata</c> key of
+    ///     a project that other documents may share.
     /// </summary>
     public SourcePlace? MetadataPlace { get; init; }
 
@@ -108,14 +109,13 @@ internal class FieldContext
     public List<(string Name, bool IsConstant)>? MissingFields { get; init; }
 
     /// <summary>
-    ///     Gives the place that a report of a missing field names: where the metadata of the field's nearest existing key
-    ///     was written (the file and line of that key, kept per key when the levels of the metadata were layered, so that
-    ///     <c>author.0.email</c> of a list that a front matter wrote names that front matter), and for a key with nothing
-    ///     above it, the place of the metadata of the document (<see cref="MetadataPlace"/>).
+    ///     Gives the place of the nearest existing key of a field in the metadata: the file and line where it was written
+    ///     (kept per key when the levels of the metadata were layered, so that <c>author.0.email</c> of a list that a front
+    ///     matter wrote names that front matter).
     /// </summary>
     /// <param name="name">The dotted name of the field.</param>
-    /// <returns>The place, or <see langword="null"/> when none is known.</returns>
-    public SourcePlace? PlaceOfField(string name)
+    /// <returns>The place, or <see langword="null"/> when no key of the field exists, or the key has no known place.</returns>
+    public SourcePlace? PlaceOfNearestKey(string name)
     {
         MetaValue current = Metadata;
         SourcePlace? nearest = null;
@@ -130,8 +130,17 @@ internal class FieldContext
             nearest = next.Place ?? nearest;
         }
 
-        return nearest ?? MetadataPlace;
+        return nearest;
     }
+
+    /// <summary>
+    ///     Gives the place that a report of a missing field names: where the metadata of the field's nearest existing key
+    ///     was written (<see cref="PlaceOfNearestKey"/>), and for a key that is set in no file, the metadata source of the
+    ///     document itself (<see cref="MetadataPlace"/>, never the metadata of a project that other documents share).
+    /// </summary>
+    /// <param name="name">The dotted name of the field.</param>
+    /// <returns>The place, or <see langword="null"/> when none is known.</returns>
+    public SourcePlace? PlaceOfField(string name) => PlaceOfNearestKey(name) ?? MetadataPlace;
 
     /// <summary>
     ///     Gets the places of the templates that the theme was read from, so that a call site can name the theme file and
@@ -621,7 +630,13 @@ internal static class FieldTemplate
             metadata = context.PlaceOfField(name);
         }
         var where = template is null ? string.Empty : $" (the template is at {template})";
-        var give = metadata is null ? string.Empty : " in the metadata (the location of this message)";
+        var give = string.Empty;
+        if (metadata is not null)
+        {
+            give = context.PlaceOfNearestKey(name) is null
+                ? " in the metadata of this document (the location of this message)"
+                : " in the metadata (the location of this message)";
+        }
         var message = isConstant
             ? $"The theme constant '{{{name}}}' is not defined; define it under 'constants' in the theme or write '{{{name}|default}}'{where}."
             : $"The field '{{{name}}}' has no value and expands to nothing; give it a value{give} or write '{{{name}|default}}'{where}.";

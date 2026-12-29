@@ -896,8 +896,10 @@ sections:
             title: >-
               The Compiler shall report a field that has no value (PM0015) in the page furniture, the page layers, the
               signatory rows and empty text, and the `pdf-*` templates at the file and line where the metadata really is
-              (the nearest key that exists, else the project or defaults file at its `metadata` key, a metadata file,
-              the first front matter block, or the command-line option), naming in the message the theme file and line
+              (the nearest key that exists; for a key that is set in no file the metadata source of the document itself,
+              the first front matter block, the command-line option, or the project file, and never the shared
+              `metadata` key of a project, with a message that asks for the value in the metadata of this document),
+              naming in the message the theme file and line
               of the template where they are known, as information and as a warning when the build is strict, so that a
               strict build that has one still succeeds.
             justification: |
@@ -906,8 +908,10 @@ sections:
             tests:
               - DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile
               - Paginator_Paginate_HeaderFieldWithoutValue_IsReportedAtTheMetadataAndNamesTheCell
-              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject
-              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate
+              - PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheProjectFileNotTheSharedMetadataKey
+              - PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheProjectFileAndNameTheTemplate
+              - PrintMarkCompiler_CompileProject_SignatoriesEmptyKeySetNowhere_IsReportedAtTheFrontMatterOfTheDocument
+              - PrintMarkCompiler_CompileProject_SignatoriesEmptyIndexOutOfRange_IsReportedAtTheKeyOfTheList
               - PrintMarkTool_NativeProject_SignatoryRowFieldReports_NameTheNearestKeyThatExists
               - PrintMarkTool_NativeProject_TemplateWithOnlyAClosingBrace_NamesTheThemeFileAndLine
               - PrintMarkCompiler_Compile_MissingFieldInHeaderOfPlainSources_IsReportedAtTheFrontMatter

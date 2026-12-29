@@ -117,11 +117,10 @@ while pages are laid out, so only headers, footers, and page layers can use them
 
 ## Defaults and diagnostics
 
-A field without a value expands to nothing: `PM0015` information, a warning in strict mode, never an error, at
-the `file:line` where the metadata is, with the theme `file:line` of the template in the text, so give the field a
+A field without a value expands to nothing: `PM0015` information, a warning in strict mode, never an error, at the
+`file:line` of the key or the document, with the theme `file:line` of the template in the text, so give the field a
 value or a default. In the `output` of a project it is a `PM0012` error in every mode; use `{name|default}`. A line
-whose fields are all empty is dropped. A
-malformed field (a bad name, a `{` never closed, a `}` without `{`) or a late field in a static place, such as the
-output template, is the `PM0016` error. A theme constant that hides a metadata key of the same path is a `PM0016`
-warning, and the constant wins. A conditional group inside another group, or one that is never closed, is a `PM0016`
-error.
+whose fields are all empty is dropped. A malformed field (a bad name, a `{` never closed, a `}` without `{`) or a late
+field in a static place, such as the output template, is the `PM0016` error. A theme constant that hides a metadata key
+of the same path is a `PM0016` warning, and the constant wins. A conditional group inside another group, or one that is
+never closed, is a `PM0016` error.

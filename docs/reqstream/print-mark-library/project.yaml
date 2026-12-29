@@ -403,14 +403,16 @@ sections:
           - id: PrintMark-Project-MetadataPlace
             title: >-
               The Project subsystem shall locate a report of a field with no value (PM0015) at the place where the
-              metadata really is, whatever the metadata comes from: the file and line of the nearest key that exists
-              (each key keeps the file and line it was written at when the levels are layered), else the `metadata` key
-              of the project or Pandoc defaults file, else the last metadata file, else the first block of front matter,
-              else the command-line option (`--meta`, `--title`, or `--author`, with no line), else the project file.
+              metadata really is: the file and line of the nearest key that exists (each key keeps the file and line it
+              was written at when the levels are layered), and for a key that is set in no file the metadata source of
+              the document itself (the first block of front matter, else the command-line option `--meta`, `--title`,
+              or `--author`, with no line, else the project or defaults file), never the `metadata` key of a project
+              that other documents may share, so that the place does not depend on whether the project has one.
             justification: |
-              A report that names the wrong file sends the author to a place where the fix does not belong, so the
-              location must follow the metadata through metadata files, Pandoc defaults files and their frames, front
-              matter, and the command line.
+              A report that names the wrong file sends the author to a place where the fix does not belong, and a value
+              set in a shared project would be the value of every document that uses it and hide the failure for all of
+              them (#103), so the location must follow the metadata through metadata files, Pandoc defaults files and
+              their frames, front matter, and the command line, and must not point at the shared place.
             children:
               - PrintMark-ProjectLoader-MetadataPlace
               - PrintMark-DocumentMetadata-KeyPlaces

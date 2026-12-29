@@ -82,9 +82,9 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
 - `PrintMark-Project-MetadataPlace` has no test of its own: it is proved by the tests of its child, the `ProjectLoader`
-  unit (`PrintMark-ProjectLoader-MetadataPlace`: a report of a field without a value names the metadata file, the
-  front matter, the command-line option, or the defaults file and its line that really holds the metadata, and the
-  file and line of the nearest key that exists).
+  unit (`PrintMark-ProjectLoader-MetadataPlace`: a report of a field without a value names the file and line of the
+  nearest key that exists, and for a key that is set in no file the front matter, the command-line option, or the
+  project or defaults file of the document itself, never the shared `metadata` key of the project).
 - `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
   (`PrintMark-Project-OutputNameConditionalGroups`): a group in the output name is part of the name only when a field in
   it has a value.
