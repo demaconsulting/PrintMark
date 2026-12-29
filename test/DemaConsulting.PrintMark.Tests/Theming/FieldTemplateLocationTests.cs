@@ -211,8 +211,9 @@ public class FieldTemplateLocationTests
     }
 
     /// <summary>
-    ///     Proves the place of the metadata that a plain list of sources and a project give: the first front matter block
-    ///     (its first line of metadata) or the first source, and the project file at the line of its <c>metadata</c> key.
+    ///     Proves the place of the metadata of the document itself that a plain list of sources and a project give for a key
+    ///     that is set in no file: the first front matter block (its first line of metadata), the option of the command line,
+    ///     the project file at line 1, or the first source, and never the <c>metadata</c> key of a shared project.
     /// </summary>
     [Fact]
     public void DocumentMetadata_PlaceOfMetadata_ChoosesTheFrontMatterOrTheProjectFile()
@@ -220,24 +221,26 @@ public class FieldTemplateLocationTests
         // Arrange
         var front = new FrontMatter("docs/a.md", "title: T\n", 1);
         MarkdownSource[] sources = [new MarkdownSource("docs/a.md", "x"), new MarkdownSource("docs/b.md", "y")];
-        SourcePlace[] files = [new SourcePlace("m1.yaml", 1), new SourcePlace("m2.yaml", 3)];
 
         // Act
-        var fromFront = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [front], sources);
-        var fromSource = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [], sources);
-        var fromNothing = DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, [], []);
-        var fromProject = DocumentMetadata.PlaceOfMetadata(new SourcePlace("printmark.yaml", 7), files, "printmark.yaml", [front], sources, "--meta");
-        var fromFiles = DocumentMetadata.PlaceOfMetadata(null, files, "printmark.yaml", [front], sources, "--meta");
-        var fromProjectFront = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [front], sources, "--meta");
-        var fromOption = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [], sources, "--meta");
-        var fromProjectWithoutKey = DocumentMetadata.PlaceOfMetadata(null, [], "printmark.yaml", [], sources);
+        var fromFront = DocumentMetadata.PlaceOfMetadata(string.Empty, [front], sources);
+        var fromSource = DocumentMetadata.PlaceOfMetadata(string.Empty, [], sources);
+        var fromNothing = DocumentMetadata.PlaceOfMetadata(string.Empty, [], []);
+        var fromProjectFront = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [front], sources, "--meta");
+        var fromOption = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [], sources, "--meta");
+        var fromProjectWithoutKey = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [], sources);
+        var laterFront = new FrontMatter("docs/b.md", "title: T\n", 1);
+        var fromLaterOnly = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [laterFront], sources);
+        var fromLaterOnlyPlain = DocumentMetadata.PlaceOfMetadata(string.Empty, [laterFront], sources);
+        var fromBoth = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [laterFront, front], sources);
 
         // Assert
+        Assert.Equal(new SourcePlace("printmark.yaml", 1), fromLaterOnly);
+        Assert.Equal(new SourcePlace("docs/a.md", 1), fromLaterOnlyPlain);
+        Assert.Equal(new SourcePlace("docs/a.md", 2), fromBoth);
         Assert.Equal(new SourcePlace("docs/a.md", 2), fromFront);
         Assert.Equal(new SourcePlace("docs/a.md", 1), fromSource);
         Assert.Null(fromNothing);
-        Assert.Equal(new SourcePlace("printmark.yaml", 7), fromProject);
-        Assert.Equal(new SourcePlace("m2.yaml", 3), fromFiles);
         Assert.Equal(new SourcePlace("docs/a.md", 2), fromProjectFront);
         Assert.Equal(new SourcePlace("--meta", null), fromOption);
         Assert.Equal("--meta", fromOption!.ToString());
@@ -245,8 +248,9 @@ public class FieldTemplateLocationTests
     }
 
     /// <summary>
-    ///     Proves, through the compiler, that a missing field of a header is reported at the project file and the line of its
-    ///     <c>metadata</c> key (information; a warning when the project is strict) with the theme file and line of the cell in
+    ///     Proves, through the compiler, that a missing field of a header is reported at the project file (the definition of
+    ///     the document, at line 1, since there is no front matter; never the line of its shared <c>metadata</c> key)
+    ///     (information; a warning when the project is strict) with the theme file and line of the cell in
     ///     the message, and that the build is not failed by it.
     /// </summary>
     /// <param name="strict">Whether the project is strict.</param>
@@ -254,7 +258,7 @@ public class FieldTemplateLocationTests
     [Theory]
     [InlineData(false, DiagnosticSeverity.Info)]
     [InlineData(true, DiagnosticSeverity.Warning)]
-    public void PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheMetadataKeyOfTheProject(bool strict, DiagnosticSeverity severity)
+    public void PrintMarkCompiler_CompileProject_MissingFieldInHeader_IsReportedAtTheProjectFileNotTheSharedMetadataKey(bool strict, DiagnosticSeverity severity)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -272,13 +276,14 @@ public class FieldTemplateLocationTests
         var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
         Assert.Equal(severity, report.Severity);
         Assert.EndsWith("printmark.yaml", report.Source, StringComparison.Ordinal);
-        Assert.Equal(5, report.Line);
+        Assert.Equal(1, report.Line);
         Assert.Contains("t.yaml:5", report.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
     ///     Proves that the checks of the rows and of the empty rows of the signatories report a field that nothing defines
-    ///     at the metadata key of the project (information; a warning when strict, never an error), with the theme file and
+    ///     at the project file when no front matter exists (the definition of the document, at line 1; never the shared
+    ///     <c>metadata</c> key; information, a warning when strict, never an error), with the theme file and
     ///     line of the template in the message.
     /// </summary>
     /// <param name="strict">Whether the project is strict.</param>
@@ -286,7 +291,7 @@ public class FieldTemplateLocationTests
     [Theory]
     [InlineData(false, DiagnosticSeverity.Info)]
     [InlineData(true, DiagnosticSeverity.Warning)]
-    public void PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheMetadataKeyAndNameTheTemplate(bool strict, DiagnosticSeverity severity)
+    public void PrintMarkCompiler_CompileProject_UnknownSignatoryRowFields_AreReportedAtTheProjectFileAndNameTheTemplate(bool strict, DiagnosticSeverity severity)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -307,7 +312,7 @@ public class FieldTemplateLocationTests
         Assert.True(result.Success);
         var reports = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
         Assert.Equal(2, reports.Count);
-        Assert.All(reports, report => Assert.Equal((severity, 4), (report.Severity, report.Line)));
+        Assert.All(reports, report => Assert.Equal((severity, 1), (report.Severity, report.Line)));
         Assert.All(reports, report => Assert.EndsWith("printmark.yaml", report.Source, StringComparison.Ordinal));
         Assert.Contains("{ghost}", reports[0].Message, StringComparison.Ordinal);
         Assert.Contains("t.yaml:5", reports[0].Message, StringComparison.Ordinal);
@@ -333,5 +338,85 @@ public class FieldTemplateLocationTests
         var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
         Assert.Equal(("docs/a.md", 2), (report.Source, report.Line));
         Assert.Contains("t.yaml:5", report.Message, StringComparison.Ordinal);
+    }
+
+    private static string CompileSignatoriesEmpty(string metadataBlock, string emptyText, string approverKey)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), "---\ntitle: T\n---\n\n# Intro\n\ntext\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "t.yaml"),
+            $"printmark-theme: 1\nsignatories:\n  groups: [{{id: g, key: {approverKey}, heading: Approvers, show-empty: true, empty: \"{emptyText}\"}}]\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\ntheme: [t.yaml]\n" + metadataBlock + "parts: [{id: body, files: [a.md]}, {id: sign, kind: signatories}]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        _ = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+        Assert.True(result.Success);
+        var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        return $"{Path.GetFileName(report.Source)}:{report.Line}|{report.Message}";
+    }
+
+    /// <summary>
+    ///     Proves that a key that is set in no file (<c>{reason}</c> in a signatories <c>empty</c> text) is reported at the
+    ///     metadata of the document itself (the front matter of its first source) and not at the <c>metadata</c> key of the
+    ///     project that other documents may share, and that the message asks for a value in the metadata of this document
+    ///     and never recommends the shared place, with and without a <c>metadata</c> block of the project.
+    /// </summary>
+    /// <param name="metadataBlock">The <c>metadata</c> block of the project, or nothing.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("metadata:\n  title: T\n  owner: Ann\n")]
+    public void PrintMarkCompiler_CompileProject_SignatoriesEmptyKeySetNowhere_IsReportedAtTheFrontMatterOfTheDocument(string metadataBlock)
+    {
+        // Act
+        var report = CompileSignatoriesEmpty(metadataBlock, "N/A - {reason}", "approver");
+
+        // Assert
+        Assert.StartsWith("a.md:2|", report, StringComparison.Ordinal);
+        Assert.Contains("{reason}", report, StringComparison.Ordinal);
+        Assert.Contains("in the metadata of this document (the location of this message)", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("printmark.yaml", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a key that is present but empty, and a list index that is out of range, are still reported at the
+    ///     line of the key that holds them (a list <c>approver: []</c> of the project), as before.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_SignatoriesEmptyIndexOutOfRange_IsReportedAtTheKeyOfTheList()
+    {
+        // Act
+        var report = CompileSignatoriesEmpty("metadata:\n  title: T\n  approver: []\n", "N/A - {approver.0.name}", "approver");
+
+        // Assert
+        Assert.StartsWith("printmark.yaml:5|", report, StringComparison.Ordinal);
+        Assert.Contains("give it a value in the metadata (the location of this message)", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the message of a missing field names the metadata of this document when the key is set in no file,
+    ///     and says what it said before when a key above the field exists.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_KeySetNowhere_AsksForAValueInTheMetadataOfThisDocument()
+    {
+        // Arrange
+        var context = new FieldContext(Load("title: T\napprover: []\n")) { MetadataPlace = new SourcePlace("title.txt", 2) };
+        var nowhere = new List<Diagnostic>();
+        var below = new List<Diagnostic>();
+
+        // Act
+        _ = FieldTemplate.Expand("{reason}", context, nowhere, "signatories");
+        _ = FieldTemplate.Expand("{approver.0.name}", context, below, "signatories");
+
+        // Assert
+        var report = Assert.Single(nowhere);
+        Assert.Equal(("title.txt", 2), (report.Source, report.Line));
+        Assert.Contains("give it a value in the metadata of this document (the location of this message)", report.Message, StringComparison.Ordinal);
+        var other = Assert.Single(below);
+        Assert.Equal(("m.yaml", 2), (other.Source, other.Line));
+        Assert.Contains("give it a value in the metadata (the location of this message)", other.Message, StringComparison.Ordinal);
     }
 }

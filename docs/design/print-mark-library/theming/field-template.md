@@ -166,17 +166,20 @@ conditional group that is nested or never closed is the same error and the group
 hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing field is
 reported with the code for a missing field (`FieldTemplate.MissingField`: Info, Warning when strict, never an error).
 That report is located at the nearest key of the field that exists in the metadata, with the file and line that key was
-written at (`FieldContext.PlaceOfField`: `author.0.email` below an author that a front matter wrote names that front
-matter), else at the `MetadataPlace` of the context (the file and line of the metadata of the document, so that a tool
-that reads `file:line:` attaches it to the file that lacks the key) and, when the caller gave a file and a line for the
-template (a theme template found through `PlaceOfTemplate`), its message ends with the theme file and line of the
-template, where a default is written. An undefined theme constant is located at the template when that place is known,
-because the metadata is not what is missing. A context without a place reports at the `source` and `line` of the call,
-as before. `SourcePlace` is a small record declared in this unit (the file and a line that is null for a command-line
-option). A caller that must not go on with a missing field, the output path (`ProjectLoader.ResolveOutput`), sets
-`FieldContext.MissingFields`: `ExpandField` notes the name of each field that has no value and no default (not the trial
-expansions that decide a conditional group), and the caller turns the names into its own error. Only a null argument is
-an exception, because it is a programming error of the caller.
+written at (`FieldContext.PlaceOfNearestKey`, and `PlaceOfField` that adds the fallback: `author.0.email` below an
+author that a front matter wrote names that front matter), else, for a key that is set in no file, at the
+`MetadataPlace` of the context (the file and line of the metadata source of the document itself, never the `metadata`
+key of a project that other documents share, so that a tool that reads `file:line:` attaches it to the file that lacks
+the key; the message then asks for the value "in the metadata of this document (the location of this message)", where a
+key that exists keeps the words "in the metadata (the location of this message)") and, when the caller gave a file and a
+line for the template (a theme template found through `PlaceOfTemplate`), its message ends with the theme file and line
+of the template, where a default is written. An undefined theme constant is located at the template when that place is
+known, because the metadata is not what is missing. A context without a place reports at the `source` and `line` of the
+call, as before. `SourcePlace` is a small record declared in this unit (the file and a line that is null for a
+command-line option). A caller that must not go on with a missing field, the output path
+(`ProjectLoader.ResolveOutput`), sets `FieldContext.MissingFields`: `ExpandField` notes the name of each field that has
+no value and no default (not the trial expansions that decide a conditional group), and the caller turns the names into
+its own error. Only a null argument is an exception, because it is a programming error of the caller.
 
 #### Dependencies
 

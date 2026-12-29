@@ -91,6 +91,70 @@ public class ImageLibraryResourceTests
     }
 
     /// <summary>
+    ///     Proves that a picture that is nowhere is "not found" with the same words under a contained scope as without one:
+    ///     the candidate that the author's path gives as written (resolved against the base folder) lies outside the roots
+    ///     and was never looked at, so it is not a refusal of a file (#104). The words are exactly those of an open scope.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_PictureSearch_MissingPictureUnderContainedScope_IsNotFoundAsWithoutConfinement()
+    {
+        // Arrange: the Markdown file is in docs, which is the only root; the base folder (where 'nope.png' is also tried) is not
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.CreateFolder("docs");
+        using var contained = Scope.Contained(scratch.Path, ["docs"], LinkMode.Within);
+        var confined = new ImageLibrary(contained, []);
+        var open = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var foundConfined = Get(confined, File("nope.png"), "docs/a.md", out _, out var confinedProblem);
+        var foundOpen = Get(open, File("nope.png"), "docs/a.md", out _, out var openProblem);
+
+        // Assert
+        Assert.False(foundConfined);
+        Assert.False(foundOpen);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, confinedProblem.Code);
+        Assert.Equal("The image 'nope.png' was not found (looked next to the Markdown file, in the resource path, and as written).", confinedProblem.Message);
+        Assert.Equal(openProblem.Message, confinedProblem.Message);
+    }
+
+    /// <summary>
+    ///     Proves that the refusal of the scope is the reason when the path of the author leaves the roots (an existing file
+    ///     that was refused), and that the sentence of the fix is said once: the message of the decision of FileScope already
+    ///     ends with it, and the library does not add the hint again (#104).
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_PictureSearch_ExistingPictureOutsideTheRoots_IsRefusedWithTheHintOnce()
+    {
+        // Arrange: the picture exists beside the only root, and the path of the author names it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.CreateFolder("docs");
+        scratch.Write("secret.png", TestImages.Png(8, 8));
+        using var contained = Scope.Contained(scratch.Path, ["docs"], LinkMode.Within);
+        var library = new ImageLibrary(contained, []);
+
+        // Act
+        var found = Get(library, File("../secret.png"), "docs/a.md", out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, problem.Code);
+        Assert.Contains("was not found or may not be read through the file scope", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("outside the allowed roots", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(problem.Message, "add a folder that contains it to the allowed roots"));
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
     ///     Proves that a library with no resolver tells why a picture cannot be read.
     /// </summary>
     [Fact]

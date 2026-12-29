@@ -124,6 +124,13 @@ beside the defaults file and the `defaults-file` base (see *Where Relative Paths
 [Pandoc Import](pandoc-import.md)), not `outside the allowed roots`; a name that is really outside the roots keeps that
 message.
 
+A picture of a figure that is nowhere is reported as not found, in the same words with a confining mode as without it
+(`PM0024`:
+`The image 'nope.png' was not found (looked next to the Markdown file, in the resource path, and as written).`). The
+folders that the policy would refuse are not looked at, so they do not turn a missing picture into a refusal. The reason
+`outside the allowed roots` is given for a picture only when the path that you wrote leaves the roots, or when the
+policy refuses a file that is there, and then it is said once, with the one fix that it suggests.
+
 Whatever the mode, the tool never overwrites an input. The output file, the log file, and the results file must not be
 the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
 file must not be the output file or the log file. The files are written as a whole, to a temporary

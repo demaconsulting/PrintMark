@@ -508,14 +508,22 @@ sections:
 
               - id: PrintMark-ImageLibrary-SearchRefusal
                 title: >-
-                  The ImageLibrary shall end the search at any refusal other than a missing file (outside the roots, a
-                  link that is not followed, over a limit) and report it with its reason, so that a file that the caller
-                  refused is never found in another place.
+                  The ImageLibrary shall end the search at any refusal other than a missing file (outside the roots for
+                  the path that the author wrote, a link that is not followed, over a limit) and report it with its
+                  reason, said once with the fix that the resolver suggests, so that a file that the caller refused is
+                  never found in another place; and shall count a later place that lies outside the roots, which the
+                  resolver refuses without looking for the file, as a place that was not looked at, so that a picture
+                  that is nowhere is reported as not found, in the same words under a contained file scope as without
+                  one, and not as a refusal of the roots.
                 justification: |
                   A refusal is the policy of the caller; a search that went on to another place would find the same file
-                  by another path and defeat it.
+                  by another path and defeat it. But a refusal of a place that was never looked at says nothing about
+                  the picture, and sending the author to change the allowed roots, when the picture is only missing
+                  from the folder of the document, hides the fix (#104).
                 tests:
                   - ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason
+                  - ImageLibrary_PictureSearch_MissingPictureUnderContainedScope_IsNotFoundAsWithoutConfinement
+                  - ImageLibrary_PictureSearch_ExistingPictureOutsideTheRoots_IsRefusedWithTheHintOnce
 
               - id: PrintMark-ImageLibrary-InMemory
                 title: >-

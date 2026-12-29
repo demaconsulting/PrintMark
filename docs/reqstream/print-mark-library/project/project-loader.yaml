@@ -316,19 +316,22 @@ sections:
                   The ProjectLoader shall keep the file and line of every key of the metadata when it layers the levels
                   (the front matter, the metadata files, the `metadata` of the project or of a Pandoc defaults file and
                   of its frame, and the command line) and shall locate a report of a field with no value (PM0015) at the
-                  nearest key that exists, else at the `metadata` key of the project or defaults file, else at the last
-                  metadata file, else at the first front matter block, else at the command-line option (`--meta`,
-                  `--title`, or `--author`, with no line), else at the project file.
+                  nearest key that exists, and for a key that is set in no file at the metadata source of the document
+                  itself: the first front matter block, else the command-line option (`--meta`,
+                  `--title`, or `--author`, with no line), else the project file at line 1, never the `metadata` key of
+                  the project or a metadata file, whether or not the project has them.
                 justification: |
-                  The author must be sent to the file that holds the metadata, not to the project file, and a tool that
-                  reads `file:line:` must be able to attach the report to it.
+                  The author must be sent to the file of the document that holds the metadata, not to a project that
+                  other documents share (a value set there would be the value of every document and hide the failure
+                  for all of them, #103), and a tool that reads `file:line:` must be able to attach the report to it.
                 tests:
-                  - ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheMetadataFileOrTheProjectKey
+                  - ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheProjectFileNotTheSharedMetadata
                   - ProjectLoader_Load_MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter
+                  - ProjectLoader_Load_MissingFieldWithFrontMatterOnlyInALaterInput_IsReportedAtTheProjectFile
                   - ProjectLoader_Load_MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey
                   - ProjectLoader_Load_MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption
-                  - ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefaultsMetadata
-                  - ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefaultsMetadata
+                  - ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefinitionFile
+                  - ProjectLoader_Load_MissingFieldInFrameThatNamesAProject_IsReportedAtTheDefinitionFile
 
               - id: PrintMark-ProjectLoader-OutputNameCommandLine
                 title: >-

@@ -1360,7 +1360,11 @@ internal sealed class ImageLibrary
 
     /// <summary>
     ///     Reads the first of several candidate paths that is a file through a resolver: a miss goes on to the next
-    ///     candidate, and any other refusal stops the search and is the reason.
+    ///     candidate, and a refusal of an entry that exists stops the search and is the reason. A refusal of the roots
+    ///     (<see cref="PathFault.OutsideRoots"/>) is decided from the path alone, before the file is looked for, so it says
+    ///     nothing about whether the file exists: the first candidate is the place that the author's path names, so a path
+    ///     that leaves the roots is refused there, but a later candidate that lies outside the roots is a place that was not
+    ///     looked at, which counts as a miss (and the refusal is the reason only when no candidate was looked at).
     /// </summary>
     /// <param name="candidates">The paths in the order they are tried.</param>
     /// <param name="source">The path as the author wrote it, for messages.</param>
@@ -1371,11 +1375,11 @@ internal sealed class ImageLibrary
     {
         problem = string.Empty;
         string? unreadable = null;
-        foreach (var candidate in candidates)
+        for (var index = 0; index < candidates.Count; index++)
         {
             try
             {
-                if (resolver.TryOpen(candidate, ContentLocation.Root, out var resource, out var decision))
+                if (resolver.TryOpen(candidates[index], ContentLocation.Root, out var resource, out var decision))
                 {
                     using (resource)
                     {
@@ -1385,14 +1389,14 @@ internal sealed class ImageLibrary
                     }
                 }
 
-                if (decision.IsMissing())
+                if (decision.IsMissing() || (decision.Fault == PathFault.OutsideRoots && index > 0))
                 {
                     continue;
                 }
 
-                // A refusal is final: the roots, the link mode, the limits, or the resolver said no, and why
-                var hint = string.IsNullOrWhiteSpace(decision.Hint) ? string.Empty : $" {decision.Hint}";
-                problem = $"The image '{source}' was not found or may not be read through the file scope: {decision.Message}{hint}";
+                // A refusal is final: the roots (for the path of the author), the link mode, the limits, or the resolver said
+                // no, and why; the message of the decision already ends with the fix that it suggests
+                problem = $"The image '{source}' was not found or may not be read through the file scope: {decision.Message}";
                 return (null, ContentLocation.Root);
             }
             catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)

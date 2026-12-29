@@ -311,7 +311,7 @@ internal sealed class NoResources : IResourceResolver
             false,
             PathFault.Denied,
             reference,
-            "file access is confined: the library has no file scope and no resource resolver, so no file may be read",
+            $"file access is confined: the library has no file scope and no resource resolver, so no file may be read; {hint}.",
             hint);
         return false;
     }

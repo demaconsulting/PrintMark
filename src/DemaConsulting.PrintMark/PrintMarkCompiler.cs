@@ -402,7 +402,7 @@ public sealed class PrintMarkCompiler
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
         // lowest level of a project, read the same way); the options still win over it, as they win over a project
         var plainMetadata = MetaMap.Empty;
-        var plainPlace = project is null ? DocumentMetadata.PlaceOfMetadata(null, [], string.Empty, parsed.FrontMatter, sources) : null;
+        var plainPlace = project is null ? DocumentMetadata.PlaceOfMetadata(string.Empty, parsed.FrontMatter, sources) : null;
         if (project is null)
         {
             plainMetadata = DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics));

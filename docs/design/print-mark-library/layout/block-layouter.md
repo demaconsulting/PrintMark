@@ -830,20 +830,20 @@ visible group (also when no signer is listed), before any row is built. For each
 with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
 for every signer is checked too, and reports with `MissingField` (PM0015, through `ReportPlace`: at the file and line of
 the nearest key of the field that exists in the metadata, as `FieldContext.PlaceOfField` gives it, so `{author.0.email}`
-with only `email` absent names the place of `author.0`, else at the place of the metadata; a missing theme constant
-(`theme.x`) is at the theme file and line of the template when `request.Fields.TemplateOrigins` knows it; with source
-`signatories` only when no place is known) every name once that has
-no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a field of the
-part (`part.` plus a name that `request.Fields.Part` has) or a constant of the theme (`theme.` plus a name that
-`request.Fields.Constants` has), as the expansion resolves them (a misspelled suffix is reported, because it would show
-nothing), a key of any signer of any group of the theme or `name`, `role`, `company` (`SignatoryModel.KnownKeys`, from
-the metadata of the whole theme, not only of the groups drawn, so a layer that shows one group does not warn about a key
-that only another group has), or a path (or wildcard) that the metadata has. A malformed name is left to the expansion,
-which reports it as `BadField`. The severity is that of every missing field, Info, and Warning when
-`request.Fields.Strict`, never Error: the layouter chooses it itself, because the central escalation of strict mode
-(`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among them (a missing field is
-never an error, in any stage). The table layout has no row templates and reports nothing. Duplicate reports from the
-several passes are removed by the caller, as for every other diagnostic.
+with only `email` absent names the place of `author.0`, else (a key set in no file) at the place of the metadata source
+of the document itself, never the shared `metadata` key of a project; a missing theme constant (`theme.x`) is at the
+theme file and line of the template when `request.Fields.TemplateOrigins` knows it; with source `signatories` only when
+no place is known) every name once that has no default (the empty default `{x|}` counts) and that is none of: `group`,
+`index`, `n`, a late field, a field of the part (`part.` plus a name that `request.Fields.Part` has) or a constant of
+the theme (`theme.` plus a name that `request.Fields.Constants` has), as the expansion resolves them (a misspelled
+suffix is reported, because it would show nothing), a key of any signer of any group of the theme or `name`, `role`,
+`company` (`SignatoryModel.KnownKeys`, from the metadata of the whole theme, not only of the groups drawn, so a layer
+that shows one group does not warn about a key that only another group has), or a path (or wildcard) that the metadata
+has. A malformed name is left to the expansion, which reports it as `BadField`. The severity is that of every missing
+field, Info, and Warning when `request.Fields.Strict`, never Error: the layouter chooses it itself, because the central
+escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among
+them (a missing field is never an error, in any stage). The table layout has no row templates and reports nothing.
+Duplicate reports from the several passes are removed by the caller, as for every other diagnostic.
 
 ###### Empty text of a group
 

@@ -117,8 +117,9 @@ internal static class DocumentMetadata
     }
 
     /// <summary>
-    ///     Reads the value of a <c>metadata</c> key of a project or defaults file as a map whose place is the key (so that a
-    ///     report of a missing key names the line of <c>metadata:</c>, also when the map is empty or has no keys of its own).
+    ///     Reads the value of a <c>metadata</c> key of a project or defaults file as a map whose place is the key (a report of
+    ///     a missing key does not name it: a key that is set in no file is reported at the metadata source of the document
+    ///     itself, see <see cref="PlaceOfMetadata"/>).
     /// </summary>
     /// <param name="entry">The entry of the <c>metadata</c> (or <c>variables</c>) key.</param>
     /// <param name="diagnostics">Receives a problem report.</param>
@@ -182,41 +183,33 @@ internal static class DocumentMetadata
 
     /// <summary>
     ///     Chooses the place that a report of a missing field names as its file and line when no existing key is above the
-    ///     field: the place where the metadata of the document really is. In the order of priority it is the
-    ///     <c>metadata</c> key of the project or defaults file (the defaults file, and not the frame, for a framed Pandoc
-    ///     defaults file that has the metadata), else the last of the <c>metadata-files</c> (the one that wins), else the
-    ///     first block of front matter (at the line of its first key), else the command-line option that gave the metadata
-    ///     (<see cref="MetaOption"/>, <see cref="TitleOption"/>, or <see cref="AuthorOption"/>, which have no line), else the
-    ///     project file at line 1, else the first source at line 1.
+    ///     field, that is, for a key that is set in no file: the metadata source of the document itself, never the
+    ///     <c>metadata</c> key of a project that other documents may share (a value set there would be the value of every
+    ///     document, and would hide the failure for all of them), so the place does not depend on whether the project has
+    ///     such a key. In the order of priority it is the first block of front matter of the first input (at the line of its
+    ///     first key; the front matter of a later input is not used), else
+    ///     the command-line option that gave the metadata (<see cref="MetaOption"/>, <see cref="TitleOption"/>, or
+    ///     <see cref="AuthorOption"/>, which have no line), else the project or defaults file (the definition of the
+    ///     document) at line 1, else the first source at line 1.
     /// </summary>
-    /// <param name="projectMetadata">The place of the <c>metadata</c> key of the project, or null when it has none.</param>
-    /// <param name="metadataFiles">The places of the metadata files that were read, in order.</param>
     /// <param name="projectPath">The path of the project file, or empty for a plain list of sources.</param>
     /// <param name="frontMatter">The front matter blocks in document order.</param>
     /// <param name="sources">The sources in document order.</param>
     /// <param name="commandLine">The name of the command-line option that gave metadata, or null when none did.</param>
     /// <returns>The place, or null when there is no source at all.</returns>
     internal static SourcePlace? PlaceOfMetadata(
-        SourcePlace? projectMetadata,
-        IReadOnlyList<SourcePlace> metadataFiles,
         string projectPath,
         IReadOnlyList<FrontMatter> frontMatter,
         IReadOnlyList<MarkdownSource> sources,
         string? commandLine = null)
     {
-        if (projectMetadata is not null)
+        // Only the front matter of the FIRST input counts: a later input is not where the document's own metadata is
+        var first = sources.Count > 0
+            ? frontMatter.FirstOrDefault(block => string.Equals(block.Source, sources[0].Name, StringComparison.Ordinal))
+            : null;
+        if (first is not null)
         {
-            return projectMetadata;
-        }
-
-        if (metadataFiles.Count > 0)
-        {
-            return metadataFiles[^1];
-        }
-
-        if (frontMatter.Count > 0)
-        {
-            return new SourcePlace(frontMatter[0].Source, frontMatter[0].LineOffset + 1);
+            return new SourcePlace(first.Source, first.LineOffset + 1);
         }
 
         if (commandLine is not null)

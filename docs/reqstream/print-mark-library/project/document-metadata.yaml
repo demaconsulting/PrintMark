@@ -268,10 +268,10 @@ sections:
                 title: >-
                   The DocumentMetadata shall remember the file and the line of every key it reads (the line of the key
                   in its file, or the command-line option that gave it, with no line), keep them when it layers the
-                  levels, sets a path, or copies a tree with its line breaks, and choose the place of the metadata of a
-                  document as the `metadata` key of the project or defaults file, else the last metadata file, else the
-                  first block of front matter, else the command-line option, else the project file, else the first
-                  source.
+                  levels, sets a path, or copies a tree with its line breaks, and choose, for a key that is set in no
+                  file, the place of the metadata of a document as its own source: the first block of front matter,
+                  else the command-line option, else the project file, else the first source (never the `metadata` key
+                  of a project that other documents may share, nor a metadata file).
                 justification: |
                   A report about a key must name the level that holds the key; layering the levels into one tree must
                   not lose where each key was written.

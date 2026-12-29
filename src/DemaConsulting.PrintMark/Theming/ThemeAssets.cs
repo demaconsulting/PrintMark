@@ -145,8 +145,8 @@ internal sealed class ThemeAssets : IResourceResolver
                 false,
                 PathFault.Denied,
                 reference,
-                $"'{reference}' lies outside the folder of the theme that names it",
-                "A theme reads its fonts and images from its own folder and the folders below it; keep the file there");
+                $"'{reference}' lies outside the folder of the theme that names it; a theme reads its fonts and images from its own folder and the folders below it, so keep the file there.",
+                "keep the file in the folder of the theme or below it");
         }
 
         if (outside is { } denied)
@@ -162,8 +162,8 @@ internal sealed class ThemeAssets : IResourceResolver
                 false,
                 PathFault.Denied,
                 reference,
-                $"'{reference}', which a theme names, is not in the folder of the theme ({string.Join(", ", missingIn.Distinct(StringComparer.Ordinal).Select(Describe))})",
-                "Put the file in the folder of the theme file that names it, or correct the path in the theme; a theme reads its fonts and images only from there");
+                $"'{reference}', which a theme names, is not in the folder of the theme ({string.Join(", ", missingIn.Distinct(StringComparer.Ordinal).Select(Describe))}); put the file in the folder of the theme file that names it, or correct the path in the theme, because a theme reads its fonts and images only from there.",
+                "put the file in the folder of the theme file that names it, or correct the path in the theme");
         }
 
         return false;
