@@ -229,8 +229,15 @@ public class FieldTemplateLocationTests
         var fromProjectFront = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [front], sources, "--meta");
         var fromOption = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [], sources, "--meta");
         var fromProjectWithoutKey = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [], sources);
+        var laterFront = new FrontMatter("docs/b.md", "title: T\n", 1);
+        var fromLaterOnly = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [laterFront], sources);
+        var fromLaterOnlyPlain = DocumentMetadata.PlaceOfMetadata(string.Empty, [laterFront], sources);
+        var fromBoth = DocumentMetadata.PlaceOfMetadata("printmark.yaml", [laterFront, front], sources);
 
         // Assert
+        Assert.Equal(new SourcePlace("printmark.yaml", 1), fromLaterOnly);
+        Assert.Equal(new SourcePlace("docs/a.md", 1), fromLaterOnlyPlain);
+        Assert.Equal(new SourcePlace("docs/a.md", 2), fromBoth);
         Assert.Equal(new SourcePlace("docs/a.md", 2), fromFront);
         Assert.Equal(new SourcePlace("docs/a.md", 1), fromSource);
         Assert.Null(fromNothing);

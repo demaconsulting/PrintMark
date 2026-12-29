@@ -327,6 +327,7 @@ sections:
                 tests:
                   - ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheProjectFileNotTheSharedMetadata
                   - ProjectLoader_Load_MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter
+                  - ProjectLoader_Load_MissingFieldWithFrontMatterOnlyInALaterInput_IsReportedAtTheProjectFile
                   - ProjectLoader_Load_MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey
                   - ProjectLoader_Load_MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption
                   - ProjectLoader_Load_MissingFieldInFramedPandocDefaults_IsReportedAtTheDefinitionFile

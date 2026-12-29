@@ -643,6 +643,32 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that only the front matter of the first input is the place of the metadata of the document: when the
+    ///     first of two inputs has none and the second has some, a key that is set in no file is reported at the project
+    ///     file (line 1), and not at the later input, with and without a <c>metadata</c> key of the project.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingFieldWithFrontMatterOnlyInALaterInput_IsReportedAtTheProjectFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n");
+        Write(scratch, "b.md", "---\ntitle: T\npdf-title: \"{edition}\"\n---\n\n# More\n");
+        Write(scratch, "plain.yaml", "printmark: 1\nfiles: [a.md, b.md]\n");
+        Write(scratch, "block.yaml", "printmark: 1\nfiles: [a.md, b.md]\nmetadata:\n  version: \"1\"\n");
+
+        // Act
+        var plain = Load(scratch, "plain.yaml");
+        var block = Load(scratch, "block.yaml");
+
+        // Assert
+        Assert.Equal(1, MissingEdition(plain).Line);
+        Assert.EndsWith("plain.yaml", MissingEdition(plain).Source, StringComparison.Ordinal);
+        Assert.Equal(1, MissingEdition(block).Line);
+        Assert.EndsWith("block.yaml", MissingEdition(block).Source, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a key that exists keeps its own file and line when the levels are layered, so that a field below it
     ///     names the level that really holds the key, not the project: a list of authors of a front matter, with a project
     ///     that has its own metadata, and a key that <c>--meta</c> set.

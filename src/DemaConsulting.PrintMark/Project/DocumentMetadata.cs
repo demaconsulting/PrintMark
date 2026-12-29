@@ -186,7 +186,8 @@ internal static class DocumentMetadata
     ///     field, that is, for a key that is set in no file: the metadata source of the document itself, never the
     ///     <c>metadata</c> key of a project that other documents may share (a value set there would be the value of every
     ///     document, and would hide the failure for all of them), so the place does not depend on whether the project has
-    ///     such a key. In the order of priority it is the first block of front matter (at the line of its first key), else
+    ///     such a key. In the order of priority it is the first block of front matter of the first input (at the line of its
+    ///     first key; the front matter of a later input is not used), else
     ///     the command-line option that gave the metadata (<see cref="MetaOption"/>, <see cref="TitleOption"/>, or
     ///     <see cref="AuthorOption"/>, which have no line), else the project or defaults file (the definition of the
     ///     document) at line 1, else the first source at line 1.
@@ -202,9 +203,13 @@ internal static class DocumentMetadata
         IReadOnlyList<MarkdownSource> sources,
         string? commandLine = null)
     {
-        if (frontMatter.Count > 0)
+        // Only the front matter of the FIRST input counts: a later input is not where the document's own metadata is
+        var first = sources.Count > 0
+            ? frontMatter.FirstOrDefault(block => string.Equals(block.Source, sources[0].Name, StringComparison.Ordinal))
+            : null;
+        if (first is not null)
         {
-            return new SourcePlace(frontMatter[0].Source, frontMatter[0].LineOffset + 1);
+            return new SourcePlace(first.Source, first.LineOffset + 1);
         }
 
         if (commandLine is not null)

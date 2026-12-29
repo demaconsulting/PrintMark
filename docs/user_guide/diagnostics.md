@@ -227,7 +227,8 @@ that was used). See *Command-Line Reference*.
   `Warning: printmark.yaml:12: PM0015: ...`, so a tool that reads `file:line:` can attach it to the file that lacks the
   key. The file and line are those of the key the field sits below when it exists (for `{author.0.email}` the line of
   `author.0` in the file that wrote it), and for a key that is set in no file the metadata of the document itself: the
-  front matter of the first file that has some, else `--meta` (shown as `Warning: --meta: PM0015: ...`, with no line,
+  front matter of the first input (only the first: a later input is not where the document's own metadata is; if the
+  first has none, the next place applies), else `--meta` (shown as `Warning: --meta: PM0015: ...`, with no line,
   when the metadata came only from `--meta`, `--title`, or `--author`, which are named by their option), else the
   project file at line 1. It is never the `metadata` key of the project, which other documents may share (a value set
   there would be the value of every document and hide the failure for all of them), so it does not depend on whether the

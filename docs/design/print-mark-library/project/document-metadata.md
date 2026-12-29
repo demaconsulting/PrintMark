@@ -127,7 +127,8 @@ Chooses the place that a report of a missing field (PM0015) names as its file an
 the field, that is, for a key that is set in no file (the place of a key that exists is kept per key, see
 `MetaValue.Place`): the metadata source of the document itself, never the `metadata` key of the project (a value that
 was set there would be the value of every document that shares the project, and the report would hide the failure
-for all of them, #103), and never a metadata file. In order it is the first front matter block (`LineOffset + 1`), else
+for all of them, #103), and never a metadata file. In order it is the first front matter block of the first input
+(`LineOffset + 1`; the front matter of a later input is not used), else
 the command-line option that gave metadata (`--meta`, else `--title`, else `--author`, with no line), else the project
 or defaults file (the definition of the document) at line 1, else the first source at line 1, else null, so the place
 does not depend on whether the project has a `metadata` key. `ProjectLoader` and

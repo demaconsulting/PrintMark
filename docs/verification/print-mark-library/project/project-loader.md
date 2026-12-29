@@ -115,6 +115,8 @@ diagnostic is a failure.
   an error; the output name is the one exception and is covered above).
 - `ProjectLoader_Load_MissingFieldWithMetadataFiles_IsReportedAtTheProjectFileNotTheSharedMetadata`,
   `..._MissingFieldWithFrontMatter_IsReportedAtTheFrontMatter`,
+  `..._MissingFieldWithFrontMatterOnlyInALaterInput_IsReportedAtTheProjectFile` (the front matter of the second of two
+  inputs is not the place when the first has none: the project file at line 1, with or without a `metadata` key),
   `..._MissingFieldBelowAnExistingKey_IsReportedAtTheLevelThatHoldsTheKey`,
   `..._MissingFieldWithOnlyCommandLineMetadata_IsReportedAtTheOption`,
   `..._MissingFieldInFramedPandocDefaults_IsReportedAtTheDefinitionFile`, and
