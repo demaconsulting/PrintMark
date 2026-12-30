@@ -4189,3 +4189,72 @@ sections:
           - PrintMark-Theming-SignatoryEmptyRows
         tests:
           - PrintMarkLibrary_SignatoryEmptyRows_EmptyGroup_LinesUpWithTheSignerWithoutAnAnchor
+
+      - id: PrintMark-Lib-TypedFiles
+        title: >-
+          The library shall compose a document from the files of a part that have a type: a code file (highlighted by
+          the language of its extension, or by `language`) or a text file (preformatted, not highlighted) as a listing
+          that is laid out like a fenced code block with a caption (with the lines, caption, label, line numbers, and
+          highlighted lines that the entry asks for, numbered and referred to as a listing), a picture file as a figure
+          (with the width, alternative text, caption, label, and resolution that the entry asks for), and a Markdown
+          file as before; take the type from the extension (`.md`, `.markdown`, `.txt`, and every extension that has no
+          other meaning stay Markdown, and the input files of a Pandoc defaults file and of a list of files with no
+          project file are always Markdown) or from `as`; make no heading from a listing, so that the contents, the
+          numbering, and the bookmarks do not change; read every file through the file scope of the caller; report a
+          missing or refused file, an unknown `as`, a bad range, an unknown language, and an option that the type does
+          not take, with the file and the line of the entry; and give a file that is accessible, PDF/A, and the same for
+          the same input.
+        tags: [system]
+        justification: |
+          Documentation that shows source, logs, and diagrams composes them from the files that hold them instead of
+          copying their text into Markdown, where the copy goes stale; the types that already meant something to a
+          reader must not change what an existing document prints.
+        children:
+          - PrintMark-ProjectFile-TypedEntries
+          - PrintMark-ProjectFile-TypedEntryProblems
+          - PrintMark-ProjectLoader-TypedFiles
+          - PrintMark-ProjectLoader-TypedFileProblems
+          - PrintMark-MarkdownParser-TypedSources
+          - PrintMark-Compiler-TypedSources
+        tests:
+          - PrintMarkLibrary_TypedFiles_Project_ComposesListingsAndFiguresStrictlyAndAccessibly
+          - PrintMarkLibrary_TypedFiles_AttachedSources_AreTheTextOfCodeAndTextFilesButNotPictures
+          - PrintMarkLibrary_TypedFiles_Output_IsDeterministic
+
+      - id: PrintMark-Lib-IncludeFences
+        title: >-
+          The library shall show the file that a fenced code block names with `include="path"` as a listing (the path
+          relative to the folder of the Markdown file and read through the resolver of the content, so that the file
+          access mode and the allowed roots of the caller apply to it, with the options of the fence: `lines`,
+          `caption`, `#lst:id`, `line-numbers`, `start`, and `highlight`), never parse the file as Markdown and never
+          follow an include inside it, ignore and report a body of the fence, leave out and report a file that is
+          missing or refused, show the whole file for a bad range of lines or one that chooses no line, cut a range that
+          runs past the end of the file, report an unknown language and show plain text, report each as PM0053 at the
+          line of the fence (an error in a strict project), and give the same file for the same input.
+        tags: [system]
+        justification: |
+          A listing in prose has to come from the file that holds the code, with only the lines that the text is about;
+          an include must not become a way to read a file that the caller has not allowed, and a fence that is shown
+          differently from what it asks for must be reported.
+        children:
+          - PrintMark-MarkdownParser-IncludeFence
+          - PrintMark-MarkdownParser-IncludeFenceProblems
+          - PrintMark-DocumentModel-LineRanges
+        tests:
+          - PrintMarkLibrary_TypedFiles_IncludeThroughAConfinedScope_RefusesFilesOutsideTheRoots
+          - PrintMarkLibrary_TypedFiles_IncludeFromMemoryResources_ReadsTheResolverAndReportsWhenThereIsNone
+          - PrintMarkLibrary_TypedFiles_Project_ComposesListingsAndFiguresStrictlyAndAccessibly
+
+      - id: PrintMark-Lib-HighlightCCppVhdl
+        title: >-
+          The library shall highlight C, C++, and VHDL code (the keywords, types, numbers, strings and character
+          literals, comments, and preprocessor lines, with VHDL in any case) in a fenced code block and in a listing,
+          by the names `c`, `h`, `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `vhdl`, and `vhd`.
+        tags: [system]
+        justification: |
+          Embedded and firmware documentation shows C, C++, and VHDL; code that is shown as plain text is harder to
+          read than the same code in color.
+        children:
+          - PrintMark-CodeHighlighter-CCppVhdl
+        tests:
+          - PrintMarkLibrary_TypedFiles_Project_ComposesListingsAndFiguresStrictlyAndAccessibly

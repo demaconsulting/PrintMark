@@ -63,13 +63,13 @@ Markdown files or one project file, not both.
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
 | `--meta <key=value>` | Set a metadata value by path such as `author.0.name`. |
-| `--strict` | Make the findings listed under *Strict mode* errors. |
+| `--strict` | Make the *Strict mode* findings errors. |
 | `--theme <file>` | A theme file, layered after the project's themes and below its `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text; beats themes. |
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1; beats the project and themes. |
 | `--pdfa <level>` | PDF/A-3 level: `a3a`, `a3b`, `a3u`, `none`; beats the project. |
-| `--attach-sources` | Embed the Markdown sources as associated files; beats the project. |
+| `--attach-sources` | Embed the sources as associated files; beats the project. |
 | `--system-fonts` | Use installed fonts for characters that no other font has. |
 | `--pandoc-base <base>` | `working` or `defaults-file`: where Pandoc paths start. |
 
@@ -98,8 +98,9 @@ Markdown files form a one-part project.
 (`PM0006`, `PM0028`, `PM0043`); an image that is not drawn (`PM0002`), missing, or unreadable, in a figure or a page
 layer (`PM0019`, `PM0024`, `PM0025`); a diagram that cannot be drawn (`PM0026`) or is drawn as pixels (`PM0038`); a
 picture option that does nothing (`PM0044`); an equation shown as TeX source (`PM0045`); a character that no font has
-(`PM0035`); a theme weight or style with no font face (`PM0052`); clipped text or a signer block that does not fit
+(`PM0035`); a theme style with no font face (`PM0052`); clipped text or a signer block that does not fit
 (`PM0022`); a cross-reference to nothing (`PM0039`, `PM0040`, `PM0041`); a Pandoc table that fits no form (`PM0050`);
+a failed `include=` (`PM0053`);
 every warning found while the project, its metadata, and its themes are loaded; and a PDF/A finding (`PM0034`). An error
 exits 1 and writes no PDF file. `PM0015` (a field without a value) is never an error, except in the `output` file name:
 an error also without `--strict`. Other warnings and raw HTML stay

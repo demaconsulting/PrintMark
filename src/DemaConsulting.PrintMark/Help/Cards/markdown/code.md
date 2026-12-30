@@ -7,6 +7,7 @@ tags:
 see-also:
   - markdown
   - markdown/references
+  - project/typed-files
   - errors/codes
 examples:
   - name: listing
@@ -58,6 +59,9 @@ form `{.cs ...}` works too. These languages are highlighted, with case ignored:
 | JavaScript | `javascript`, `js`, `jsx`, `mjs`, `cjs`, `node` |
 | TypeScript | `typescript`, `ts`, `tsx`, `mts`, `cts` |
 | SQL | `sql`, `tsql`, `mysql`, `pgsql`, `postgresql`, `plsql`, `sqlite` |
+| C | `c`, `h` |
+| C++ | `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `cplusplus` |
+| VHDL | `vhdl`, `vhd` |
 | Dockerfile | `dockerfile`, `docker`, `containerfile` |
 | diff | `diff`, `patch`, `udiff` |
 | Groovy | `groovy`, `gradle`, `jenkinsfile` |
@@ -83,6 +87,17 @@ Options follow the language word, inside braces or not:
   attributes to refer to it with `@lst:name`, see [[markdown/references]].
 
 A bare word switches an option on; `=false`, `=no`, `=off`, and `=0` switch it off.
+
+## Including a file
+
+`include="path"` shows a file in the fence; write it with the other options after the opening backticks, such as
+`cs {include="src/Parser.cs" lines="10-40,55" caption="Parse"}`. The
+path starts at the folder of the Markdown file and is read through the file scope. The fence must have no body (a body
+is ignored and reported), the file is never parsed (no recursion, even for a Markdown file), and without a language
+word the extension of the file chooses it. `lines` takes one-based ranges; a bad one shows the whole file, and one that
+runs past the end is cut there. A missing or refused file leaves the block out. Each of these is `PM0053`, and the
+other options of a fence apply, `start` and `highlight` counting the lines that are shown. A part of a project can list
+a whole file too, see [[project/typed-files]].
 
 ## Styling and diagnostics
 

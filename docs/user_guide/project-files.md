@@ -124,7 +124,7 @@ so on by its position. The keys that a kind accepts are:
 | ---------------- | ---------------------------- | ----------------------------------------------------------- |
 | `id` | all | The identifier, unique in the project |
 | `kind` | all | One of the kinds above; the default is `content` |
-| `files` | `content` | Markdown files or patterns, in document order |
+| `files` | `content` | Files or patterns, in document order; an entry is a path or a map, see *Typed Files* |
 | `each-file` | `content` | `true` makes every matched file a part of its own |
 | `numbered` | `content` | `false` leaves the headings of the part without numbers |
 | `appendix` | `content` | `true` letters the headings of the part (A, B, C; A.1) |
@@ -166,7 +166,8 @@ sets `first-page-side: verso`.
 
 ### Content Parts
 
-The `files` of a part are Markdown files or patterns, see *Paths and File Access*. With `each-file: true`, each matched
+The `files` of a part are files or patterns, see *Paths and File Access*; most are Markdown, and a part can list code,
+text, and picture files as well, see *Typed Files*. With `each-file: true`, each matched
 file becomes a part of its own with the id `{id}-1`, `{id}-2`, and so on, and the other keys of the part apply to each
 of them, except that `restart` applies to the first file only. This is how a book gets one chapter per file:
 
@@ -184,6 +185,81 @@ parts:
 
 Every content part has static fields that a page template can print as `{part.title}` and similar, see *Metadata and
 Fields*.
+
+### Typed Files
+
+A document can be composed of files that are not Markdown. Each entry of the `files` of a part has a type, which comes
+from the extension of the file or from the key `as`:
+
+```yaml
+files:
+  - intro.md                                  # Markdown
+  - src/Parser.cs                             # a code listing, in C#
+  - build.log                                 # preformatted text
+  - diagrams/flow.mmd                         # a figure
+  - {path: notes.cs, as: markdown}            # an explicit type
+  - {path: tool.out, as: text, caption: "Tool output"}
+  - {path: Rules.inc, as: code, language: vhdl, lines: "10-40"}
+```
+
+| Type | Extensions | The file becomes |
+| ---------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `code` | `.cs .c .cpp .h .hpp .py .ps1 .sh .vhd .vhdl .js .ts .sql` | A highlighted listing |
+| `code` | `.json .yaml .xml` (data that is shown as code) | A highlighted listing |
+| `text` | `.log .out` | A listing that is not highlighted |
+| `figure` | Every picture that PrintMark draws, see *Writing Markdown* | A figure |
+| `markdown` | `.md`, `.markdown`, `.txt`, and every other extension | Markdown, parsed as it always was |
+
+`as: markdown`, `as: code`, `as: text`, or `as: figure` overrides the type of the extension, in both directions: a `.cs`
+file that holds Markdown is listed with `as: markdown`, and a `.txt` file that holds code with `as: code`. An unknown
+`as` is an error (`PM0012`). The input files of a Pandoc defaults file, and the files that you give on the command line
+or to `PrintMarkProject.LoadFiles`, are always Markdown, whatever their extension. A pattern types each file that it
+matches by its own extension, with the options of its entry.
+
+A listing is laid out exactly like a fenced code block with a caption, and a figure like an image on a line of its own.
+A file that is a listing or a figure makes no heading, so the contents, the numbering, and the bookmarks of the document
+do not change, and the file is not parsed as Markdown: no front matter, no heading, and no link. A listing or a figure
+takes the caption numbers and the labels of the document: a caption makes "Listing 1" or "Figure 1" in the lists, and a
+`label` (`lst:name` for a listing, `fig:name` for a figure) is what `@lst:name` and `@fig:name` refer to, see
+*Navigation*.
+
+An entry is a path, or a map with a `path` and these options:
+
+| Option | Applies to | Meaning |
+| --------------- | ------------------ | --------------------------------------------------------------------------- |
+| `as` | all | `markdown`, `code`, `text`, or `figure` |
+| `language` | `code` | The highlighter language, such as `vhdl`; the default follows the extension |
+| `lines` | `code`, `text` | The lines to show: one-based numbers and ranges such as `"10-40,55"` |
+| `caption` | `code`, `text`, `figure` | The caption, which numbers the listing or the figure |
+| `label` | `code`, `text`, `figure` | The label of a cross-reference: `lst:` for a listing, `fig:` for a figure |
+| `line-numbers` | `code`, `text` | `true` numbers the lines |
+| `start` | `code`, `text` | The number of the first line shown; it also turns the numbers on |
+| `highlight` | `code`, `text` | The lines that stand out, as they are numbered on the page, such as `"2,4-5"` |
+| `width` | `figure` | The width: `50%`, `8cm`, or `400px` |
+| `alt` | `figure` | The alternative text; the default is the caption, then the name of the file |
+| `dpi` | `figure` | The resolution of a PDF, PowerPoint, or Visio page, 36 to 1200 |
+
+The line numbers count the lines that are shown, from 1 or from `start`: `lines: "10-40"` shows 31 lines, numbered 1 to
+31 (write `start: 10` to number them from 10). The shown lines are in the order of the file, once each, however the
+ranges are written. A mistake is reported at the line of the entry in the project file, so that it can be fixed there:
+
+- An unknown `as`, an entry with no `path`, and a value of the wrong kind (`line-numbers: 3`) are errors (`PM0012`).
+- A file that is missing, or that the file scope refuses (outside the allowed roots), is an error (`PM0012`) at the
+  entry. A missing Markdown file is still reported against the file itself, as before.
+- A `lines` or `highlight` that is not a list of ranges (the whole file is shown, and no line stands out), a range that
+  runs past the end of the file (it is cut there), a `lines` that chooses no line (the whole file is shown), a
+  `language` that the highlighter does not know (the lines are plain), a `label` without the prefix of its target, a
+  `width` that is not a length, a `dpi` out of range, and an option that its type does not take (such as `width` on
+  code) are warnings (`PM0012`) at the line of the value, and errors in a strict project. An unknown key of an entry is
+  `PM0013`, with a suggestion.
+
+A file may be listed once in the whole document, whatever its type. To show two parts of one file, list the file once
+and include the other part with a fence (see *Including a File in a Code Block* in *Writing Markdown*). The files are
+read through the file scope like every other file, so `--file-access` and `--allow-root` apply, and with
+`attachments: sources` the text of a code or text file is embedded like a Markdown source (a picture is not).
+
+A document that listed a file with one of these extensions and expected Markdown writes `as: markdown`. Release notes
+call these the extensions that change meaning in 0.2.0.
 
 ### Generated Parts
 

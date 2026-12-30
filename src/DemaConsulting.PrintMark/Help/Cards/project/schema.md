@@ -79,7 +79,7 @@ such as "Did you mean 'output'?"; keys that start with `x-` are free for your ow
 | `document-wide-links` | `true` (default) or `false`, see [[markdown/links]]. |
 | `toc` | `depth` 1 to 6 and `title` for every contents part that sets none. |
 | `pdfa`, `attachments` | PDF/A level (`none`, `a3a`, `a3b`, `a3u`) and files to embed. |
-| `parts` or `files` | The content, see [[project/parts]]; use one of them, never both. |
+| `parts` or `files` | The content, see [[project/parts]]; use one, never both. A file may be typed. |
 
 In a Pandoc defaults file, the key `x-printmark` holds these keys as a frame (the version key is not needed, and `parts`
 and `files` are optional there), next to the reserved keys `base` and `project`; see [[project/pandoc]].

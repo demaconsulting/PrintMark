@@ -27,7 +27,7 @@ internal enum Dialect
     /// <summary>JSON: a string followed by a colon is a property name.</summary>
     Json,
 
-    /// <summary>No rules beyond the tables (SQL).</summary>
+    /// <summary>No rules beyond the tables (SQL, C, and C++).</summary>
     Generic,
 
     /// <summary>Python: prefixed strings, decorators, and the name after <c>class</c>.</summary>
@@ -43,7 +43,10 @@ internal enum Dialect
     Dockerfile,
 
     /// <summary>nginx: a directive at the start of a statement, variables, and block names.</summary>
-    Nginx
+    Nginx,
+
+    /// <summary>VHDL: a character literal such as <c>'0'</c> is a string, and an attribute tick such as <c>clk'event</c> is not.</summary>
+    Vhdl
 }
 
 /// <summary>

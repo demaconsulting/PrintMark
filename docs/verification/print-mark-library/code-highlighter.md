@@ -4,8 +4,9 @@ This document describes the unit-level verification strategy for the `CodeHighli
 
 ### Verification Approach
 
-The unit is verified by unit tests in `Highlighting/CodeHighlighterTests.cs` (the first five languages, and the tables)
-and `Highlighting/CodeHighlighterLanguageTests.cs` (the other languages) that call `Canonical` and `Tokenize`
+The unit is verified by unit tests in `Highlighting/CodeHighlighterTests.cs` (the first five languages, and the tables),
+`Highlighting/CodeHighlighterLanguageTests.cs` (the other languages), and `Highlighting/CodeHighlighterSystemsTests.cs`
+(C, C++, and VHDL) that call `Canonical`, `IsKnown`, and `Tokenize`
 directly and inspect the tokens that come back. The unit has no dependencies, so nothing is mocked, and the tests do not
 use the layout stage, the theme, or any file. Most tests check that the expected pieces of a short sample of each
 language have the expected kinds; two tests check for every language, including unfinished and unusual input (unclosed
@@ -96,6 +97,19 @@ unfinished input, or a missing text that is accepted is a failure.
   `on`, and braces and semicolons, with a word inside a statement that is not a directive.
 - `CodeHighlighter_Tokenize_JsonLines_SeparatesPropertiesFromValuesOnEveryLine`: three lines give three lists, with the
   property names, strings, numbers, and constants of each line.
+- `CodeHighlighter_Canonical_CCppVhdlNames_MapToTheirLanguage` (`Highlighting/CodeHighlighterSystemsTests.cs`): every
+  name and extension of C (`c`, `h`), C++ (`cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `cplusplus`), and VHDL
+  (`vhdl`, `vhd`), in any case, with a leading dot or white space around it, maps to its language.
+- `CodeHighlighter_IsKnown_Names_AreKnownOrNot`: the names of the languages (in any case, with a dot) and the names for
+  plain text (`text`, `txt`, `console`, `shell-session`, `log`, `none`, and the others) are known; `klingon`, `rust`, an
+  empty name, and a missing name are not.
+- `CodeHighlighter_Tokenize_C_FindsLexicalClasses`: a preprocessor line, block and line comments, keywords, types
+  (including `NULL`), a hexadecimal number, a character literal, and a string with an escaped quote.
+- `CodeHighlighter_Tokenize_Cpp_FindsLexicalClasses`: a pragma, `template`, `typename`, `class`, `final`, `public`,
+  `virtual`, `noexcept`, and `override` as keywords, `std` and `vector` as types, and a raw string over two lines.
+- `CodeHighlighter_Tokenize_Vhdl_FindsLexicalClassesAndSeparatesTicksFromCharacters`: reserved words and predefined
+  types in upper and lower case, a `--` comment, `downto`, a number, the character literals `'1'` and `'0'`, a string
+  with a doubled quote, and the tick of `clk'event` and `std_logic'(...)`, which is not a character literal.
 
 #### Definitions
 
@@ -112,10 +126,10 @@ unfinished input, or a missing text that is accepted is a failure.
 - `CodeHighlighter_Tokenize_AnyInput_ReproducesEveryLine`: for each of the first five languages, input with
   unterminated strings, unclosed comments, unbalanced markup, and an empty text gives lines whose tokens joined are
   exactly the text of the line.
-- `CodeHighlighter_Tokenize_EveryLanguage_ReproducesEveryLineOfOddInput`: for each of the 18 names (every language), 18
+- `CodeHighlighter_Tokenize_EveryLanguage_ReproducesEveryLineOfOddInput`: for each of the 21 names (every language), 18
   kinds of odd input (empty text, unterminated strings, a here-document that never ends, an open fence, brackets that
   are never closed, lone escapes and dollar signs, open comments and tags, carriage returns, and an open front matter)
   give one list for each line, whose tokens joined are exactly the text of the line.
-- `CodeHighlighter_Tokenize_SameInput_SameTokens`: for each of the 18 names, the same code gives equal tokens twice.
+- `CodeHighlighter_Tokenize_SameInput_SameTokens`: for each of the 21 names, the same code gives equal tokens twice.
 - `CodeHighlighter_Tokenize_NullText_ThrowsArgumentNullException`: a null text is rejected and an empty text is one
   empty line.

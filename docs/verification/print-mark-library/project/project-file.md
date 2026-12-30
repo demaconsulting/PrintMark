@@ -4,7 +4,8 @@ This document describes the unit-level verification strategy for the `ProjectFil
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Project/ProjectFileTests.cs` and `Project/TocPartTests.cs` that read YAML text
+The unit is verified by unit tests in `Project/ProjectFileTests.cs`, `Project/TocPartTests.cs`, and
+`Project/ProjectFileTypedEntryTests.cs` that read YAML text
 with `YamlReader` and call `ProjectFile.Parse` (and `ProjectPaths` directly), asserting on the model and on the
 diagnostics. The reader is a documented dependency and is used for real; nothing is mocked, and no file is read, because
 the unit only binds a tree and resolves paths.
@@ -107,3 +108,35 @@ ProjectFile#5). This is checked by review of the source comments, as no test can
   with `appendix: false` are not appendices, and nothing is reported.
 - `ProjectFile_Parse_AppendixKey_WrongValueAndWrongKind_AreReported` (`PrintMark-ProjectFile-PartAppendix`): a value of
   `maybe` is reported with the key, the key on a cover is the error that names the kind, and neither gives a project.
+
+#### Typed entries
+
+The tests are in `Project/ProjectFileTypedEntryTests.cs` and use only in-memory text, like the others.
+
+- `FileKinds_Of_Extension_GivesTheTypeOfTheMap` (`PrintMark-ProjectFile-TypedEntries`): 34 paths give the type of the
+  map of the issue: the code extensions (including the data files `.json`, `.yaml`, and `.xml`, and a path in capitals
+  with a folder), `.log` and `.out` as text, the pictures that CanvasNet draws (including `.vl.json`, which is a figure
+  and not code), and `.md`, `.markdown`, `.txt`, `title.txt`, an unknown extension, no extension, and `.yml` as
+  Markdown.
+- `FileKinds_LanguageOf_Extension_GivesTheLanguage`: the language of `.cs`, `.h`, `.hpp`, `.vhd`, `.sh`, and `.json`,
+  and none for `.log` and `.md`.
+- `ProjectFile_Parse_TypedEntries_AreReadWithTheirOptionsAndLines`: a list of seven entries (plain, text with caption
+  and label, code with `as`, `language`, `lines`, `line-numbers`, `highlight`, and `start`, a figure with caption,
+  label, width, and alt, a page with `dpi`, and Markdown with `as`) gives the paths in order and an entry for each with
+  its options and the file and line where it is written, with no diagnostic.
+- `ProjectFile_Parse_TypedEntriesInParts_AreReadAndPatternsKeepTheirOptions`: an entry of a part of the `parts` list is
+  read the same way, and the options of a pattern entry are kept under the pattern.
+- `ProjectFile_Parse_MarkdownMapEntryAndInputFilesToken_AreHandled`: a Markdown map entry with no options reports
+  nothing, and the input-files token as the path of a map entry is the error of a native project.
+- `ProjectFile_Parse_MistakesInATypedEntry_AreErrorsAtTheLine` (`PrintMark-ProjectFile-TypedEntryProblems`): an unknown
+  `as`, an `as` that is a list, a map with no `path`, an entry that is a list, a number for `line-numbers`, a word for
+  `start`, and a list for `path` are each a `PM0012` error at the file and line of the value, and no project results.
+- `ProjectFile_Parse_UnusableValue_IsAWarningAtTheLineAndIsIgnored`: a `lines` that runs backwards, a `highlight` that
+  is a word, an unknown `language`, a label with the prefix of another type (both ways), a `width` that is no length, a
+  `dpi` out of range, and a `dpi` on a PNG are each one `PM0012` warning at the line, whose text names the effect, and
+  the model is given with the option left out.
+- `ProjectFile_Parse_OptionOfAnotherType_IsAWarningNamingWhatTheTypeTakes`: `width` on code, `language` on text, `lines`
+  on a figure, and `caption` on Markdown are warnings that name what the type takes, and an entry that is a pattern with
+  no `as` is not checked.
+- `ProjectFile_Parse_UnknownKeyOfAnEntry_IsPM0013WithASuggestion`: `captions` is `PM0013` with "Did you mean 'caption'?"
+  at its line, and a key that starts with `x-` is not reported.

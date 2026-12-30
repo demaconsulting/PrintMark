@@ -24,19 +24,20 @@ to no place and would be found again on every page, is reported once.
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
-of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a picture that lost
-its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a character
-that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
-that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a
-weight or slant that a style of the theme asks for and that a font has no face of (`PM0052`; never the text of a
-picture) are errors, the warnings that are found while a project or theme is loaded become errors (an unknown key, a
-file pattern that matches no file, a metadata override with a list index that cannot be applied, and the like), a
-finding of the PDF/A checker (`PM0034`) is an error. A field without a value (`PM0015`) is a note, and a warning in
-strict mode, wherever it is read (a page header or footer, a signatory row, a `pdf-*` template); it never becomes an
-error. The one exception is the output file name of a project, where a field without a value is an error with or without
-strict mode (`PM0012`) and nothing is written, because the name decides where the file goes. The other warnings that are
-found later, while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font
-that was used). See *Command-Line Reference*.
+of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a fence that
+includes a file and cannot be shown as asked (`PM0053`), a picture that lost its vector drawing and is drawn as pixels
+(`PM0038`), an option of a picture that does nothing (`PM0044`), a character that no font has (`PM0035`), text that is
+clipped or a signer block that cannot be placed (`PM0022`), a cross-reference that cannot be resolved (`PM0039`,
+`PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a weight or slant that a style of the
+theme asks for and that a font has no face of (`PM0052`; never the text of a picture) are errors, the warnings that are
+found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata
+override with a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error.
+A field without a value (`PM0015`) is a note, and a warning in strict mode, wherever it is read (a page header or
+footer, a signatory row, a `pdf-*` template); it never becomes an error. The one exception is the output file name of a
+project, where a field without a value is an error with or without strict mode (`PM0012`) and nothing is written,
+because the name decides where the file goes. The other warnings that are found later, while the pages are laid out,
+stay warnings, and so do the notes (for example `PM0046`, an installed font that was used). See *Command-Line
+Reference*.
 
 ## The Codes
 
@@ -91,6 +92,7 @@ that was used). See *Command-Line Reference*.
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 | `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
+| `PM0053` | Warning (Error, strict) | A fence with `include=` is not shown as asked: file, body, `lines`, or language |
 
 ## What to Do
 
@@ -132,6 +134,13 @@ that was used). See *Command-Line Reference*.
   look into a theme class, see *Pandoc Syntax* in *Writing Markdown*.
 - `PM0010` is reported when a link cannot be written into the PDF file because its destination is not in the document or
   its address is not valid. The text stays.
+- `PM0053` is reported at the line of a fenced code block with `include="path"` that cannot be shown as asked. The file
+  is missing, or the file scope refuses it (outside the allowed roots): the block is left out. The fence has a body: it
+  is ignored. `lines` is not a list of ranges such as `10-40,55`, or it chooses no line: the whole file is shown. A
+  range runs past the end of the file: it is cut there. The language is not one that the highlighter knows: the lines
+  are plain text. It is a warning, and an error in a strict build, so a listing that is not what it says fails the
+  build. The same mistakes in the `files` of a project are `PM0012`, at the line of the entry, see *Typed Files* in
+  *Project Files*.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of

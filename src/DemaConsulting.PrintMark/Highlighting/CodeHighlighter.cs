@@ -11,7 +11,7 @@ internal readonly record struct TokenSpan(int Start, int Length, TokenKind Kind)
 /// <summary>
 ///     Colors code by cutting it into tokens: a small, dependency-free tokenizer for a few languages (C#, PowerShell,
 ///     JSON and JSON Lines, YAML, XML, shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff,
-///     Groovy, and nginx) that is deliberately approximate; it never fails and never changes the text.
+///     Groovy, nginx, C, C++, and VHDL) that is deliberately approximate; it never fails and never changes the text.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -34,7 +34,7 @@ internal static class CodeHighlighter
     /// <returns>
     ///     One of <c>csharp</c>, <c>powershell</c>, <c>json</c>, <c>yaml</c>, <c>xml</c>, <c>shell</c>, <c>toml</c>,
     ///     <c>ini</c>, <c>markdown</c>, <c>python</c>, <c>javascript</c>, <c>typescript</c>, <c>sql</c>, <c>dockerfile</c>,
-    ///     <c>diff</c>, <c>groovy</c>, <c>nginx</c>; or <see langword="null"/> when the language is not known or is a name
+    ///     <c>diff</c>, <c>groovy</c>, <c>nginx</c>, <c>c</c>, <c>cpp</c>, <c>vhdl</c>; or <see langword="null"/> when the language is not known or is a name
     ///     for plain text such as <c>console</c> or <c>text</c> (plain code).
     /// </returns>
     public static string? Canonical(string? language)
@@ -63,9 +63,25 @@ internal static class CodeHighlighter
             "diff" or "patch" or "udiff" => "diff",
             "groovy" or "gradle" or "jenkinsfile" => "groovy",
             "nginx" or "nginxconf" => "nginx",
+            "c" or "h" => "c",
+            "cpp" or "c++" or "cc" or "cxx" or "hpp" or "hh" or "hxx" or "cplusplus" => "cpp",
+            "vhdl" or "vhd" => "vhdl",
             _ => null
         };
     }
+
+    /// <summary>
+    ///     Tells whether a language name is one that the highlighter knows, or a name for plain text.
+    /// </summary>
+    /// <param name="language">The language as written (any case; may have a leading dot).</param>
+    /// <returns>
+    ///     <see langword="true"/> when <see cref="Canonical"/> names the language or the name is one of the plain-text names
+    ///     (<c>text</c>, <c>txt</c>, <c>plain</c>, <c>plaintext</c>, <c>output</c>, <c>log</c>, <c>none</c>, <c>console</c>,
+    ///     <c>shell-session</c>, <c>terminal</c>).
+    /// </returns>
+    public static bool IsKnown(string? language) =>
+        Canonical(language) is not null
+        || (language?.Trim().TrimStart('.').ToLowerInvariant() is "text" or "txt" or "plain" or "plaintext" or "output" or "log" or "none" or "console" or "shell-session" or "terminal");
 
     /// <summary>
     ///     Cuts code into tokens, line by line.
@@ -111,6 +127,9 @@ internal static class CodeHighlighter
         "diff" => DiffScanner.Scan(text),
         "groovy" => GenericScanner.Scan(text, Languages.Groovy),
         "nginx" => GenericScanner.Scan(text, Languages.Nginx),
+        "c" => GenericScanner.Scan(text, Languages.C),
+        "cpp" => GenericScanner.Scan(text, Languages.Cpp),
+        "vhdl" => GenericScanner.Scan(text, Languages.Vhdl),
         _ => null
     };
 

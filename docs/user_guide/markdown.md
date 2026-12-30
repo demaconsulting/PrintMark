@@ -659,6 +659,9 @@ The built-in highlighter colors these languages, which it knows by these names (
 | diff | `diff`, `patch`, `udiff` |
 | Groovy | `groovy`, `gradle`, `jenkinsfile` |
 | nginx | `nginx`, `nginxconf` |
+| C | `c`, `h` |
+| C++ | `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `cplusplus` |
+| VHDL | `vhdl`, `vhd` |
 
 A shell script and a TOML file, for example, are colored like this:
 
@@ -685,6 +688,29 @@ directives, property names, and punctuation, and nothing about grammar, so unusu
 is always shown exactly as written. Any other language, and a block with no language, is shown plain in the code font
 with no diagnostic. Every language uses the same ten token colors of the theme (see *Themes*); there are no colors for a
 single language.
+
+### Including a File in a Code Block
+
+A fence with `include="path"` shows the lines of a file instead of a body, so that a listing stays what the file says.
+The path starts at the folder of the Markdown file, as the path of an image does, and the file is read through the same
+file scope as every other file of the document: `--file-access` and `--allow-root` apply to it, and a file outside the
+allowed roots is refused. The fence takes the options of any fence (`caption`, `#lst:id` for a reference,
+`line-numbers`, `start`, `highlight`, `font-size`, `wrap`) and `lines`, one-based line numbers and ranges such as
+`10-40,55`:
+
+````markdown
+```cs {include="src/Parser.cs" lines="10-40,55" caption="The parser" #lst:parser line-numbers}
+```
+````
+
+The block is always a listing, whatever the file: the file is never read as Markdown, so a Markdown file that is
+included is shown as text, and an included file cannot include another. Without a language word, the extension of the
+file chooses the language. `start` and `highlight` count the lines that are shown, not the lines of the file (`start=10`
+numbers the first line that is shown 10). The fence must have no body. Everything that goes wrong is a `PM0053` warning
+at the line of the fence, and an error in a strict project: a body (it is ignored), a file that is missing or refused
+(the block is left out), a `lines` that is not a list of ranges or that chooses no line (the whole file is shown), a
+range that runs past the end of the file (it is cut there), and a language that the highlighter does not know (the lines
+are shown as plain text). To list a whole file as a part of the document, see *Project Files*.
 
 ## Admonitions
 

@@ -158,7 +158,7 @@ internal static partial class PandocImport
         }
         else
         {
-            parts.Add(new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, inputs));
+            parts.Add(new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, inputs, Entries: FileEntry.MarkdownEntries(inputs)));
         }
 
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)

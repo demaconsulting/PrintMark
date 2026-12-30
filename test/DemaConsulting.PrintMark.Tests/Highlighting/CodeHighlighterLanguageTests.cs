@@ -15,7 +15,7 @@ public class CodeHighlighterLanguageTests
     public static TheoryData<string> AllLanguages =>
     [
         "csharp", "powershell", "json", "yaml", "xml", "bash", "toml", "ini", "markdown", "python", "javascript",
-        "typescript", "sql", "dockerfile", "diff", "groovy", "nginx", "jsonl"
+        "typescript", "sql", "dockerfile", "diff", "groovy", "nginx", "jsonl", "c", "cpp", "vhdl"
     ];
 
     /// <summary>

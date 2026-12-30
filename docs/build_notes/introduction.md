@@ -52,6 +52,38 @@ text of a message can change.
   and is never a boolean or a number. The octal and hexadecimal forms of the Core schema (`0o14`, `0x1F`) are not
   numbers for a setting, and a quoted `"true"` or `"3"` is text and is refused, as before.
 
+Documents can now be composed from typed files (#93). The pages of every document that lists only Markdown files (every
+`.md`, `.markdown`, and `.txt` file, and every file with an extension that has no other meaning) are unchanged, and so
+is every Pandoc project and every file named on the command line. Measured on the DEMA Consulting repositories before
+the release: none of the 7,963 `files` entries of their 420 native projects lists a file whose extension changes
+meaning, so no PDF of those repositories changes because of the types of files. The private corpus that the plan names
+is not on the machine that built this release, so it was not measured; its documents are checked with `as: markdown`
+below.
+
+- Extensions that change meaning in the `files` of a native project: the code extensions `.cs .c .cpp .h .hpp .py .ps1
+  .sh .vhd .vhdl .js .ts .sql`, the data files `.json .yaml .xml` (shown as code), the preformatted text extensions
+  `.log .out`, and the extensions of the pictures that PrintMark draws (`.png .jpg .jpeg .gif .bmp .tif .tiff .jp2 .svg
+  .pdf .pptx .vsdx .vsdm .scad .mmd .puml .vl.json .mml`). With 0.1.11 every listed file was Markdown, whatever its
+  extension, and a code file was printed as Markdown text. Now a code or text file is a listing (highlighted for code)
+  and a picture is a figure. A document that listed such a file and expected Markdown writes `{path: notes.cs, as:
+  markdown}`. A listing makes no heading, so the contents, the numbering, and the bookmarks do not change.
+- Unchanged: `.md`, `.markdown`, `.txt` (a Pandoc project uses `title.txt` and `intro.txt` as Markdown), every unknown
+  extension, the input files of an imported Pandoc `definition.yaml` or defaults file (always Markdown), the files
+  that you give on the command line, and the files of `PrintMarkProject.LoadFiles`.
+- An entry of `files` can be a map (`path`, `as`, `language`, `lines`, `caption`, `label`, `line-numbers`, `start`,
+  `highlight`, `width`, `alt`, `dpi`). A problem in an entry is `PM0012`, at the file and line of the entry (a missing
+  or refused code, text, or picture file is an error, a bad range or an option that is not used is a warning), and an
+  unknown key is `PM0013`. A missing Markdown file is still reported against the file itself, as before.
+- A fenced code block with `include="path"` shows a file as a listing, from the folder of the Markdown file and through
+  the same file scope (`--file-access`, `--allow-root`), with the options of a fence and `lines="10-40,55"`; it is never
+  parsed as Markdown and never recursive. Its problems are the new code `PM0053` (a warning, an error in a strict
+  project). Before 0.2.0 an `include` attribute on a fence was ignored and the body of the fence was the listing; a
+  document that has one now shows the file, and a body that it still has is ignored and reported.
+- C, C++, and VHDL are highlighted. A fence whose language is `c`, `h`, `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`,
+  `cplusplus`, `vhdl`, or `vhd` was shown as plain text and is now colored, so a document that has one changes in color
+  only. Of the documents of the DEMA Consulting repositories, two (the C++ and the VHDL chapters of the ApiMark user
+  guide, 18 fences) change for this reason; no other does.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

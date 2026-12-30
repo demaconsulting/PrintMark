@@ -773,6 +773,24 @@ internal sealed record PictureRef(
         double.TryParse(text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dpi) && dpi >= MinDpi && dpi <= MaxDpi;
 
     /// <summary>
+    ///     Reads a width or height as written in Markdown or a project file: a number of pixels (<c>400</c> or <c>400px</c>)
+    ///     or a length with a unit (<c>8cm</c>, <c>50%</c>), more than zero.
+    /// </summary>
+    /// <param name="text">The size as written.</param>
+    /// <returns>The length, or <see langword="null"/> when the text is not a size above zero.</returns>
+    public static Theming.Length? ReadSize(string text)
+    {
+        var trimmed = text.Trim();
+        var pixels = trimmed.EndsWith("px", StringComparison.OrdinalIgnoreCase) ? trimmed[..^2] : trimmed;
+        if (double.TryParse(pixels, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value) && value > 0 && double.IsFinite(value))
+        {
+            return Theming.Length.Points(value * 0.75);
+        }
+
+        return Theming.Length.TryParse(trimmed, out var length) && length is { Value: > 0 } ? length : null;
+    }
+
+    /// <summary>
     ///     Gets the address of the picture as the author wrote it (the path and its fragment), for messages; <see langword="null"/>
     ///     for a diagram written inline.
     /// </summary>

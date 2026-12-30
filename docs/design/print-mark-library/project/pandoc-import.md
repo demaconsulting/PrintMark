@@ -60,7 +60,9 @@ case. `root`, `path`, and `diagnostics` are not null.
    it is a frame (see "Base Folder and Frame" below) and the result is the merge of the frame with what steps 3 to 6
    read. Otherwise, when either key is true, adds one table of contents part (`toc`) with its depth from `toc-depth` (1
    to 6), then one content part `body` with the input files; no input files is an error at the line where the map of the
-   defaults starts.
+   defaults starts. Every input file is Markdown whatever its extension: the part's `Entries` hold `FileEntry.Markdown`
+   for each input, and the merge with a frame (`WithMarkdownInputs`) does the same for the files that replace
+   `${input-files}`, so the types by extension of a native project (typed files) never apply to Pandoc inputs.
 
 Postconditions: the result is null after an error (any error reported during this call); otherwise a model with the
 implicit run `main`, no theme files, and no overrides, whose parts are an optional `toc` part followed by the `body`

@@ -27,6 +27,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0009 | Info | The sources have no content: one blank page. |
 | PM0010 | Warning | A link could not be written into the PDF; its text stays. |
 | PM0028 | Warning, Error in strict | A link names a heading that does not exist. |
+| PM0053 | Warning, Error in strict | A fence with `include=` fails: its file, body, lines, or language. |
 
 ## Project, theme, and fields
 
@@ -56,7 +57,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
 | PM0027 | Warning | A table breaks words between characters, or scales its text. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. |
-| PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
+| PM0030 | Info | A contents page or list is empty: nothing matches. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character, so `?` is drawn. CJK: `typography.fallback-fonts`. |
 | PM0036 | Warning | A span class is not in `styles.spans`; the text is drawn without it. |
@@ -82,5 +83,4 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 
 ## Notes
 
-A load error in the project, the metadata, or a theme stops the compilation. Errors without a code, such as a missing
-input file, come from the host.
+A load error stops the compilation. Errors without a code, such as a missing input file, come from the host.

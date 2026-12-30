@@ -170,6 +170,24 @@ internal static partial class PandocImport
     }
 
     /// <summary>
+    ///     Adds the input files of a defaults file to the entries of the part that receives them, each as Markdown whatever its
+    ///     extension: an imported Pandoc project keeps Pandoc behavior, where every input is Markdown.
+    /// </summary>
+    /// <param name="entries">The entries of the part, or <see langword="null"/> for none.</param>
+    /// <param name="inputs">The input files as paths of the scope.</param>
+    /// <returns>The entries of the part with the inputs added (an input replaces an entry of the same path).</returns>
+    private static Dictionary<string, FileEntry> WithMarkdownInputs(IReadOnlyDictionary<string, FileEntry>? entries, IEnumerable<string> inputs)
+    {
+        var merged = new Dictionary<string, FileEntry>(entries ?? new Dictionary<string, FileEntry>(), StringComparer.Ordinal);
+        foreach (var input in inputs)
+        {
+            merged[input] = FileEntry.Markdown;
+        }
+
+        return merged;
+    }
+
+    /// <summary>
     ///     Merges the Pandoc content into the frame, by the rules in the remarks of the class. A pure function of its inputs.
     /// </summary>
     /// <param name="frame">The frame as a native project.</param>
@@ -206,7 +224,11 @@ internal static partial class PandocImport
 
         var parts = frame.Parts
             .Select(part => part.Kind == PartKind.Content && part.Sources.Contains(token)
-                ? part with { Sources = [.. part.Sources.SelectMany(source => source == token ? pandoc.InputFiles : [source])] }
+                ? part with
+                {
+                    Sources = [.. part.Sources.SelectMany(source => source == token ? pandoc.InputFiles : [source])],
+                    Entries = WithMarkdownInputs(part.Entries, pandoc.InputFiles)
+                }
                 : part)
             .ToList();
 

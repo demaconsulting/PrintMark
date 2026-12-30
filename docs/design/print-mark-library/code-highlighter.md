@@ -4,11 +4,13 @@
 
 The CodeHighlighter unit colors code by cutting it into tokens: a small tokenizer, with no dependency on a package, for
 C#, PowerShell, JSON (and JSON Lines), YAML, XML, shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL,
-Dockerfile, diff, Groovy, and nginx. It is deliberately approximate, never fails, and never changes the text. Its source
+Dockerfile, diff, Groovy, nginx, C, C++, and VHDL. It is deliberately approximate, never fails, and never changes the
+text. Its source
 files are `Highlighting/CodeHighlighter.cs` (the entry points and the cutting into lines), `CodeToken.cs` (the kinds
 and the token), `GenericScanner.cs` and `GenericScanner.Dialects.cs` (the scanner that C#, PowerShell, JSON, SQL,
-Python, JavaScript, TypeScript, Groovy, shell, Dockerfile, and nginx share, and the few rules of the dialects that no
-table can express), `Languages.cs` and `Languages.Scripting.cs` (the tables that define the languages),
+Python, JavaScript, TypeScript, Groovy, shell, Dockerfile, nginx, C, C++, and VHDL share, and the few rules of the
+dialects that no table can express), `Languages.cs`, `Languages.Scripting.cs`, and `Languages.Systems.cs` (the tables
+that define the languages),
 `ConfigScanner.cs` (INI and TOML), `MarkdownScanner.cs`, `DiffScanner.cs`, `YamlScanner.cs`, and `XmlScanner.cs`.
 
 ### Purpose
@@ -39,7 +41,8 @@ shell), and `Punctuation`. There is no kind for a language of its own: every lan
 ten colors of the theme (`code.tokens`) color all of them and no theme key was added.
 
 The language names that the unit knows are `csharp`, `powershell`, `json`, `yaml`, `xml`, `shell`, `toml`, `ini`,
-`markdown`, `python`, `javascript`, `typescript`, `sql`, `dockerfile`, `diff`, `groovy`, and `nginx`. The unit has no
+`markdown`, `python`, `javascript`, `typescript`, `sql`, `dockerfile`, `diff`, `groovy`, `nginx`, `c`, `cpp`, and
+`vhdl`. The unit has no
 state
 beyond these constant tables, which are immutable (the keyword, type, operator, and verb tables are frozen sets, and the
 comment and string tables of a `LanguageDefinition` are immutable arrays, so nothing can change them through the shared
@@ -71,10 +74,20 @@ ignored, white space around the name and a leading dot are removed, and the alia
 | diff | `diff`, `patch`, `udiff` |
 | Groovy | `groovy`, `gradle`, `jenkinsfile` |
 | nginx | `nginx`, `nginxconf` |
+| C | `c`, `h` |
+| C++ | `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `cplusplus` |
+| VHDL | `vhdl`, `vhd` |
 
 A null, empty, or white space language is null. The names for plain text (`console`, `shell-session`, `terminal`,
 `text`, `txt`, `plain`, `output`, and `log`) are not in the table on purpose: they are null like any unknown name, so a
 console session or a log stays plain and is not reported, and a test keeps it that way.
+
+#### CodeHighlighter.IsKnown(language)
+
+Tells whether a name is one that the highlighter knows: `Canonical` gives a language, or the name (after the same
+trimming) is one of the names for plain text above, `plaintext`, or `none`. A typed file (`language` of an entry) and a
+fence with `include=` use it to report a language that the highlighter does not know (the lines are then plain text)
+without reporting the plain-text names; a fence without `include=` is never checked, as it never was.
 
 #### CodeHighlighter.Tokenize(language, text)
 
@@ -90,15 +103,15 @@ The tokens of a line joined together are exactly that line.
 #### Scanners
 
 `GenericScanner.Scan` reads C#, PowerShell, JSON, and the scripting languages (shell, Python, JavaScript, TypeScript,
-Groovy, SQL, Dockerfile, and nginx) from a `LanguageDefinition`. At each position it first asks the dialect (see
-below), then tries, in order, a directive (a line that starts with `#` in C#) or an attribute (a line that starts with a
-bracket in C#), a comment, a string literal by the rules of the language (in JSON a string that is followed by a colon
-is a property name), a number (with a fraction and exponent), the tokens that only PowerShell has (variables, dashed
-operators and parameters, type brackets), a word, and punctuation (the characters of the default set, or of the set of
-the dialect). A word is a keyword when the table says so, a type when the table says so or (in C#) when it is a
-capitalized name that follows a keyword that introduces a type or that declares something, and plain otherwise. In
-PowerShell a `Verb-Noun` name with a known verb is a command, which has the kind `Type`. Whatever the scanner does not
-recognize is skipped and stays plain.
+Groovy, SQL, Dockerfile, and nginx), and C, C++, and VHDL, from a `LanguageDefinition`. At each position it first asks
+the dialect (see below), then tries, in order, a directive (a line that starts with `#` in C#) or an attribute (a line
+that starts with a bracket in C#), a comment, a string literal by the rules of the language (in JSON a string that is
+followed by a colon is a property name), a number (with a fraction and exponent), the tokens that only PowerShell has
+(variables, dashed operators and parameters, type brackets), a word, and punctuation (the characters of the default set,
+or of the set of the dialect). A word is a keyword when the table says so, a type when the table says so or (in C#) when
+it is a capitalized name that follows a keyword that introduces a type or that declares something, and plain otherwise.
+In PowerShell a `Verb-Noun` name with a known verb is a command, which has the kind `Type`. Whatever the scanner does
+not recognize is skipped and stays plain.
 
 JavaScript, TypeScript, Groovy, and SQL are table entries and need almost nothing else: SQL ignores case, doubles a
 quote inside a string, and has `--` and `/* */` comments; JavaScript and TypeScript have template literals that span
@@ -107,9 +120,16 @@ told from a plain name by a table, the name that stands directly after `class`, 
 `implements`, `new`, `type`, `namespace`, or `instanceof` is a type in Python and in the languages of the JavaScript
 family (`GenericScanner.Dialects.cs`, the table `Languages.TypeIntroducers`).
 
-The dialects (`CSharp`, `PowerShell`, `Json`, `Generic` for SQL, `Python`, `Decorated` for JavaScript,
-TypeScript, and Groovy, `Shell`, `Dockerfile`, and `Nginx`) are the rules that no table can express; those of the
-scripting languages are in `GenericScanner.Dialects.cs`:
+The dialects (`CSharp`, `PowerShell`, `Json`, `Generic` for SQL, C, and C++, `Python`, `Decorated` for JavaScript,
+TypeScript, and Groovy, `Shell`, `Dockerfile`, `Nginx`, and `Vhdl`) are the rules that no table can express; those of
+the scripting languages are in `GenericScanner.Dialects.cs`:
+
+- `Vhdl`: a character literal (`'0'`, `'Z'`) is a string, but a tick that follows a letter, a digit, an underscore, or a
+  closing parenthesis with no space between (`clk'event`, `std_logic'('1')`) is an attribute or a qualification and is
+  left plain. VHDL ignores case, has `--` line comments, `/* */` block comments, and strings that double the quote.
+- C and C++ are table entries (`Languages.Systems.cs`) with the `#` directive (a whole line is `Preprocessor`), `//` and
+  `/* */` comments, strings and character literals with a backslash escape, and for C++ a raw string `R"(...)"` that
+  spans lines (without a delimiter between the quote and the parenthesis).
 
 - `Python` and `Decorated` (JavaScript, TypeScript, Groovy): `@name` after white space or an opening bracket is an
   attribute (kind `Preprocessor`), and in Python a string may have a prefix of one or two of `r`, `u`, `b`, `f` in any

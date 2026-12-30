@@ -4,7 +4,8 @@ This document describes the unit-level verification strategy for the `ProjectLoa
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Project/ProjectLoaderTests.cs` that write the files of a project to a scratch
+The unit is verified by unit tests in `Project/ProjectLoaderTests.cs` and `Project/ProjectLoaderTypedFilesTests.cs` that
+write the files of a project to a scratch
 folder of the FileScope package (`ScratchDirectory`) and call it through the public `PrintMarkProject.Load` (and
 `LoadFiles`), asserting on the loaded project and its diagnostics; the sanitizer is called directly. The units that the
 loader uses (reader, project file, Pandoc import, metadata, theme layers) are documented dependencies and are used for
@@ -206,3 +207,36 @@ diagnostic is a failure.
   (`PrintMark-ProjectLoader-OutputNameConditionalGroups`): the output name `{title}{?-r{docrev}}.pdf` becomes
   `T-rB-1.pdf` for a revision `B/1` (the slash cleaned, the hyphen kept) and `T.pdf` without a revision, with no
   diagnostic in either case.
+
+#### Typed files
+
+The tests are in `Project/ProjectLoaderTypedFilesTests.cs`; they write files to a scratch folder and load them through a
+trusted scope, and through a scope that confines file access for the refusal.
+
+- `ProjectLoader_Load_FilesByExtension_AreListingsFiguresAndMarkdown` (`PrintMark-ProjectLoader-TypedFiles`): seven
+  files (Markdown, C#, a log, a Mermaid diagram, `.txt`, an unknown extension, and VHDL) load in the order written with
+  no diagnostic; the code is normalized to line feeds without trailing blank lines (the original text is kept), the log
+  has no language, VHDL has its language, the diagram has no text and a picture whose path is the file name, and the
+  Markdown files, including `.txt` and the unknown extension, are Markdown.
+- `ProjectLoader_Load_EntryOptions_ReachTheContent`: `language`, `lines` (a choice of lines that gives the first line
+  chosen), caption, label, line numbers, highlighted lines, `start` (which also turns the numbers on), and for a figure
+  the width, the alternative text, the caption, and the label reach the content, a `dpi` is kept for a PDF, and code
+  of an extension with no language is plain.
+- `ProjectLoader_Load_AsOverridesTheTypeOfTheExtension`: a `.cs` file as Markdown, and a `.txt` file as code and as
+  text.
+- `ProjectLoader_Load_PatternEntry_TypesEachMatchAndKeepsTheOptions`: a pattern gives each file its own type, the
+  options of the entry go to the code file and not to the Markdown match, and the files keep the order of the entries.
+- `ProjectLoader_Load_PandocInputsAndFileLists_AreAlwaysMarkdown`: the inputs of a defaults file, with and without a
+  frame, and the files of `LoadFiles` are Markdown whatever the extension, and a file that the frame lists itself is
+  typed.
+- `ProjectLoader_Load_SameFileTwice_IsReportedOnce`: a file listed twice, under two spellings and as two types, is one
+  `PM0012` error, and is read once.
+- `ProjectLoader_Load_MissingTypedFile_IsAnErrorAtTheEntry` (`PrintMark-ProjectLoader-TypedFileProblems`): a missing
+  code file, text file, and picture are errors at the file and line of their entries, a missing Markdown file is still
+  reported against the file, and only the file that exists is an input.
+- `ProjectLoader_Load_TypedFileOutsideTheRoots_IsRefusedAtTheEntry`: a code file beside the folder of a project is
+  refused by a scope that confines file access, as an error at the entry that names the refusal, and its text is in no
+  source.
+- `ProjectLoader_Load_LinesOutOfRange_IsAWarningAtTheEntryAndAnErrorWhenStrict`: a range that runs past the end is cut
+  (and the first line is the first that exists), a range that chooses no line and a range that runs backwards show the
+  whole file, each is one warning at the line of the entry, and the three are errors in a strict project.

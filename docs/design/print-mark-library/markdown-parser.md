@@ -99,16 +99,23 @@ layout time, stay warnings.
 
 ### Key Methods
 
-#### MarkdownParser.Parse(sources, links, math)
+#### MarkdownParser.Parse(sources, links, math, includes)
 
 Parses a list of sources into one `ParseResult`. `links` says which files make up the document and how to link to the
 others (`LinkTargets`); without it the names of the sources are compared only. `math` (true by default) says whether
 `$...$` and `$$...$$` are read as TeX math (see *TeX math*); with false the dollar signs are plain text, and
 `ParseResult.HasMath` tells the caller whether any math was read, so that the Compiler parses a second time with math
-off only when the document has math and its metadata switches it off. The work has three passes: every source
-is parsed first with the shared pipeline; then the headings of every source are registered (each source gets a table of
+off only when the document has math and its metadata switches it off. `includes` is the `IncludeReader` that reads the
+files of fenced `include=` blocks (see *Included files*); without it every include is reported as a file that cannot be
+read, which is what the loader, which only needs the front matter of the sources, gets (it ignores those reports). The
+work has three passes: every source
+is parsed first with the shared pipeline (a source with `Content`, a code, text, or picture file of a project, is not
+parsed at all: it has no syntax tree, so no front matter and no heading); then the headings of every source are
+registered (each source gets a table of
 anchors named by its position, `s1`, `s2`, and so on); then each tree is converted and the blocks of all sources are
-concatenated. Preconditions: `sources` is not null and contains no null (otherwise `ArgumentNullException` or
+concatenated (a source with `Content` makes the one block that `ISourceContent.ToBlock` gives: a `CodeBlock` for a
+listing, whose line is the first line that was chosen, and a `FigureBlock` for a picture, with no fallback code block).
+Preconditions: `sources` is not null and contains no null (otherwise `ArgumentNullException` or
 `ArgumentException`); it may be empty. Postcondition: a document is always returned, whatever the text.
 
 #### Converter (private)
@@ -420,6 +427,33 @@ The default alternative text is "MathML equation" and an unknown attribute is re
 MathML that CanvasNet cannot draw (a syntax error, or an empty fence) is `PM0026` and shows the code block, and the
 layouter names the figure "The equation (.mml)" in its messages (`BlockLayouter.Describe`).
 
+#### Included files (`MarkdownParser.Include.cs` and `IncludeReader.cs`)
+
+A fenced code block whose attributes have `include="path"` (`TryConvertInclude`, tried before `TryConvertDiagram`, so a
+fence that names a diagram language is still a listing) is a listing of that file. The attributes are read as for any
+fence (`ReadFenceAttributes`: the first word is the language, or the first class of a Pandoc brace form), so the options
+are those of `ReadCodeOptions` (`caption`, `#lst:id`, `line-numbers`, `start`, `highlight`, `font-size`, `wrap`), and
+the language is the fence's, else the one of the extension of the file (`FileKinds.LanguageOf`). `IncludeReader.TryRead`
+resolves the path against the folder of the including source (`ProjectPaths.TryResolve`, as an image is) and opens it
+through the resolver of the content with the limits of the options (`TryOpen`, with no base location, so that the
+resolver alone decides: the roots, the link mode, and the limits), reading UTF-8 with a byte order mark honored. No
+decision looks at the text of the path. The file is never parsed and never searched for includes, so there is no
+recursion, and the line endings are made line feeds and the trailing blank lines are dropped, as for any code block.
+
+Everything that goes wrong is `PM0053` at the line of the fence, a warning (an error when the targets are strict, like
+`PM0002`): an empty `include`, or a file that is missing, refused, or has no resolver (the block is left out); a body of
+the fence (ignored); a language that `CodeHighlighter.IsKnown` refuses (plain text); a `lines` that is not a list of
+ranges (`LineSpec.TryParse` refuses it; the whole file is shown); a range past the end of the file, or a choice of no
+line (`LineSpec.Select`, which cuts the range, or shows the whole file). A fence with no `include` is converted as it
+always was, and a language it names is never checked.
+
+`LineSpec` (of the DocumentModel unit, which also reads the ranges of a typed file) reads the ranges of `lines` and
+`highlight`: a comma-separated list of one-based numbers and `from-to` ranges (decimal digits only, `to` not below
+`from`, white space around an item ignored). `Select` marks the chosen lines in a bit array of the file's line count, so
+the lines are in file order once each however the ranges overlap, and it reports a range that is cut or that starts past
+the end. The lines of `highlight` and the numbers of `start` always count the lines that are shown, from the first
+number of the listing, as on any fence; they do not count the lines of the file.
+
 #### Anchors of other files (`ResolveRelative`)
 
 Every source is registered before any is converted, so the anchors of all files are known when a link is
@@ -493,19 +527,24 @@ one code block, and reports it (`PM0007`), so one pathological file never stops 
 diagnostic with the severity given in the table above (`Warning` unless stated; `Info` for table content; `Error` for a
 link target that cannot be resolved in strict mode, `PM0006`, `PM0028`, and `PM0043`) that carries the source name and
 the one-based line; nothing is logged or printed by the unit. TeX math never causes a diagnostic here: a dollar sign
-that does not follow the rules is text, and math that cannot be drawn is reported by the layout (`PM0045`).
+that does not follow the rules is text, and math that cannot be drawn is reported by the layout (`PM0045`). The file
+of an `include=` fence is read through the resolver, so a refusal of the file scope is a diagnostic (`PM0053`), never an
+exception: `IncludeReader` catches a `PathException`, an `IOException`, and an `UnauthorizedAccessException`.
 
 ### Dependencies
 
 - **Markdig** (runtime OTS): syntax tree for the source text; see *Markdig Integration Design*.
-- **DocumentModel**: the model types the parser produces.
+- **DocumentModel**: the model types the parser produces, and `LineSpec` for the ranges of `lines`.
 - **PandocPreprocessor**: the rewritten text, the styles of the fancy lists, the Pandoc tables, and the table problems.
 - **Compiler**: the `MarkdownSource` input type and the `Diagnostic` type with its codes.
 - **AnchorSlug** and **LinkTargets** (Navigation subsystem): the anchors of headings and the lookup of link targets.
 - **Theme** (`Theming.Length`): the type of a requested picture size.
-- **ProjectFile** (`ProjectPaths`): resolving the path of a link against the folder of the file that holds it.
+- **ProjectFile** (`ProjectPaths`, `FileKinds`): resolving the path of a link or of an included file against the folder
+  of the file that holds it, and the language of the extension of an included file.
+- **CodeHighlighter**: `CodeHighlighter.IsKnown`, for the language of an included file.
+- **FileScope** (Shared Package): `IncludeReader` opens the file of an include through the resolver of the content.
 
 ### Callers
 
-The Compiler unit calls `MarkdownParser.Parse` with the sources of a compilation, and the ProjectLoader unit calls it to
-obtain the front matter of the sources.
+The Compiler unit calls `MarkdownParser.Parse` with the sources of a compilation (and the `IncludeReader` of the content
+resolver), and the ProjectLoader unit calls it to obtain the front matter of the sources.

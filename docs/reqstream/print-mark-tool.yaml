@@ -1074,3 +1074,23 @@ sections:
           - PrintMark-Cli-ResultAlias
         tests:
           - PrintMarkTool_ResultAlias_LegacyFlag_WritesResultsFile
+
+      - id: PrintMark-Tool-TypedFiles
+        title: >-
+          The tool shall compile a project that lists Markdown, code (C, C++, VHDL, and the others of the map), text,
+          and picture files and a fenced code block that includes a file with `--file-access within --allow-root docs
+          --strict`, exit with code 0 and no diagnostic, and write a PDF file that has the captioned listings and the
+          figure with the lines of every file, with the same bytes for the same input; report an unknown `as`, a missing
+          file, and a bad range on the error stream with the file and the line of the entry (PM0012), exit with code 1
+          and write no PDF file for an error, and exit with code 1 for a warning with `--strict`; and refuse a code file
+          that an entry lists and a file that a fence includes outside the allowed roots, as an error at the entry and
+          as PM0053 at the fence, with the text of the file in no PDF file.
+        tags: [system]
+        justification: |
+          A documentation build lists its source, logs, and diagrams instead of pasting them, runs with confined file
+          access and `--strict`, and reads the diagnostics from the error stream and the exit code; a file outside the
+          roots must be refused as every other input is.
+        tests:
+          - PrintMarkTool_TypedFiles_WithinAndStrict_ComposeAndRebuildIdentically
+          - PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtTheLineOfTheEntry
+          - PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes

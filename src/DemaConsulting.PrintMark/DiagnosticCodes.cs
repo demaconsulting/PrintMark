@@ -365,4 +365,15 @@ internal static class DiagnosticCodes
     ///     loaded (<see cref="FontProblem"/>).
     /// </summary>
     public const string FaceNotAvailable = "PM0052";
+
+    /// <summary>
+    ///     A fenced code block that includes a file (<c>include="src/Parser.cs"</c>) could not be shown as asked (Warning; an
+    ///     error in a strict project): the file is missing or may not be read through the file scope (the block is left
+    ///     out), the fence has a body that is ignored, <c>lines</c> or <c>highlight</c> is not a list of ranges such as
+    ///     <c>10-40,55</c> or a range lies past the end of the file, or the language is not one that the highlighter knows
+    ///     (the lines are shown as plain text). The message names the file and says what was done instead. A file listed in
+    ///     the <c>files</c> of a part has the same problems reported as <see cref="ProjectFileProblem"/> at its entry of the
+    ///     project file.
+    /// </summary>
+    public const string IncludeProblem = "PM0053";
 }

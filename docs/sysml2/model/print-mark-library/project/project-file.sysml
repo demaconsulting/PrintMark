@@ -31,8 +31,33 @@ package PrintMarkLibrary_ProjectFile {
         enum UpperAlpha;
     }
 
+    enum def FileKind {
+        doc /* The type of a file that a part lists, from its entry (as) or its extension: Markdown (the default, and for .md, .markdown, .txt, and every other extension), Code (a highlighted listing: .cs .c .cpp .h .hpp .py .ps1 .sh .vhd .vhdl .js .ts .sql .json .yaml .xml), Text (a listing that is not highlighted: .log .out), and Figure (every picture kind that CanvasNet draws). */
+        enum Markdown;
+        enum Code;
+        enum Text;
+        enum Figure;
+    }
+
+    attribute def FileEntry {
+        doc /* What the file list of a part says about one entry: the type (as, or none to take it from the extension), the options of a listing (language, lines, caption, label, line numbers, start, highlighted lines) and of a figure (width, alternative text, dpi), and the file and line where the entry is written, which every report about the entry names. */
+        attribute kind : FileKind [0..1];
+        attribute language : String [0..1];
+        attribute lines : String [0..1];
+        attribute caption : String [0..1];
+        attribute label : String [0..1];
+        attribute lineNumbers : Boolean;
+        attribute start : Integer [0..1];
+        attribute highlight : String [0..1];
+        attribute width : String [0..1];
+        attribute alt : String [0..1];
+        attribute dpi : Real [0..1];
+        attribute source : String [0..1];
+        attribute line : Integer [0..1];
+    }
+
     attribute def PartSpec {
-        doc /* One part of a document: its kind, templates, start rule, page run, files, and the settings of the generated kinds (a revisions part may say show-empty: false to be left out when the document has no revisions). */
+        doc /* One part of a document: its kind, templates, start rule, page run, files (each entry with the type and the options that the list gives it), and the settings of the generated kinds (a revisions part may say show-empty: false to be left out when the document has no revisions). */
         attribute id : String;
         attribute kind : PartKind;
         attribute template : String [0..1];
@@ -41,6 +66,7 @@ package PrintMarkLibrary_ProjectFile {
         attribute run : String;
         attribute restart : Boolean;
         attribute sources : String [0..*];
+        attribute entries : FileEntry [0..*];
         attribute eachFile : Boolean;
         attribute numbered : Boolean;
         // Whether the headings of a content part are appendices (appendix: true), lettered A, B, C
@@ -114,15 +140,18 @@ package PrintMarkLibrary_ProjectFile {
     }
 
     part def ProjectFile {
-        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers and depth, table of contents defaults, link base address, PDF/A level, and attachments with their names checked), resolves the paths in it, and reports what is wrong or unknown; a project without usable content, an empty part identifier, and an unsafe attachment name are errors. In frame mode (the x-printmark key of a Pandoc defaults file) the text ${input-files} is a valid file entry and a map without files and parts has one body part; elsewhere the token is an error. */
+        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers and depth, table of contents defaults, link base address, PDF/A level, and attachments with their names checked), resolves the paths in it, and reports what is wrong or unknown; a project without usable content, an empty part identifier, and an unsafe attachment name are errors. Each entry of the files of a part is a path or a map (path, as, and the options of a listing or a figure) and is kept with its type and the file and line where it is written: an unknown as, a missing path, and a value of the wrong kind are errors, a range or language or label or width or dpi that cannot be used and an option that the type does not take are warnings that name the line, and an unknown key of an entry is PM0013. In frame mode (the x-printmark key of a Pandoc defaults file) the text ${input-files} is a valid file entry and a map without files and parts has one body part; elsewhere the token is an error. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Project/ProjectFile.cs",
+                "src/DemaConsulting.PrintMark/Project/FileEntry.cs",
+                "src/DemaConsulting.PrintMark/Project/FileEntryReader.cs",
                 "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs",
                 "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs");
@@ -136,6 +165,12 @@ package PrintMarkLibrary_ProjectFile {
         dependency ProjectFile to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
         dependency ProjectFile to PrintMarkLibrary_LinkTargets::LinkTargets;
         dependency ProjectFile to PrintMarkLibrary_Compiler::Compiler;
+
+        // The ranges of lines and the picture sizes are read with the document model, a language is checked by the highlighter, and the picture extensions come from the CanvasNet package
+        dependency ProjectFile to PrintMarkLibrary_DocumentModel::DocumentModel;
+        dependency ProjectFile to PrintMarkLibrary_Theme::Theme;
+        dependency ProjectFile to PrintMarkLibrary_CodeHighlighter::CodeHighlighter;
+        dependency ProjectFile to SharedPackages::CanvasNetPackage;
 
         // The relationship of an attachment is a type of the PDF library, and paths are normalized by the file scope package
         dependency ProjectFile to SharedPackages::PdfKit;
