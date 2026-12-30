@@ -185,6 +185,17 @@ working`, which reports the missing file, exits with 1, and writes nothing, conf
 loader across `Context` and `CompileCommand`. This scenario is tested by
 `CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder`.
 
+**CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder**: a Pandoc defaults
+file that imports a shared project from another folder is compiled with
+`--file-access within --allow-root docs --strict --output-dir` and a folder in another scratch folder that does not
+exist; the exit code is 0 and the only file in the new folder is the one that the template of the shared project names
+from the front matter of the collection. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder`.
+
+**CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with `--output` and
+`--output-dir`; the exit code is 1, the error stream names both options, and neither the file nor the folder exists.
+This scenario is tested by `CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing`.
+
 **CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
 run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
 exist; the folders are created and the file is written, then a stale file is put at the output path and the run is

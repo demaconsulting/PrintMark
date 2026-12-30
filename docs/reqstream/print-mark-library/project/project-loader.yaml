@@ -341,6 +341,42 @@ sections:
                 tests:
                   - ProjectLoader_Load_OutputOverride_IsUsedLiterally
 
+              - id: PrintMark-ProjectLoader-OutputDirectory
+                title: >-
+                  The ProjectLoader shall, when the overrides give an output folder, expand the output name exactly as
+                  it does without the folder (a field without a value is an error with no path, `{field|default}` is a
+                  value, and a name that is rooted or has a parent folder is refused) and join the result, with the
+                  subfolders that it names, to the folder as given instead of to the folder of the project, without
+                  requiring the folder to exist or to lie inside the scope, and shall refuse a result that is an input
+                  file.
+                justification: |
+                  The folder is chosen by the host, so the loader must neither check nor create it, while the name,
+                  which
+                  comes from data, keeps every protection that it has below the folder of the project.
+                tests:
+                  - ProjectLoader_Load_OutputDirectory_JoinsExpandedTemplateToTheFolder
+                  - ProjectLoader_Load_OutputDirectory_OutsideTheRootsOfAContainedScope_IsAccepted
+                  - ProjectLoader_Load_OutputDirectory_TemplateWithSubfolderAndDefault_StaysBelowTheFolder
+                  - ProjectLoader_Load_OutputDirectory_MissingField_IsAnErrorWithNoPath
+                  - ProjectLoader_Load_OutputDirectory_UnsafeTemplate_IsAnErrorWithNoPath
+                  - ProjectLoader_Load_OutputDirectory_OutputThatIsAnInput_IsAnError
+                  - ProjectLoader_Load_WithoutOutputDirectory_KeepsTheFolderOfTheProject
+
+              - id: PrintMark-ProjectLoader-OutputDirectoryDefaultName
+                title: >-
+                  The ProjectLoader shall name the file `{title}.pdf` in the output folder when the project has no
+                  output name, with the title that the other fields use (the metadata `title`, else the first level-1
+                  heading, else the name of the first input file) cleaned for a file name, also for a list of Markdown
+                  files, and shall give no output path for such a project when there is no output folder.
+                justification: |
+                  A Pandoc defaults file and a list of files have no name for the file, so a caller that chose the
+                  folder
+                  needs one; the title is the name that the document carries, and without a folder the loader keeps the
+                  rule that it chooses no name.
+                tests:
+                  - ProjectLoader_Load_OutputDirectory_WithoutOutput_NamesTheFileAfterTheTitle
+                  - ProjectLoader_LoadFiles_OutputDirectory_TitleOverrideNamesTheFile
+
               - id: PrintMark-ProjectLoader-Strict
                 title: >-
                   The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every

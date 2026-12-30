@@ -90,7 +90,10 @@ A path is relative to the folder of the project file; `${.}` is the folder of th
 `?`, or `[` is a pattern, matched in ordinal order. A pattern that matches nothing is a `PM0012` warning, and an input
 listed twice is a `PM0012` error. The output template may name metadata (`{title}`) and theme constants
 (`{theme.name}`), but no page field such as `{page}`. Each value is cleaned for a file name. A rooted path, a path
-with `..` or `:`, and an output that is also an input are errors. A host's own output path is used as written.
+with `..` or `:`, and an output that is also an input are errors. A host's `Output` is used as written. Its
+`OutputDirectory` (never with `Output`) replaces the project folder: the expanded template is joined to it, and a
+project with no `output` writes `{title}.pdf`. It is a host path, so it may lie outside a contained scope and need
+not exist.
 
 ## Page runs
 

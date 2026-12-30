@@ -495,6 +495,13 @@ reads the PDF file back.
   `i,ii,iii,iv,1,2,3,4`; each generated part holds its content (the headings, the figure and table captions, the
   signer, and the revision), the cover and the back cover are empty pages, the footer is the one of the theme, and the
   accessibility checker reports nothing.
+- `PrintMarkLibrary_OutputDirectory_SharedProjectAndHostFolder_WritesTheNamedFileOutsideTheContentScope`
+  (`PrintMark-Lib-OutputDirectory`): a collection of a synthetic documentation repository imports a shared project that
+  names the file from the metadata; with an output folder in another scratch folder (that does not exist) and a content
+  scope that reaches only `docs`, the project loads without a diagnostic, compiling through a scope that may write there
+  creates the folder and writes the file with the name of the shared project (and the title in its information); the
+  same project without the folder is named beside the shared project; and an exact output file together with the folder
+  is an `ArgumentException`.
 - `PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture` (`PrintMark-Lib-ProjectFile`): A back-cover
   part is the last page of the document and has neither a header nor a footer.
 - `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc

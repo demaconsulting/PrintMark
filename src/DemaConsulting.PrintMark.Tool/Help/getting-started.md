@@ -90,9 +90,9 @@ examples:
     content: '{{tool}} help command-line'
     expect: '--validate'
 ---
-{{tool}} {{version}} is a .NET tool. It reads the Markdown files that you name and writes the PDF file that
-`--output` names (creating its folder), apart from a temporary folder that `--validate` uses. It needs no
-other program and no network.
+{{tool}} {{version}} is a .NET tool. It reads the Markdown files that you name and writes the PDF file that `--output`
+names (or a project names in the `--output-dir` folder), creating its folder, apart from a temporary folder that
+`--validate` uses. It needs no other program and no network.
 
 1. **Install it.** The tool needs the .NET 10 SDK or later. For a repository or CI, install it as a local
    tool. Run the commands that [[#install-local]] prints once, without `dotnet new tool-manifest` when

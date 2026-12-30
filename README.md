@@ -184,6 +184,9 @@ printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --
 
 # Set metadata values from the command line
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
+
+# Keep the name that the project gives the file (its `output` template, filled from the metadata), choose the folder
+printmark printmark.yaml --meta docnumber=GW-0042 --output-dir build/documents
 ```
 
 PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime and the
@@ -211,10 +214,11 @@ printmark guide.md -o guide.pdf --file-access within
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data).
-The files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with
-the fonts and images beside them, the project file of `--project`, and the `--output`, `--log`, and `--results` files.
-A theme reads only the folder of its own file. This is the one deliberate relaxation of the policy:
+These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data). The
+files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with the
+fonts and images beside them, the project file of `--project`, and the `--output` file, the `--output-dir` folder, and
+the `--log` and `--results` files. A theme reads only the folder of its own file. This is the one deliberate relaxation
+of the policy:
 
 ```bash
 # The project, the theme, and the output may be outside the one folder that the content may use

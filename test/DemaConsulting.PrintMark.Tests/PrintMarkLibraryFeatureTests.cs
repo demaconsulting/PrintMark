@@ -4338,4 +4338,48 @@ public class PrintMarkLibraryFeatureTests
         Assert.Single(result.Diagnostics, d => d.Code == "PM0024");
         Assert.True(result.Success);
     }
+
+    /// <summary>
+    ///     Proves the output folder of a host: a collection of a documentation repository imports a shared project that
+    ///     names the file from the metadata (the front matter and the overrides), the host chooses a folder outside the
+    ///     content scope that does not exist yet, and compiling through a scope that may write there creates the folder
+    ///     and writes the file under that name, with the title of the document in it; the same project without a folder
+    ///     is named beside the shared project, and both an exact output file and a folder are refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_OutputDirectory_SharedProjectAndHostFolder_WritesTheNamedFileOutsideTheContentScope()
+    {
+        // Arrange: the repository, a staging folder beside it, a content scope that reaches only the repository's docs
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var staging = ScratchDirectory.Create("printmark_staging_");
+        Write(scratch, "docs/theme/shared.yaml", "printmark: 1\noutput: \"{docnumber}-{version} {title} {subtitle} Rev {docrev}.pdf\"\nparts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [\"${input-files}\"], start: next}\n");
+        Write(scratch, "docs/design/title.txt", "---\ntitle: Acme Widget Library\nsubtitle: Software Design Document\ndocnumber: \"10020002\"\ndocrev: A\n---\n");
+        Write(scratch, "docs/design/design.md", "# Design\n\nThe design of the library.\n");
+        Write(scratch, "docs/design/definition.yaml", "input-files: [title.txt, design.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+        var folder = Path.Join(staging.Path, "artifacts", "documents");
+        const string Name = "10020002-1.2.3 Acme Widget Library Software Design Document Rev A.pdf";
+        var meta = new Dictionary<string, string> { ["version"] = "1.2.3" };
+        using var content = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["docs"] });
+        using var host = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { OutputDirectory = folder, Meta = meta });
+        var result = new PrintMarkCompiler().Compile(project, host);
+        var beside = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { Meta = meta });
+
+        // Assert: the file is in the new folder under the name of the shared project, and says what its name says
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        Assert.True(result.Success);
+        var written = Path.Join(folder, Name);
+        Assert.True(File.Exists(written));
+        Assert.Single(Directory.GetFiles(folder));
+        using var document = PdfDocument.Open(File.ReadAllBytes(written));
+        Assert.Equal("Acme Widget Library", document.Info.Title);
+
+        // Assert: without the folder the name is joined to the shared project, as it was before the option existed
+        Assert.Equal("docs/theme/" + Name, beside.ResolvedOutputPath);
+
+        // Assert: the exact file and the folder cannot be combined
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { OutputDirectory = folder, Output = "x.pdf" }));
+    }
 }

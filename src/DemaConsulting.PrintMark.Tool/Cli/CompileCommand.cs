@@ -33,7 +33,7 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 ///     The files that a document names and the Markdown files of the command line are read through the content scope of
 ///     the context (<see cref="Context.Files"/>), so the link mode and roots that the user chose with
 ///     <c>--file-access</c> and <c>--allow-root</c> govern each of them. The files that the user chose for the run
-///     (<c>--theme</c> and its assets, <c>--output</c>, <c>--project</c>, <c>--log</c>, <c>--results</c>) are host inputs
+///     (<c>--theme</c> and its assets, <c>--output</c>, <c>--output-dir</c>, <c>--project</c>, <c>--log</c>, <c>--results</c>) are host inputs
 ///     and outputs, read and written through the trusted host scope (<see cref="Context.Host"/>), which those options
 ///     do not confine.
 /// </remarks>
@@ -102,6 +102,14 @@ internal static class CompileCommand
         // Validate input
         ArgumentNullException.ThrowIfNull(context);
 
+        // The exact output file and the output folder are two ways to answer one question, so they are not combined
+        if (!CheckOutputOptions(context))
+        {
+            // Nothing was loaded, so no file can collide with the log; open it for the messages so far
+            context.OpenPendingLog([]);
+            return;
+        }
+
         // A project file (--project, or a positional .yaml/.yml file) takes the whole job: it names the inputs itself
         if (context.ProjectFiles.Count > 0)
         {
@@ -112,12 +120,15 @@ internal static class CompileCommand
         // Check the command line and the environment before any file is read
         if (!CheckArguments(context) || !TryGetCreationDate(context, out var creationDate))
         {
+            // Nothing was loaded, so no file of a project can collide with the log; open it for the messages so far
+            context.OpenPendingLog([]);
             return;
         }
 
-        // Theme files, --strict, and --meta apply through a project, so the files are loaded as one (the output and
-        // the checks are the same): the plain compile path has no theme layers, no strict mode, and no metadata tree
-        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0)
+        // Theme files, --strict, --meta, and --output-dir apply through a project, so the files are loaded as one (the
+        // output and the checks are the same): the plain compile path has no theme layers, no strict mode, no metadata
+        // tree, and no title for the name of the file
+        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0 || context.OutputDirectory is not null)
         {
             RunThemedFiles(context, creationDate);
             return;
@@ -161,7 +172,9 @@ internal static class CompileCommand
     ///     The project file is read through the host scope of the context, and every file it names is loaded through the
     ///     content scope, so it is subject to <c>--file-access</c>. A project with an error is reported and nothing is
     ///     written. The output file is the <c>--output</c> option when given (taken literally, written through the host
-    ///     scope), else the <c>output</c> of the project (written through the content scope).
+    ///     scope), else the <c>output</c> of the project expanded and joined to the <c>--output-dir</c> folder (written
+    ///     through the host scope, which creates the folder), else the <c>output</c> of the project relative to the project
+    ///     file (written through the content scope).
     /// </remarks>
     private static void RunProject(Context context)
     {
@@ -207,7 +220,8 @@ internal static class CompileCommand
     /// </remarks>
     private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, string? projectFile, DateTimeOffset? creationDate)
     {
-        // The output is the option, else the project; it must be named, and must never be a file of the project
+        // The output is the option, else the project (in the --output-dir folder when one was given); it must be named,
+        // and must never be a file of the project
         var output = context.OutputFile ?? project.ResolvedOutputPath;
 
         // The log replaces whatever is at its path, so it is opened only now that every file of the project is known: the
@@ -232,7 +246,7 @@ internal static class CompileCommand
 
         if (string.IsNullOrWhiteSpace(output))
         {
-            context.WriteError("Error: No output file. Use --output <file.pdf> or set 'output' in the project");
+            context.WriteError("Error: No output file. Use --output <file.pdf> or --output-dir <folder>, or set 'output' in the project");
             return;
         }
 
@@ -275,9 +289,11 @@ internal static class CompileCommand
             return;
         }
 
-        // The --output option is a host output; the output that a project names is content and is written through the scope
-        // that confines the content
-        (context.OutputFile is not null ? context.Host : context.Files).Write(output, stream => stream.Write(pdf));
+        // The --output option and the --output-dir folder are host outputs, so the host scope writes them (it creates the
+        // missing folders of the path); the output that a project names is content and is written through the scope that
+        // confines the content
+        var outputScope = context.OutputFile is not null || context.OutputDirectory is not null ? context.Host : context.Files;
+        outputScope.Write(output, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -355,8 +371,37 @@ internal static class CompileCommand
             Strict = context.Strict ? true : null,
             DefaultsFileBase = context.PandocBaseDefaultsFile,
             Output = context.OutputFile,
+            OutputDirectory = context.OutputDirectory,
             Themes = [.. context.ThemeFiles.Select(theme => ThemeSource.FromHostFile(context.Host, theme))]
         };
+    }
+
+    /// <summary>
+    ///     Checks the two options that choose the output: <c>--output</c> (the exact file) and <c>--output-dir</c> (the
+    ///     folder of the file that the project names).
+    /// </summary>
+    /// <param name="context">The context to check.</param>
+    /// <returns><see langword="true"/> when the options can be used; otherwise an error was reported.</returns>
+    /// <remarks>
+    ///     They are not combined, because <c>--output</c> is used as written (no fields are expanded) and leaves no file
+    ///     name for a folder to hold, and the folder must name something. The check needs only the arguments, so it runs
+    ///     before any file is read and nothing is written after it fails.
+    /// </remarks>
+    private static bool CheckOutputOptions(Context context)
+    {
+        if (context.OutputFile is not null && context.OutputDirectory is not null)
+        {
+            context.WriteError("Error: --output and --output-dir cannot be used together; use --output for the exact file or --output-dir for the folder of the file that the project names");
+            return false;
+        }
+
+        if (context.OutputDirectory is not null && string.IsNullOrWhiteSpace(context.OutputDirectory))
+        {
+            context.WriteError("Error: --output-dir requires a folder");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -372,9 +417,9 @@ internal static class CompileCommand
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(context.OutputFile))
+        if (string.IsNullOrWhiteSpace(context.OutputFile) && context.OutputDirectory is null)
         {
-            context.WriteError("Error: No output file. Use --output <file.pdf> to name the PDF file to write");
+            context.WriteError("Error: No output file. Use --output <file.pdf> to name the PDF file to write, or --output-dir <folder> to name the folder");
             return false;
         }
 
@@ -413,7 +458,7 @@ internal static class CompileCommand
             else
             {
                 seen.Add(input);
-                if (context.IsSameFile(input, context.OutputFile))
+                if (context.OutputFile is not null && context.IsSameFile(input, context.OutputFile))
                 {
                     context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
                     valid = false;

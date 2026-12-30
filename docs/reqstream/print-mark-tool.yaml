@@ -1094,3 +1094,40 @@ sections:
           - PrintMarkTool_TypedFiles_WithinAndStrict_ComposeAndRebuildIdentically
           - PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtTheLineOfTheEntry
           - PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes
+
+      - id: PrintMark-Tool-OutputDirectory
+        title: >-
+          The tool shall, with `--output-dir <folder>`, write the PDF file into that folder under the name that the
+          `output` of the project gives (expanded from the metadata of the document, `--meta` included, so that every
+          document of a repository that imports one shared project is named by the same convention, and `{title}.pdf`
+          for a project or Markdown files that have none), create the folder when it does not exist, accept a folder
+          outside the allowed roots of `--file-access` and `--allow-root`, and, when a field of the name has no value or
+          the name leaves the folder, report an error, exit with code 1, and write nothing.
+        tags: [system]
+        justification: |
+          A documentation build names each PDF file from the metadata of its own document, with one naming convention
+          kept in a shared project, while the caller (a local build script or a CI pipeline) decides where the files go,
+          including a folder outside the repository. Without this the caller has to read the metadata itself and
+          rebuild the name, which drifts from the name that the document carries. A name that cannot be made must stop
+          the build instead of writing a misnamed file.
+        children:
+          - PrintMark-Cli-OutputDirectory
+        tests:
+          - PrintMarkTool_OutputDir_LocalBuild_EachCollectionWritesItsNamedFileBesideItself
+          - PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots
+          - PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated
+          - PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten
+          - PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail
+
+      - id: PrintMark-Tool-OutputDirectoryUsage
+        title: >-
+          The tool shall report `--output` together with `--output-dir`, and an empty `--output-dir`, as an error, exit
+          with code 1, and write no file and create no folder.
+        tags: [system]
+        justification: |
+          `--output` is the exact file and `--output-dir` the folder of a file that the project names, so a command
+          line that gives both has no meaning; refusing it tells the author at once instead of choosing one silently.
+        children:
+          - PrintMark-Cli-OutputDirectoryUsage
+        tests:
+          - PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail

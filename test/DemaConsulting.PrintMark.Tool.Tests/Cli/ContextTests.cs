@@ -808,6 +808,47 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --output-dir sets the output folder, that it is not the output file, and that it is null by default.
+    /// </summary>
+    [Fact]
+    public void Context_Create_OutputDirFlag_SetsOutputDirectory()
+    {
+        // Act
+        using var context = Context.Create(["in.md", "--output-dir", "build/out"]);
+        using var none = Context.Create(["in.md"]);
+
+        // Assert
+        Assert.Equal("build/out", context.OutputDirectory);
+        Assert.Null(context.OutputFile);
+        Assert.Equal(["in.md"], context.InputFiles);
+        Assert.Null(none.OutputDirectory);
+    }
+
+    /// <summary>
+    ///     Test that --output-dir without a value, or followed by another option, is rejected.
+    /// </summary>
+    [Fact]
+    public void Context_Create_OutputDirFlag_WithoutValue_ThrowsArgumentException()
+    {
+        // Act & Assert: the option is last, or another option stands in place of its value
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["in.md", "--output-dir"]));
+        var option = Assert.Throws<ArgumentException>(() => Context.Create(["in.md", "--output-dir", "--silent"]));
+        Assert.Contains("--output-dir requires a folder argument", missing.Message);
+        Assert.Contains("--output-dir requires a folder argument", option.Message);
+    }
+
+    /// <summary>
+    ///     Test that --output does not take --output-dir as its value, and the other way round.
+    /// </summary>
+    [Fact]
+    public void Context_Create_OutputAndOutputDirFlags_DoNotSwallowEachOther()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => Context.Create(["in.md", "--output", "--output-dir", "out"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["in.md", "--output-dir", "--output", "out.pdf"]));
+    }
+
+    /// <summary>
     ///     Test that --title, --author, --subject, and --language set their values.
     /// </summary>
     [Fact]

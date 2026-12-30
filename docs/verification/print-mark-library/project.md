@@ -81,6 +81,12 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
+- `ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder`
+  (`PrintMark-Project-OutputDirectory`): a Pandoc defaults file that imports a shared project from another folder, with
+  an output folder and `version` from `Meta`, gets the path `docs/overview/generated/` plus the name that the shared
+  template makes from the front matter; without `version` the project has an error and no path; a template that leaves
+  the folder is an error and gives no path; without a folder the name is joined to the folder of the shared project, as
+  before.
 - `PrintMark-Project-MetadataPlace` has no test of its own: it is proved by the tests of its child, the `ProjectLoader`
   unit (`PrintMark-ProjectLoader-MetadataPlace`: a report of a field without a value names the file and line of the
   nearest key that exists, and for a key that is set in no file the front matter, the command-line option, or the

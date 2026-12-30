@@ -96,6 +96,12 @@ Reading the files is done with these rules:
   is and not where the program was started.
 - An output name that uses a field that is known only after the pages are laid out (`{page}`, `{pages}`) is refused
   with a `PM0016` error and gives no resolved path.
+- A caller can choose the folder of the output with `ProjectOverrides.OutputDirectory` (the `--output-dir` option of the
+  tool): the name is worked out exactly as above (so the shared project of many Pandoc defaults files can keep the
+  naming convention) and joined to that folder instead of the folder of the project; a project without an `output`
+  then gets `{title}.pdf`. The folder is the caller's, so the loader does not confine or create it, and it is refused,
+  with `ArgumentException` at the public entry points (`PrintMarkProject.Load` and `LoadFiles`, before any file is
+  read), when it is empty or white space or when `Output` is set as well.
 - The output name may also read the constants of the theme as `{theme.name}`. The loader layers and binds the theme
   before it expands the output name, so the constants are those of the theme files, the `--theme` file, and the
   `overrides` of the project, layered in that order (a higher layer wins by name); it hands them to the field context

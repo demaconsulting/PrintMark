@@ -721,3 +721,43 @@ scenario is tested by `PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtT
 (exit code 1, no file), a file that a fence includes outside the root is a `PM0053` warning at the fence with exit code
 0 and no text of the file in the PDF file, and with `--strict` it is an error with exit code 1 and no file. This
 scenario is tested by `PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes`.
+
+### Output Folder
+
+The scenarios are in `OutputDirectoryIntegrationTests.cs`; the tool runs as a process in scratch folders. The content is
+a synthetic documentation repository modeled on a real one: a shared project `docs/theme/shared.yaml` with the template
+`{docnumber}-{version} {title} {subtitle} Rev {docrev}.pdf`, a cover, and a body, and two collections (`overview` and
+`design`) that each have a `title.txt` with the front matter, a chapter, and a Pandoc defaults file with
+`x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`.
+
+**PrintMarkTool_OutputDir_LocalBuild_EachCollectionWritesItsNamedFileBesideItself** (`PrintMark-Tool-OutputDirectory`):
+both collections are built with `--meta version=1.2.3 --meta date=2026-12-29 --file-access within --allow-root docs
+--allow-root . --strict --output-dir docs/{collection}/generated --log docs/{collection}/generated/printmark.log`; both
+runs exit with 0 without a warning or an error, each folder holds the file with the exact name (`10020001-1.2.3 Acme
+Widget Library Overview Rev A.pdf` and `10020002-1.2.3 Acme Widget Library Software Design Document Rev A.pdf`), no PDF
+file is in the folder of the shared project, the log is beside the file, and the text of the file has the title and the
+subtitle. This scenario is tested by
+`PrintMarkTool_OutputDir_LocalBuild_EachCollectionWritesItsNamedFileBesideItself`.
+
+**PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots**: the same build with the folder in a staging
+folder outside the repository and outside `--allow-root`, and the log in a third folder, exits with 0, writes the file
+with the same name and the log where it was asked for, and the bytes of the file are those of the local build. This
+scenario is tested by `PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots`.
+
+**PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated**: a native project with the template
+`{docnumber}/{title} {docrev|draft}.pdf` and a folder `build/pdf/new` that does not exist writes
+`build/pdf/new/D-7/Widget Guide draft.pdf`: the folders are created, the subfolder of the template is below the folder,
+and the default is used for the field that has no value. This scenario is tested by
+`PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated`.
+
+**PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten**: a collection without a `version` fails
+with exit code 1 and a `PM0012` error that names `{version}`; a project whose template is `../escape.pdf` fails with
+`must be a relative path without '..'`; no folder and no file is created. This scenario is tested by
+`PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten`.
+
+**PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail**
+(`PrintMark-Tool-OutputDirectoryUsage`): a Pandoc defaults file with a `title` and no `output` writes `Widget
+Handbook.pdf`, and a Markdown file whose first heading is `Plain Guide` writes `Plain Guide.pdf`, both with exit code 0;
+`--output` together with `--output-dir` exits with 1 with the message `--output and --output-dir cannot be used
+together`, and neither the file nor the folder is created. This scenario is tested by
+`PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail`.

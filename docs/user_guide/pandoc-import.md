@@ -15,7 +15,8 @@ file expects, which is the repository root for the files of this repository:
 printmark docs/user_guide/definition.yaml --output guide.pdf --theme docs/theme/dema.theme.yaml
 ```
 
-A defaults file has no `output`, no `theme`, and no `pdfa` of its own, so give the output with `--output`, and the look
+A defaults file has no `output`, no `theme`, and no `pdfa` of its own, so give the output with `--output` (or the folder
+with `--output-dir`, which names the file after the title), and the look
 with `--theme` (PrintMark uses its built-in theme otherwise), or put the settings in an `x-printmark` frame, see
 *One Defaults File for a Full Document*. The other options of the tool, such as `--meta`, `--strict`, and `--pdfa`,
 apply as they do for a native project.
@@ -198,7 +199,15 @@ A frame with neither `files` nor `parts` has one body part for the input files, 
 alone styles a defaults file. To keep the settings in a native project that other documents share, name it instead:
 `x-printmark: {project: ../printmark.yaml}`, a path relative to the defaults file, whose `files` entry (or part) holds
 `${input-files}` where the input goes. `project` cannot be combined with the keys of the frame, and the project file
-keeps its own folder, so its paths are relative to it.
+keeps its own folder, so its paths are relative to it. The `output` of the shared project is expanded from the metadata
+of each document, so every document that imports it is named by the same convention; the project folder is where that
+file lands by default, so a shared project in another folder needs `--output-dir <folder>` to choose the folder (see
+*Output Name and Output Folder* in *Project Files*):
+
+```yaml
+input-files: [title.txt, overview.md]
+x-printmark: {project: ../theme/shared.yaml, base: defaults-file}
+```
 
 The two sources are merged by fixed rules:
 

@@ -53,6 +53,7 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   metadata, see [[metadata]]. A segment of digits is a list index; see *List indexes in Meta* below.
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
 - `Output`: the output path, used as written, without fields.
+- `OutputDirectory`: the folder of the file that the project names; see [[project/schema]].
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
 - `Themes`: themes that the host holds as text, a list of `ThemeSource` (`new ThemeSource(name, text)`, or
   `FromStream`, `FromFile`, and `FromHostFile`). They apply after `ThemeFiles` and below the `overrides` of the
@@ -81,8 +82,7 @@ DemaConsulting.FileScope: a `Scope` with its roots and link mode as the policy, 
 in memory. With the Markdown as `MarkdownSource` values (`MarkdownSource.FromResource` reads one through a
 resolver), the resources in memory, and the PDF as a stream or bytes, no file is read or written. A `MemoryResources`
 on top of a scope (`memory.Overlay(scope)`) serves some files from memory and the rest from the scope.
-`CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default). `CompileOptions.ImageScope` is
-superseded by `Resources`. See [[files]] for what a picture may read.
+`CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default).
 
 ## List indexes in Meta
 
@@ -98,9 +98,7 @@ The entries of `Meta` apply one by one in the order of the dictionary, so an ent
 - Any other index is refused: past the end of a list, into a text, a numeric key that a map does not have (an index
   never creates a map key), a nonzero index where nothing exists, or a segment that is not a number on a list. The
   entry is ignored, an existing list or map is never replaced or changed, and the warning `PM0037` names the path and
-  the reason. It is an error in strict mode.
-
-A path without an index sets or creates map keys.
+  the reason. It is an error in strict mode. A path without an index sets or creates map keys.
 
 ## Results and errors
 

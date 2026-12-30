@@ -35,7 +35,8 @@ the Shared Package integration design). The **content scope** (`Context.Files`) 
 inputs with it, and the library reads the files of a project, the attachments, the pictures, and the files that pictures
 name through it. The **host scope** (`Context.Host`) is a trusted scope with the same base folder that the options do
 not confine, and it reads and writes what the person who runs the tool chose: `CompileCommand` reads the `--theme` files
-(with the fonts and images next to them) and the root project file and writes the `--output` file with it, `Context`
+(with the fonts and images next to them) and the root project file and writes the `--output` file and the file in the
+`--output-dir` folder with it, `Context`
 opens the log file with it, `Validation` writes the results file with it, and `Context` decides with it whether two file
 names reach one file, so that no output, log, or results file replaces an input. This split is the one deliberate
 relaxation of confinement: the invoker, not the content of a document, chooses these files, so a document cannot reach
@@ -58,23 +59,23 @@ options and project overrides and library diagnostics into messages.
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
-- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or any number of Markdown
-  input files, or one project (a native `printmark.yaml` or a Pandoc defaults file, given with `--project <file>` or as
-  an argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` and the options
-  `--title <text>`, `--author <text>`, `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta
-  <key=value>` (repeatable), `--theme <file>` (repeatable), `--page-size letter|a4`, `--justify`,
-  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, `--system-fonts`, `--strict`, and `--pandoc-base
-  working|defaults-file` (the folder that the relative paths of a Pandoc defaults file are relative to; the default is
-  the file's `x-printmark: {base: ...}`, else the working folder); and the general options
-  `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias
-  for `--results`), `--depth <n>`, and `--log <file>`; and the file access options `--file-access
-  follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable; implies `within`), which are the
-  shared command-line contract of FileScope. An argument that does not start with a dash and does not end with `.yaml`
-  or `.yml` is an input file. *Exit codes*: 0 for success and 1 for every expected failure (an
+- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or any number of Markdown input
+  files, or one project (a native `printmark.yaml` or a Pandoc defaults file, given with `--project <file>` or as an
+  argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` or `--output-dir <folder>`
+  (the folder of the file that the project names; not both) and the options `--title <text>`, `--author <text>`,
+  `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta <key=value>` (repeatable), `--theme <file>`
+  (repeatable), `--page-size letter|a4`, `--justify`, `--number-headings`, `--pdfa none|a3a|a3b|a3u`,
+  `--attach-sources`, `--system-fonts`, `--strict`, and `--pandoc-base working|defaults-file` (the folder that the
+  relative paths of a Pandoc defaults file are relative to; the default is the file's `x-printmark: {base: ...}`, else
+  the working folder); and the general options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
+  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and `--log <file>`; and the file
+  access options `--file-access follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable; implies
+  `within`), which are the shared command-line contract of FileScope. An argument that does not start with a dash and
+  does not end with `.yaml` or `.yml` is an input file. *Exit codes*: 0 for success and 1 for every expected failure (an
   argument error, a failed compilation, a failed self-validation, a file that cannot be written, and a `help` command
   that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
-  unexpected defect, a failure that the input did not cause, which is re-thrown and ends the process with the crash
-  code of the runtime, so that it stays visible as a defect.
+  unexpected defect, a failure that the input did not cause, which is re-thrown and ends the process with the crash code
+  of the runtime, so that it stays visible as a defect.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files or a
   project is an error, and so is a run that mixes Markdown files and a project; a run without an output file is an error
   unless the project names one; a `--log` file that is an input file or the output file is an error too (it is checked
@@ -110,7 +111,8 @@ options and project overrides and library diagnostics into messages.
   to. Markdown has no syntax errors, so a file is never rejected for its content: constructs that cannot be rendered are
   replaced by readable text and reported as warnings.
 
-**PDF File** (outbound): the output file named with `--output`.
+**PDF File** (outbound): the output file named with `--output`, or the file that the project names inside the folder of
+`--output-dir`.
 
 - *Type*: File.
 - *Role*: Provider.
@@ -276,7 +278,8 @@ an error, and produces the same bytes for the same inputs on the same runtime.
   document, so no unit of the tool decides about a link. The files that the user chose for the run (the theme, the
   project file, and the output, log, and results files) are read and written through the trusted host scope, which the
   choice does not apply to. The default (`follow`) is how the tool always behaved.
-- Output folders and commit: the scope (the host scope for the `--output` file) creates the missing folder of every
+- Output folders and commit: the scope (the host scope for the `--output` file and for the file in the `--output-dir`
+  folder) creates the missing folder of every
   output (the PDF file, the log file, the results file) and writes the PDF file and the results file atomically, so a
   failure never leaves a partial file and never destroys an earlier good file. Each caller reports the failures of the
   write (`IOException`, `UnauthorizedAccessException` for a path that the scope refuses, and `ArgumentException` for a

@@ -122,7 +122,10 @@ before:
    the files of its `extends` chain, is collected on the way (the project file and the native project file of a Pandoc
    defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, so that a host can refuse to
    write over one of them; a host theme that cannot be read is listed too, and a theme given as text is not.
-6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
+6. `ResolveOutput`: a command-line output (`ProjectOverrides.Output`) is used as given. Otherwise the template is the
+   `output` of the project or, when the project has none and the overrides carry an output folder
+   (`ProjectOverrides.OutputDirectory`), `{title}.pdf`; with neither the project has no output path. The template must
+   be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`
    for each value, a constant included (control and reserved characters become `-`, `..` becomes `-`, trailing dots and
@@ -132,8 +135,17 @@ before:
    `output` key, and no path is resolved (the `FieldContext.MissingFields` collector gives the names, and the `PM0015`
    reports of the expansion are dropped): the output decides where the file is written, so it is the one field without a
    value that is not a note (a name such as `.pdf` would hide a file or replace one); an expansion that names no file
-   (empty, or ending at a folder) is an error too; the path is joined to the folder of the project and may not be an
-   input file (compared by `IdentityKey`, so a link or hard link to an input counts).
+   (empty, or ending at a folder) is an error too; the path is joined to the output folder when the overrides give one,
+   else to the folder of the project (`FsPath.Join`, normalized, with forward slashes), and may not be an
+   input file (compared by `IdentityKey`, so a link or hard link to an input counts). The output folder is a path that
+   the host chose, so it is neither checked nor created here and may lie outside the roots of a contained scope: the
+   template, which comes from data, keeps every protection that it has below the project folder (it cannot be rooted
+   or contain `..`, so it cannot leave the folder), and `IdentityKey` uses the lexically resolved path when the scope
+   refuses to examine a path outside its roots (no input can lie there, because the inputs are read through that scope,
+   so this is only a pre-check); the tool compares the file that results
+   with the inputs through the host scope, which the roots do not confine, and the scope that writes the file decides
+   whether it may be written and creates the missing folders. A folder that is not a path
+   (a NUL character, a drive-relative form) is reported as an invalid output path with the folder named, an error.
 7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. The root
    project file is read through the host scope when it is a host input, and so is a theme source made by
    `ThemeSource.FromHostFile` (through the scope that it carries); every other file, including the frame project of a

@@ -28,7 +28,8 @@ namespace DemaConsulting.PrintMark.Project;
 ///     <para>
 ///         <b>Output name.</b> The <c>output</c> template may use static fields only; each field value is sanitized as a
 ///         file name; the template text must be relative and free of <c>..</c>; the result is joined to the folder of the
-///         project file and may not be one of the inputs.
+///         project file, or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set (where a project without
+///         <c>output</c> uses <c>{title}.pdf</c>), and may not be one of the inputs.
 ///     </para>
 ///     <para>
 ///         <b>Strict.</b> When the project or the overrides ask for it, every Warning becomes an Error; Info stays Info.
@@ -47,6 +48,12 @@ namespace DemaConsulting.PrintMark.Project;
 /// </remarks>
 internal static class ProjectLoader
 {
+    /// <summary>
+    ///     The output template of a project that has no <c>output</c> when the overrides name an output folder: the title of
+    ///     the document, which falls back to the first heading and then to the name of the first input file.
+    /// </summary>
+    private const string DefaultOutputTemplate = "{title}.pdf";
+
     /// <summary>
     ///     The device names that Windows reserves; a file name part equal to one is prefixed with an underscore.
     /// </summary>
@@ -906,6 +913,12 @@ internal static class ProjectLoader
     /// <summary>
     ///     Works out the output path.
     /// </summary>
+    /// <remarks>
+    ///     The path is the literal <see cref="ProjectOverrides.Output"/>, else the template of the project (or <c>{title}.pdf</c>
+    ///     when there is none and <see cref="ProjectOverrides.OutputDirectory"/> is set), expanded from the layered metadata
+    ///     and joined to the output directory when there is one, else to the folder of the project file. The folder is
+    ///     chosen by the host and is not checked here: the scope that writes the file decides whether it may be written.
+    /// </remarks>
     /// <param name="scope">The file scope.</param>
     /// <param name="model">The project.</param>
     /// <param name="overrides">The command-line overrides.</param>
@@ -935,15 +948,18 @@ internal static class ProjectLoader
             return overrides.Output;
         }
 
-        if (model.Output is null)
+        // A project without 'output' has no file name, unless the caller chose a folder: then the file is named by the title
+        var directory = overrides.OutputDirectory;
+        var template = model.Output ?? (directory is null ? null : DefaultOutputTemplate);
+        if (template is null)
         {
             return null;
         }
 
-        if (!IsSafeTemplate(model.Output))
+        if (!IsSafeTemplate(template))
         {
             diagnostics.Add(Problem(
-                $"The output '{model.Output}' must be a relative path without '..'; it is written relative to the project folder.",
+                $"The output '{template}' must be a relative path without '..'; it is written relative to the {(directory is null ? "project folder" : "output directory")}.",
                 SourceOf(model.Path)));
             return null;
         }
@@ -959,7 +975,7 @@ internal static class ProjectLoader
         var missing = new List<(string Name, bool IsConstant)>();
         var expansion = new List<Diagnostic>();
         var expanded = FieldTemplate.Expand(
-            model.Output,
+            template,
             new FieldContext(fieldValues, null, strict, theme.Constants) { MetadataPlace = metadataPlace, MissingFields = missing },
             expansion,
             SourceOf(model.Path),
@@ -970,7 +986,7 @@ internal static class ProjectLoader
         {
             var what = isConstant ? $"the theme constant '{{{name}}}', which is not defined" : $"the field '{{{name}}}', which has no value";
             diagnostics.Add(Problem(
-                $"The output file name '{model.Output}' needs {what}, so no file name can be made and nothing is written; give it a value in the metadata or write '{{{name}|default}}' in the output. This is an error also without strict mode: the output decides where the file is written.",
+                $"The output file name '{template}' needs {what}, so no file name can be made and nothing is written; give it a value in the metadata or write '{{{name}|default}}' in the output. This is an error also without strict mode: the output decides where the file is written.",
                 SourceOf(model.Path),
                 model.OutputLine));
         }
@@ -983,7 +999,7 @@ internal static class ProjectLoader
         if (expanded.Length == 0 || expanded.EndsWith('/') || expanded.EndsWith('\\'))
         {
             diagnostics.Add(Problem(
-                $"The output file name '{model.Output}' expands to '{expanded}', which names no file; nothing is written.",
+                $"The output file name '{template}' expands to '{expanded}', which names no file; nothing is written.",
                 SourceOf(model.Path),
                 model.OutputLine));
             return null;
@@ -992,11 +1008,15 @@ internal static class ProjectLoader
         string path;
         try
         {
-            path = FsPath.ToForwardSlashes(FsPath.Normalize(FsPath.Join(model.Folder, expanded)));
+            path = FsPath.ToForwardSlashes(FsPath.Normalize(FsPath.Join(directory ?? model.Folder, expanded)));
         }
         catch (PathException ex)
         {
-            diagnostics.Add(Problem($"The output '{model.Output}' expands to an invalid path: {ex.Message}", SourceOf(model.Path)));
+            diagnostics.Add(Problem(
+                directory is null
+                    ? $"The output '{template}' expands to an invalid path: {ex.Message}"
+                    : $"The output '{template}' in the output directory '{directory}' is an invalid path: {ex.Message}",
+                SourceOf(model.Path)));
             return null;
         }
 

@@ -1362,6 +1362,32 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that the exact output file and the output folder cannot be combined, for the three ways to load a project,
+    ///     and that an empty or white-space folder is refused: an <see cref="ArgumentException"/> that names the overrides,
+    ///     before any file is read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkProject_Load_OutputAndOutputDirectory_AreRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(scratch, "p/a.md", "x\n");
+        var both = new ProjectOverrides { Output = "x.pdf", OutputDirectory = "out" };
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act / Assert: both set
+        var load = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", both));
+        var loadHost = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, scope, "p/printmark.yaml", both));
+        var loadFiles = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], both));
+        Assert.All([load, loadHost, loadFiles], ex => Assert.Equal("overrides", ex.ParamName));
+
+        // Act / Assert: an empty or white-space folder
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", new ProjectOverrides { OutputDirectory = "" }));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], new ProjectOverrides { OutputDirectory = "  " }));
+    }
+
+    /// <summary>
     ///     Proves that a list of Markdown files is a project of one content part, that the overrides supply the title and
     ///     the metadata, and that the overrides keep their own copy of the values they are given.
     /// </summary>

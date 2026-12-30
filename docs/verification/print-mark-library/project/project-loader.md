@@ -101,6 +101,24 @@ diagnostic is a failure.
   `ProjectLoader_Load_OutputOverride_IsUsedLiterally`: hostile field values, reserved names, rooted and parent paths, a
   late field, an output that is an input, the title fallback (with a default for another field, so no report), and the
   literal command-line path.
+- `ProjectLoader_Load_OutputDirectory_JoinsExpandedTemplateToTheFolder`,
+  `ProjectLoader_Load_OutputDirectory_OutsideTheRootsOfAContainedScope_IsAccepted`,
+  `ProjectLoader_Load_OutputDirectory_TemplateWithSubfolderAndDefault_StaysBelowTheFolder`,
+  `ProjectLoader_Load_OutputDirectory_MissingField_IsAnErrorWithNoPath`,
+  `ProjectLoader_Load_OutputDirectory_UnsafeTemplate_IsAnErrorWithNoPath` (a theory of a parent folder, a rooted path,
+  and a drive),
+  `ProjectLoader_Load_OutputDirectory_OutputThatIsAnInput_IsAnError`, and
+  `ProjectLoader_Load_WithoutOutputDirectory_KeepsTheFolderOfTheProject`
+  (`PrintMark-ProjectLoader-OutputDirectory`): the template of a shared project of a defaults file, expanded from the
+  front matter and `Meta`, joined to a relative folder; an absolute folder outside the roots of a contained scope that
+  does not exist is accepted with no diagnostic and is not created; a subfolder of the template and a default stay below
+  the folder; a field without a value, and an unsafe template, are errors with no path; an expansion that is an input
+  file is an error; and without a folder the path is below the project folder, with the literal output untouched.
+- `ProjectLoader_Load_OutputDirectory_WithoutOutput_NamesTheFileAfterTheTitle` and
+  `ProjectLoader_LoadFiles_OutputDirectory_TitleOverrideNamesTheFile`
+  (`PrintMark-ProjectLoader-OutputDirectoryDefaultName`): `{title}.pdf` in the folder for a defaults file with a title
+  (cleaned for a file name), for a heading, and for the name of the file, also for a list of files with the title of the
+  overrides; and no path for a list of files without a folder.
 - `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath`
   (`PrintMark-ProjectLoader-OutputNameMissingField`, a theory of lenient and strict mode): `{title}-{rev}.pdf` with no
   `rev`, and `{only}.pdf`, are each one `PM0012` error that names the field, the output, and the line of `output` in the

@@ -69,10 +69,10 @@ All public types are immutable and safe to share between threads.
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy; dotted paths that
   apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
-  that key, and any other index ignored with PM0037),
-  `Strict`, `Output`,
-  `ThemeFiles` (a copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries
-  rejected).
+  that key, and any other index ignored with PM0037), `Strict`, `Output` (the exact output path), `OutputDirectory` (the
+  folder of the file that the project names; it cannot be combined with `Output` and must not be empty: `Validated`,
+  called by the public `Load` and `LoadFiles` before any file is read, throws `ArgumentException`), `ThemeFiles` (a
+  copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
   four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
@@ -301,7 +301,9 @@ path argument, else `ResolvedOutputPath` of the project, and throws an `Argument
 
 #### PrintMarkProject.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
 
-Require a scope that is not null and a path or list that is not null, empty, or white space, and delegate to
+Require a scope that is not null and a path or list that is not null, empty, or white space, validate the overrides
+(`ProjectOverrides.Validated`: an `OutputDirectory` that is empty or white space, or that is set together with `Output`,
+is an `ArgumentException` that names `overrides`), and delegate to
 `ProjectLoader`; everything that is wrong in a file is a diagnostic of the returned project (see *ProjectLoader
 Design*).
 

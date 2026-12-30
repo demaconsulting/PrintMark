@@ -75,10 +75,10 @@ file when the context has one (`--project` or a positional YAML file) and the Ma
 
 **PrintHelp**: Writes the usage synopsis (the compile usage for Markdown files, the compile usage for a project file,
 and `printmark help [topic]`), the table of the compile options (the Markdown and project file arguments, `--project`,
-`--output`, the document options `--title`, `--author`, `--subject`, `--keywords`, `--language`, and `--meta`,
-`--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, and `--attach-sources`), and the table
-of the general options (including the legacy `--result` alias, the `--depth` range 1 to 6, `--file-access`, and
-`--allow-root`) to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+`--output`, `--output-dir`, the document options `--title`, `--author`, `--subject`, `--keywords`, `--language`, and
+`--meta`, `--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, and `--attach-sources`), and
+the table of the general options (including the legacy `--result` alias, the `--depth` range 1 to 6, `--file-access`,
+and `--allow-root`) to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.

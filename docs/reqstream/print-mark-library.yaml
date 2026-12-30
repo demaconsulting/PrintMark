@@ -1062,6 +1062,25 @@ sections:
           - PrintMarkLibrary_ProjectFile_PartOfEveryKindWithRunsAndTheme_CompileInOrder
           - PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture
 
+      - id: PrintMark-Lib-OutputDirectory
+        title: >-
+          The library shall let the host choose the folder of the output file while the project names the file: the
+          `output` template of the project (or `{title}.pdf` when it has none) is expanded from the metadata as usual
+          and joined to the folder instead of the folder of the project file, for a native project and for a Pandoc
+          defaults file that imports a shared project, with the folder outside the content scope allowed, and an exact
+          output file together with a folder, or an empty folder, refused.
+        tags: [system]
+        justification: |
+          A host that builds many documents wants one naming convention in a shared project and its own choice of
+          folder (a staging folder of a pipeline, for example), without rebuilding the names from the metadata itself.
+          The folder is the host's, so it is not confined like the content, and a host that gives both an exact file and
+          a folder has made a mistake that must surface at once.
+        children:
+          - PrintMark-Project-OutputDirectory
+          - PrintMark-Compiler-ProjectOutputOptions
+        tests:
+          - PrintMarkLibrary_OutputDirectory_SharedProjectAndHostFolder_WritesTheNamedFileOutsideTheContentScope
+
       - id: PrintMark-Lib-PandocImport
         title: >-
           The library shall import a Pandoc defaults file (definition.yaml) and its title file (title.txt) as the same

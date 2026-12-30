@@ -206,6 +206,19 @@ equals `"guide.pdf"`, identical to the `--output` behavior. This scenario is tes
 (value missing); an `ArgumentException` is thrown. This scenario is tested by
 `Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException`.
 
+**Context_Create_OutputDirFlag_SetsOutputDirectory**: `Context.Create` is called with `["in.md", "--output-dir",
+"build/out"]`; `OutputDirectory` equals `"build/out"`, `OutputFile` is `null`, and without the option `OutputDirectory`
+is `null`. This scenario is tested by `Context_Create_OutputDirFlag_SetsOutputDirectory`.
+
+**Context_Create_OutputDirFlag_WithoutValue_ThrowsArgumentException**: `Context.Create` is called with
+`["in.md", "--output-dir"]` (value missing) and with `["in.md", "--output-dir", "--silent"]` (another option in place
+of the value); an `ArgumentException` that says `--output-dir requires a folder argument` is thrown for both. This
+scenario is tested by `Context_Create_OutputDirFlag_WithoutValue_ThrowsArgumentException`.
+
+**Context_Create_OutputAndOutputDirFlags_DoNotSwallowEachOther**: `--output --output-dir out` and `--output-dir
+--output out.pdf` are each an `ArgumentException`, because an option does not take the other as its value. This
+scenario is tested by `Context_Create_OutputAndOutputDirFlags_DoNotSwallowEachOther`.
+
 **Context_Create_TitleAuthorSubjectLanguageFlags_SetValues**: `Context.Create` is called with the `--title`, `--author`,
 `--subject`, and `--language` options and a value for each; each property equals its value. This scenario is tested by
 `Context_Create_TitleAuthorSubjectLanguageFlags_SetValues`.

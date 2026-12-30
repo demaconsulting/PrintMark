@@ -806,6 +806,17 @@ sections:
             tests:
               - PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions
 
+          - id: PrintMark-Compiler-ProjectOutputOptions
+            title: >-
+              The Compiler shall reject overrides that give both an output file and an output folder, or an empty output
+              folder, with an argument exception when it loads a project.
+            justification: |
+              The exact file and the folder of a file that the project names are two answers to one question; a mistake
+              of
+              the caller must surface at once and not be settled by a guess.
+            tests:
+              - PrintMarkProject_Load_OutputAndOutputDirectory_AreRefused
+
           - id: PrintMark-Compiler-ProjectLoadingDiagnostics
             title: >-
               The Compiler shall report a problem with the contents of a project file as a diagnostic of the project

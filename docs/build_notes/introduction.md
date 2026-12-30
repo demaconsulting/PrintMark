@@ -84,6 +84,30 @@ below.
   only. Of the documents of the DEMA Consulting repositories, two (the C++ and the VHDL chapters of the ApiMark user
   guide, 18 fences) change for this reason; no other does.
 
+The caller can now choose the folder of the PDF file while the project names the file (#108): the new option
+`--output-dir <folder>` (`ProjectOverrides.OutputDirectory` in the library). Nothing changes for a build that does not
+use it: every existing command line and every existing PDF file are the same as with 0.1.11.
+
+- The `output` template of the project is expanded as before, from the metadata (front matter, metadata files, the
+  `metadata` of the project, and `--meta`), and the expanded path is joined to the folder instead of to the folder of
+  the project file. A field without a value is still a `PM0012` error with nothing written, `{field|default}` still
+  works, and the template must still be relative and free of `..`, so it cannot leave the folder. It works with a Pandoc
+  `definition.yaml` that imports a shared native project in another folder with
+  `x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`, which is the case that `--output` could not name
+  from fields.
+- A project that has no `output` (a defaults file, or Markdown files on the command line) writes `{title}.pdf` into the
+  folder; the title is the metadata `title`, else the first level-1 heading, else the name of the first input file, and
+  is cleaned for a file name like any other field. Markdown files given with `--output-dir` are loaded as a one-part
+  project, as they are with `--theme`, `--strict`, or `--meta`, and need no `--output`.
+- The folder is a path that you chose, like `--output`: `--file-access` and `--allow-root` do not confine it, it may lie
+  outside the repository, and it is created (with the folders above it) when it does not exist. The file is still never
+  written over an input file, the project file, a theme file, or the log file.
+- `--output` together with `--output-dir` is an error (`--output and --output-dir cannot be used together`, exit code 1,
+  nothing written), and so is an empty folder. In the library, `ProjectOverrides` with both `Output` and
+  `OutputDirectory`, or with an empty `OutputDirectory`, makes `Load` and `LoadFiles` throw `ArgumentException`.
+- The message `No output file` now names `--output-dir` as well, and a `--log` file is compared with the file that the
+  folder and the template name before it is opened, as it is for a project.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

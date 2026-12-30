@@ -21,7 +21,7 @@ the path, decides whether it may be used.
 | `include="..."` of a fenced code block | A Markdown file | The Markdown file |
 | `theme`, `resource-path` | A native project | The folder of the project file |
 | `attachments.files[].path` | A native project | The folder of the project file |
-| `output` | A native project | The folder of the project file |
+| `output` | A native project | The folder of the project file, or the `--output-dir` folder |
 | `input-files`, `metadata-files` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `resource-path` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `extends` | A theme file | The folder of the theme file |
@@ -30,7 +30,7 @@ the path, decides whether it may be used.
 | `fonts` faces, `src` and `image` of layers | `overrides` of a project | The project folder, then `resource-path` |
 | Pictures of figures | A Markdown file | The Markdown file, then `resource-path` |
 | Links to other files | A Markdown file | The Markdown file that holds the link |
-| `--output`, `--theme`, `--log` | The command line | The working folder |
+| `--output`, `--output-dir`, `--theme`, `--log` | The command line | The working folder |
 | Markdown files and `--project` | The command line | The working folder |
 | `fonts` faces, `src` and `image` of layers | A `--theme` file | Only the folder of that theme file |
 
@@ -149,14 +149,16 @@ the policy:
 | ------------ | ---------------------------------------------------------------------- | --------- |
 | Content | Markdown files, files that a project names, pictures, diagram data | Yes |
 | Host input | `--theme` files with their fonts and images, the `--project` file | No |
-| Host output | The `--output`, `--log`, and `--results` files | No |
+| Host output | The `--output` file, the `--output-dir` folder, and the `--log` and `--results` files | No |
 
 It is safe because only the person who runs the tool can name a host file, so a document cannot reach it: a picture,
 a link, or a `files` entry that names the folder of a theme is still content, and is refused outside the roots. A theme
 can read only the folder of its own file, so a `--theme` file does not open any other folder to the build. Under `block`
 a host file is even used through a link, because you chose it. The project is still a project: the files it names (its
 Markdown files, metadata files, `theme` list, and the `output` key of the project) are content and stay confined,
-so a project file cannot widen what the build may read.
+so a project file cannot widen what the build may read. The `output` key only names the file: with `--output-dir` the
+folder is your choice, so the file is written outside the roots when you say so, while the name from the project still
+cannot contain `..` or a rooted path and so cannot leave that folder. The folder is created when it is missing.
 
 ```bash
 # The project, the theme, and the output are outside the one folder that the content may use

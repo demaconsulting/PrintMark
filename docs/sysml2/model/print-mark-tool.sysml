@@ -19,6 +19,7 @@ package PrintMarkTool {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs",
+                "test/DemaConsulting.PrintMark.Tool.Tests/OutputDirectoryIntegrationTests.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs",

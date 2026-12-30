@@ -160,6 +160,53 @@ implies `within`) and an output outside the root, the output is written (the `--
 input outside the root is refused with the error about the allowed roots, exit code 1, and no output. This scenario is
 tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten`.
 
+The scenarios of the output folder (`--output-dir`) are in `CompileCommandOutputDirectoryTests.cs`. They use a small
+synthetic documentation repository: one shared project that names the file from `docnumber`, `version`, `title`,
+`subtitle`, and `docrev`, and a collection with a title page and a Pandoc defaults file that imports the shared project.
+
+**CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder**: with `--meta
+version=1.2.3 --file-access within --allow-root docs --strict` and a folder in another scratch folder that does not
+exist, the run exits with 0, the file named `10020001-1.2.3 Acme Widget Library Overview Rev A.pdf` is in the new folder
+(and the title of the document is in its information), and no PDF file is in the folder of the shared project. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder`.
+
+**CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth**: the folder is `generated`
+beside the collection and `--log` names a file in it; the PDF file and the log are written, and the log names the file.
+This scenario is tested by `CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth`.
+
+**CompileCommand_Run_OutputDirectory_MissingField_ReportsAndWritesNothing**: no `version` is given; the run exits with
+1, the error is a `PM0012` that names `{version}`, and the folder is not created. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_MissingField_ReportsAndWritesNothing`.
+
+**CompileCommand_Run_OutputAndOutputDirectory_IsAUsageErrorAndWritesNothing**: `--output` and `--output-dir` together,
+for a project and for Markdown files, exit with 1 with the message `--output and --output-dir cannot be used together`,
+and neither the file nor the folder is created. This scenario is tested by
+`CompileCommand_Run_OutputAndOutputDirectory_IsAUsageErrorAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError**: `--output-dir " "` exits with 1 and says that the
+option requires a folder. This scenario is tested by `CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError`.
+
+**CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle**: a Markdown file whose first heading is
+`User Guide` is given with `--output-dir` and no `--output`; the run exits with 0 and writes `User Guide.pdf`, and only
+that file, into the folder that it creates. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle`.
+
+**CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle**: a Pandoc defaults file with a
+`title` and no `output` writes `Widget Handbook.pdf` into the folder. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle`.
+
+**CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused**: `--log` names the file that the folder and the
+title give; the run exits with 1, reports that the log file cannot be used, and creates no file. This scenario is tested
+by `CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused**: the template names the input file and the folder
+is the folder of the input; the run exits with 1 with `also an input file` and the input keeps its content. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_TemplateWithParentFolder_IsRefused**: a template `../escape.pdf` is an error
+(`must be a relative path without '..'`), exit code 1, and nothing is written next to the folder or in it. This scenario
+is tested by `CompileCommand_Run_OutputDirectory_TemplateWithParentFolder_IsRefused`.
+
 **CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput**: A project outside the only allowed root names a
 Markdown file inside it; the project is read through the host scope, the exit code is 0, and the output outside the root
 is written. This scenario is tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput`.

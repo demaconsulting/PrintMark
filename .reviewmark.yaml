@@ -375,6 +375,7 @@ reviews:
       - "docs/verification/print-mark-library/project/project-loader.md"              # unit verification
       - "src/DemaConsulting.PrintMark/Project/ProjectLoader.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderOutputDirectoryTests.cs"  # unit tests (output folder)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
@@ -1048,6 +1049,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TypedFilesIntegrationTests.cs"  # integration tests (typed files)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/OutputDirectoryIntegrationTests.cs"  # integration (output folder)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
@@ -1159,6 +1161,7 @@ reviews:
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs"  # unit tests (project mode)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandOutputDirectoryTests.cs"  # unit (output folder)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandThemeProtectionTests.cs"  # unit tests (theme files)
 
   # PrintMarkTool-SelfTest Review (one per subsystem)

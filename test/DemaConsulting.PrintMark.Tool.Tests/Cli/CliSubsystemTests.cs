@@ -731,6 +731,56 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that <c>--output-dir</c> flows from the context through the compile command to the project loader and the
+    ///     host scope: a Pandoc defaults file that imports a shared project names the file from its metadata, in a folder
+    ///     outside the allowed roots that did not exist.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder()
+    {
+        // Arrange: a shared project with a naming template, a collection with a title page, and a staging folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        using var staging = ScratchDirectory.Create("printmark_staging_");
+        folder.WriteText("docs/theme/shared.yaml", "printmark: 1\noutput: \"{docnumber}-{title} Rev {docrev}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        folder.WriteText("docs/overview/title.txt", "---\ntitle: Acme Widget Library\ndocnumber: \"10020001\"\ndocrev: A\n---\n");
+        folder.WriteText("docs/overview/intro.md", "# Introduction\n\nText.\n");
+        var definition = folder.WriteText("docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+        var target = Path.Join(staging.Path, "artifacts");
+
+        // Act
+        using var context = Context.Create(["--silent", definition, "--file-access", "within", "--allow-root", Path.Join(folder.Path, "docs"), "--strict", "--output-dir", target]);
+        CompileCommand.Run(context);
+
+        // Assert
+        Assert.Equal(0, context.ExitCode);
+        Assert.True(File.Exists(Path.Join(target, "10020001-Acme Widget Library Rev A.pdf")));
+        Assert.Single(Directory.GetFiles(target));
+    }
+
+    /// <summary>
+    ///     Test that <c>--output</c> and <c>--output-dir</c> together are refused by the compile command with exit code 1,
+    ///     and that nothing is written: not the file, and not the folder.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+        var exact = folder.PathOf("exact.pdf");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output", exact, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output and --output-dir cannot be used together", error);
+        Assert.False(File.Exists(exact));
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>

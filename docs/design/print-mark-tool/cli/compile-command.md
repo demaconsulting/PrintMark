@@ -10,11 +10,11 @@ options and the project overrides from the `Context` and the `SOURCE_DATE_EPOCH`
 compilation, reports every diagnostic, and writes the PDF file only when there is no error. It decides nothing about the
 appearance of the document; that is the library's work, and nothing about which files it may touch; that is the two file
 scopes of the `Context`: the content scope, which holds the link mode and the roots that the user chose, and the trusted
-host scope for the files that the user chose for the run (the theme, the root project file, the output, the log file,
-and the results file), which those options do not confine (the one deliberate relaxation of confinement; a document
-cannot name a host input). It also decides nothing about the content of a project, its parts, or its theme layers: the
-library loads and layers them, and this unit only names the files and passes the command-line values as the highest
-level.
+host scope for the files that the user chose for the run (the theme, the root project file, the output, the output
+folder, the log file, and the results file), which those options do not confine (the one deliberate relaxation of
+confinement; a document cannot name a host input). It also decides nothing about the content of a project, its parts, or
+its theme layers: the library loads and layers them, and this unit only names the files and passes the command-line
+values as the highest level.
 
 #### Data Model
 
@@ -27,10 +27,10 @@ the creation date of the PDF file, as defined by the Reproducible Builds project
 through which `Run(Context, CompileFunction)` compiles; tests replace the library with it to verify the handling of an
 error diagnostic, which the library reports for no Markdown today.
 
-The unit reads these values of the `Context`: `InputFiles`, `ProjectFiles`, `OutputFile`, `Title`, `Author`, `Subject`,
-`Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`, `SystemFonts`, `Meta`,
-`Strict`, and `ThemeFiles`, and its `Files` (content) and `Host` scopes and `IsSameFile` decision. It writes only
-through `WriteLine`, `WriteWarning`, and `WriteError`.
+The unit reads these values of the `Context`: `InputFiles`, `ProjectFiles`, `OutputFile`, `OutputDirectory`, `Title`,
+`Author`, `Subject`, `Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`,
+`SystemFonts`, `Meta`, `Strict`, and `ThemeFiles`, and its `Files` (content) and `Host` scopes and `IsSameFile`
+decision. It writes only through `WriteLine`, `WriteWarning`, and `WriteError`.
 
 #### Key Methods
 
@@ -44,26 +44,32 @@ through `WriteLine`, `WriteWarning`, and `WriteError`.
 
 Steps:
 
-1. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
+1. Check the two options that choose the output with `CheckOutputOptions`: `--output` together with `--output-dir`, and
+   an `--output-dir` that is white space, are errors (`--output and --output-dir cannot be used together ...`,
+   `--output-dir requires a folder`) that end the run, with the pending log opened for the message and nothing read or
+   written. The check needs only the arguments, so it precedes everything else.
+2. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
-2. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
-   stop after the first of the two that reports an error.
-3. When the context has theme files, is strict (`--strict`), or has `--meta` pairs, call `RunThemedFiles` (below) and
-   end the run: the theme layering, the strict mode, and the metadata tree exist only in a project, so the files must be
-   loaded as one for those options to take effect (without this step `--strict` and `--meta` were silently ignored for
-   Markdown files). Plain files without any of the three take the direct path below, where the library reads the front
+3. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
+   stop after the first of the two that reports an error (the pending log is opened first, so the error reaches it).
+4. When the context has theme files, is strict (`--strict`), has `--meta` pairs, or has an output folder
+   (`--output-dir`), call `RunThemedFiles` (below) and
+   end the run: the theme layering, the strict mode, the metadata tree, and the default file name (the title) exist only
+   in a project, so the files must be loaded as one for those options to take effect (without this step `--strict` and
+   `--meta` were silently ignored for
+   Markdown files). Plain files without any of the four take the direct path below, where the library reads the front
    matter of the files as the metadata of the document (the same lowest level of metadata as in a project), so that the
    options only add what the files cannot say.
-4. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
+5. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
    the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
-5. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
+6. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
    through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
    diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for
    example an invalid language tag) is reported as an error, with the `(Parameter '...')` suffix removed from its
    message, and the run ends.
-6. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
+7. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
    report that the output file was not written and end the run.
-7. Write the bytes with `context.Host.Write` (the output file is a host output; see *Output writing* below) and report
+8. Write the bytes with `context.Host.Write` (the output file is a host output; see *Output writing* below) and report
    `Wrote {file} ({n} page|pages)`.
 
 **RunProject**: Compiles the project that the context names, a native `printmark.yaml` or a Pandoc defaults file.
@@ -79,7 +85,8 @@ and hands the loaded project to `CompileLoaded`. The library decides whether the
 resolves the paths in it; every file it names is read through the content scope of the context, so `--file-access`
 governs it.
 
-**RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, or `--meta`.
+**RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, `--meta`, or
+`--output-dir`.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
@@ -89,8 +96,8 @@ Loads the input files as a project of one content part with
 `ThemeSource.FromHostFile(context.Host, path)`, so each is read through the host scope with its assets from its own
 folder; a theme that cannot be read is a PM0012 error of the load), so that the theme layering, the strict mode, and the
 `--meta` values of the library apply, and compiles it with `CompileLoaded`. The checks of the input files have already
-been made by `CheckArguments`. There is no project file, and the log (not deferred without a project file) is already
-open.
+been made by `CheckArguments`. There is no project file; the log is deferred (opened by `CompileLoaded` after the load)
+when the run has theme files or an output folder, and otherwise is already open.
 
 **CompileLoaded**: Compiles a loaded project and writes the PDF file.
 
@@ -98,7 +105,9 @@ open.
   `string? projectFile` — the project file, or `null` for Markdown files, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
 
-First takes the output file from the context (taken literally) or else from the resolved `output` of the project, and
+First takes the output file from the context (taken literally), else from the resolved output path of the project (the
+`output` template of the project, expanded and joined to the `--output-dir` folder when one was given, or the project
+folder otherwise; with a folder and no `output` the library makes the name `{title}.pdf`), and
 opens the pending log with `Context.OpenPendingLog`, passing the project file, every input file of the project, the
 output file, the files that configure the document (`PrintMarkProject.ConfigurationFiles`: the project files, the theme
 files, and every file that a theme extends) and the theme files of the command line: the log replaces the file at its
@@ -134,9 +143,10 @@ file '{file}' was not found"); every problem is reported, so one run shows all o
 Builds the metadata map from the `--meta` pairs in order (the last of a repeated key wins), then sets `subject`,
 `language`, and (joined with `, `) `keywords` from their options, so that the specific options beat `--meta` for the
 same key; passes `Title` and `Author` (which the library lets beat the metadata map), the output file (used literally,
-with no fields expanded), the theme files (each as a `ThemeSource.FromHostFile` source of `Themes`), the base of Pandoc
-paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves the choice to the defaults
-file), and `Strict` only when the flag was given (`null` leaves the decision to the project).
+with no fields expanded) or the output folder (`OutputDirectory`, which the library joins to the expanded name; the
+context never holds both, because `Run` refuses that), the theme files (each as a `ThemeSource.FromHostFile` source of
+`Themes`), the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves
+the choice to the defaults file), and `Strict` only when the flag was given (`null` leaves the decision to the project).
 
 The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
 `--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,
@@ -152,19 +162,31 @@ ignores the value and reports the warning PM0037,
 which `ReportDiagnostics` writes like any other diagnostic (to the error channel, with no file name for Markdown
 files, which have no project file) and which strict mode makes an error.
 
+**CheckOutputOptions**: Checks the two options that choose the output.
+
+- *Parameters*: `Context context`.
+- *Returns*: `bool` — `true` when the options can be used; otherwise one error was reported.
+
+`--output` is the exact file (no field is expanded) and `--output-dir` the folder of the file that the project names, so
+a command line that gives both is an error, and so is a folder that is empty or white space. The check reads no file and
+runs first in `Run`, so nothing is created or written after it fails.
+
 **CheckArguments**: Checks the input files and the output file of the context.
 
 - *Parameters*: `Context context` — the context to check.
 - *Returns*: `bool` — `true` when the compilation can start; otherwise at least one error was reported.
 
-Reports an error when there are no input files (the message names the usage `printmark <input.md>... --output
-<file.pdf>`) or no output file. Then asks the scope with `TryFileExists` about every input file and reports one error
-for every input that does not exist, and one error with the reason of the scope for every input that the scope refuses
-(a link that the mode does not allow, a path outside the roots), so that one run shows all of them. For the files that
-exist, it asks whether two names are the same file with `Context.IsSameFile`: a file listed a second time is an error
-(it would repeat its content), and an input that is the same file as the output is an error (the output would replace
-the source). The comparison uses the real paths and file identities that the scope reports, so it follows every link on
-the path of both names and recognizes hard links, and it is the one that `Context` uses for the log file.
+Reports an error when there are no input files (the message names the usage
+`printmark <input.md>... --output <file.pdf>`) or when neither an output file nor an output folder is given (the message
+names both options). Then asks the scope with `TryFileExists` about every input file and reports one error for every
+input that does not exist, and one error with the reason of the scope for every input that the scope refuses (a link
+that the mode does not allow, a path outside the roots), so that one run shows all of them. For the files that exist, it
+asks whether two names are the same file with `Context.IsSameFile`: a file listed a second time is an error (it would
+repeat its content), and an input that is the same file as the output is an error (the output would replace the source).
+The comparison uses the real paths and file identities that the scope reports, so it follows every link on the path of
+both names and recognizes hard links, and it is the one that `Context` uses for the log file. With an output folder
+there is no output file yet at this point, so the comparison with the output is made by `CompileLoaded`, once the
+project has worked out the name.
 
 **TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
 
@@ -183,15 +205,17 @@ not '{value}'`.
 - *Postconditions*: Either the output file holds exactly the bytes of the PDF file or, when an exception propagated, the
   output file is as it was before and no temporary file remains.
 
-The unit calls `context.Host.Write(outputFile, stream => stream.Write(pdf))` for the `--output` file and
-`context.Files.Write` for the output that a project names (content). FileScope creates the missing folders of the output
-file, streams the bytes into a temporary file in the same folder, and replaces the output file in one step when the
-callback returns; it replaces a symbolic link or hard link at the output path as a name instead of writing through it,
-and, for the content scope in the `within` and `block` modes, it refuses a path outside the roots before it creates
-anything (the host scope has no roots). If the write fails (a full disk, no permission, an output path that is an
-existing folder), the temporary file is removed and the exception propagates. The output file is reached only by the
-final replacement, so a failed compilation or a failed write never touches an existing file. The unit has no writer of
-its own.
+The unit calls `context.Host.Write(outputFile, stream => stream.Write(pdf))` for the `--output` file and for the file
+that the project resolved inside the `--output-dir` folder (the folder is chosen by the invoker, like the output file,
+so the roots of the content do not apply, and a path that leaves it is not possible: the project refuses a name with
+`..`), and `context.Files.Write` for the output that a project names without a folder (content). FileScope creates the
+missing folders of the output file, streams the bytes into a temporary file in the same folder, and replaces the output
+file in one step when the callback returns; it replaces a symbolic link or hard link at the output path as a name
+instead of writing through it, and, for the content scope in the `within` and `block` modes, it refuses a path outside
+the roots before it creates anything (the host scope has no roots). If the write fails (a full disk, no permission, an
+output path that is an existing folder), the temporary file is removed and the exception propagates. The output file is
+reached only by the final replacement, so a failed compilation or a failed write never touches an existing file. The
+unit has no writer of its own.
 
 **CreateOptions**: Builds the `CompileOptions` from the context.
 

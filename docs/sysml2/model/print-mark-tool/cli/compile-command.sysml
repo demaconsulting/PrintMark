@@ -2,13 +2,14 @@ package PrintMarkTool_CompileCommand {
     private import SoftwareItemMetadata::*;
 
     part def CompileCommand {
-        doc /* Compile command: checks the input files or the project file and the output file, builds the compile options and the project overrides from the context, runs the PrintMark library (also for themes, strict mode, PDF/A, attachments, the use of installed fonts, and the base of Pandoc paths), reports its diagnostics, and writes the PDF file. The theme files, the root project file, and the --output file are host inputs and outputs read and written through the host scope of the context; every other file goes through its content scope. */
+        doc /* Compile command: checks the input files or the project file and the output file, builds the compile options and the project overrides from the context, runs the PrintMark library (also for themes, strict mode, PDF/A, attachments, the use of installed fonts, and the base of Pandoc paths), reports its diagnostics, and writes the PDF file. The theme files, the root project file, the --output file, and the --output-dir folder are host inputs and outputs read and written through the host scope of the context; every other file goes through its content scope. With --output-dir (not together with --output) Markdown files are loaded as a project, the project works out the file name (the output template or {title}.pdf) inside that folder, and the host scope creates the folder. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs",
-                "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs");
+                "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs",
+                "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandOutputDirectoryTests.cs");
             designFiles = ("docs/design/print-mark-tool/cli/compile-command.md");
             verificationFiles = ("docs/verification/print-mark-tool/cli/compile-command.md");
             requirementFiles = ("docs/reqstream/print-mark-tool/cli/compile-command.yaml");

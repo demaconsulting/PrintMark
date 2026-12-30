@@ -138,6 +138,18 @@ internal sealed class Context : IDisposable
     public string? OutputFile { get; private init; }
 
     /// <summary>
+    ///     Gets the folder that the PDF file is written in (<c>--output-dir</c>), or <see langword="null"/> when none was
+    ///     given.
+    /// </summary>
+    /// <remarks>
+    ///     The file name comes from the <c>output</c> template of the project, expanded from the metadata, or is
+    ///     <c>{title}.pdf</c> when the project has none. Like <see cref="OutputFile"/> the folder is chosen by the person who
+    ///     runs the tool, so it is a host path that <c>--file-access</c> and <c>--allow-root</c> do not confine, and it
+    ///     cannot be combined with <see cref="OutputFile"/>.
+    /// </remarks>
+    public string? OutputDirectory { get; private init; }
+
+    /// <summary>
     ///     Gets the document title, or <see langword="null"/> to let the compiler choose one.
     /// </summary>
     public string? Title { get; private init; }
@@ -294,6 +306,7 @@ internal sealed class Context : IDisposable
             PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
+            OutputDirectory = parser.OutputDirectory,
             Title = parser.Title,
             Author = parser.Author,
             Subject = parser.Subject,
@@ -313,9 +326,9 @@ internal sealed class Context : IDisposable
             var opened = false;
             try
             {
-                // A project names its files itself, and a theme file names the files it extends, so the opening waits until
-                // they are known and compared
-                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
+                // A project names its files itself, a theme file names the files it extends, and an output folder gets its
+                // file name from the metadata of the document, so the opening waits until they are known and compared
+                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0 || result.OutputDirectory is not null)
                 {
                     result.DeferLogFile(parser.LogFile);
                 }
@@ -660,6 +673,7 @@ internal sealed class Context : IDisposable
             "--results", "--result",
             "--depth",
             "-o", "--output",
+            "--output-dir",
             "--title",
             "--author",
             "--subject",
@@ -723,6 +737,11 @@ internal sealed class Context : IDisposable
         ///     Gets the output file path.
         /// </summary>
         public string? OutputFile { get; private set; }
+
+        /// <summary>
+        ///     Gets the output folder given with <c>--output-dir</c>.
+        /// </summary>
+        public string? OutputDirectory { get; private set; }
 
         /// <summary>
         ///     Gets the document title.
@@ -878,6 +897,10 @@ internal sealed class Context : IDisposable
                 case "-o":
                 case "--output":
                     OutputFile = GetRequiredStringArgument(arg, args, index, "a filename argument");
+                    return index + 1;
+
+                case "--output-dir":
+                    OutputDirectory = GetRequiredStringArgument(arg, args, index, "a folder argument");
                     return index + 1;
 
                 case "--title":

@@ -55,7 +55,8 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Role*: Provider.
 - *Contract*: A trusted scope (links followed, no roots) with the base folder of `Context.Files`, whatever
   `--file-access` and `--allow-root` say. The `--theme` files (with the assets next to them), the root project file,
-  and the `--output`, `--log`, and `--results` files are read and written through it: they are chosen by the
+  and the `--output` file, the `--output-dir` folder, and the `--log` and `--results` files are read and written through
+  it: they are chosen by the
   invoker and cannot be named by a document, so the options that confine the content do not apply to them.
 - *Constraints*: Owned by the `Context` and released by `Context.Dispose`.
 
@@ -126,9 +127,11 @@ compile (Markdown files, or a project file with `--project`), the document optio
   metadata, themes, strict, the base of Pandoc paths) as its highest level; otherwise checks the input and output files.
   Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page size, layout flags, PDF/A
   level, and attach-sources choice only when the user gave them), reports the diagnostics, and, when there is no error,
-  writes the PDF file (through the host scope for `--output` and through the content scope for the output that a project
-  names; the scope replaces the output file only when the whole file was written) and reports it. Every problem that the
-  user can fix is reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
+  writes the PDF file (through the host scope for `--output` and for the file in the `--output-dir` folder, and through
+  the content scope for the output that a project names; the scope replaces the output file only when the whole file was
+  written) and reports it. With `--output-dir` the Markdown files are loaded as a project too (the file is named after
+  the title), and `--output` together with `--output-dir` is a usage error. Every problem that the user can fix is
+  reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 

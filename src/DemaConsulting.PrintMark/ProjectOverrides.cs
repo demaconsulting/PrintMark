@@ -135,9 +135,75 @@ public sealed class ProjectOverrides
     ///     folder of the project). A path that is set wins over it and is used as written: no fields are expanded, and a
     ///     relative path is resolved by the file scope against its base folder (not the folder of the project file). It is
     ///     <see cref="PrintMarkProject.ResolvedOutputPath"/>, and the file scope still decides whether it may be written.
-    ///     The host must choose a path that is not an input file of the project.
+    ///     The host must choose a path that is not an input file of the project. It cannot be combined with
+    ///     <see cref="OutputDirectory"/>: loading a project with both set throws <see cref="ArgumentException"/>.
     /// </remarks>
     public string? Output { get; init; }
+
+    /// <summary>
+    ///     Gets the folder that the output file is written in, with the file name made from the <c>output</c> of the project,
+    ///     or <see langword="null"/> to write relative to the folder of the project file.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <see langword="null"/> by default. A folder that is set moves the output without changing its name: the
+    ///         <c>output</c> template of the project is expanded exactly as it is without the folder (from the layered
+    ///         metadata: the front matter of the input files, the metadata files, the inline <c>metadata</c> of the project,
+    ///         and <see cref="Meta"/>; a field without a value is a <c>PM0012</c> error and <c>{field|default}</c> works),
+    ///         it must still be a relative path without <c>..</c> (subfolders are allowed), and the expanded path is joined
+    ///         to this folder instead of to the folder of the project file. That is how every document of a repository
+    ///         keeps the naming convention of one shared project while the caller chooses where the PDF files go.
+    ///     </para>
+    ///     <para>
+    ///         A project that has no <c>output</c> (a Pandoc defaults file, or a list of Markdown files loaded with
+    ///         <see cref="PrintMarkProject.LoadFiles"/>) gets the template <c>{title}.pdf</c> in this folder: the title is the
+    ///         metadata <c>title</c>, else the first level-1 heading, else the name of the first input file, and it is
+    ///         turned into a file name like any other field. The folder is a path chosen by the host, as
+    ///         <see cref="Output"/> is, so it may lie outside the roots of a contained scope and it is not checked by the
+    ///         loader; the folder need not exist, because the file scope that writes the file creates missing folders. The
+    ///         path of the file is <see cref="PrintMarkProject.ResolvedOutputPath"/> (a relative folder stays relative to
+    ///         the base folder of the file scope), and the host writes it through a scope that allows that folder, for
+    ///         example the scope that is not confined (<see cref="PrintMarkCompiler.Compile(PrintMarkProject, DemaConsulting.FileScope.Scope, string?)"/>).
+    ///     </para>
+    ///     <para>
+    ///         The value must not be empty or white space, and it cannot be combined with <see cref="Output"/>: both are
+    ///         refused when the project is loaded (<see cref="ArgumentException"/>), because one names the file and the
+    ///         other the folder of a file that is named by the project.
+    ///     </para>
+    /// </remarks>
+    public string? OutputDirectory { get; init; }
+
+    /// <summary>
+    ///     Gives the overrides that a load uses after checking the combinations that no single property can check.
+    /// </summary>
+    /// <remarks>
+    ///     The two output settings are properties with <see langword="init"/> accessors, so neither can see the other when
+    ///     it is set; the public entry points that load a project call this method instead, before any file is read. It
+    ///     has no side effect.
+    /// </remarks>
+    /// <param name="overrides">The overrides of the caller, or <see langword="null"/> for none.</param>
+    /// <returns>The overrides, or a default instance (no override at all) when <paramref name="overrides"/> is null.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when both <see cref="Output"/> and <see cref="OutputDirectory"/> are set, or when
+    ///     <see cref="OutputDirectory"/> is empty or white space.
+    /// </exception>
+    internal static ProjectOverrides Validated(ProjectOverrides? overrides)
+    {
+        overrides ??= new ProjectOverrides();
+
+        // A folder that is set must name something, and the exact output path leaves no file name for the folder to hold
+        if (overrides.OutputDirectory is not null && string.IsNullOrWhiteSpace(overrides.OutputDirectory))
+        {
+            throw new ArgumentException("The output directory must not be empty or white space.", nameof(overrides));
+        }
+
+        if (overrides.OutputDirectory is not null && overrides.Output is not null)
+        {
+            throw new ArgumentException("The overrides cannot set both Output (the exact output file) and OutputDirectory (the folder for the file that the project names).", nameof(overrides));
+        }
+
+        return overrides;
+    }
 
     /// <summary>
     ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to: <see langword="true"/> for the

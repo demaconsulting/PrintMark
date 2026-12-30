@@ -31,7 +31,8 @@ directory taken once when the scope is created) by default, or a contained scope
 
 **Host**: `Scope` — the host scope: a trusted scope (links followed, no roots) with the base folder of `Files`,
 through which the tool reads what the person who runs it chose (the `--theme` files with their assets and the root
-project file) and writes the `--output`, `--log`, and `--results` files. `--file-access` and `--allow-root` do not
+project file) and writes the `--output` file, the `--output-dir` folder, and the `--log` and `--results` files.
+`--file-access` and `--allow-root` do not
 confine it: those files are chosen by the invoker and cannot be named by a document, which is the one deliberate
 relaxation of confinement (the content scope is not touched, and a document cannot reach a host input through it).
 The context owns it and disposes it.
@@ -71,6 +72,13 @@ into the metadata, such as `author.0.name`.
 apply after the theme files of a project and below its overrides.
 
 **OutputFile**: `string?` — Path supplied after `-o` or `--output`, or `null` when none was given.
+
+**OutputDirectory**: `string?` — Folder supplied after `--output-dir`, or `null` when none was given. It is the folder
+of the file that the project names (its `output` template, expanded, or `{title}.pdf`), not a file, and it is kept apart
+from `OutputFile`; the context only holds it (an empty value, and the combination with `--output`, are refused by
+`CompileCommand`, so that `--help` and the other commands are not affected). A value that is missing, or that is another
+option of the tool, is an `ArgumentException` like any option with a value. The log file is deferred, as it is with a
+project file or a theme file, because the file that the folder and the template name is known only after the load.
 
 **Title**, **Author**, **Subject**: `string?` — the values of `--title`, `--author`, and `--subject`, or `null`. A null
 title lets the compiler choose one.

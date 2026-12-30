@@ -549,6 +549,40 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the output folder of the overrides takes the place of the project folder for the name that a shared
+    ///     project gives to a Pandoc defaults file that imports it from another folder: the name is made from the front
+    ///     matter and <c>--meta</c>, a missing field is an error with no path, and an unsafe template stays refused.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder()
+    {
+        // Arrange: a shared project in docs/theme, and two collections that import it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/theme/shared.yaml", "printmark: 1\noutput: \"{docnumber}-{version} {title} Rev {docrev}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/theme/unsafe.yaml", "printmark: 1\noutput: \"../{title}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/overview/title.txt", "---\ntitle: Acme Widget Library\ndocnumber: \"10020001\"\ndocrev: A\n---\n");
+        Write(scratch, "docs/overview/intro.md", "# Introduction\n\nText.\n");
+        Write(scratch, "docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+        Write(scratch, "docs/overview/unsafe.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/unsafe.yaml, base: defaults-file}\n");
+        var overrides = new ProjectOverrides { OutputDirectory = "docs/overview/generated", Meta = new Dictionary<string, string> { ["version"] = "1.2.3" } };
+
+        // Act
+        var named = Load(scratch, "docs/overview/definition.yaml", overrides);
+        var withoutVersion = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { OutputDirectory = "docs/overview/generated" });
+        var unsafeTemplate = Load(scratch, "docs/overview/unsafe.yaml", overrides);
+        var withoutFolder = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { Meta = overrides.Meta });
+
+        // Assert: the name is in the folder of the caller, and without a folder it is where it always was
+        Assert.Empty(named.Diagnostics);
+        Assert.Equal("docs/overview/generated/10020001-1.2.3 Acme Widget Library Rev A.pdf", named.ResolvedOutputPath);
+        Assert.True(withoutVersion.HasErrors);
+        Assert.Null(withoutVersion.ResolvedOutputPath);
+        Assert.True(unsafeTemplate.HasErrors);
+        Assert.Null(unsafeTemplate.ResolvedOutputPath);
+        Assert.Equal("docs/theme/10020001-1.2.3 Acme Widget Library Rev A.pdf", withoutFolder.ResolvedOutputPath);
+    }
+
+    /// <summary>
     ///     Proves that the output template of a project reads the constants of the theme, layered from the theme file and
     ///     the overrides of the project, that characters which a file name cannot hold are replaced in the value of a
     ///     constant, and that a missing constant is a note, not an error.

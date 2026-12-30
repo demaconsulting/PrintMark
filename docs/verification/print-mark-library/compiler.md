@@ -302,6 +302,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   plain sources works the same way.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
+- `PrintMarkProject_Load_OutputAndOutputDirectory_AreRefused` (`PrintMark-Compiler-ProjectOutputOptions`): overrides
+  with both `Output` and `OutputDirectory` make `Load`, the host form of `Load`, and `LoadFiles` throw an
+  `ArgumentException` that names `overrides`, and an empty or white-space `OutputDirectory` is refused for `Load` and
+  `LoadFiles`.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
   and a metadata value of the overrides, and changing the dictionary afterwards does not change the overrides.
 - `PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning`: the same broken link is an error

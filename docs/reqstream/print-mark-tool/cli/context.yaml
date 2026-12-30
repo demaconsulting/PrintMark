@@ -36,6 +36,19 @@ sections:
                   - Context_Create_ShortOutputFlag_SetsOutputFile
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
 
+              - id: PrintMark-Context-OutputDirectory
+                title: >-
+                  The Context class shall take the output folder from the `--output-dir` option, keep it apart from the
+                  output file, and reject the option when its value is missing.
+                justification: |
+                  The caller names the folder for a file that the project names. An option without its value would
+                  otherwise swallow the next option or leave the folder undefined, and the folder must not be mistaken
+                  for the exact output file.
+                tests:
+                  - Context_Create_OutputDirFlag_SetsOutputDirectory
+                  - Context_Create_OutputDirFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_OutputAndOutputDirFlags_DoNotSwallowEachOther
+
               - id: PrintMark-Context-DocumentOptions
                 title: >-
                   The Context class shall take the title, author, subject, and language from the `--title`,

@@ -79,12 +79,38 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, `Themes` (themes given as
-text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file,
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`,
+`Themes` (themes given as text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a
+Pandoc defaults file,
 `false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
 offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
+
+`OutputDirectory` is the library counterpart of `--output-dir`: the `output` template of the project is expanded as
+usual from the metadata (a field without a value is a `PM0012` error and `ResolvedOutputPath` is `null`) and the
+result is joined to this folder instead of the folder of the project file; a project without `output` (or a list of
+Markdown files) gets `{title}.pdf`. The folder is chosen by the host, so the loader does not confine it and it need not
+exist, and the scope that writes the file (`Compile(project, scope)`) decides whether it may be written and creates the
+missing folders. `Output` and `OutputDirectory` cannot both be set, and the folder must not be empty:
+`Load` and `LoadFiles` throw an `ArgumentException` for either mistake.
+
+```csharp
+using var scope = Scope.Trusted();
+var overrides = new ProjectOverrides
+{
+    OutputDirectory = "artifacts/documents",
+    Meta = new Dictionary<string, string> { ["version"] = "1.2.3" },
+};
+PrintMarkProject project = PrintMarkProject.Load(scope, "docs/overview/definition.yaml", overrides);
+
+// Below artifacts/documents, such as "artifacts/documents/10020001-1.2.3 Acme Widget Library Overview Rev A.pdf"
+Console.WriteLine(project.ResolvedOutputPath);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, scope);
+}
+```
 
 The diagnostics of loading are part of the `CompileResult` of a project, followed by those of the compilation. In a
 strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an

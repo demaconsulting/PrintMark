@@ -255,7 +255,8 @@ Reference*.
   field. The one exception is a field of the `output` file name of a project: it is an error (`PM0012`,
   `The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`) with or without strict
   mode, at the line of `output` in the project file, with no output path, so that nothing is written and a file that is
-  already there is left as it is. Add the value, or write `{rev|draft}`.
+  already there is left as it is. Add the value, or write `{rev|draft}`. The same holds when the `output` template is
+  used with an output folder (`--output-dir`), and for the default `{title}.pdf` of a project that has no `output`.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -409,7 +410,8 @@ no code. They all exit with code 1 and write no PDF file:
 | Message | Cause |
 | -------------------------------------------------- | --------------------------------------------------------------- |
 | `No input files` | No Markdown file and no project file was given |
-| `No output file` | There is no `--output` and the project sets no `output` |
+| `No output file` | There is no `--output` or `--output-dir`, and the project sets no `output` |
+| `--output and --output-dir cannot be used together` | Both options were given; use one |
 | `Input file '...' was not found` | An input file does not exist |
 | `Input file '...' is listed more than once` | Two names reach the same file |
 | `The output file '...' is also an input file` | The output would replace an input |
