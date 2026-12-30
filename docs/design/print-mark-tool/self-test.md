@@ -40,11 +40,12 @@ calls `Validation.Run(context)`. The flow within `Validation.Run` is:
 4. Totals are printed; `WriteError` is used for the failed count if any tests failed.
 5. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported file extension causes
    `WriteError` to be called and no file is written. A results file that is an input file, the output file, or the log
-   file of the run is refused (`Context.FindCollision`), and so is a failure to create the folder of the results file or
+   file of the run is refused (the preflight of `Context.FindPreflightConflict`), and so is a failure to create the
+   folder of the results file or
    to write the file (for example, a file stands where the folder must be): both are caught and reported through
    `WriteError` as `Error: Failed to write results file: {reason}`, so `context.ExitCode` becomes 1 and the exception
-   does not escape. The file is written through the scope of the context, so the link mode and roots that the user chose
-   govern it too.
+   does not escape. The file is written through the host scope of the context (staged in a temporary file beside the
+   path and replaced in one step), and a path that is a file that the run read is refused when it is written.
 
 The determinism test (`RunDeterministicOutputTest`) compiles the sample twice in the same process, so both runs use the
 same runtime, with identical inputs and options, and passes only when the two PDF files are identical byte for byte.

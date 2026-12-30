@@ -219,7 +219,10 @@ These options confine the content of a document (Markdown files, the files a pro
 files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with the
 fonts and images beside them, the project file of `--project`, and the `--output` file, the `--output-dir` folder, and
 the `--log` and `--results` files. A theme reads only the folder of its own file. This is the one deliberate relaxation
-of the policy:
+of the policy. A run never replaces or truncates a file that it read: the PDF file, the log, and the results file are
+written to a temporary file beside the target and replace it at the end of the run only when it is not one of the files
+that the run read (an input, a project, a theme, an include, a picture, diagram data, a font, ...), so the log appears
+at its path when the run ends, and a library caller can pass a `FileReadLog` to ask the same question:
 
 ```bash
 # The project, the theme, and the output may be outside the one folder that the content may use

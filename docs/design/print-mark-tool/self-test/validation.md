@@ -127,14 +127,15 @@ otherwise the test is failed with that text as its error message and `Context.Wr
 
 Determines the format from the file extension: `.trx` uses `TrxSerializer.Serialize`; `.xml` uses
 `JUnitSerializer.Serialize`. Any other extension calls `context.WriteError` with a descriptive message and returns
-without writing. Then it asks `context.FindCollision` whether the results file is the same file as an input file, the
-output file, or the log file of the run, and reports `Failed to write results file: {reason}` without writing when it
-is (a results file replaces whatever is at its path). Otherwise it writes the file with `context.Files.WriteAllText`,
-which creates the folder of the results file when it does not exist and writes the file atomically, replacing a link or
-hard link at the path instead of writing through it. Folder-creation and file-write exceptions that the scope and the
-write document (`IOException`, `UnauthorizedAccessException`, `NotSupportedException`, and `ArgumentException`) are
-caught by an exception filter and reported via `context.WriteError`; any other exception is a defect of the tool and
-propagates to `Program.Main`.
+without writing. Then it asks `context.FindPreflightConflict` whether the results file is a file that the command line
+names as an input, the output file, or the log file of the run, and reports
+`Failed to write results file: the file {reason}` without writing when it is. Otherwise it writes the file with
+`context.WriteOutputFile(context.Host, ...)`, which stages the bytes in a temporary file beside the path (creating the
+folder of the results file when it does not exist), refuses a path that is a file that the run read, and replaces the
+file in one step, replacing a link or hard link at the path instead of writing through it. Folder-creation and
+file-write exceptions that the scope and the write document (`IOException`, `UnauthorizedAccessException`,
+`NotSupportedException`, and `ArgumentException`) are caught by an exception filter and reported via
+`context.WriteError`; any other exception is a defect of the tool and propagates to `Program.Main`.
 
 **CreateTestResult**: Creates a `TestResult` pre-populated with class and code-base metadata.
 

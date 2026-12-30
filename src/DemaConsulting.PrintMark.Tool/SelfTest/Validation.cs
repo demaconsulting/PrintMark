@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Runtime.InteropServices;
+using System.Text;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 using DemaConsulting.TestResults.IO;
@@ -464,6 +465,7 @@ internal static class Validation
         using (var testContext = Context.Create(["--silent", "--log", logPath, markdownPath, "--output", pdfPath]))
         {
             CompileCommand.Run(testContext);
+            testContext.Finish();
             exitCode = testContext.ExitCode;
         }
 
@@ -543,18 +545,19 @@ internal static class Validation
                 return;
             }
 
-            // A results file replaces whatever is at its path, so it must not be an input, the output, or the log
-            var collision = context.FindCollision(context.ResultsFile);
+            // The results file is staged beside its path and replaces whatever is there only when the path is not a file that
+            // the command line names, the output, the log, or a file that the run read; the folder is created when missing
+            var collision = context.FindPreflightConflict(context.ResultsFile, Context.OutputTarget.Results);
             if (collision is not null)
             {
-                context.WriteError($"Error: Failed to write results file: {collision}");
+                context.WriteError($"Error: Failed to write results file: the file {collision}");
                 return;
             }
 
-            // The scope creates the folder of the results file when it does not exist and writes the file atomically,
-            // replacing a link or hard link at its path instead of writing through it
-            context.Host.WriteAllText(context.ResultsFile, content);
-            context.WriteLine($"Results written to {context.ResultsFile}");
+            if (context.WriteOutputFile(context.Host, context.ResultsFile, new UTF8Encoding(false).GetBytes(content)))
+            {
+                context.WriteLine($"Results written to {context.ResultsFile}");
+            }
         }
         // Only the exceptions that the scope and the write document are reported as an 'Error:' line with exit code 1:
         // IOException, UnauthorizedAccessException (including a path that the scope refuses), NotSupportedException,

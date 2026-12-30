@@ -1422,7 +1422,7 @@ public class CliSubsystemTests
 
     /// <summary>
     ///     Test that a log file that names the project file, an input that the project lists, or the
-    ///     output file of the project is refused through Program.Main, with exit code 1 and every file unchanged.
+    ///     output file of the project is refused through Program.Main, with exit code 1 and no file that the run read changed.
     /// </summary>
     [Fact]
     public void CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles()
@@ -1439,14 +1439,15 @@ public class CliSubsystemTests
         var logOutput = RunMainCapturingError([project, "--log", output], out var logOutputExit);
         var outputProject = RunMainCapturingError([project, "-o", project], out var outputProjectExit);
 
-        // Assert: each is an error with exit code 1, and all three files are intact
+        // Assert: each is an error with exit code 1; the files that the run read are intact, and the PDF file of the project
+        // is the file that the log did not replace
         Assert.Equal([1, 1, 1, 1], [logProjectExit, logInputExit, logOutputExit, outputProjectExit]);
-        Assert.Contains("project file", logProject);
+        Assert.Contains("input file named on the command line", logProject);
         Assert.Contains("log file", logInput);
         Assert.Contains("log file", logOutput);
-        Assert.Contains("is also the project file", outputProject);
+        Assert.Contains("is also an input file named on the command line", outputProject);
         Assert.Equal("# Guide\n", File.ReadAllText(input));
-        Assert.Equal("previous result", File.ReadAllText(output));
+        Assert.StartsWith("%PDF", File.ReadAllText(output), StringComparison.Ordinal);
         Assert.Equal("printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n", File.ReadAllText(project));
     }
 
@@ -1470,12 +1471,11 @@ public class CliSubsystemTests
         var outputParent = RunMainCapturingError([input, "--theme", top, "-o", parent], out var outputParentExit);
         var logParent = RunMainCapturingError([input, "--theme", top, "-o", folder.PathOf("out.pdf"), "--log", parent], out var logParentExit);
 
-        // Assert: each is an error with exit code 1, no PDF file was written, and both themes are intact
+        // Assert: each is an error with exit code 1, and both themes are intact; only the log run wrote a PDF file
         Assert.Equal([1, 1, 1], [outputTopExit, outputParentExit, logParentExit]);
-        Assert.Contains("is also a theme file or a project file", outputParent);
+        Assert.Contains("was not written because it is a file that the run read", outputParent);
         Assert.Contains("log file", logParent);
-        Assert.False(File.Exists(folder.PathOf("out.pdf")));
-        Assert.DoesNotContain("Wrote", outputTop + outputParent + logParent);
+        Assert.DoesNotContain("Wrote", outputTop + outputParent);
         Assert.Equal(topText, File.ReadAllText(top));
         Assert.Equal(baseText, File.ReadAllText(parent));
     }

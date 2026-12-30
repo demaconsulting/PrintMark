@@ -115,15 +115,19 @@ no temporary file. Tested by `FileScope_Write_ExistingFileMissingFolderAndFailur
 `CompileCommand_Run_OutputIsFolder_ThrowsAndLeavesNoTemporaryFile`, and
 `Validation_Run_WithResultsFolderBlockedByFile_ReportsError`.
 
-**Crash-Safe Log** (`PrintMark-Shared-FileScope-CrashSafeLog`): the log is opened by replacing the file at its path,
-with its folders created, entries that are written and flushed are readable from a new handle while the writer is
-abandoned and never closed (the scenario does not kill a process; the claim is the durability of a flushed write to an
-ordinary stream), a folder at the path is refused as not a regular file (a `PathAccessException` with the fault
-`NotRegularFile`) and the previous file kept, and a hard link at the path is replaced as a name. Tested by
-`FileScope_CreateOrReplace_ExistingLogAndFolderAtPath_ReplacesLogAndRefusesFolder`,
+**Staged Write** (`PrintMark-Shared-FileScope-CrashSafeLog`): an atomic write stream puts its content in a temporary
+file beside the destination, named by the stable pattern of FileScope, with the missing folders of the destination
+created; the destination is untouched until the stream is committed, disposing the stream without a commit removes the
+temporary file and keeps the destination, committing replaces the destination in one step, a hard link at the
+destination is replaced as a name while the other name of the file keeps its content, and a folder at the destination is
+refused as not a regular file (a `PathAccessException` with the fault `NotRegularFile`). Flushed entries are readable
+from a new handle while the stream is open or abandoned (the scenario does not kill a process; the claim is the
+durability of a flushed write to an ordinary stream). Tested by
+`FileScope_OpenWriteAtomic_TempIsRecognizableDiscardedOnDisposeAndFolderIsRefused`,
+`FileScope_OpenWriteAtomic_CommitOverHardLink_ReplacesNameAndKeepsOtherName`,
 `FileScope_CreateOrReplace_FlushedEntriesWithoutDispose_AreReadableFromANewHandle`,
-`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
-`Context_Create_LogFlag_MissingFolder_CreatesLogFile`, `Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent`,
+`Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish`, `Context_Create_LogFlag_MissingFolder_CreatesLogFile`,
+`Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent`,
 `Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`, and
 `Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
 
@@ -135,9 +139,11 @@ Tested by `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsRe
 `CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError`, and
 `CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume`.
 
-**File Identity** (`PrintMark-Shared-FileScope-FileIdentity`): two hard links of one file are the same file, and two
-files with equal content are not; the tool refuses an output, a log, or a results file that is a hard link to an input.
-Tested by `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
+**File Identity** (`PrintMark-Shared-FileScope-FileIdentity`): two hard links of one file are the same file, two files
+with equal content are not, and the real path of a resource that was read under one name of a hard linked file has the
+file identity of the other name; the tool refuses an output, a log, or a results file that is a hard link to a file that
+the run read. Tested by `FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved`,
+`FileScope_ResourceIdentity_HardLinkRead_HasTheFileIdOfTheOtherName`,
 `Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue`, `Context_IsSameFile_DifferentFiles_ReturnsFalse`,
 `Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput`,
 `CompileCommand_Run_OutputIsHardLinkToInput_ReportsError`, and

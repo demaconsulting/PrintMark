@@ -130,19 +130,32 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
 
-          - id: PrintMark-Compiler-OutputNotInput
+          - id: PrintMark-Compiler-ReadLog
             title: >-
-              The Compiler shall refuse, with an argument exception that names the file and before anything is
-              compiled or written, a file path that is the same file as a file that a source or a project reads (an
-              input, the project file, a theme or metadata file, an attachment file), decided by the file identity or
-              the real path that the writing scope reports and never by the text of the paths.
+              The Compiler shall record, in the read log of its options (and of the project that it compiles), the
+              identity of every file that it reads through a scope or a resolver (the Markdown sources, includes,
+              pictures, diagram data, theme and custom fonts), and shall refuse, with an argument exception that names
+              the file and before anything is written, a file path that is a file in the read log, decided by file
+              identity (a link, a hard link, another spelling) and never by the text of the paths.
             justification: |
-              The output replaces whatever is at its path, so a path that reaches an input or a configuration file by
-              another spelling would destroy it; a host that writes through its own scope must be protected by the
-              library itself, not only by the command-line tool.
+              The output replaces whatever is at its path, so a path that reaches any file that the compilation read,
+              by another spelling or a hard link, would destroy it; a host that writes through its own scope must be
+              protected by the library itself, not only by the command-line tool, and a host that writes the output
+              itself needs the log to ask. Listing the kinds of file that a project names (as the earlier check of the
+              output did) misses the files that a document reads while it is compiled: includes, pictures, diagram data,
+              and fonts.
             tests:
+              - PrintMarkCompiler_Compile_ReadLog_EveryKindOfFileTheProjectReads_IsRecorded
+              - PrintMarkCompiler_Compile_ReadLog_PlainSourcesRecordWhatTheyRead
+              - PrintMarkCompiler_Compile_ProjectToAFileTheProjectRead_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ProjectToAHardLinkOfAnIncludedFile_ThrowsAndKeepsBothNames
+              - PrintMarkCompiler_Compile_SourcesToAFileTheCompilationRead_ThrowsAndKeepsTheFile
               - PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile
               - PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile
+              - FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth
+              - FileReadLog_AddAndContains_MissingFile_ContainsNothing
+              - FileReadLog_Contains_PathOutsideTheRoots_IsFalse
+              - FileReadLog_Watch_OpenedFiles_AreRecordedAndMemoryAndRefusalsAreNot
 
           - id: PrintMark-Compiler-Sources
             title: >-

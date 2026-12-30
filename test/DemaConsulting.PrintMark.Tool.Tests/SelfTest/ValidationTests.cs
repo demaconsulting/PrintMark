@@ -328,7 +328,7 @@ public class ValidationTests
         }
 
         // Assert: the refusal is reported in the usual form, and the file is unchanged
-        Assert.Contains("Error: Failed to write results file: the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Contains("Error: Failed to write results file: the file is also an input file named on the command line", File.ReadAllText(logFile));
         Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
     }
 
@@ -354,7 +354,7 @@ public class ValidationTests
         }
 
         // Assert: the refusal is reported, and the file is unchanged
-        Assert.Contains("Error: Failed to write results file: the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Contains("Error: Failed to write results file: the file is also an input file named on the command line", File.ReadAllText(logFile));
         Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
     }
 

@@ -177,8 +177,11 @@ reviews:
       - "src/DemaConsulting.PrintMark/PdfALevel.cs"                                   # unit source
       - "src/DemaConsulting.PrintMark/PrintMarkProject.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
+      - "src/DemaConsulting.PrintMark/FileReadLog.cs"                                 # unit source (read log)
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/FileReadLogTests.cs"                     # unit tests (read log)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerReadLogTests.cs"        # unit tests (compile read log)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTypedSourcesTests.cs"   # unit tests (typed sources)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
@@ -376,6 +379,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/ProjectLoader.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderOutputDirectoryTests.cs"  # unit tests (output folder)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderReadLogTests.cs"     # unit tests (read log)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
@@ -1050,6 +1054,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TypedFilesIntegrationTests.cs"  # integration tests (typed files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputDirectoryIntegrationTests.cs"  # integration (output folder)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/OutputCollisionIntegrationTests.cs"  # integration (read files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
@@ -1128,7 +1133,9 @@ reviews:
       - "docs/design/print-mark-tool/cli/context.md"                        # unit design
       - "docs/verification/print-mark-tool/cli/context.md"                  # unit verification
       - "src/DemaConsulting.PrintMark.Tool/Cli/Context.cs"                  # unit source
+      - "src/DemaConsulting.PrintMark.Tool/Cli/StagedOutput.cs"             # unit source (staged outputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/StagedOutputTests.cs"  # unit tests (staged outputs)
 
   # PrintMarkTool-Cli-HelpCommand Review (one per unit)
   - id: PrintMarkTool-Cli-HelpCommand

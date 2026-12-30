@@ -45,9 +45,10 @@ null spellings `~`, `null`, `Null`, and `NULL` both as a value and as a key (a q
 
 Exposed publicly (through the Compiler unit): `PrintMarkProject.Load` and `LoadFiles`, `ProjectOverrides`, and on the
 project `Diagnostics`, `HasErrors`, `Metadata`, `ResolvedOutputPath`, `InputFiles`, and `ConfigurationFiles` (the
-project files, theme files, and files that themes extend, which the load read). Exposed internally: the specification
-(`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the PDF information,
-the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
+project files, theme files, and files that themes extend, which the load read, for information) and the read log
+(`ProjectOverrides.ReadLog`, which the load fills with every file that it reads, by file identity). Exposed internally:
+the specification (`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the
+PDF information, the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
 
 Consumed: the file scope (FileScope), SharpYaml (through the reader only), `MarkdownParser` (to obtain the front matter
 of the sources), the theme layering and binding of the Theming subsystem, `FieldTemplate` (to expand the output name),

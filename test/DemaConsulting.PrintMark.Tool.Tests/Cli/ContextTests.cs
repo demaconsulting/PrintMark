@@ -1214,144 +1214,261 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that FindCollision names the file that a report file would destroy, and finds nothing for another file.
+    ///     Test that FindPreflightConflict names the output or the input that a path would replace, finds nothing for
+    ///     another file, and never compares an output with itself.
     /// </summary>
     [Fact]
-    public void Context_FindCollision_InputOutputLogAndOther_NamesTheCollision()
+    public void Context_FindPreflightConflict_InputProjectThemeOutputLogAndOther_NamesTheConflict()
     {
-        // Arrange: an input, an output, and a log, all different files
+        // Arrange: an input, a project, a theme, an output, a log, and a results file, all different files
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("guide.md", "# Guide\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var theme = folder.WriteText("brand.theme.yaml", "printmark-theme: 1\n");
         var output = folder.PathOf("out.pdf");
         var log = folder.PathOf("run.log");
-        using var context = Context.Create([input, "-o", output, "--log", log]);
+        var results = folder.PathOf("results.trx");
+        using var context = Context.Create(["--silent", input, project, "--theme", theme, "-o", output, "--log", log, "--results", results]);
 
-        // Act & Assert: each role is found by its own file, and an unrelated file collides with nothing
-        Assert.Equal("the file is also an input file", context.FindCollision(input));
-        Assert.Equal("the file is also the output file", context.FindCollision(output));
-        Assert.Equal("the file is also the log file", context.FindCollision(log));
-        Assert.Null(context.FindCollision(folder.PathOf("results.trx")));
+        // Act & Assert: the files that the command line reads are one answer, each output is found by the others, and an
+        // output is not in conflict with itself
+        const string named = "is also an input file named on the command line";
+        Assert.Equal(named, context.FindPreflightConflict(input, Context.OutputTarget.Output));
+        Assert.Equal(named, context.FindPreflightConflict(project, Context.OutputTarget.Results));
+        Assert.Equal(named, context.FindPreflightConflict(theme, Context.OutputTarget.Log));
+        Assert.Equal("is also the log file", context.FindPreflightConflict(log, Context.OutputTarget.Results));
+        Assert.Equal("is also the output file", context.FindPreflightConflict(output, Context.OutputTarget.Results));
+        Assert.Equal("is also the output file", context.FindPreflightConflict(output, Context.OutputTarget.Log));
+        Assert.Null(context.FindPreflightConflict(output, Context.OutputTarget.Output));
+        Assert.Null(context.FindPreflightConflict(folder.PathOf("elsewhere.txt"), Context.OutputTarget.Results));
     }
 
     /// <summary>
-    ///     Test that FindCollision also names a project file and a theme file of the command line, because a report
-    ///     file would replace them.
+    ///     Test that the Markdown files, the project files, and the theme files of the command line are in the read set
+    ///     from the start (the preflight set), also through a hard link.
     /// </summary>
     [Fact]
-    public void Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision()
+    public void Context_Create_NamedInputs_ProjectThemeAndMarkdown_AreInTheReadSet()
     {
-        // Arrange: a project file and a theme file as arguments
+        // Arrange: a Markdown file, a project file, a theme file, a hard link to the Markdown file, and an unrelated file
         using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
         var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
-        var theme = folder.WriteText("brand.theme.yaml", "page: {}\n");
-        using var context = Context.Create([project, "--theme", theme]);
-
-        // Act & Assert
-        Assert.Equal("the file is also a project file", context.FindCollision(project));
-        Assert.Equal("the file is also a theme file", context.FindCollision(theme));
-    }
-
-    /// <summary>
-    ///     Test that after a log replaced a symbolic link, the former target is not taken for the log, while the log
-    ///     path itself still is.
-    /// </summary>
-    [Fact]
-    public void Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog()
-    {
-        // Arrange: a file and a symbolic link to it that is named as the log file; opening the log replaces the link
-        using var folder = ScratchDirectory.Create("printmark_test_");
-        var target = folder.WriteText("other.txt", "precious");
-        var log = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "run.log", "other.txt");
-        using var context = Context.Create(["--silent", "--log", log]);
-
-        // Act & Assert: the target is only a safe file now, the log is the new file at the link path, and the target is intact
-        Assert.Null(context.FindCollision(target));
-        Assert.Equal("the file is also the log file", context.FindCollision(log));
-        Assert.Equal("precious", File.ReadAllText(target));
-    }
-
-    /// <summary>
-    ///     Test that a log file whose opening is deferred (a run with a project file) is refused when it names a file
-    ///     of the loaded project, is opened with the entries written so far otherwise, and that nothing is created before.
-    /// </summary>
-    [Fact]
-    public void Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries()
-    {
-        // Arrange: a project run with a log; the log is not created yet, and an early entry is written
-        using var folder = ScratchDirectory.Create("printmark_test_");
-        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
-        var input = folder.WriteText("a.md", "text\n");
-        var log = folder.PathOf("run.log");
-        using var context = Context.Create(["--silent", project, "--log", log]);
-        context.WriteLine("early entry");
-        var createdBefore = File.Exists(log);
-
-        // Act: a project input that is the log is a collision; another input is not
-        using var other = Context.Create(["--silent", project, "--log", input]);
-        var collision = other.OpenPendingLog([input]);
-        var opened = context.OpenPendingLog([input]);
-        context.WriteLine("late entry");
-
-        // Assert: the log was created only by the opening, holds both entries in order, and the colliding file is unchanged
-        Assert.False(createdBefore);
-        Assert.Equal("the file is also a file of the project", collision);
-        Assert.Equal("text\n", File.ReadAllText(input));
-        Assert.Null(opened);
-        context.Dispose();
-        Assert.Equal("early entry\nlate entry\n", File.ReadAllText(log).Replace("\r\n", "\n"));
-    }
-
-    /// <summary>
-    ///     Test that the log of a run with a theme file is deferred like the log of a run with a project file (the files that
-    ///     a theme extends are known only when it is loaded): nothing is created before the opening, a file that the load
-    ///     found is refused, and otherwise the log is opened with the entries written so far.
-    /// </summary>
-    [Fact]
-    public void Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend()
-    {
-        // Arrange: a run with a theme file and a log; an early entry is written
-        using var folder = ScratchDirectory.Create("printmark_test_");
-        var input = folder.WriteText("a.md", "text\n");
-        var theme = folder.WriteText("top.yaml", "printmark-theme: 1\nextends: base.yaml\n");
-        var parent = folder.WriteText("base.yaml", "printmark-theme: 1\n");
-        var log = folder.PathOf("run.log");
-        using var context = Context.Create(["--silent", input, "--theme", theme, "--log", log]);
-        context.WriteLine("early entry");
-        var createdBefore = File.Exists(log);
-
-        // Act: a log that is the parent of the theme is a collision once the load found it; the first log is not
-        using var other = Context.Create(["--silent", input, "--theme", theme, "--log", parent]);
-        var collision = other.OpenPendingLog([parent]);
-        var opened = context.OpenPendingLog([parent]);
-        context.Dispose();
-
-        // Assert
-        Assert.False(createdBefore);
-        Assert.Equal("the file is also a file of the project", collision);
-        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(parent));
-        Assert.Null(opened);
-        Assert.Equal("early entry", File.ReadAllText(log).Trim());
-    }
-
-    /// <summary>
-    ///     Test that a deferred log that was never opened by the command is not opened by Dispose, because its path was
-    ///     never compared with the files of the project: the entries stay unwritten and nothing is created.
-    /// </summary>
-    [Fact]
-    public void Context_Dispose_PendingLog_DoesNotOpenTheLog()
-    {
-        // Arrange
-        using var folder = ScratchDirectory.Create("printmark_test_");
-        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
-        var log = folder.PathOf("run.log");
-        var context = Context.Create(["--silent", project, "--log", log]);
-        context.WriteLine("only entry");
+        var theme = folder.WriteText("brand.theme.yaml", "printmark-theme: 1\n");
+        var hardLink = LinkGate.Create(folder, LinkKind.HardLink, "same.md", "guide.md");
+        var other = folder.WriteText("other.txt", "text");
 
         // Act
-        context.Dispose();
+        using var markdownRun = Context.Create(["--silent", input]);
+        using var projectRun = Context.Create(["--silent", project, "--theme", theme]);
+
+        // Assert: each named file and the hard link of one are read files; an unrelated file and a missing file are not
+        Assert.True(markdownRun.Reads.Contains(markdownRun.Host, input));
+        Assert.True(markdownRun.Reads.Contains(markdownRun.Host, hardLink));
+        Assert.True(projectRun.Reads.Contains(projectRun.Host, project));
+        Assert.True(projectRun.Reads.Contains(projectRun.Host, theme));
+        Assert.False(markdownRun.Reads.Contains(markdownRun.Host, other));
+        Assert.False(markdownRun.Reads.Contains(markdownRun.Host, folder.PathOf("missing.md")));
+    }
+
+    /// <summary>
+    ///     Test that opening a log never touches what is at its path: the previous log stays whole until Finish, and the
+    ///     entries are in a temporary file beside it that a killed run would leave (the crash is simulated by never calling
+    ///     Finish or Dispose before looking).
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish()
+    {
+        // Arrange: a previous log
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var log = folder.WriteText("run.log", "previous log\n");
+        var context = Context.Create(["--silent", "--log", log]);
+        try
+        {
+            // Act: write an entry; the run has not ended
+            context.WriteLine("new entry");
+
+            // Assert: the previous log is whole, and a temporary file named by FileScope holds the flushed entry
+            Assert.Equal("previous log\n", File.ReadAllText(log));
+            var temporaries = Directory.GetFiles(folder.Path).Where(file => Scope.IsTemporaryName(Path.GetFileName(file))).ToList();
+            var temporary = Assert.Single(temporaries);
+            Assert.Contains("new entry", ReadSharedText(temporary), StringComparison.Ordinal);
+        }
+        finally
+        {
+            context.Dispose();
+        }
+
+        // Assert: the end of the run replaced the log in one step, and no temporary file is left
+        Assert.Equal("new entry", File.ReadAllText(log).Trim());
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that Finish refuses a log path that is a file the run read (here one that the library read, registered in
+    ///     the read set): the file stays whole, no temporary file is left, and the run fails with exit code 1.
+    /// </summary>
+    [Fact]
+    public void Context_Finish_LogIsAFileTheRunRead_RefusesKeepsTheFileAndLeavesNoTemp()
+    {
+        // Arrange: a picture that the run read, named as the log
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var picture = folder.WriteText("figure.png", "picture bytes");
+        using var context = Context.Create(["--silent", "--log", picture]);
+        context.WriteLine("entry");
+        context.Reads.Add(context.Host, picture);
+
+        // Act
+        context.Finish();
+
+        // Assert: refused, untouched, nothing left behind
+        Assert.Equal(1, context.ExitCode);
+        Assert.Equal("picture bytes", File.ReadAllText(picture));
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that a project run that ends before the load is over does not replace an existing file with the log (the
+    ///     project might list it), keeps the file whole, and reports exit code 1; and that it still creates a new log.
+    /// </summary>
+    [Fact]
+    public void Context_Finish_ProjectRunEndedBeforeTheLoad_ExistingFileIsKeptAndNewLogIsCreated()
+    {
+        // Arrange: a project run whose log is a file that the project would list, and one whose log is new
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var chapter = folder.WriteText("chapter.md", "# Chapter\n");
+        var fresh = folder.PathOf("fresh.log");
+        var kept = Context.Create(["--silent", project, "--log", chapter]);
+        var created = Context.Create(["--silent", project, "--log", fresh]);
+        kept.WriteLine("entry");
+        created.WriteLine("entry");
+
+        // Act: both runs end without having loaded the project
+        kept.Finish();
+        created.Finish();
+        kept.Dispose();
+        created.Dispose();
+
+        // Assert: the existing file is whole and the run failed; the new log exists
+        Assert.Equal(1, kept.ExitCode);
+        Assert.Equal("# Chapter\n", File.ReadAllText(chapter));
+        Assert.Equal(0, created.ExitCode);
+        Assert.Equal("entry", File.ReadAllText(fresh).Trim());
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that once the load is over (every file the project reads is in the read set) the log replaces an existing
+    ///     file that the run did not read.
+    /// </summary>
+    [Fact]
+    public void Context_Finish_ProjectRunAfterTheLoad_LogReplacesAFileThatWasNotRead()
+    {
+        // Arrange: a project run with a previous log, whose load is over
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\n");
+        var log = folder.WriteText("run.log", "previous log\n");
+        using var context = Context.Create(["--silent", project, "--log", log]);
+        context.WriteLine("entry");
+        context.MarkReadsComplete();
+
+        // Act
+        context.Finish();
 
         // Assert
-        Assert.False(File.Exists(log));
+        Assert.Equal(0, context.ExitCode);
+        Assert.Equal("entry", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
+    ///     Test that Dispose without Finish ends the log like Finish: it replaces a log path that was not read and keeps a
+    ///     file that was read, and neither throws.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_WithoutFinish_CommitsTheLogUnlessTheTargetWasRead()
+    {
+        // Arrange: one run whose log path is free, and one whose log path is a file that the run read
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var free = folder.PathOf("free.log");
+        var read = folder.WriteText("read.txt", "input text");
+        var committed = Context.Create(["--silent", "--log", free]);
+        var refused = Context.Create(["--silent", "--log", read]);
+        committed.WriteLine("entry");
+        refused.WriteLine("entry");
+        refused.Reads.Add(refused.Host, read);
+
+        // Act
+        committed.Dispose();
+        refused.Dispose();
+
+        // Assert
+        Assert.Equal("entry", File.ReadAllText(free).Trim());
+        Assert.Equal("input text", File.ReadAllText(read));
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that WriteOutputFile refuses a target that is a file the run read, keeps the target, and leaves no temporary
+    ///     file, and that it replaces a target that was not read and adds it to the read set.
+    /// </summary>
+    [Fact]
+    public void Context_WriteOutputFile_TargetWasReadOrNot_RefusesOrReplaces()
+    {
+        // Arrange: a file that the run read, and a previous output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var read = folder.WriteText("included.md", "included text");
+        var previous = folder.WriteText("out.pdf", "previous pdf");
+        using var context = Context.Create(["--silent"]);
+        context.Reads.Add(context.Host, read);
+
+        // Act
+        var refused = context.WriteOutputFile(context.Host, read, "new pdf"u8);
+        var exitAfterRefusal = context.ExitCode;
+        var written = context.WriteOutputFile(context.Host, previous, "new pdf"u8);
+
+        // Assert: the read file is whole and the run failed; the other target is replaced and is a read file from now on
+        Assert.False(refused);
+        Assert.Equal(1, exitAfterRefusal);
+        Assert.Equal("included text", File.ReadAllText(read));
+        Assert.True(written);
+        Assert.Equal("new pdf", File.ReadAllText(previous));
+        Assert.True(context.Reads.Contains(context.Host, previous));
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that a log that names the path of an output that was written earlier in the run is refused at the end,
+    ///     so one output never replaces another.
+    /// </summary>
+    [Fact]
+    public void Context_Finish_LogIsTheOutputWrittenEarlier_IsRefusedAndKeepsTheOutput()
+    {
+        // Arrange: a project-style output written during the run, and a log that names the same path
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var path = folder.PathOf("out.pdf");
+        using var context = Context.Create(["--silent", "--log", path]);
+        context.WriteLine("entry");
+        Assert.True(context.WriteOutputFile(context.Host, path, "pdf bytes"u8));
+
+        // Act
+        context.Finish();
+
+        // Assert: the PDF file is whole, the log was refused, and the run failed
+        Assert.Equal("pdf bytes", File.ReadAllText(path));
+        Assert.Equal(1, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Reads a file that another handle has open for writing.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <returns>The text of the file.</returns>
+    private static string ReadSharedText(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     /// <summary>

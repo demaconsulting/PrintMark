@@ -152,8 +152,7 @@ public sealed class PrintMarkProject
     public IReadOnlyList<string> InputFiles => _inputFiles;
 
     /// <summary>
-    ///     Gets the files that configure the document and that loading read besides the Markdown files, so that a host can
-    ///     refuse to write the output over one of them.
+    ///     Gets the files that configure the document and that loading read besides the Markdown files: informational.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -165,11 +164,18 @@ public sealed class PrintMarkProject
     ///         A theme that was given as text, a font, an image, and a metadata file are not listed.
     ///     </para>
     ///     <para>
-    ///         Two spellings of one file (a link, a hard link, a letter-case variant) are not merged here; compare a path
-    ///         with the output through the file system, as <see cref="InputFiles"/> must be compared.
+    ///         The list is informational. It is not the way to protect files from an output: pass a
+    ///         <see cref="FileReadLog"/> in <see cref="ProjectOverrides.ReadLog"/>, which records every file that the run
+    ///         reads, by file identity. Two spellings of one file (a link, a hard link, a letter-case variant) are not merged
+    ///         here.
     ///     </para>
     /// </remarks>
     public IReadOnlyList<string> ConfigurationFiles { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the log of the files that loading the project read, which the compilation of the project goes on filling.
+    /// </summary>
+    internal FileReadLog? ReadLog { get; init; }
 
     /// <summary>
     ///     Gets the document specification.

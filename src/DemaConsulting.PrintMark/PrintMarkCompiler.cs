@@ -302,30 +302,36 @@ public sealed class PrintMarkCompiler
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
     ///     when <paramref name="outputPath"/> is empty, white space, or malformed (<see cref="PathException"/>), or when it is
-    ///     the same file (by file identity, also through links) as a file that a source is named after; nothing is written.
+    ///     a file that the compilation read (a source, an include, a picture, diagram data, a font, by file identity, also
+    ///     through links and hard links); nothing is written.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the caller may not write the
     ///     file.
     /// </exception>
-    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at <paramref name="outputPath"/> and its identity cannot be found.</exception>
     public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Scope scope, string outputPath)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        // The output replaces whatever is at its path, so it must not be a file that a source was read from: decided by file
-        // identity through the scope that writes it, before anything is compiled or written (a source that has no file of
-        // that name, such as one made from text, is not a file that can be replaced)
+        // The output replaces whatever is at its path, so it must not be a file that the compilation read (a source, an
+        // include, a picture, diagram data, a font, a theme file): the files are recorded by file identity while the
+        // compilation reads them, and the output is compared with them just before it is written
         ArgumentNullException.ThrowIfNull(sources);
-        var existing = sources.Where(source => source is not null && ProjectLoader.FileExists(scope, source.Name)).Select(source => source.Name);
-        if (ProjectLoader.FindProtectedFile(scope, outputPath, existing) is { } protectedFile)
+        var reads = _options.ReadLog ?? new FileReadLog();
+        foreach (var source in sources.Where(source => source is not null))
         {
-            throw new ArgumentException($"The output path '{outputPath}' is the same file as the source '{protectedFile}'.", nameof(outputPath));
+            reads.Add(scope, source.Name);
         }
 
         // The scope that writes the PDF file also reads the images of the Markdown (next to the Markdown file)
-        var bytes = CompileCore(sources, null, scope, out var result);
+        var bytes = CompileCore(sources, null, scope, out var result, reads);
+        if (reads.Contains(scope, outputPath))
+        {
+            throw new ArgumentException($"The output path '{outputPath}' is a file that the compilation read; nothing was written.", nameof(outputPath));
+        }
+
         scope.WriteFile(outputPath, bytes);
         return result;
     }
@@ -378,10 +384,12 @@ public sealed class PrintMarkCompiler
     /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
     /// <param name="scope">The scope that the PDF file is written through (and that image files of the Markdown are read through when <see cref="CompileOptions.Resources"/> is not set) when there is no project, or <see langword="null"/> for none.</param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <param name="reads">The log that receives every file read, or <see langword="null"/> for the log of the project, else that of the options.</param>
     /// <returns>The bytes of the PDF file.</returns>
-    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result)
+    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result, FileReadLog? reads = null)
     {
         ValidateSources(sources);
+        reads ??= project?.ReadLog ?? _options.ReadLog;
 
         // The content resolver reads every file that the content names (pictures, diagram data, includes, theme assets): the
         // scope of a project; else the resolver of the options (which wins over the scope that writes the file); else that
@@ -399,7 +407,7 @@ public sealed class PrintMarkCompiler
         var links = linkScope is null
             ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor)
             : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor);
-        var includes = new IncludeReader(content, _options.ResourceLimits);
+        var includes = new IncludeReader(FileReadLog.Watch(reads, content), _options.ResourceLimits);
         var parsed = MarkdownParser.Parse(sources, links, includes: includes);
 
         // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
@@ -440,7 +448,7 @@ public sealed class PrintMarkCompiler
             ? ThemeLayers.Layer(
                 [
                     ThemeLayers.BuiltIn(),
-                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics, themeAssets),
+                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics, themeAssets, null, reads),
                     ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
                 ])
             : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
@@ -481,13 +489,13 @@ public sealed class PrintMarkCompiler
         // the content resolver does not have them; the assets that host theme files name are read from the folder of the
         // theme file first, and only the fonts and the layer images ever are
         var assets = project is null ? WithThemeResources(content, _options.Themes) : content;
-        var themeResolver = themeAssets.In(assets);
+        var themeResolver = FileReadLog.Watch(reads, themeAssets.In(assets));
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
         var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts(), theme.Typography.FallbackFonts, faceOrigins);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
-        var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
+        var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(FileReadLog.Watch(reads, assets), [], _options.ResourceLimits, null, layerResolver);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images, MetadataPlace = plainPlace }
             : CreateLayoutOptions(project);
@@ -781,12 +789,13 @@ public sealed class PrintMarkCompiler
     /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="scope"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when there is no output path or it is malformed, or when it is the same file (by file identity, also
-    ///     through links) as an input file or a file in <see cref="PrintMarkProject.ConfigurationFiles"/>; nothing is written.
+    ///     Thrown when there is no output path or it is malformed, or when it is a file that the project read (an input
+    ///     file, a theme, a metadata file, an attachment, a picture, an include, diagram data, a font, by file identity, also
+    ///     through links and hard links); nothing is written.
     /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
-    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at the path and its identity cannot be found.</exception>
     public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath = null)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -798,13 +807,14 @@ public sealed class PrintMarkCompiler
             throw new ArgumentException("The project has no output path; name one in the project or pass it.", nameof(outputPath));
         }
 
-        // The output replaces whatever is at its path, so it must not be a file that the project reads: decided by file
-        // identity through the scope that writes it, before anything is compiled or written
-        if (ProjectLoader.FindProtectedFile(scope, path, project.InputFiles.Concat(project.ConfigurationFiles)) is { } protectedFile)
-        {
-            throw new ArgumentException($"The output path '{path}' is the same file as '{protectedFile}', which the project reads.", nameof(outputPath));
-        }
+        // The output replaces whatever is at its path, so it must not be a file that the run read: the load and the
+        // compilation recorded every file by identity, and the output is compared with them just before it is written
         var bytes = Compile(project, out var result);
+        if ((project.ReadLog?.Contains(scope, path) ?? false) || (_options.ReadLog?.Contains(scope, path) ?? false))
+        {
+            throw new ArgumentException($"The output path '{path}' is a file that the project read; nothing was written.", nameof(outputPath));
+        }
+
         scope.WriteFile(path, bytes);
         return result;
     }

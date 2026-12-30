@@ -135,6 +135,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains`: through the public API, a project
   with a theme that extends a theme and a host theme that extends another lists its project file, both themes, and both
   parents in `ConfigurationFiles`, each once.
+- `ProjectSubsystem_Load_ReadLog_ProjectWithThemeChainMetadataAndAttachment_RecordsEveryFileTheLoadRead`
+  (`PrintMark-Project-ReadLog`): through the public API, a project with a theme chain, a metadata file, an attachment,
+  and a host theme that extends another fills the log of the overrides with each of those files and the project file and
+  its input, and not with a file that nothing reads.
 - `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
   anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
   and invalid syntax each give an error of the project file with a line and no exception.

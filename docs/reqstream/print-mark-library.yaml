@@ -1011,13 +1011,32 @@ sections:
         children:
           - PrintMark-Compiler-SourceList
           - PrintMark-Compiler-OutputArgument
-          - PrintMark-Compiler-OutputNotInput
           - PrintMark-Compiler-OptionValidation
           - PrintMark-Compiler-OptionValidationAccepted
           - PrintMark-Compiler-OptionValidationPdfA
           - PrintMark-Compiler-OptionValidationLinkBase
         tests:
           - PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions
+
+      - id: PrintMark-Lib-ReadLog
+        title: >-
+          The library shall record the identity of every file that a load and a compilation read, in a read log that the
+          caller can pass through the options, shall let the caller ask whether an output path is one of them, and shall
+          refuse to write a PDF file over one of them with an argument exception.
+        tags: [system]
+        justification: |
+          An output that replaces a file that the document read destroys an input of the next run. A document reads
+          many kinds of files (Markdown, projects and the projects they import, themes and the themes they extend,
+          metadata, attachments, includes, pictures, diagram data, fonts), and only the library knows which it read, so
+          it records them by file identity (a link, a hard link, or another spelling of a file is that file) and a host
+          that writes its own output asks the log before it replaces a path. The limits are stated in the user guide:
+          the fonts installed on the machine and the files that a custom resolver reads without reporting a real path
+          are not recorded.
+        children:
+          - PrintMark-Compiler-ReadLog
+          - PrintMark-Project-ReadLog
+        tests:
+          - PrintMarkLibrary_ReadLog_ProjectAndPlainRuns_RecordEveryFileAndRefuseAnOutputOverOne
 
       - id: PrintMark-Lib-ProjectFile
         title: >-

@@ -226,8 +226,8 @@ The OTS tools that build, test, and document the tool never ship; they are descr
 ## Risk Control Measures
 
 N/A - PrintMarkTool is a document-publishing tool with no safety-critical functionality that requires risk control
-measures (IEC 62304 §5.3.3). Its quality measures are that it never overwrites an input file, writes no output after
-an error, and produces the same bytes for the same inputs on the same runtime.
+measures (IEC 62304 §5.3.3). Its quality measures are that it never replaces a file that the run read, writes no output
+after an error, and produces the same bytes for the same inputs on the same runtime.
 
 ## Data Flow
 
@@ -270,10 +270,15 @@ an error, and produces the same bytes for the same inputs on the same runtime.
   modes.
 - Path safety: every path goes through one of the two file scopes of the `Context`, which resolve a relative path
   against the working directory that it took once, when it was created, never against hidden process state. The tool
-  never overwrites an input: the output file is compared with every input file, and the log file and the results file
-  with every input file and with the output file, by real path and by file identity (see *Markdown Files and Project
-  Files* above). The comparison is `Context.IsSameFile`, shared by `CompileCommand` and `Validation`, and uses nothing
-  but the real-path and file-identity decisions of FileScope.
+  never replaces or truncates a file that the run read: the context keeps the read set (the identity of every file that
+  the run read, by file identity: the files that the command line names from the start, and every file that the library
+  reads while it loads and compiles), and the PDF file, the log file, and the results file are each written to a
+  temporary file beside the target and replace it only at the end of the run, when the target is not in the read set
+  (see *Markdown Files and Project Files* above, and the design of `Context`). The comparison is a lookup of the file
+  identity in the set, and `Context.IsSameFile` (shared by `CompileCommand` and `Validation`) compares the outputs with
+  each other; both use nothing but the real-path and file-identity decisions of FileScope. Documented limits: the fonts
+  installed on the machine, the files that a library caller's own resolver reads without reporting a real path, a
+  replacement by another process between the check and the rename, and file systems that report no file identity.
 - File access policy: the user chooses with `--file-access` how links are treated and with `--allow-root` which folders
   files may be in; the tool offers the choice and the content scope enforces it for every read of the content of a
   document, so no unit of the tool decides about a link. The files that the user chose for the run (the theme, the
@@ -281,8 +286,10 @@ an error, and produces the same bytes for the same inputs on the same runtime.
   choice does not apply to. The default (`follow`) is how the tool always behaved.
 - Output folders and commit: the scope (the host scope for the `--output` file and for the file in the `--output-dir`
   folder) creates the missing folder of every
-  output (the PDF file, the log file, the results file) and writes the PDF file and the results file atomically, so a
-  failure never leaves a partial file and never destroys an earlier good file. Each caller reports the failures of the
+  output (the PDF file, the log file, the results file) and every output is staged in a temporary file beside its target
+  and replaces it in one step (the log when the run ends, the PDF file and the results file when they are written), so a
+  failure never leaves a partial file and never destroys an earlier good file; a run that is killed leaves the previous
+  files untouched and a temporary file beside the log. Each caller reports the failures of the
   write (`IOException`, `UnauthorizedAccessException` for a path that the scope refuses, and `ArgumentException` for a
   malformed path, such as one with a NUL character) as an expected `Error:` with exit code 1.
 - Packaging: the tool is a .NET tool package whose command is `printmark`; it needs the .NET runtime of one of the

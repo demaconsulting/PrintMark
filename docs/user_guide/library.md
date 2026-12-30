@@ -40,6 +40,32 @@ the destination only when the compilation and the write succeeded, so a failure 
 temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through. The
 pictures of the Markdown are read through the same scope, next to the Markdown file.
 
+The overloads that write a file refuse to replace a file that the compilation read. A `FileReadLog` records the identity
+of every file that a load and a compilation read (the project and the projects it imports, the Markdown files, the
+metadata files, the theme files and the files they extend, the attachments, the files that fenced code blocks include,
+the pictures and diagram data, the fonts), and `Compile(sources, scope, path)` and `Compile(project, scope, path)` throw
+an `ArgumentException` that names the path, and write nothing, when the path is one of them, also through a link or a
+hard link. Pass one log to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog` to ask the question yourself with
+`log.Contains(scope, path)` before you write a file another way (a project that you load without a log keeps one of its
+own for the overloads). A file that you read yourself (for example the text of a `MarkdownSource` or a theme that you
+pass as text) is yours to record with `log.Add(scope, path)`. The limits are the ones of the tool (see *Paths and File
+Access*): the fonts installed on the machine, a resolver of your own that reports no real path, a path that is replaced
+between the check and the write, and a file system that reports no file identity are not covered.
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+var reads = new FileReadLog();
+var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = reads });
+byte[] pdf = new PrintMarkCompiler(new CompileOptions { ReadLog = reads }).Compile(project, out _);
+if (!reads.Contains(scope, "out/book.pdf"))
+{
+    scope.WriteFile("out/book.pdf", pdf);
+}
+```
+
 ## Compile a Project
 
 A project, which is a `printmark.yaml` or a Pandoc defaults file, is loaded first and compiled second. Loading reads

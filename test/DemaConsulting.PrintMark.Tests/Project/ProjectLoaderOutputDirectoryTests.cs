@@ -334,7 +334,6 @@ public class ProjectLoaderOutputDirectoryTests
         var onInput = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "link/a.md"));
 
         // Assert: refused by identity, and every file is as it was
-        Assert.Contains("p/meta.yaml", project.ConfigurationFiles);
         Assert.Contains("printmark.yaml", onProject.Message, StringComparison.Ordinal);
         Assert.Contains("meta.yaml", onMetadata.Message, StringComparison.Ordinal);
         Assert.Contains("a.md", onInput.Message, StringComparison.Ordinal);

@@ -199,6 +199,12 @@ diagnostic is a failure.
   of the project and the file it extends, and a host theme source and its chain (one file that both chains extend counts
   once) are listed in the order they were read; a project with no theme lists its project file only; a host theme that
   cannot be read is listed and a theme given as text is not.
+- `ProjectLoader_Load_ReadLog_EveryKindOfFileTheLoadReads_IsRecorded` (`PrintMark-ProjectLoader-ReadLog`): for a project
+  that reads each kind of file that the load reads (the project, the project that a defaults file imports, a theme, a
+  file that a theme extends, a metadata file, an attachment, a Markdown file, a theme font), the log of the overrides
+  contains the file and does not contain a file that nothing read;
+  `ProjectLoader_Load_ReadLog_FailedProject_StillRecordsItsReads`: a project file that is not a map of keys is an error,
+  and its file is in the log.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

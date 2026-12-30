@@ -35,9 +35,10 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
 no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
-leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file, the
-project file, or a theme file (a file that a theme extends too): an output path that names one of them is an error,
-also when the two paths differ only in case, or reach the same file through a link.
+leaves an existing output file as it was and leaves no partial file behind. The tool never replaces or truncates a file
+that the run read (an input file, the project file, a theme file and the files it extends, a metadata file, an
+attachment, an include, a picture, the data of a diagram, a font): an output path that names one of them is an error
+(see *Paths and File Access*).
 
 To compile a project instead, name its project file. The project lists its own files, so Markdown files cannot be
 listed next to it, and only one project file can be given:
@@ -217,7 +218,7 @@ off by default, so a default build gives the same file on every machine. With it
 | `-v`, `--version` | Prints only the version and exits |
 | `-?`, `-h`, `--help` | Prints the usage text |
 | `--silent` | Suppresses console output; errors still set exit code 1 |
-| `--log <file>` | Writes the output to a log file; an existing log file is replaced |
+| `--log <file>` | Writes the output to a log file that appears at its path when the run ends; the console stays live |
 | `--file-access <mode>` | How links in the content are treated: `follow` (default), `within`, or `block` |
 | `--allow-root <folder>` | A folder that the content may be in; repeatable, implies `within` |
 | `--validate` | Runs the self-tests |
@@ -328,13 +329,12 @@ printmark --validate --results results.trx
 ```
 
 The format of the results file is chosen by its extension: `.trx` for TRX (MSTest) format, or `.xml` for JUnit format.
-The folder of the results file is created when it does not exist, and the file must not be an input file, a project or
-theme file, the output file, or the log file. A results path that cannot be written, such as a folder, is an error with
-exit code 1 and leaves no partial file. Use `--depth <#>` to set the heading level of the report (default `1`) when you
-embed it in a
-larger Markdown document. The report contains the tool version, machine name, operating system version, .NET runtime
-version, time stamp, and the results of the tests. When a test fails, the tool exits with code 1. Each test has a
-stable name:
+The folder of the results file is created when it does not exist, and the file must not be a file that the run read (an
+input file, a project or theme file) or the output file or the log file. A results path that cannot be written, such as
+a folder, is an error with exit code 1 and leaves no partial file. Use `--depth <#>` to set the heading level of the
+report (default `1`) when you embed it in a larger Markdown document. The report contains the tool version, machine
+name, operating system version, .NET runtime version, time stamp, and the results of the tests. When a test fails, the
+tool exits with code 1. Each test has a stable name:
 
 - **`PrintMark_VersionDisplay`**: `--version` prints a valid version string.
 - **`PrintMark_HelpDisplay`**: `--help` prints the usage and options.
@@ -345,10 +345,18 @@ stable name:
 ## Logging and Silent Mode
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file and creates its folder when needed.
-The log file must not be an input file, the project file, a theme file (a file that a theme extends too), a file that
-the project names, or the output file: the tool then reports an error and exits with code 1 before it replaces the file.
-Opening a log file replaces it, so for a project or a theme the tool first loads them, which tells it what they name,
-and opens the log file after that; the messages of the loading are kept and written to the log file first. They combine:
+The log is written to a temporary file next to the log path while the run goes on, and it appears at its path, replacing
+an older log in one step, when the run ends. So the console shows the output as it happens, but the log file does not
+exist (or still holds the previous run) until the end: `tail -f` on the log path does not follow a run. A run that is
+killed leaves the previous log and a temporary file named `.fs-` followed by twelve hexadecimal digits and `.tmp` beside
+the log path; it holds every entry that was written, and you can delete it. The log file must not be a file that the run
+read: an input file, the project file, a theme file (a file that a theme extends too), a metadata file, an attachment,
+an include, a picture, the data of a diagram, a font, or a file that the project names. A path that the command line
+names is refused with `Failed to open log file` before anything is created; any other file is found when the run ends:
+the log is then not written, the file is left as it was, and the tool reports
+`The log file '...' was not written because it is a file that the run read` and exits with code 1. A run with a project
+or a theme that ends before the project is loaded (a usage error, a missing project) cannot know the files that the
+project names, so it does not replace an existing file with its log. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log

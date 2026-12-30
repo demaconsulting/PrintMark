@@ -79,6 +79,27 @@ others, or a diagnostic out of the order of the stages is a failure.
   and every file keeps its content.
 - `PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile`: sources written to the path of a source
   file throw and keep that file, while a source made from text that names no file does not block its path.
+- `PrintMarkCompiler_Compile_ReadLog_EveryKindOfFileTheProjectReads_IsRecorded` (`PrintMark-Compiler-ReadLog`): for a
+  project that reads each kind of file (the project, the project that a defaults file imports, a theme, a file that a
+  theme extends, a metadata file, an attachment, an include, a picture, diagram data, a theme font, a Markdown file),
+  the log of the overrides and the options contains that file after the load and the compilation, and does not contain a
+  file that nothing read.
+- `PrintMarkCompiler_Compile_ReadLog_PlainSourcesRecordWhatTheyRead`: a plain compilation records the include, the
+  picture, the diagram data, and the theme font that it reads in the log of its options.
+- `PrintMarkCompiler_Compile_ProjectToAFileTheProjectRead_ThrowsAndKeepsTheFile`: a project loaded without a log of the
+  caller, compiled to the path of each kind of file that it read, throws an `ArgumentException` that names the file and
+  keeps its bytes; `PrintMarkCompiler_Compile_ProjectToAHardLinkOfAnIncludedFile_ThrowsAndKeepsBothNames`: a hard link
+  of an included file is refused too, and both names keep their content.
+- `PrintMarkCompiler_Compile_SourcesToAFileTheCompilationRead_ThrowsAndKeepsTheFile`: sources compiled to the path of an
+  include, a picture, diagram data, or the source file itself throw and keep the file.
+- `PrintMarkCompiler_Compile_ReadLog_ProjectWithoutALogOfTheCaller_StillRefusesAReadFile`: a project that kept a log of
+  its own, compiled with a compiler that has none, still refuses a read file.
+- `FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth`, `FileReadLog_AddAndContains_MissingFile_ContainsNothing`,
+  `FileReadLog_Contains_PathOutsideTheRoots_IsFalse`, and
+  `FileReadLog_Watch_OpenedFiles_AreRecordedAndMemoryAndRefusalsAreNot`: the log recognizes a file, its hard link, and
+  its spelling through dot segments; a path that does not exist, or that the scope refuses, is not contained and does
+  not throw; a file that a watched resolver opened (and a hard link of it) is contained, and a file of memory, a refused
+  resolution, and an unrelated file are not.
 
 #### Sources and options
 

@@ -344,7 +344,7 @@ public class SelfTestSubsystemTests
 
         // Assert: exit code 1, the error is reported, and the theme is untouched
         Assert.Equal(1, exitCode);
-        Assert.Contains("the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Contains("the file is also an input file named on the command line", File.ReadAllText(logFile));
         Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
     }
 }

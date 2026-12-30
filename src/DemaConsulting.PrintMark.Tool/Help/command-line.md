@@ -87,7 +87,7 @@ files form a one-part project.
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. |
-| `--log <file>` | Also write the output to a file; an existing log is replaced. |
+| `--log <file>` | Also write the output to a file; it replaces an old log when the run ends. |
 | `--file-access <mode>` | Link handling of the content: `follow` (default), `within`, or `block`. |
 | `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`). |
 | `--validate` | Run the self-tests. |
@@ -109,7 +109,7 @@ warnings, and information stays information (`PM0046`); see [[errors/strict]].
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths
 that the content may use, see [[files]]. Files you name (theme, project, output, `--output-dir`, log, results) are not
-confined; output, log, and results never replace an input, a theme, or each other.
+confined; output, log, and results never replace a file the run read, or each other.
 
 **Diagnostics.** Markdown that the tool cannot render becomes readable text and a `Warning: file:line: PM0003: message`
 on stderr; an `Error:` line exits 1.

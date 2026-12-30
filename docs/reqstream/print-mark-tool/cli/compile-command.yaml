@@ -57,44 +57,43 @@ sections:
                   - CompileCommand_Run_InputListedTwice_ReportsError
                   - CompileCommand_Run_InputsDifferInCase_RepeatedOnlyOnCaseInsensitiveVolume
 
-              - id: PrintMark-CompileCommand-OutputNotInput
+              - id: PrintMark-CompileCommand-OutputKeepsReadFiles
                 title: >-
-                  The CompileCommand class shall report an error, compile nothing, and leave the input unchanged
-                  when the output file is the same file as an input file, comparing full paths, following links,
-                  recognizing hard links of one file, and ignoring letter case where the file system does.
+                  The CompileCommand class shall report an error, write no file, and leave the file unchanged when the
+                  output file (the `--output` file, or the file that the `output` of a project names in the folder of
+                  `--output-dir`) is a file that the run read: a Markdown file, the project file, a theme file or a file
+                  that a theme extends, a metadata file, an attachment, an include, a picture, diagram data, or a font,
+                  deciding by file identity, so that another spelling of the path, a link, a hard link, and letter case
+                  where the file system ignores it are recognized; a file that the command line names is refused before
+                  anything is read, and every other file when the output is written, after the compilation.
                 justification: |
-                  Writing the output over an input would destroy the source of the document. A path that differs
-                  only in letter case on a case-insensitive volume, or a link, reaches the same file. The tests of a
-                  symbolic link are skipped where symbolic links are not allowed, so they are supplementary evidence
-                  and are not linked here; the hard link test runs everywhere.
+                  Writing the output over a file that the document read would destroy an input of the next run, and the
+                  files that a document reads are many kinds, found only while it is loaded and compiled (a project
+                  lists its files, a theme extends other themes, a document includes a file, shows a picture, reads data
+                  for a chart, and loads a font). Asking the read set that the load and the compilation fill, by file
+                  identity, covers every kind with one decision, where a list of kinds always missed one. The files that
+                  the command line names are in the set from the start, so a plain mistake is found before any work is
+                  done. The tests of a symbolic link and of a linked folder are skipped where links are not allowed, so
+                  they are supplementary evidence and are not linked here; the hard link tests run everywhere.
                 tests:
                   - CompileCommand_Run_OutputIsAlsoInput_ReportsError
                   - CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume
                   - CompileCommand_Run_OutputIsHardLinkToInput_ReportsError
-
-              - id: PrintMark-CompileCommand-OutputNotConfiguration
-                title: >-
-                  The CompileCommand class shall report an error, compile nothing, and leave the file unchanged when the
-                  output file is the same file as a theme file of the command line, a theme file of the project, a file
-                  that a theme extends, or a project file that the project loading read, comparing full paths through
-                  the host scope, so that another spelling of the path, a link, a hard link, and letter case where the
-                  file system ignores it are recognized, and shall do so before anything is written.
-                justification: |
-                  A theme file, the file that it extends, and a project file are host inputs that the load has read, and
-                  the output replaces whatever is at its path, so writing it over one would destroy the settings of the
-                  next run. The files that a theme extends are known only to the loader, which lists them, so the check
-                  follows the load. The tests of a symbolic link and of a linked folder are skipped where links are not
-                  allowed, so they are supplementary evidence and are not linked here; the hard link test runs
-                  everywhere.
-                tests:
                   - CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme
-                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes
-                  - CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme
-                  - CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme
-                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject
-                  - CompileCommand_Run_ThemeChain_OtherOutput_IsWritten
+                  - CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput
+                  - CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
+                  - CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput
+                  - CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
+                  - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorIsOnConsoleAndInTheNewLog
+                  - CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated
+                  - CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile
+                  - CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused
 
               - id: PrintMark-CompileCommand-Options
                 title: >-
@@ -179,17 +178,6 @@ sections:
                 tests:
                   - CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing
 
-              - id: PrintMark-CompileCommand-ProjectOutputNotInput
-                title: >-
-                  The CompileCommand class shall report an error, write no file, and leave the file unchanged when the
-                  output file is an input file of the project or the project file itself.
-                justification: |
-                  Writing the output over a source or over the project would destroy the document. The comparison uses
-                  the file identity of the context, so a link or a letter-case variant is caught too.
-                tests:
-                  - CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput
-                  - CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject
-
               - id: PrintMark-CompileCommand-ProjectErrors
                 title: >-
                   The CompileCommand class shall report every diagnostic of a project that has an error diagnostic (for
@@ -199,31 +187,6 @@ sections:
                   author needs every finding with its code to correct them.
                 tests:
                   - CompileCommand_Run_ProjectWithMissingInput_ReportsDiagnosticAndExitsOne
-
-              - id: PrintMark-CompileCommand-LogNotProjectFile
-                title: >-
-                  The CompileCommand class shall, once a project is loaded, refuse a log file that is an input file of
-                  the project, the output file of the run, a theme file, a metadata file, or a file that a theme or an
-                  imported project extends, with an error and exit code 1, before the log is opened, and shall leave
-                  those files unchanged; a run that ends before the project is loaded (a usage error, a missing project
-                  file) shall open no log, so that a log that names a file the project imports cannot replace it.
-                justification: |
-                  The log replaces whatever is at its path, and the files of a project and the files that a theme
-                  extends are known only after they are loaded, so `--log chapter.md` would erase a chapter that the
-                  project lists and `--log base.yaml` the theme that another theme extends. A usage error is found
-                  before anything is loaded, when those files are not known, so the log is left unopened and the
-                  messages stay on the console. The comparison with the project file itself
-                  is made by the context when the command line is read.
-                tests:
-                  - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
-                  - CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput
-                  - CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject
-                  - CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme
-                  - CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme
-                  - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
-                  - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorStaysOnConsoleAndNoLogIsCreated
-                  - CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated
-                  - CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile
 
               - id: PrintMark-CompileCommand-ProjectOverrides
                 title: >-
@@ -478,13 +441,15 @@ sections:
 
               - id: PrintMark-CompileCommand-OutputCommit
                 title: >-
-                  The CompileCommand class shall write the output file so that a reader never sees a half-written file,
-                  a failed write leaves an existing output file untouched and leaves no temporary file, and an output
-                  path that is a link or hard link is replaced as a name and never written through.
+                  The CompileCommand class shall write the output file to a temporary file beside it that replaces the
+                  output in one step, so that a reader never sees a half-written file, a failed write leaves an existing
+                  output file untouched and leaves no temporary file, and an output path that is a link or hard link is
+                  replaced as a name and never written through.
                 justification: |
                   A reader of the output folder never sees a half-written file, a failed run never destroys the last
                   good document, and an output that is a link to another file never changes that file. How the file
-                  scope achieves this (a temporary file that is moved into place) is described in the design.
+                  scope achieves this (a temporary file that is moved into place when the output is committed) is
+                  described in the design.
                 children:
                   - PrintMark-Shared-FileScope-AtomicWrite
                   - PrintMark-Shared-FileScope-AtomicWrite-Links
@@ -561,9 +526,8 @@ sections:
 
               - id: PrintMark-CompileCommand-HostOutput
                 title: >-
-                  The CompileCommand class shall write the `--output` file through the host scope (and compare it with
-                  the input and project files through the host scope), so that an output outside the allowed roots is
-                  written.
+                  The CompileCommand class shall write the `--output` file through the host scope, so that an output
+                  outside the allowed roots is written.
                 justification: |
                   The output path is chosen by whoever runs the tool; applying the roots of the content to it only
                   forces the output into the source tree.
@@ -575,13 +539,13 @@ sections:
                   The CompileCommand class shall, with an output folder, load a project file as usual, pass the folder
                   to the project, write the file that the project resolves through the host scope (which creates the
                   missing folders and does not apply the allowed roots), and report an error and write nothing when the
-                  project has no `output` or no name for the file, when the file is an input file, or when the log file
-                  is that file.
+                  project has no `output` or no name for the file, and when the file is an input file (see
+                  `PrintMark-CompileCommand-OutputKeepsReadFiles` for a file that the run read).
                 justification: |
                   The folder is chosen by whoever runs the tool, like the output file, so the roots that confine the
                   content must not apply to it; the name comes from the `output` of the project, so the project must be
-                  loaded first, and the checks that protect inputs and the log must apply to the file that the name
-                  resolves to.
+                  loaded first, and the check that protects the files that the run read applies to the file that the
+                  name resolves to.
                 tests:
                   - CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder
                   - CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth

@@ -249,6 +249,106 @@ public class FileScopeTests
     }
 
     /// <summary>
+    ///     Proves that an atomic write puts its content in a temporary file beside the destination whose name has the stable
+    ///     pattern of FileScope, leaves the destination as it was until the commit, removes the temporary file when the
+    ///     stream is disposed without a commit, replaces the destination when it is committed, and refuses a folder at the
+    ///     destination.
+    /// </summary>
+    [Fact]
+    public void FileScope_OpenWriteAtomic_TempIsRecognizableDiscardedOnDisposeAndFolderIsRefused()
+    {
+        // Arrange: a destination that exists, and a folder
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var destination = scratch.WriteText("run.log", "previous\n");
+        var folder = scratch.CreateFolder("a-folder");
+
+        // Act: write without committing; the temporary file is beside the destination and the destination is untouched
+        using (var stream = scratch.Scope.OpenWriteAtomic(destination))
+        {
+            stream.Write("entry\n"u8);
+            stream.Flush();
+
+            // Assert
+            var temporary = Assert.Single(Directory.GetFiles(scratch.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+            using var reopened = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(reopened, Encoding.UTF8);
+            Assert.Equal("entry\n", reader.ReadToEnd());
+            Assert.Equal("previous\n", File.ReadAllText(destination));
+        }
+
+        // Assert: disposing without a commit removed the temporary file and kept the destination
+        Assert.DoesNotContain(Directory.GetFiles(scratch.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+        Assert.Equal("previous\n", File.ReadAllText(destination));
+
+        // Act: write and commit
+        using (var stream = scratch.Scope.OpenWriteAtomic(destination))
+        {
+            stream.Write("committed\n"u8);
+            stream.Commit();
+        }
+
+        // Assert: the destination is replaced, and a folder at the destination is refused when the stream is opened
+        Assert.Equal("committed\n", File.ReadAllText(destination));
+        Assert.DoesNotContain(Directory.GetFiles(scratch.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+        var refusal = Assert.Throws<PathAccessException>(() => scratch.Scope.OpenWriteAtomic(folder));
+        Assert.Equal(PathFault.NotRegularFile, refusal.Fault);
+    }
+
+    /// <summary>
+    ///     Proves that committing an atomic write over a hard link replaces that name and never writes through it, so the
+    ///     other name of the file keeps its content.
+    /// </summary>
+    [Fact]
+    public void FileScope_OpenWriteAtomic_CommitOverHardLink_ReplacesNameAndKeepsOtherName()
+    {
+        // Arrange: a file and a hard link to it that is the destination
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var other = scratch.WriteText("other.txt", "precious");
+        var link = CreateLink(scratch, LinkKind.HardLink, "run.log", "other.txt");
+
+        // Act
+        using (var stream = scratch.Scope.OpenWriteAtomic(link))
+        {
+            stream.Write("new content"u8);
+            stream.Commit();
+        }
+
+        // Assert: the destination name holds the new content and the other name is unchanged
+        Assert.Equal("new content", File.ReadAllText(link));
+        Assert.Equal("precious", File.ReadAllText(other));
+    }
+
+    /// <summary>
+    ///     Proves that the identity of a resource that was read under one name of a hard linked file is the real path of
+    ///     that name, and that the file identity of that path is the identity of the other name, while the identity of
+    ///     another file differs.
+    /// </summary>
+    [Fact]
+    public void FileScope_ResourceIdentity_HardLinkRead_HasTheFileIdOfTheOtherName()
+    {
+        // Arrange: a file, a hard link to it, and another file
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var file = scratch.WriteText("a.txt", "text");
+        var hardLink = CreateLink(scratch, LinkKind.HardLink, "b.txt", "a.txt");
+        var different = scratch.WriteText("c.txt", "text");
+
+        // Act: read the file under the name of the hard link, and ask for the identity while the resource is open
+        Assert.True(scratch.Scope.TryOpen("b.txt", ContentLocation.Root, out var resource, out _));
+        using (resource)
+        {
+            Assert.True(FileId.TryGet(resource.Identity, out var viaResource));
+            Assert.True(FileId.TryGet(file, out var original));
+            Assert.True(FileId.TryGet(hardLink, out var linked));
+            Assert.True(FileId.TryGet(different, out var other));
+
+            // Assert
+            Assert.Equal(original, viaResource);
+            Assert.Equal(original, linked);
+            Assert.NotEqual(original, other);
+        }
+    }
+
+    /// <summary>
     ///     Proves that two hard links of one file are the same file by identity, that the real path of a file reached
     ///     through a link to its folder is the real path of the file, and that the real path of a file that does not
     ///     exist yet is reported too.

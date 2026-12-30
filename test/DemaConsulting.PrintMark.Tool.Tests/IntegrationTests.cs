@@ -1288,8 +1288,8 @@ public class IntegrationTests
         // Assert: both runs are refused with exit code 1, and both themes still hold their text
         Assert.Equal(1, onTop);
         Assert.Equal(1, onParent);
-        Assert.Contains("is also a theme file or a project file", topConsole);
-        Assert.Contains("is also a theme file or a project file", parentConsole);
+        Assert.Contains("is also an input file named on the command line", topConsole);
+        Assert.Contains("was not written because it is a file that the run read", parentConsole);
         Assert.Equal(topTheme, File.ReadAllText(top));
         Assert.Equal(baseTheme, File.ReadAllText(parent));
     }
@@ -1310,7 +1310,7 @@ public class IntegrationTests
 
         // Assert: the write was refused with exit code 1, and the theme is unchanged
         Assert.Equal(1, exitCode);
-        Assert.Contains("the file is also a theme file", console);
+        Assert.Contains("the file is also an input file named on the command line", console);
         Assert.Equal(theme, File.ReadAllText(path));
     }
 

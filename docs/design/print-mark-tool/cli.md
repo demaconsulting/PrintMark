@@ -27,17 +27,19 @@ compile (Markdown files, or a project file with `--project`), the document optio
   attach-sources choice, the system-fonts flag, the strict flag, the base of Pandoc paths, the file access options, and
   the general flags; an option that was not given is unset, so that a project or a theme can decide), creates the
   content scope of the run from `--file-access` and `--allow-root` and the trusted host scope with the same base folder,
-  and opens the log file if `--log` is present (through the host scope, which creates the folder of the log file when it
-  does not exist and replaces an existing log file); a log file that is the same file as an input file or as the output
-  file is refused before it is opened. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for
-  `--results`.
+  puts the files that the command line names as inputs (the Markdown files, the project files, and the theme files) into
+  the read set, and opens the log file if `--log` is present as a staged output (through the host scope: a new temporary
+  file beside the log path, which creates the folder of the log file when it does not exist and replaces or truncates
+  nothing; the log reaches its path when the run ends); a log file that is a file that the command line names as an
+  input or is the output file is refused before anything is created. Returns a fully initialized `Context`. Accepts
+  `--result` as a legacy alias for `--results`.
 - *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
   malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
   `a4`, a `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`, a
   `--file-access` value other than `follow`, `within`, and `block`, `--allow-root` with `--file-access
   follow`) and for a root that does not exist (`PathException`, an `ArgumentException`); throws
-  `InvalidOperationException` when the log file is an input file or the output file, when the host scope refuses the log
-  path, when the folder of the log file cannot be created, or when the log file cannot be opened.
+  `InvalidOperationException` when the log file is a file that the command line names or the output file, when the host
+  scope refuses the log path, when the folder of the log file cannot be created, or when the log file cannot be opened.
 
 **Context.Files**: The content file scope of the run.
 
@@ -68,14 +70,26 @@ compile (Markdown files, or a project file with `--project`), the document optio
   exist and have the same file identity (two hard links of one file).
 - *Constraints*: Throws `ArgumentException` for a malformed path.
 
-**Context.FindCollision**: Finds out why a report file must not be written at a path.
+**Context.FindPreflightConflict**: Finds out, before anything is read, why a path that the command line names as an
+output cannot be used.
 
 - *Type*: In-process .NET instance method.
 - *Role*: Provider.
-- *Contract*: Returns the reason (an input file, a project file, a theme file, the output file, or the log file) when
-  the path is the same file as one of them, and `null` otherwise. Used for the log file when it is opened and for the
-  results file by `Validation`.
-- *Constraints*: Throws `ArgumentException` for a malformed path.
+- *Contract*: Returns the reason when the path is a file that the command line names as an input (the read set holds
+  it, by file identity) or is another output (the output file for the log and the results file, the log file for the
+  results file and the output), and `null` otherwise. Used for the log file when it is opened, for the output file by
+  `CompileCommand`, and for the results file by `Validation`.
+- *Constraints*: Throws `ArgumentException` for a malformed path and `IOException` when the identity of an existing file
+  cannot be found.
+
+**Context.WriteOutputFile**: Writes the PDF file or the results file to a staged output.
+
+- *Type*: In-process .NET instance method.
+- *Role*: Provider.
+- *Contract*: Writes the content to a new temporary file beside the target and replaces the target in one step only when
+  the target is not a file that the run read; returns `false` (after reporting an error, with the target untouched and
+  no temporary file left) when it is. A file that was written joins the read set.
+- *Constraints*: Throws the exceptions of FileScope when the file cannot be written (the previous file is intact).
 
 **Context.WriteLine**: Writes a message to stdout and to the log file.
 
@@ -108,14 +122,25 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Contract*: Returns 1 if `WriteError` has been called at least once; returns 0 otherwise.
 - *Constraints*: Read-only.
 
-**Context.Dispose**: Releases the log file `StreamWriter` and the two file scopes.
+**Context.Finish**: Ends the outputs of the run: the log replaces its path.
+
+- *Type*: In-process .NET instance method.
+- *Role*: Provider.
+- *Contract*: Closes the log for writing and replaces the log path with the staged log in one step, unless the path is a
+  file that the run read (then nothing is replaced, the temporary file is removed, and an error is reported with exit
+  code 1), or a project or theme run ended before the load was over and a file exists at the path (then the file is kept
+  and an error is reported). `Program.Execute` calls it before it reads the exit code; `Dispose` calls it too.
+- *Constraints*: Idempotent; throws `IOException` or `UnauthorizedAccessException` when the replacement fails (the
+  previous file is intact).
+
+**Context.Dispose**: Ends the log like `Finish` and releases the two file scopes.
 
 - *Type*: In-process .NET method (`IDisposable`).
 - *Role*: Provider.
-- *Contract*: Opens a log whose opening is still pending (a run with a project file that ended before the project was
-  loaded), disposes `_logWriter` and sets it to null, then disposes the content scope and the host scope, also when
-  closing the log failed. Every log entry was flushed when it was written, so nothing is lost; a failure while opening,
-  closing, or releasing is ignored. Callers must use a `using` statement to guarantee disposal.
+- *Contract*: Calls `Finish`, then disposes the content scope and the host scope, also when ending the log failed. Every
+  log entry was flushed when it was written, so nothing is lost; a failure while ending the log is written to the
+  standard error stream, and a failure while releasing is ignored. Callers must use a `using` statement to guarantee
+  disposal.
 - *Constraints*: Never throws; safe to call multiple times (idempotent after first call).
 
 **CompileCommand.Run**: Compiles the input files or the project file of a context into its output file.
@@ -128,22 +153,21 @@ compile (Markdown files, or a project file with `--project`), the document optio
   Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page size, layout flags, PDF/A
   level, and attach-sources choice only when the user gave them), reports the diagnostics, and, when there is no error,
   writes the PDF file (through the host scope for `--output` and for the file in the `--output-dir` folder, and through
-  the content scope for the output that a project names; the scope replaces the output file only when the whole file was
-  written) and reports it. With `--output-dir` the project must set `output` (a project without it, and Markdown files
-  on the command line, which have no project, are errors; no file name is invented), and `--output` together with
-  `--output-dir` is a usage error. Every problem that the user can fix is
-  reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
+  the content scope for the output that a project names; the file is staged and replaces the target only when the whole
+  file was written and the target is not a file that the run read) and reports it. With `--output-dir` the project must
+  set `output` (a project without it, and Markdown files on the command line, which have no project, are errors; no
+  file name is invented), and `--output` together with `--output-dir` is a usage error. Every problem that the user can
+  fix is reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 
-**Context.OpenPendingLog**: Opens the deferred log file of a run with a project file.
+**Context.MarkReadsComplete**: Says that the load of a project is over.
 
 - *Type*: In-process .NET instance method.
 - *Role*: Provider (to `CompileCommand`).
-- *Contract*: Compares the log path with the project file, every input of the loaded project, and the output file; when
-  none is the same file, opens the log and writes the entries kept so far first, and returns `null`; otherwise creates
-  nothing and returns the reason.
-- *Constraints*: Throws `InvalidOperationException` when the log cannot be opened.
+- *Contract*: After it, every file that the run reads is in the read set, so the log of the run may replace an existing
+  file that the run did not read.
+- *Constraints*: None.
 
 **HelpCommand.Create**: Creates a help command that writes to given writers (used by the tests, with a version to show).
 
@@ -186,16 +210,21 @@ of confinement, and it is safe because only the invoker can name a host input (a
 the folder of its own file, and the content scope is unchanged. `Context` is the one place that decides whether two file
 names reach the same file, with the real-path and file-identity decisions of the host scope (following links on every
 folder of the path, recognizing hard links, and ignoring letter case where the volume does): `CompileCommand` asks it
-whether an output is an input and whether an input is listed twice, `Context` asks it whether the log file is an input
-or the output, and `Validation` asks it whether the results file collides with any of them. The log file is checked
-against the command-line arguments when `Context.Create` opens it, because opening it replaces the file at its path and
-`Context.Create` runs before `CompileCommand` validates anything. For Markdown files that check is complete. A project
-file names its inputs itself, so for a run with a project file the open is deferred: `Context.Create` makes the same
-check against the arguments (the log must not be the project file, an input, a theme file, or the output file named on
-the command line), keeps the entries written meanwhile, and `CompileCommand` calls `Context.OpenPendingLog` after the
-project is loaded, which compares the log with the project file, every input the project resolved, and the resolved
-output before anything is replaced. A log, a results file, and an output file are therefore never the same file as a
-file that the run reads.
+whether an input is listed twice, and the outputs are compared with each other. Files that the run reads are not listed
+anywhere: the context keeps the read set, the identity of every file that the run read (the files that the command line
+names from the start, and every file that the library reads while it loads and compiles, recorded through
+`ProjectOverrides.ReadLog` and `CompileOptions.ReadLog`), and every output (the PDF file, the log, the results file) is
+written to a temporary file beside its target and replaces the target only when the target is not in the read set. That
+decision is made when the output would replace its target, because only then are all the files known: `Context.Create`
+checks the log path against the files that the command line names (the preflight) and opens the log as a temporary file,
+so that opening it replaces and truncates nothing; `CompileCommand` and `Validation` write their files through
+`Context.WriteOutputFile`; `Program.Execute` calls `Context.Finish` after the run, which replaces the log path with the
+log or refuses (a refusal is an error with exit code 1). A project run that ended before the load was over cannot prove
+that an existing file at the log path is not one that the project lists, so it keeps that file
+(`Context.MarkReadsComplete` is called after the load). A log, a results file, and an output file are therefore never
+the same file as a file that the run read. The limits (fonts installed on the machine, a custom resolver that reports no
+real path, a replacement by another process between the check and the rename, file systems without file identity) are in
+the Context design.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context` owning all output,
 because the `help` command is answered before a `Context` exists.
@@ -208,11 +237,11 @@ the HelpCards OTS library and reads the tool version from `Program.Version`.
 
 Error handling flows in two ways. Errors found while parsing the command line propagate from `Context.Create` to
 `Program.Main` as `ArgumentException` (arguments and file access options) or `InvalidOperationException` (log file,
-including a log file that is an input, a project file, a theme file, or the output), where they are written to
+including a log file that is a file that the command line names or the output), where they are written to
 stderr with exit code 1. Errors found while compiling are written by `CompileCommand` with `Context.WriteError`, so
 that `--silent` and `--log` apply to them. Warnings are written with `Context.WriteWarning` and never change the exit
 code.
 
-When `--log` is active, `Context` holds an open `StreamWriter` for the duration of the invocation. The `Program.Main`
-call site wraps the `Context` in a `using` statement to ensure the file handle is released and buffered content is
-flushed on exit.
+When `--log` is active, `Context` holds an open `StreamWriter` over the staged log for the duration of the invocation.
+The `Program.Main` call site wraps the `Context` in a `using` statement to ensure the temporary file is committed or
+removed and the handle is released on exit.

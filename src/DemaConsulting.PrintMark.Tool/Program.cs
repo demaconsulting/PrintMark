@@ -99,8 +99,10 @@ internal static class Program
             // Create context from command-line arguments
             using var context = Context.Create(args);
 
-            // Run the program logic
+            // Run the program logic, then end the outputs: the log replaces its path here (or is refused when the path is a
+            // file that the run read), which decides the exit code
             run(context);
+            context.Finish();
 
             // Return the exit code from the context
             return context.ExitCode;
@@ -240,7 +242,7 @@ internal static class Program
         context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
         context.WriteLine("  --result <file>            Legacy alias for --results");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
-        context.WriteLine("  --log <file>               Write output to log file");
+        context.WriteLine("  --log <file>               Write output to a log file; it appears when the run ends, never over a file the run read");
         context.WriteLine("  --file-access <mode>       How links in the content are treated: follow (default), within, or block");
         context.WriteLine("  --allow-root <folder>      A folder the content may be in (repeatable; implies within)");
         context.WriteLine("                             --theme, --project, --output, --output-dir, --log, and --results files are not confined");

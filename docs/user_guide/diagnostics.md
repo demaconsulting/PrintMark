@@ -417,11 +417,11 @@ no code. They all exit with code 1 and write no PDF file:
 | `--output-dir holds the file ...` | Markdown files with `--output-dir`; use `--output` or a project |
 | `Input file '...' was not found` | An input file does not exist |
 | `Input file '...' is listed more than once` | Two names reach the same file |
-| `The output file '...' is also an input file` | The output would replace an input |
-| `The output file '...' is also the project file` | The output would replace the project file |
-| `Failed to open log file '...': ...` | The log file cannot be opened, or is an input, the project, or the output |
-| `The log file cannot be used: ...` | The log file is a file that the project names, or its output |
-| `Failed to write results file: ...` | The results file cannot be written, or is another file of the run |
+| `The output file '...' is also an input file ...` | The output would replace a file that the command line names |
+| `'...' was not written because it is a file ...` | The output would replace a file that the run read |
+| `Failed to open log file '...': ...` | The log file cannot be opened, or names an input |
+| `The log file '...' was not written because ...` | The log would replace a read file, or the run ended early |
+| `Failed to write results file: ...` | The results file cannot be written, or is read by the run |
 | `Only one project file can be given` | More than one project file, or Markdown files next to one |
 | `Unsupported argument '...'` | An option that the tool does not know |
 | `... requires ...` | An option without its value, or with an unusable value |

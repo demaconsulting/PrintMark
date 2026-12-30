@@ -120,8 +120,16 @@ before:
    layers name are read once (the `ImageLibrary` of the project is given the same layered resolver for the images of the
    layers only) so that a problem is reported when the layer is used. The path of every theme file that was read, with
    the files of its `extends` chain, is collected on the way (the project file and the native project file of a Pandoc
-   defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, so that a host can refuse to
-   write over one of them; a host theme that cannot be read is listed too, and a theme given as text is not.
+   defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, for information; a host theme
+   that cannot be read is listed too, and a theme given as text is not. What protects an output is the read log, not
+   this list: the load records the identity of every file that it reads in `ProjectOverrides.ReadLog` (or a log that the
+   project keeps when the overrides give none) at the primitives that read (`ReadText` for the project file, the project
+   that a defaults file imports, the Markdown, code, and picture files, and the metadata files; `ReadBytes` for the
+   attachments; `ThemeLayers.TryRead` and the load of a host theme for the theme files and their chains), and through
+   the resolvers that read the fonts and the images of the layers (`FileReadLog.Watch`); a file that exists is noted
+   before it is read, so it is in the log also when it cannot be read, and the log of a project that failed to load
+   keeps what was read. The early check of `ResolveOutput` (an output name that is also an input file) is a diagnostic
+   that needs no log.
 6. `ResolveOutput`: a command-line output (`ProjectOverrides.Output`) is used as given. Otherwise the template is the
    `output` of the project; with none the project has no output path, and when the overrides carry an output folder
    (`ProjectOverrides.OutputDirectory`) that is a `PM0012` error that names the folder and says that the project has no

@@ -50,6 +50,7 @@ public class CompileCommandOutputDirectoryTests
 
             using var context = Context.Create(args);
             CompileCommand.Run(context);
+            context.Finish();
             return new RunResult(context.ExitCode, output.ToString(), error.ToString());
         }
         finally
@@ -248,8 +249,8 @@ public class CompileCommandOutputDirectoryTests
     }
 
     /// <summary>
-    ///     Test that a log file that is the file that the folder and the template name is refused before the log is opened,
-    ///     like a log that is the output file, and that nothing is written.
+    ///     Test that a log file that is the file that the folder and the template name is refused (the PDF file is written
+    ///     first and the log never replaces it), like a log that is the output file.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused()
@@ -264,10 +265,10 @@ public class CompileCommandOutputDirectoryTests
         // Act
         var result = Run(definition, "--output-dir", target, "--log", log);
 
-        // Assert
+        // Assert: the PDF file is written first and keeps its path; the log is refused, and the run fails
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
-        Assert.False(File.Exists(log));
+        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.StartsWith("%PDF", File.ReadAllText(log), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -357,7 +358,7 @@ public class CompileCommandOutputDirectoryTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also", result.Error, StringComparison.Ordinal);
+        Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("title: Kept\n", File.ReadAllText(meta));
         Assert.Equal(projectText, File.ReadAllText(project));
     }
@@ -380,11 +381,12 @@ public class CompileCommandOutputDirectoryTests
         // Act
         var result = Run(definition, "--meta", "version=1.2.3", "--output-dir", target, "--log", Path.Join(link, "shared.yaml"));
 
-        // Assert: the log is refused, nothing is written, and the shared project is as it was
+        // Assert: the log is refused when the run ends, the PDF file is written, and the shared project is as it was
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
+        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(shared));
-        Assert.False(Directory.Exists(target));
+        Assert.True(Directory.Exists(target));
     }
 
     /// <summary>
@@ -404,7 +406,8 @@ public class CompileCommandOutputDirectoryTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
+        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("title: Kept\n", File.ReadAllText(meta));
     }
 }

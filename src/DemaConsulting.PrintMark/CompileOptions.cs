@@ -355,6 +355,20 @@ public sealed class CompileOptions
     public bool UseSystemFonts { get; init; }
 
     /// <summary>
+    ///     Gets the log that receives the identity of every file that the compilation reads, or <see langword="null"/> to
+    ///     record none.
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> by default. A host that writes an output file passes the log to
+    ///     <see cref="ProjectOverrides.ReadLog"/> as well, and refuses to replace a file that the log
+    ///     <see cref="FileReadLog.Contains"/> afterwards. For a compilation of Markdown sources the log gets the includes,
+    ///     pictures, diagram data, and fonts that the compilation read through <see cref="Resources"/> (or the scope);
+    ///     for a loaded project the compilation records into the log of the project (<see cref="ProjectOverrides.ReadLog"/>).
+    ///     The overloads of <see cref="PrintMarkCompiler"/> that write a file use it too and refuse an output that was read.
+    /// </remarks>
+    public FileReadLog? ReadLog { get; init; }
+
+    /// <summary>
     ///     Gets the source of the installed faces that replaces the catalog of the machine, a seam for tests.
     /// </summary>
     /// <remarks>

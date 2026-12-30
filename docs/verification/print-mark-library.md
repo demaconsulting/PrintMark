@@ -477,6 +477,12 @@ with an independent reader.
   (`PrintMark-Lib-InvalidArguments`): No sources, a null source, repeated names, a missing output (a null stream, a
   stream that cannot be written, and a null or empty path), and invalid options are rejected with argument exceptions
   and nothing is written.
+- `PrintMarkLibrary_ReadLog_ProjectAndPlainRuns_RecordEveryFileAndRefuseAnOutputOverOne` (`PrintMark-Lib-ReadLog`):
+  Through the public API, a project and a plain compilation of a document that includes a file, shows a picture, draws a
+  chart from a data file, and uses a theme that extends another and a metadata file fill one read log each with those
+  files (and a hard link of the include) and not with an unrelated file; the overload that writes a file refuses the
+  include, the picture, the data file, the parent theme, and the hard link, each keeps its bytes, and an output at a new
+  path is written.
 
 ### Project, Theme, Navigation, and Content Scenarios
 

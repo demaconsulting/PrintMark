@@ -111,13 +111,14 @@ sections:
 
               - id: PrintMark-Validation-ResultsProtected
                 title: >-
-                  The Validation class shall report an error, set exit code 1, and leave the file unchanged when the
-                  results file is the same file as an input file, a theme file, the output file, or the log file of the
-                  run.
+                  The Validation class shall write the results file to a temporary file beside it that replaces the file
+                  in one step, and shall report an error, set exit code 1, and leave the file unchanged when the results
+                  file is a file that the run read, a file that the command line names as an input, the output file, or
+                  the log file of the run.
                 justification: |
                   A results file replaces whatever is at its path, so it must never destroy a file that the run reads
-                  or writes. The context decides whether two names reach one file, through links, hard links, and
-                  letter case, so the self-validation asks it instead of comparing text.
+                  or writes. The context decides, by file identity (links, hard links, and letter case), whether the
+                  path is one of them, so the self-validation asks it instead of comparing text.
                 tests:
                   - Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput
                   - Validation_Run_ResultsFileIsThemeFile_ReportsErrorAndKeepsTheme

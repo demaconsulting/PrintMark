@@ -268,8 +268,8 @@ sections:
             title: >-
               The Cli subsystem shall refuse an ambiguous or incomplete project command line (two project files,
               Markdown files next to a project, a project that does not exist, no output file, an output file that is a
-              file of the project) and a project that has an error diagnostic, with an error on the error channel,
-              exit code 1, and no file written.
+              file that the command line names) and a project that has an error diagnostic, with an error on the error
+              channel, exit code 1, and no file written.
             justification: |
               A project is the whole job, so a command that names two projects, or a project and files, is ambiguous and
               is refused instead of guessed; an output that replaces a file of the project would destroy it.
@@ -278,7 +278,6 @@ sections:
               - PrintMark-CompileCommand-ProjectWithMarkdown
               - PrintMark-CompileCommand-ProjectMissing
               - PrintMark-CompileCommand-ProjectOutputRequired
-              - PrintMark-CompileCommand-ProjectOutputNotInput
               - PrintMark-CompileCommand-ProjectErrors
             tests:
               - CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles
@@ -384,8 +383,8 @@ sections:
 
           - id: PrintMark-Cli-CompileErrors
             title: >-
-              The Cli subsystem shall report a missing input or output, a missing, repeated, or overwritten input file
-              on the error channel with exit code 1, and shall write no file.
+              The Cli subsystem shall report a missing input or output, a missing or repeated input file on the error
+              channel with exit code 1, and shall write no file.
             justification: |
               A build must fail for an error, and a document with an error must not be mistaken for a good one.
             children:
@@ -393,7 +392,6 @@ sections:
               - PrintMark-CompileCommand-OutputRequired
               - PrintMark-CompileCommand-MissingInputs
               - PrintMark-CompileCommand-DuplicateInputs
-              - PrintMark-CompileCommand-OutputNotInput
             tests:
               - CliSubsystem_CompileErrors_Main_ReportOnStderrExitOneAndWriteNoPdf
               - CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput
@@ -422,58 +420,34 @@ sections:
             tests:
               - CliSubsystem_CompileDiagnostics_WarningsAndErrors_UseStderrAndExitCodes
 
-          - id: PrintMark-Cli-InputProtected
+          - id: PrintMark-Cli-ReadFilesKept
             title: >-
-              The Cli subsystem shall refuse an output file that is the same file as an input file, and shall leave
-              the input unchanged, deciding by the file system that two names reach one file (every link on the path
-              is followed, two hard links of one file are one file, and letter case is ignored where the volume
-              does).
+              The Cli subsystem shall never replace or truncate a file that the run read with the PDF file, the log
+              file, or the results file: each output is written to a temporary file beside its target and replaces the
+              target at the end of the run only when the target is not a file that the run read (decided by file
+              identity, so a link, a hard link, and a letter-case variant are the same file), and otherwise is refused
+              with an error and exit code 1 and the target is left unchanged; a path that the command line names as an
+              input is refused before anything is read.
             justification: |
-              Writing the PDF file over a Markdown source would destroy the source of the document. Two names can
-              reach one file through a link on the file or on any folder of its path, through a hard link, or through
-              a letter-case variant, so one unit (the context, with FileScope) decides the question for the whole
-              subsystem.
+              A document reads many kinds of files (Markdown, projects and the projects they import, themes and the
+              themes they extend, metadata, attachments, includes, pictures, diagram data, fonts), and a log or a PDF
+              file that replaces one of them destroys an input of the next run, or the evidence of this one. The files
+              are known only as the run reads them, so the subsystem keeps one set of what was read and compares every
+              output with it at the moment the output would replace its target; it asks the set, not a list of the
+              kinds of file that were thought of. The files that the command line names are in the set from the start,
+              so a plain mistake is found before any work is done. The temporary file keeps the previous file whole on a
+              failure and when the output is refused.
             children:
-              - PrintMark-CompileCommand-OutputNotInput
+              - PrintMark-Context-ReadSet
+              - PrintMark-Context-Preflight
+              - PrintMark-Context-StagedLog
+              - PrintMark-Context-StagedOutputs
               - PrintMark-Context-SameFile
-            tests:
-              - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
-
-          - id: PrintMark-Cli-ThemeProtected
-            title: >-
-              The Cli subsystem shall refuse an output file that is the same file as a theme file, as a file that a
-              theme extends, or as a project file that the project names, and shall leave that file unchanged, deciding
-              by the file system that two names reach one file, before anything is written.
-            justification: |
-              A theme file, the file that it extends, and a project file are inputs that the run has read; writing the
-              PDF file over one of them destroys the settings of the next run. The files that a theme extends are known
-              only after the themes are loaded, so the check follows the load and precedes the write, and it uses the
-              one decision of the subsystem about whether two names reach one file.
-            children:
-              - PrintMark-CompileCommand-OutputNotConfiguration
-              - PrintMark-Context-SameFile
-            tests:
-              - CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles
-
-          - id: PrintMark-Cli-LogProtected
-            title: >-
-              The Cli subsystem shall refuse a log file that is the same file as an input file, a project file, a theme
-              file or a file that a theme extends, or the output file (also one that a project names), with an error and
-              exit code 1, before the log file is opened, and shall leave those files unchanged.
-            justification: |
-              Opening the log file replaces whatever is at its path. Without the check, `--log input.md` erases the
-              source, `--log printmark.yaml` the project, and `--log out.pdf` collides with the PDF file. The files that
-              a project lists, and the files that a theme extends, are known only after they are loaded, so the log of a
-              run with a project or a theme is opened after the comparison. The same file identity as for the output
-              file is used.
-            children:
-              - PrintMark-Context-LogProtected
-              - PrintMark-Context-LogProtectedProject
-              - PrintMark-CompileCommand-LogNotProjectFile
-              - PrintMark-Context-SameFile
+              - PrintMark-CompileCommand-OutputKeepsReadFiles
             tests:
               - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
               - CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles
+              - CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles
 
           - id: PrintMark-Cli-FileAccess
             title: >-
@@ -621,12 +595,16 @@ sections:
               - CliSubsystem_DepthFlow_ContextAndProgram_AdjustsHeadingDepth
 
           - id: PrintMark-Cli-Log
-            title: The Cli subsystem shall support --log flag to write output to a log file.
+            title: >-
+              The Cli subsystem shall support --log flag to write output to a log file that appears at its path when
+              the run ends.
             justification: |
-              Provides persistent logging for debugging and audit trails.
+              Provides persistent logging for debugging and audit trails. The log is written to a temporary file
+              beside its path and replaces the path in one step when the run ends (so it never replaces a file that the
+              run read); the console stays live during the run.
             children:
               - PrintMark-Context-LogOutput
-              - PrintMark-Context-LogReplace
+              - PrintMark-Context-StagedLog
               - PrintMark-Context-LogFailure
               - PrintMark-Context-Dispose
             tests:

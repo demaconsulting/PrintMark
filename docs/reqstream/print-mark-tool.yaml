@@ -62,74 +62,47 @@ sections:
           - PrintMarkTool_FailedCompile_ExistingOutput_LeavesOutputUntouched
           - PrintMarkTool_OutputCannotBeReplaced_Failure_ReportsErrorAndLeavesNoTemporaryFile
 
-      - id: PrintMark-Tool-InputProtected
+      - id: PrintMark-Tool-ReadFilesKept
         title: >-
-          The tool shall refuse to write the output file when it is the same file as an input file or as the project
-          file, and shall leave that file unchanged.
+          The tool shall never replace or truncate a file that the run read: the PDF file, the log file, and the results
+          file are each written to a temporary file beside the target and replace the target at the end of the run only
+          when the target is not a file that the run read (an input, a project and the projects it imports, a theme and
+          the themes it extends, a metadata file, an attachment, an include, a picture, diagram data, or a font),
+          decided by file identity, and are otherwise refused with an `Error:` message and exit code 1 and leave the
+          target unchanged.
         tags: [system]
         justification: |
-          Writing the PDF file over a Markdown source or over the project file would destroy the source of the
-          document. Two names can reach one file (a path that differs only in letter case on a case-insensitive
-          volume, a symbolic link, a junction, or a hard link), so the comparison asks the file system, through
-          FileScope, and not only the text of the paths.
+          Writing the PDF file, the log, or the results over a file that the document read destroys an input of the next
+          run or the evidence of this one, and `--log picture.png` or an output named like an included file did so
+          without a word. A document reads many kinds of files and a run knows them only as it reads them, so the
+          decision is made when the output would replace its target, against every file that was read, by file identity
+          (two names can reach one file through a letter-case variant, a symbolic link, a junction, or a hard link),
+          and a path that the command line names is refused before anything is read. Writing to a temporary file
+          keeps the previous file whole on a failure and when the output is refused. The limits are stated in the
+          user guide: the fonts installed on the machine are not in the set, a path replaced by another process
+          between the check and the replacement is not covered, and on a network or FAT volume that reports no file
+          identity the comparison is by path.
         children:
-          - PrintMark-Cli-CompileErrors
-          - PrintMark-Cli-InputProtected
+          - PrintMark-Cli-ReadFilesKept
+          - PrintMark-SelfTest-ResultsProtected
         tests:
+          - PrintMarkTool_PdfTarget_IsAFileTheRunRead_IsRefusedAndKeepsTheFile
+          - PrintMarkTool_LogTarget_IsAFileTheRunRead_IsRefusedAndKeepsTheFile
+          - PrintMarkTool_PlainMarkdownRun_LogIsAnImage_IsRefusedAndKeepsTheImage
+          - PrintMarkTool_ProjectNamedOutput_IsAnImageTheDocumentUses_IsRefused
+          - PrintMarkTool_OutputIsHardLinkToAnIncludedFile_IsRefusedAndKeepsBothNames
+          - PrintMarkTool_LogIsHardLinkToAnImage_IsRefusedAndKeepsBothNames
+          - PrintMarkTool_OutputDirIsALinkedFolder_TemplateNamesAnImageOfTheFolder_IsRefused
+          - PrintMarkTool_FailureBeforeAnyRead_LogNamesANamedInput_KeepsTheInput
+          - PrintMarkTool_FailureBeforeTheLoad_LogNamesAFileTheProjectLists_KeepsTheFile
+          - PrintMarkTool_FailingRun_PreviousPdfIsUntouchedAndLogHoldsTheRun
+          - PrintMarkTool_ResultsFile_IsAFileTheRunRead_IsRefused
           - PrintMarkTool_OutputIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput
-          - PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles
-
-      - id: PrintMark-Tool-ThemeProtected
-        title: >-
-          The tool shall refuse to write the output file when it is the same file as a theme file of the command line,
-          as a theme file of the project, or as a file that a theme extends (however deep), and as the project file,
-          also when a theme is given with a project, and shall leave that file unchanged.
-        tags: [system]
-        justification: |
-          A theme file, the file that it extends, and a project file are host inputs that the run has read: writing the
-          PDF file over one of them destroys the settings of the next run, and the reviewer of the pull request that
-          added themes found that nothing stopped it. The files that a theme extends are known only when the theme is
-          loaded, so the check is made after the load, before anything is written, and it asks the file system, through
-          FileScope, so that another spelling of the path, a link, or a hard link is the same file.
-        children:
-          - PrintMark-Cli-ThemeProtected
-        tests:
           - PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes
-
-      - id: PrintMark-Tool-LogProtected
-        title: >-
-          The tool shall refuse to use a log file that is the same file as an input file, the project file, a file of
-          the project, a theme file or a file that a theme extends, or the output file, with an `Error:` message and
-          exit code 1, and shall leave those files unchanged.
-        tags: [system]
-        justification: |
-          The log file is opened, which replaces whatever is at its path, before the inputs and the output are
-          validated, so `--log input.md` would erase the source of the document and `--log out.pdf` would collide with
-          the PDF file. For a project or a theme the files are known only after it is loaded, so the log file is
-          opened after that and compared with the project file, every file that the project names, the theme files and
-          the files they extend, and the output file. The same comparison as for the output file applies: two names
-          can reach one file through a link, a hard link, or a letter-case variant.
-        children:
-          - PrintMark-Cli-LogProtected
-        tests:
           - PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput
           - PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles
-
-      - id: PrintMark-Tool-ResultsProtected
-        title: >-
-          The tool shall refuse to write a results file that is the same file as an input file, a theme file, the output
-          file, or the log file, with an `Error:` message and exit code 1, and shall leave that file unchanged.
-        tags: [system]
-        justification: |
-          A results file replaces whatever is at its path, so `--results input.xml` would erase the source of a run that
-          names it as an input, and `--results theme.xml` the theme. The same comparison as for the log file applies:
-          two names can reach one file through a link, a hard link, or a letter-case variant, so the system tests cover
-          each of the kinds of file and a hard link, which needs no privilege.
-        children:
-          - PrintMark-SelfTest-ResultsProtected
-        tests:
           - PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme
           - PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput
@@ -916,16 +889,21 @@ sections:
           - PrintMarkTool_SilentFlag_Provided_SuppressesOutput
 
       - id: PrintMark-Tool-Log
-        title: The tool shall write output to a log file when the log flag is provided.
+        title: >-
+          The tool shall write output to a log file when the log flag is provided, and the log file shall appear at its
+          path when the run ends.
         tags: [system]
         justification: |
           Provides persistent logging for debugging and compliance audit trails.
           Log files enable post-run inspection of tool output without requiring
-          console capture.
+          console capture. The log is written to a temporary file beside its path and replaces the path in one step when
+          the run ends, so a log never replaces a file that the run read; the console stays live during the run, and a
+          run that is killed leaves the temporary file beside the log path.
         children:
           - PrintMark-Cli-Log
         tests:
           - PrintMarkTool_LogFlag_Provided_WritesOutputToFile
+          - PrintMarkTool_LogIsWrittenAtTheEndOfTheRun_HoldsTheWholeRun
 
       - id: PrintMark-Tool-ErrorHandling
         title: >-

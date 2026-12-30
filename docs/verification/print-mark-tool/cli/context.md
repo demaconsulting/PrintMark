@@ -33,20 +33,23 @@ N/A - standard test environment.
   its message has no parameter-name suffix; `ArgumentNullException` is thrown for a null argument array.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise; `WriteWarning` never changes it.
 - Silent mode suppresses console output but does not affect the log file.
-- A log file that is the same file as an input file, a project file, a theme file, or the output file (also through a
-  link, a hard link, or when neither exists yet) is refused with an `InvalidOperationException` before it is opened, so
-  the file keeps its content; for a run with a project file the log is opened after the project is loaded and compared
-  with the files that the project lists, and a pending log is never opened by the disposal (a run that ends before the
-  files are known leaves no log);
-  any other log file is opened as before. An existing log file is replaced when the new log is opened, and a hard link
-  at the log path is replaced as a name, so the file it shared content with keeps its content.
+- A log file that is a file that the command line names as an input (a Markdown file, a project file, or a theme file,
+  also through a link, a hard link, or when neither exists yet) or the output file is refused with an
+  `InvalidOperationException` before anything is created, so the file keeps its content. The log is written to a new
+  temporary file beside its path (nothing is replaced or truncated while the run goes on, and a killed run leaves the
+  previous log and a temporary file), and replaces its path in one step when the run ends (`Finish`, or the disposal),
+  unless the path is a file that the run read: then nothing is replaced, no temporary file is left, an error is
+  reported, and the exit code is 1; a project or theme run that ends before the load is over keeps an existing file at
+  the log path. Any other log file is written as before, a hard link at the log path is replaced as a name (the file it
+  shared content with keeps its content), and the PDF file and the results file are written through the same staged
+  output.
 - Without file access options the scope is trusted (follow, no roots, the working directory as base); `--file-access`
   selects the link mode in any letter case and the last value wins; `within` and `block` have the working directory as
   their one root unless `--allow-root` names others, and `--allow-root` alone implies `within`; an unknown value, a
   missing value, `--allow-root` with `follow`, and a root that does not exist are errors.
 - `IsSameFile` is true for a file named with dot segments, through a hard link, and through a link to its folder, and
-  false for two files with the same content and for a file that does not exist; `FindCollision` names the role of the
-  file that a report file would destroy.
+  false for two files with the same content and for a file that does not exist; `FindPreflightConflict` names the role
+  of the file that an output would destroy.
 - `Dispose` never throws, releases the file scope, and may be repeated.
 - A log file that cannot be opened (a folder, a folder that cannot be created, a malformed path) is reported as an
   `InvalidOperationException` that keeps the cause as its inner exception.
@@ -180,11 +183,6 @@ tested by `Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope`.
 **Context_Dispose_ReleasesFileScope**: A context without options is disposed; the file scope then refuses every
 operation with an `ObjectDisposedException`, so the scope was released. This scenario is tested by
 `Context_Dispose_ReleasesFileScope`.
-
-**Context_Dispose_PendingLog_DoesNotOpenTheLog**: A context for a run with a project file and a `--log` option writes
-one entry and is disposed without the log ever having been opened; the log file is not created, because its path was
-never compared with the files of the project and opening it could replace one. This scenario is tested by
-`Context_Dispose_PendingLog_DoesNotOpenTheLog`.
 
 **Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry**: A silent context with a log file is disposed and
 then `WriteLine` is called; nothing is thrown and the closed log file holds no late entry. A failure to write a log
@@ -414,33 +412,68 @@ exist, are different files; a missing name is the same as itself. This scenario 
 **Context_IsSameFile_MalformedPath_ThrowsArgumentException**: A path with a NUL character is reported as an argument
 error (`PathException`). This scenario is tested by `Context_IsSameFile_MalformedPath_ThrowsArgumentException`.
 
-**Context_FindCollision_InputOutputLogAndOther_NamesTheCollision**: With an input, an output, and a log file, each of
-the three paths is reported with its role, and an unrelated path collides with nothing. This scenario is tested by
-`Context_FindCollision_InputOutputLogAndOther_NamesTheCollision`.
+**Context_FindPreflightConflict_InputProjectThemeOutputLogAndOther_NamesTheConflict**: With a Markdown file, a project
+file, a theme file, an output, a log, and a results file, each file of the command line is reported as
+`is also an input file named on the command line` for every output, the log is reported by the results file, the output
+by the results file and the log, an output is not in conflict with itself, and an unrelated path collides with nothing.
+This scenario is tested by `Context_FindPreflightConflict_InputProjectThemeOutputLogAndOther_NamesTheConflict`.
 
-**Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision**: With a project file and a theme file on the command
-line, each of the two paths is reported with its role. This scenario is tested by
-`Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision`.
+**Context_Create_NamedInputs_ProjectThemeAndMarkdown_AreInTheReadSet**: After `Context.Create`, the Markdown file, the
+project file, and the theme file of the command line (and a hard link to the Markdown file) are in the read set, and an
+unrelated and a missing file are not. This scenario is tested by
+`Context_Create_NamedInputs_ProjectThemeAndMarkdown_AreInTheReadSet`.
 
-**Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog**: The `--log` path is a symbolic link to another
-file; after the log replaced the link, the former target is not reported as the log, the log path still is, and the
-target keeps its content. Skipped, with the reason of FileScope, where the machine cannot create a symbolic link, and
-failed in CI, which requires it; it is supplementary evidence and no requirement links it. This scenario is tested by
-`Context_FindCollision_LogReplacedSymbolicLink_TargetIsNotTheLog`.
+**Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish**: A log from an earlier run exists; a new context writes
+one entry and the run has not ended (the crash is simulated by not ending it before looking): the previous log is whole,
+and one temporary file named by the pattern of FileScope holds the flushed entry. After the context is disposed the log
+holds only the new entry and no temporary file is left. This scenario is tested by
+`Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish`.
 
-**Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries**: For a run with a project file and a `--log`
-option the log is not created by `Context.Create`, and an entry written before the project is loaded is kept. The
-pending log of a second context whose log path is an input that the project lists is refused with the reason
-`the file is also a file of the project`, creates nothing, and the input keeps its content; the first context opens its
-log after the comparison and the file holds the early entry and then the late entry, in order. This scenario is tested
-by `Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries`.
+**Context_Finish_LogIsAFileTheRunRead_RefusesKeepsTheFileAndLeavesNoTemp**: The log path is a file that was added to the
+read set (a picture that the run read); `Finish` replaces nothing, the file keeps its content, no temporary file is
+left, and the exit code is 1. This scenario is tested by
+`Context_Finish_LogIsAFileTheRunRead_RefusesKeepsTheFileAndLeavesNoTemp`.
 
-**Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend**: For a run with a theme file and a
-`--log` option the log is not created by `Context.Create`, and an entry written before the themes are loaded is kept.
-The pending log of a second context whose log path is the file that the theme extends is refused with the reason
-`the file is also a file of the project`, creates nothing, and that file keeps its content; the first context opens its
-log after the comparison and the file holds the early entry. This scenario is tested by
-`Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend`.
+**Context_Finish_ProjectRunEndedBeforeTheLoad_ExistingFileIsKeptAndNewLogIsCreated**: Two runs with a project file end
+before the project is loaded: the one whose log path holds an existing file keeps that file and fails with exit code 1
+(the file might be one that the project lists); the one whose log path is new writes its log. This scenario is tested by
+`Context_Finish_ProjectRunEndedBeforeTheLoad_ExistingFileIsKeptAndNewLogIsCreated`.
+
+**Context_Finish_ProjectRunAfterTheLoad_LogReplacesAFileThatWasNotRead**: Once `MarkReadsComplete` was called, the log
+replaces an existing file that is not in the read set. This scenario is tested by
+`Context_Finish_ProjectRunAfterTheLoad_LogReplacesAFileThatWasNotRead`.
+
+**Context_Dispose_WithoutFinish_CommitsTheLogUnlessTheTargetWasRead**: Disposing a context without calling `Finish`
+commits its log at a free path and refuses a log path that is a read file, without throwing and without leaving a
+temporary file. This scenario is tested by `Context_Dispose_WithoutFinish_CommitsTheLogUnlessTheTargetWasRead`.
+
+**Context_WriteOutputFile_TargetWasReadOrNot_RefusesOrReplaces**: `WriteOutputFile` onto a read file returns `false`,
+keeps the file, reports the error (exit code 1), and leaves no temporary file; onto another existing file it replaces
+the file and adds it to the read set. This scenario is tested by
+`Context_WriteOutputFile_TargetWasReadOrNot_RefusesOrReplaces`.
+
+**Context_Finish_LogIsTheOutputWrittenEarlier_IsRefusedAndKeepsTheOutput**: A log that names the path of an output that
+`WriteOutputFile` wrote is refused at the end and the output keeps its content. This scenario is tested by
+`Context_Finish_LogIsTheOutputWrittenEarlier_IsRefusedAndKeepsTheOutput`.
+
+**Program_Execute_RunThrowsUnexpected_PdfUntouchedAndLogCommitted** and
+**Program_Execute_RunThrowsIOException_PdfUntouchedAndLogCommitted**: A run that writes an entry and then ends in an
+unexpected exception (rethrown) or an expected file-system failure (exit code 1) leaves the PDF file that existed before
+untouched and writes its log, which holds the entry; no temporary file is left. These scenarios are tested by the tests
+of the same names.
+
+**StagedOutput_Open_CreatesTempBesideTargetNamedByTheFileScopePattern_AndTargetIsUntouched**,
+**StagedOutput_TryCommit_TargetNotRead_ReplacesTarget**, **StagedOutput_TryCommit_TargetWasRead_RefusesAndRemovesTemp**,
+**StagedOutput_TryCommit_TargetIsHardLinkOfARead_Refused**, **StagedOutput_Dispose_WithoutCommit_RemovesTemp**,
+**StagedOutput_TryCommit_TargetMissing_Commits**, **StagedOutput_Open_MissingFolder_IsCreated**,
+**StagedOutput_Open_ExistingFolderAsTarget_ThrowsAtOpen**, and
+**StagedOutput_Open_PathOutsideTheRoots_ThrowsAndCreatesNothing**: the staged output creates its temporary file beside
+the target with the stable name pattern and leaves the target untouched while it is written; a commit replaces a target
+that was not read and leaves no temporary file; a commit onto a read file, also through a hard link, is refused, removes
+the temporary file, and keeps the target; disposing without a commit removes the temporary file and keeps the target
+(also when repeated); a missing target is created, and a missing folder is created with it; a folder at the target and a
+path outside the roots of a contained scope are refused when the output is opened and create nothing. These scenarios
+are tested by the tests of the same names.
 
 **Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory**: `Context.Create` is called without file
 access options; the scope follows links, has no roots, and has the working directory as its base. This scenario is

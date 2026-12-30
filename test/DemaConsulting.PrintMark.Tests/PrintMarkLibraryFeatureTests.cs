@@ -4463,4 +4463,65 @@ public class PrintMarkLibraryFeatureTests
         Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(defaults, host));
         Assert.False(Directory.Exists(folder));
     }
+
+    /// <summary>
+    ///     Proves the read log through the public API of a host: a project and a plain compilation fill one log with every
+    ///     kind of file that a document reads (an include, a picture, diagram data, a theme and its parent, a metadata file),
+    ///     the log tells a hard link of one of them from an unrelated file, and the overloads that write a file refuse a
+    ///     path that is any of them and leave it as it was.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_ReadLog_ProjectAndPlainRuns_RecordEveryFileAndRefuseAnOutputOverOne()
+    {
+        // Arrange: a document that includes a file, shows a picture, draws a chart from data, and uses a theme and a
+        // metadata file; a hard link to the include; and a file that nothing reads
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\n```cs {include=\"inc.cs\"}\n```\n\n![A picture](pic.svg)\n\n```vega-lite\n{\"data\":{\"url\":\"values.csv\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}\n```\n");
+        Write(scratch, "inc.cs", "int included = 1;\n");
+        Write(scratch, "pic.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\" viewBox=\"0 0 40 20\"><rect width=\"40\" height=\"20\" fill=\"#336699\"/></svg>");
+        Write(scratch, "values.csv", "a,b\nAlphaItem,3\nBetaItem,5\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\nextends: base.yaml\n");
+        Write(scratch, "base.yaml", "printmark-theme: 1\n");
+        Write(scratch, "meta.yaml", "title: Kept\n");
+        Write(scratch, "unrelated.txt", "not read\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata-files: [meta.yaml]\n");
+        var linked = scratch.CanCreateLink(LinkKind.HardLink, out var reason) && scratch.TryCreateLink(LinkKind.HardLink, "link.pdf", "inc.cs", out _, out reason);
+        Assert.True(linked, reason);
+        using var scope = Scope.Trusted(scratch.Path);
+        var log = new FileReadLog();
+
+        // Act: load and compile the project with one log, and compile the same Markdown as plain sources with another
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = log });
+        _ = new PrintMarkCompiler(new CompileOptions { ReadLog = log }).Compile(project, out var result);
+        var plainLog = new FileReadLog();
+        _ = new PrintMarkCompiler(new CompileOptions { Resources = scope, ReadLog = plainLog }).Compile([MarkdownSource.FromFile(scope, "a.md")], out var plain);
+
+        // Assert: the documents compiled, and both logs hold the files that the compilation read and not the unrelated file
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        Assert.True(result.Success);
+        Assert.True(plain.Success);
+        foreach (var file in new[] { "printmark.yaml", "a.md", "t.yaml", "base.yaml", "meta.yaml", "inc.cs", "pic.svg", "values.csv", "link.pdf" })
+        {
+            Assert.True(log.Contains(scope, file), $"{file} should be a read file of the project");
+        }
+
+        foreach (var file in new[] { "inc.cs", "pic.svg", "values.csv", "link.pdf" })
+        {
+            Assert.True(plainLog.Contains(scope, file), $"{file} should be a read file of the plain compilation");
+        }
+
+        Assert.False(log.Contains(scope, "unrelated.txt"));
+        Assert.False(log.Contains(scope, "new.pdf"));
+
+        // Assert: an output over any of them is refused and leaves the file as it was; an output elsewhere is written
+        foreach (var file in new[] { "inc.cs", "pic.svg", "values.csv", "base.yaml", "link.pdf" })
+        {
+            var before = File.ReadAllBytes(Path.Join(scratch.Path, file));
+            Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, file));
+            Assert.Equal(before, File.ReadAllBytes(Path.Join(scratch.Path, file)));
+        }
+
+        _ = new PrintMarkCompiler().Compile(project, scope, "new.pdf");
+        Assert.True(File.Exists(Path.Join(scratch.Path, "new.pdf")));
+    }
 }

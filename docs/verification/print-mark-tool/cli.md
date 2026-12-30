@@ -42,9 +42,10 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
   them relative to the working folder.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
-- A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
-  file that is an input file or the project file, are refused with an `Error:` line on standard error and exit code 1,
-  and none of the files is modified.
+- A log file or an output file that is a file that the run read (an input, a project file, an input that a project
+  lists, a theme or a file that it extends, ...), and a log file that is the output file, are refused with an `Error:`
+  line on standard error and exit code 1, and none of the files that the run read is modified; the log and the PDF
+  file are written to a temporary file beside their path and reach it at the end of the run.
 - The file access options reach the file scope of every file: with `--file-access block` the compile command refuses an
   input reached through a link, writes nothing, and exits with 1, while the default follows the link.
 
@@ -296,13 +297,16 @@ outside the root exits with 1 and writes nothing. This scenario is tested by
 **CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project
 file, as the input that the project lists, and as the output that the project names, and with the output named as the
-project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
-the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
+project file; each exits with 1 with an error that says input file named on the command line or log file, and the
+project file and the input keep their content; the output that the project names is replaced by the PDF file of the run
+and the log never replaces it (the log of a project run reaches its path when the run ends, after the comparison with
+the files that the run read). This scenario is tested by
 `CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.
 
 **CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run with a Markdown file and a `--theme` that extends another theme, with the output named as the
 theme, as the theme that it extends, and with the `--log` file named as the theme that it extends; each exits with 1,
-the error for the output says `is also a theme file or a project file` and the one for the log says log file, no PDF
-file is written, and both theme files keep their text. This scenario is tested by
+the error for the named theme says `is also an input file named on the command line`, the one for the extended theme
+says `was not written because it is a file that the run read`, and the one for the log says log file; no PDF file is
+written for the two output runs, and both theme files keep their text. This scenario is tested by
 `CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.

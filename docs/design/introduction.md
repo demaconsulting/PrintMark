@@ -180,6 +180,8 @@ src/DemaConsulting.PrintMark/
 ├── PdfALevel.cs                — Public PDF/A conformance level enumeration (Compiler unit)
 ├── PrintMarkProject.cs         — Public loaded project that the compiler compiles (Compiler unit)
 ├── ProjectOverrides.cs         — Public command-line overrides of a project (Compiler unit)
+├── FileReadLog.cs              — Public set of the files that a load and a compilation read, by file identity (Compiler
+│                                 unit)
 ├── GeneratedParts.cs           — Generated revision-history and signatory parts (Compiler unit)
 ├── Diagnostic.cs               — Public report type (Compiler unit)
 ├── DiagnosticSeverity.cs       — Public severity enumeration (Compiler unit)
@@ -298,7 +300,9 @@ PrintMark and no requirement covers it; its header comment lists the metadata fi
 src/DemaConsulting.PrintMark.Tool/
 ├── Program.cs                  — Entry point of the tool: help command, dispatch, exit code (Program unit)
 ├── Cli/
-│   ├── Context.cs              — Argument parsing, output channels, and exit code (Context unit)
+│   ├── Context.cs              — Argument parsing, output channels, the read set, and exit code (Context unit)
+│   ├── StagedOutput.cs         — An output written to a temporary file beside its target and committed at the end
+│   │                             (Context unit)
 │   ├── HelpCommand.cs          — The built-in `help` command (HelpCommand unit)
 │   └── CompileCommand.cs       — Compiles the Markdown files into one PDF file (CompileCommand unit)
 ├── Help/                       — Help cards embedded in the assembly: the overlays of library cards and the topics of

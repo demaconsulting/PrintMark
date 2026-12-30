@@ -80,8 +80,11 @@ internal static class ProjectLoader
     public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides)
     {
         var diagnostics = new List<Diagnostic>();
-        var model = ReadModel(hostScope, contentScope, path, overrides, diagnostics, out var rootStrict);
-        return model is null ? Failed(overrides, diagnostics, rootStrict) : Build(contentScope, model, overrides, diagnostics, hostScope, FsPathText(path));
+
+        // Everything that the load reads is recorded in one log, which the project keeps for the compilation
+        var reads = overrides.ReadLog ?? new FileReadLog();
+        var model = ReadModel(hostScope, contentScope, path, overrides, diagnostics, out var rootStrict, reads);
+        return model is null ? Failed(overrides, diagnostics, rootStrict, reads) : Build(contentScope, model, overrides, diagnostics, hostScope, FsPathText(path), reads);
     }
 
     /// <summary>
@@ -123,10 +126,12 @@ internal static class ProjectLoader
     ///     or <see langword="null"/> when it is read through <paramref name="scope"/> like everything else.
     /// </param>
     /// <param name="rootPath">The path of the root project file as written, or <see langword="null"/> when there is none.</param>
+    /// <param name="reads">The log that receives every file that is read, or <see langword="null"/> to use the log of the overrides (or a new one).</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, Scope? hostScope = null, string? rootPath = null)
+    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, Scope? hostScope = null, string? rootPath = null, FileReadLog? reads = null)
     {
         var strict = model.Strict || overrides.Strict == true;
+        reads ??= overrides.ReadLog ?? new FileReadLog();
 
         // Expand the parts to files and read them all, in document order
         var parts = new List<PartSpec>();
@@ -150,7 +155,7 @@ internal static class ProjectLoader
                 {
                     diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", SourceOf(model.Path)));
                 }
-                else if (ReadSource(scope, model, file, entry, diagnostics) is { } source)
+                else if (ReadSource(scope, model, file, entry, diagnostics, reads) is { } source)
                 {
                     accepted.Add(file);
                     sources.Add(source);
@@ -178,7 +183,7 @@ internal static class ProjectLoader
             diagnostics.Add(Problem("The project has no input files.", SourceOf(model.Path)));
         }
 
-        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace);
+        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace, reads);
         var info = DocumentMetadata.ToPdfInfo(metadata);
         if (info.Language is not null && !PrintMarkCompiler.IsLanguageTag(info.Language))
         {
@@ -189,15 +194,7 @@ internal static class ProjectLoader
         // from the folders of those files and everything else through the content scope; the files they read are kept
         var themeAssets = new ThemeAssets();
         var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
-        var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
-
-        // The metadata files and the extra files of the attachments are read by the load too, and an output must not
-        // replace them any more than a theme file
-        configurationFiles.AddRange(model.MetadataFiles);
-        if (model.Attachments is { } attachmentSpec)
-        {
-            configurationFiles.AddRange(attachmentSpec.Files.Select(file => file.Path));
-        }
+        var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree, reads);
 
         // The templates for the PDF information (pdf-title, pdf-author, pdf-subject, pdf-keywords) need the theme constants; a
         // title given on the command line (or in the overrides) is the title as is. --author is the metadata key author, so it
@@ -214,8 +211,9 @@ internal static class ProjectLoader
             skipTitle: overrides.Title is not null);
 
         var themeResolver = themeAssets.In(scope);
-        var customFonts = CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics);
-        var images = new ImageLibrary(scope, model.ResourcePath, null, null, themeAssets.IsEmpty ? null : themeResolver);
+        var watchedTheme = FileReadLog.Watch(reads, themeResolver);
+        var customFonts = CustomFonts.Load(theme.Fonts.Values, watchedTheme, diagnostics);
+        var images = new ImageLibrary(FileReadLog.Watch(reads, scope), model.ResourcePath, null, null, themeAssets.IsEmpty ? null : watchedTheme);
         foreach (var source in theme.Templates.Values
                      .SelectMany(template => template.Layers.OfType<ImageLayer>())
                      .Select(layer => layer.Src)
@@ -237,12 +235,13 @@ internal static class ProjectLoader
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics);
+        var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics, reads);
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
             MetadataPlace = metadataPlace,
-            ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly()
+            ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly(),
+            ReadLog = reads
         };
     }
 
@@ -286,6 +285,7 @@ internal static class ProjectLoader
     /// <param name="themeFiles">The theme files that were applied.</param>
     /// <param name="themeSources">The theme sources of the overrides; those made by <see cref="ThemeSource.FromHostFile"/> are embedded like theme files.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="reads">The log that receives every file that is read, or <see langword="null"/> to record none.</param>
     /// <returns>The files to embed, with unique names.</returns>
     private static List<AttachmentFile> LoadAttachments(
         Scope scope,
@@ -294,7 +294,8 @@ internal static class ProjectLoader
         ProjectFile model,
         IReadOnlyList<string> themeFiles,
         IReadOnlyList<ThemeSource> themeSources,
-        List<Diagnostic> diagnostics)
+        List<Diagnostic> diagnostics,
+        FileReadLog? reads = null)
     {
         var result = new List<AttachmentFile>();
         if (model.Attachments is not { } spec)
@@ -305,7 +306,7 @@ internal static class ProjectLoader
         var names = new HashSet<string>(StringComparer.Ordinal);
         void Add(Scope reader, string path, string? name, string? description, string? mediaType, PdfAssociatedFileRelationship relationship)
         {
-            if (ReadBytes(reader, path, diagnostics) is not { } bytes)
+            if (ReadBytes(reader, path, diagnostics, reads) is not { } bytes)
             {
                 return;
             }
@@ -350,114 +351,6 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Finds the first file among the given ones that is the same file as an output path, by file identity and never by
-    ///     the text of the paths.
-    /// </summary>
-    /// <param name="scope">The scope that examines the paths; it should be the scope that writes the output.</param>
-    /// <param name="output">The output path, which need not exist.</param>
-    /// <param name="files">The paths of the files that the output must not replace.</param>
-    /// <returns>The path of the first file that is the same file as the output, or <see langword="null"/> when there is none.</returns>
-    /// <remarks>
-    ///     Two spellings of one file (a link, a folder that is a link, a hard link, a letter-case variant) are the same file
-    ///     when their real paths are equal under the comparison of the platform, or when the scope says that both exist and
-    ///     are one file. The real path of a file that does not exist yet is the real path of its folder and its own name, so
-    ///     an output below a link to the folder of an input is found. There is no fallback to the text of a path: a path that
-    ///     the scope cannot examine is not reported as a collision by its text, and a scope that refuses to examine the
-    ///     output refuses to write it too, which is the decision that counts.
-    /// </remarks>
-    internal static string? FindProtectedFile(Scope scope, string output, IEnumerable<string> files)
-    {
-        if (!TryRealPath(scope, output, out var outputReal))
-        {
-            return null;
-        }
-
-        foreach (var file in files)
-        {
-            if (string.IsNullOrWhiteSpace(file))
-            {
-                continue;
-            }
-
-            if (TryRealPath(scope, file, out var fileReal) && PathIdentity.Comparer.Equals(outputReal, fileReal))
-            {
-                return file;
-            }
-
-            if (IsSameExistingFile(scope, output, file))
-            {
-                return file;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    ///     Tells whether a file exists through the scope, without throwing for a path that the scope refuses.
-    /// </summary>
-    /// <param name="scope">The scope.</param>
-    /// <param name="path">The path as written.</param>
-    /// <returns><see langword="true"/> when the scope allows the path and the file exists.</returns>
-    internal static bool FileExists(Scope scope, string path)
-    {
-        try
-        {
-            return scope.TryFileExists(path, out var exists, out _) && exists;
-        }
-        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    ///     Gets the real path of a path through the scope.
-    /// </summary>
-    /// <param name="scope">The scope.</param>
-    /// <param name="path">The path as written.</param>
-    /// <param name="real">Receives the real path.</param>
-    /// <returns><see langword="true"/> when the scope determined the real path; <see langword="false"/> when it cannot examine the path.</returns>
-    private static bool TryRealPath(Scope scope, string path, out string real)
-    {
-        try
-        {
-            if (scope.TryGetRealPath(path, out var found, out _) && found is not null)
-            {
-                real = found;
-                return true;
-            }
-        }
-        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
-        {
-            // The scope cannot examine the path: it has no real path to compare
-        }
-
-        real = string.Empty;
-        return false;
-    }
-
-    /// <summary>
-    ///     Tells whether two paths are one existing file by the identity that the file system reports, which also
-    ///     recognizes two hard links of one file.
-    /// </summary>
-    /// <param name="scope">The scope.</param>
-    /// <param name="first">The first path.</param>
-    /// <param name="second">The second path.</param>
-    /// <returns><see langword="true"/> when both exist and are one file.</returns>
-    private static bool IsSameExistingFile(Scope scope, string first, string second)
-    {
-        try
-        {
-            return scope.TryIsSameFile(first, second, out var same, out _) && same;
-        }
-        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
     ///     Makes the key that tells whether two spellings name one file: the file identity (volume and file index, the same
     ///     for every link and hard link of a file) when the scope can read it, else the real path of the scope. Keys are
     ///     compared with <see cref="PathIdentity.Comparer"/>, which follows the case rules of the platform.
@@ -498,7 +391,7 @@ internal static class ProjectLoader
     /// <summary>
     ///     Reads a binary file through the scope, reporting a file that cannot be read.
     /// </summary>
-    private static byte[]? ReadBytes(Scope scope, string path, List<Diagnostic> diagnostics)
+    private static byte[]? ReadBytes(Scope scope, string path, List<Diagnostic> diagnostics, FileReadLog? reads = null)
     {
         try
         {
@@ -514,6 +407,8 @@ internal static class ProjectLoader
                 return null;
             }
 
+            // The file is about to be read, so it is one that an output must not replace
+            FileReadLog.Note(reads, scope, path);
             if (scope.TryReadAllBytes(path, out var bytes, out decision))
             {
                 return bytes;
@@ -542,17 +437,18 @@ internal static class ProjectLoader
     /// <param name="assets">Receives the references that host theme files name.</param>
     /// <param name="files">Receives the path of every theme file that was read, the files that they extend included.</param>
     /// <param name="tree">Receives the merged tree.</param>
+    /// <param name="reads">The log that receives every theme file that is read, or <see langword="null"/> to record none.</param>
     /// <returns>The theme typed from the merged tree.</returns>
-    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, ThemeAssets assets, List<string> files, out YamlMap tree)
+    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, ThemeAssets assets, List<string> files, out YamlMap tree, FileReadLog? reads = null)
     {
         var layers = new List<YamlMap?> { ThemeLayers.BuiltIn() };
         foreach (var file in model.ThemeFiles.Concat(overrides.ThemeFiles))
         {
-            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics, files));
+            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics, files, reads));
         }
 
         // The themes that the caller supplied as text rank directly after the theme files, below the heading numbering and the overrides
-        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics, assets, files));
+        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics, assets, files, reads));
         if (model.NumberHeadings)
         {
             layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));
@@ -596,12 +492,13 @@ internal static class ProjectLoader
     ///     Receives whether the root of the file asks for strict mode (<c>strict: true</c>), also when the rest of the file is
     ///     unusable, so that the failure is reported with the strictness that the project asked for.
     /// </param>
+    /// <param name="reads">The log that receives the project file and the project file that a defaults file names, or <see langword="null"/> to record none.</param>
     /// <returns>The model, or null when the file is unusable.</returns>
-    private static ProjectFile? ReadModel(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides, List<Diagnostic> diagnostics, out bool rootStrict)
+    private static ProjectFile? ReadModel(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides, List<Diagnostic> diagnostics, out bool rootStrict, FileReadLog? reads = null)
     {
         rootStrict = false;
         var name = FsPathText(path);
-        if (ReadText(hostScope, path, diagnostics, "Project file") is not { } text)
+        if (ReadText(hostScope, path, diagnostics, "Project file", reads: reads) is not { } text)
         {
             return null;
         }
@@ -631,7 +528,7 @@ internal static class ProjectLoader
 
         // The frame of a Pandoc defaults file may ask for strict mode as well
         rootStrict |= (map.Find("x-printmark")?.Value as YamlMap)?.Find("strict")?.Value is YamlScalar frameScalar && frameScalar.TryGetBool(out var frameValue) && frameValue;
-        return PandocImport.Parse(map, name, diagnostics, overrides.DefaultsFileBase, frameProject => ReadFrameProject(contentScope, frameProject, diagnostics));
+        return PandocImport.Parse(map, name, diagnostics, overrides.DefaultsFileBase, frameProject => ReadFrameProject(contentScope, frameProject, diagnostics, reads));
     }
 
     /// <summary>
@@ -640,11 +537,12 @@ internal static class ProjectLoader
     /// <param name="scope">The file scope.</param>
     /// <param name="path">The path of the native project file, as a path of the scope.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="reads">The log that receives the file when it is read, or <see langword="null"/> to record none.</param>
     /// <returns>The project (which may list <c>${input-files}</c>), or null when the file is unusable.</returns>
-    private static ProjectFile? ReadFrameProject(Scope scope, string path, List<Diagnostic> diagnostics)
+    private static ProjectFile? ReadFrameProject(Scope scope, string path, List<Diagnostic> diagnostics, FileReadLog? reads = null)
     {
         var name = FsPathText(path);
-        if (ReadText(scope, path, diagnostics, "Project file") is not { } text)
+        if (ReadText(scope, path, diagnostics, "Project file", reads: reads) is not { } text)
         {
             return null;
         }
@@ -669,8 +567,9 @@ internal static class ProjectLoader
     /// <param name="overrides">The overrides.</param>
     /// <param name="diagnostics">The diagnostics found.</param>
     /// <param name="rootStrict">Whether the project file asked for strict mode.</param>
+    /// <param name="reads">The log of the files that were read before the project file failed, which the project keeps.</param>
     /// <returns>A project with errors; strict mode applies to its diagnostics as it does to a usable project.</returns>
-    private static PrintMarkProject Failed(ProjectOverrides overrides, List<Diagnostic> diagnostics, bool rootStrict)
+    private static PrintMarkProject Failed(ProjectOverrides overrides, List<Diagnostic> diagnostics, bool rootStrict, FileReadLog? reads = null)
     {
         var strict = rootStrict || overrides.Strict == true;
         var spec = new DocumentSpec(
@@ -680,7 +579,7 @@ internal static class ProjectLoader
             Theming.BuiltInTheme.Create(PageSize.Letter),
             new OutputSpec(null, overrides.Output),
             strict);
-        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, ApplyStrict(diagnostics, strict));
+        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, ApplyStrict(diagnostics, strict)) { ReadLog = reads };
     }
 
     /// <summary>
@@ -696,8 +595,9 @@ internal static class ProjectLoader
     ///     report it against the file itself.
     /// </param>
     /// <param name="readContent"><see langword="false"/> to only check that the file may be read, which returns an empty text.</param>
+    /// <param name="reads">The log that receives the file when it exists (also when only checked), or <see langword="null"/> to record none.</param>
     /// <returns>The text, or null.</returns>
-    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null, (string Source, int? Line)? place = null, bool readContent = true)
+    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null, (string Source, int? Line)? place = null, bool readContent = true, FileReadLog? reads = null)
     {
         var source = place?.Source ?? FsPathText(path);
         var line = place?.Line;
@@ -723,6 +623,9 @@ internal static class ProjectLoader
                 return null;
             }
 
+            // The file exists and is about to be used, so it is one that an output must not replace (a picture file listed by
+            // a part is only checked here and read when the figure is laid out, and is kept just the same)
+            FileReadLog.Note(reads, scope, path);
             if (!readContent)
             {
                 return string.Empty;
@@ -758,13 +661,14 @@ internal static class ProjectLoader
     /// <param name="file">The path of the file.</param>
     /// <param name="entry">What the file list says about the file, or <see langword="null"/> for nothing.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="reads">The log that receives the file, or <see langword="null"/> to record none.</param>
     /// <returns>The source, or <see langword="null"/> when the file cannot be used (a problem was reported).</returns>
-    private static MarkdownSource? ReadSource(Scope scope, ProjectFile model, string file, FileEntry? entry, List<Diagnostic> diagnostics)
+    private static MarkdownSource? ReadSource(Scope scope, ProjectFile model, string file, FileEntry? entry, List<Diagnostic> diagnostics, FileReadLog? reads = null)
     {
         var kind = entry?.Kind ?? FileKinds.Of(file);
         if (kind == FileKind.Markdown)
         {
-            return ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing)) is { } text
+            return ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing), reads: reads) is { } text
                 ? new MarkdownSource(file, text)
                 : null;
         }
@@ -772,10 +676,10 @@ internal static class ProjectLoader
         (string Source, int? Line)? place = entry is { Source: { } at } ? (at, entry.Line) : null;
         if (kind == FileKind.Figure)
         {
-            return ReadText(scope, file, diagnostics, "Input file", null, place, readContent: false) is null ? null : FigureSource(file, entry);
+            return ReadText(scope, file, diagnostics, "Input file", null, place, readContent: false, reads: reads) is null ? null : FigureSource(file, entry);
         }
 
-        if (ReadText(scope, file, diagnostics, "Input file", null, place) is not { } raw)
+        if (ReadText(scope, file, diagnostics, "Input file", null, place, reads: reads) is not { } raw)
         {
             return null;
         }
@@ -898,6 +802,7 @@ internal static class ProjectLoader
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="fallbackTitle">Receives the title to use for fields when the metadata has none.</param>
     /// <param name="place">Receives the place of the metadata (file and line) that a report of a missing field names.</param>
+    /// <param name="reads">The log that receives every metadata file that is read, or <see langword="null"/> to record none.</param>
     /// <returns>The metadata.</returns>
     private static MetaMap LayerMetadata(
         Scope scope,
@@ -906,7 +811,8 @@ internal static class ProjectLoader
         ProjectOverrides overrides,
         List<Diagnostic> diagnostics,
         out string fallbackTitle,
-        out SourcePlace? place)
+        out SourcePlace? place,
+        FileReadLog? reads = null)
     {
         // Level 1: the front matter of the input files, in order; a broken block is a warning, the file still prints
         var parsed = MarkdownParser.Parse(sources);
@@ -915,7 +821,7 @@ internal static class ProjectLoader
         // Level 2: the metadata files, in order; each key keeps the file and the line it was written at
         foreach (var file in model.MetadataFiles)
         {
-            if (ReadText(scope, file, diagnostics, "Metadata file") is { } text)
+            if (ReadText(scope, file, diagnostics, "Metadata file", reads: reads) is { } text)
             {
                 var root = YamlReader.Read(text, file, diagnostics);
                 levels.Add(DocumentMetadata.FromRoot(root, diagnostics, DiagnosticSeverity.Error));
@@ -1142,7 +1048,10 @@ internal static class ProjectLoader
             return null;
         }
 
-        if (FindProtectedFile(examiner, path, sources.Select(source => source.Name)) is not null)
+        // The early diagnostic: an output that is also an input file is reported when the project is loaded. The decision that
+        // protects every file that the run reads (and not only the inputs) is made when the output is replaced
+        var resolved = IdentityKey(examiner, path);
+        if (sources.Any(source => PathIdentity.Comparer.Equals(IdentityKey(examiner, source.Name), resolved)))
         {
             diagnostics.Add(Problem($"The output file '{path}' is also an input file.", SourceOf(model.Path)));
             return null;

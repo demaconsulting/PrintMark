@@ -174,6 +174,25 @@ public sealed class ProjectOverrides
     public string? OutputDirectory { get; init; }
 
     /// <summary>
+    ///     Gets the log that receives the identity of every file that loading the project reads, and that the compilation of
+    ///     the loaded project goes on filling, or <see langword="null"/> to let the project keep a log of its own.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <see langword="null"/> by default: the loaded project then holds a private <see cref="FileReadLog"/> that the
+    ///         overloads of <see cref="PrintMarkCompiler"/> that write a file use to
+    ///         refuse an output that is a file the run read. A host that writes the output itself passes its own log here,
+    ///         and asks it <see cref="FileReadLog.Contains"/> for the output path just before it replaces it.
+    ///     </para>
+    ///     <para>
+    ///         The log gets the project file, the Markdown, code, and picture files that the parts list, the metadata files,
+    ///         the theme files and the files they extend, the fonts and images that the themes name, and the attachments
+    ///         (files of the project that are read as attachments included). Reading is recorded also when the project
+    ///         has errors. The compilation adds the includes, pictures, diagram data, and fonts that it reads.
+    ///     </para>
+    /// </remarks>
+    public FileReadLog? ReadLog { get; init; }
+    /// <summary>
     ///     Gives the overrides that a load uses after checking the combinations that no single property can check.
     /// </summary>
     /// <remarks>

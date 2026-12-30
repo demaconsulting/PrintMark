@@ -290,10 +290,26 @@ sections:
                   cannot be read, and shall record no theme that was given as text.
                 justification: |
                   The loader is the only reader of the chains, so it is the one that can say which files were read; a
-                  host uses the list to protect them from the output. A file that cannot be read is listed too, because
-                  the path was named and an output must not be created over it.
+                  host may show the list. A file that cannot be read is listed too, because the path was named. The list
+                  is informational: the files that an output must not replace are the ones in the read log
+                  (`PrintMark-ProjectLoader-ReadLog`).
                 tests:
                   - ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains
+
+              - id: PrintMark-ProjectLoader-ReadLog
+                title: >-
+                  The ProjectLoader shall record the identity of every file that it reads (the project file, the
+                  project that a defaults file imports, the Markdown, code, and picture files of the parts, the metadata
+                  files, the theme files and their `extends` chains, the theme fonts and images, and the attachments) in
+                  the read log of the overrides, or in a log that the project keeps when the overrides give none, also
+                  when the project file cannot be used.
+                justification: |
+                  The loader is the one reader of these files, so it records each as it reads it, at the primitives that
+                  read a text file, read an attachment, and read a theme file, and through the resolvers for the fonts
+                  and images, instead of a list of paths that a host would compare by text.
+                tests:
+                  - ProjectLoader_Load_ReadLog_EveryKindOfFileTheLoadReads_IsRecorded
+                  - ProjectLoader_Load_ReadLog_FailedProject_StillRecordsItsReads
 
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-

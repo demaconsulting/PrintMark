@@ -1230,6 +1230,42 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the log of the overrides gets every file that the load of a project with a theme chain, a metadata
+    ///     file, an attachment, and a host theme read, with the host and the content scope apart, and nothing else.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_ReadLog_ProjectWithThemeChainMetadataAndAttachment_RecordsEveryFileTheLoadRead()
+    {
+        // Arrange: a project with a theme that extends a theme, a metadata file, an attachment, a host theme that extends
+        // another, and a file that nothing reads
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n\nHello.\n");
+        Write(scratch, "docs/meta.yaml", "title: Kept\n");
+        Write(scratch, "docs/notes.txt", "notes\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata-files: [../docs/meta.yaml]\nattachments: {files: [../docs/notes.txt]}\ntheme: [../themes/own.yaml]\n");
+        Write(scratch, "themes/own.yaml", "printmark-theme: 1\nextends: parent.yaml\n");
+        Write(scratch, "themes/parent.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/host.yaml", "printmark-theme: 1\nextends: host-parent.yaml\n");
+        Write(scratch, "themes/host-parent.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/unrelated.yaml", "printmark-theme: 1\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs", "themes"]);
+        var log = new FileReadLog();
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { ReadLog = log, Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] });
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        foreach (var file in new[] { "build/printmark.yaml", "docs/a.md", "docs/meta.yaml", "docs/notes.txt", "themes/own.yaml", "themes/parent.yaml", "themes/host.yaml", "themes/host-parent.yaml" })
+        {
+            Assert.True(log.Contains(host, file), $"{file} should be a read file");
+        }
+
+        Assert.False(log.Contains(host, "themes/unrelated.yaml"));
+    }
+
+    /// <summary>
     ///     Proves that the <c>toc</c> key of a part is read for content, signatories, and revisions parts (also through
     ///     <c>each-file</c> expansion), defaults to listed, and is refused with the file and line on a part kind that has
     ///     no headings to leave out and on a value that is not true or false.
