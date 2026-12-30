@@ -94,6 +94,22 @@ others, or a diagnostic out of the order of the stages is a failure.
   include, a picture, diagram data, or the source file itself throw and keep the file.
 - `PrintMarkCompiler_Compile_ReadLog_ProjectWithoutALogOfTheCaller_StillRefusesAReadFile`: a project that kept a log of
   its own, compiled with a compiler that has none, still refuses a read file.
+- `PrintMarkCompiler_Compile_SourcesWithAThemeFromFile_ToTheThemeFile_ThrowsAndKeepsTheFile`,
+  `PrintMarkCompiler_Compile_ProjectWithAThemeFromFileOverride_ToTheThemeFile_ThrowsAndKeepsTheFile`, and
+  `PrintMarkCompiler_Compile_ReadLog_ThemeFromFile_IsRecordedInTheLogOfTheCaller` (`PrintMark-Compiler-ReadLog`): a
+  theme that `ThemeSource.FromFile` read, handed to the options or to the overrides of a project, is a read file: the
+  file overloads refuse its path and keep its bytes, and the log of the caller contains it.
+- `PrintMarkCompiler_Compile_ThemeFromHostFile_ToTheThemeFile_ThrowsAndKeepsTheFile`: the same for a theme of
+  `ThemeSource.FromHostFile`, in the options and in the overrides.
+- `PrintMarkCompiler_Compile_MarkdownFromFileOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile` and
+  `PrintMarkCompiler_Compile_MarkdownFromResourceOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile`: a source that
+  `MarkdownSource.FromFile` or `FromResource` read through one scope is refused as the output of a compilation that
+  writes through another scope (named by its full path), while Markdown held in memory names no file;
+  `PrintMarkCompiler_Compile_ReadLog_MarkdownFromFileWithoutAFileOutput_IsRecorded`: a compilation that writes no file
+  records the file of the source in the log of its options.
+- `PrintMarkCompiler_Compile_ThemeSourceWithItsOwnResources_ToTheFontFile_ThrowsAndKeepsTheFile`: a font that a theme
+  source reads through a resolver of its own is refused as the output of a compilation that writes through another
+  scope.
 - `FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth`, `FileReadLog_AddAndContains_MissingFile_ContainsNothing`,
   `FileReadLog_Contains_PathOutsideTheRoots_IsFalse`, and
   `FileReadLog_Watch_OpenedFiles_AreRecordedAndMemoryAndRefusalsAreNot`: the log recognizes a file, its hard link, and

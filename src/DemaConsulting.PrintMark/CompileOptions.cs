@@ -361,7 +361,8 @@ public sealed class CompileOptions
     /// <remarks>
     ///     <see langword="null"/> by default. A host that writes an output file passes the log to
     ///     <see cref="ProjectOverrides.ReadLog"/> as well, and refuses to replace a file that the log
-    ///     <see cref="FileReadLog.Contains"/> afterwards. For a compilation of Markdown sources the log gets the includes,
+    ///     <see cref="FileReadLog.Contains"/> afterwards. For a compilation of Markdown sources the log gets the files that
+    ///     the sources and the themes were read from by their factories, and the includes,
     ///     pictures, diagram data, and fonts that the compilation read through <see cref="Resources"/> (or the scope);
     ///     for a loaded project the compilation records into the log of the project (<see cref="ProjectOverrides.ReadLog"/>).
     ///     The overloads of <see cref="PrintMarkCompiler"/> that write a file use it too and refuse an output that was read.

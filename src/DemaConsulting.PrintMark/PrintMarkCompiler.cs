@@ -391,6 +391,15 @@ public sealed class PrintMarkCompiler
         ValidateSources(sources);
         reads ??= project?.ReadLog ?? _options.ReadLog;
 
+        // The files that the Markdown sources were read from (by the factories, which kept their identity) are read files too
+        if (reads is not null)
+        {
+            foreach (var source in sources)
+            {
+                FileReadLog.Note(reads, source.Origin);
+            }
+        }
+
         // The content resolver reads every file that the content names (pictures, diagram data, includes, theme assets): the
         // scope of a project; else the resolver of the options (which wins over the scope that writes the file); else that
         // scope; else the image scope of the options. A scope is a resolver, and decides as it always did

@@ -59,6 +59,19 @@ public sealed record MarkdownSource
     ///     is the text of the file as it was read, which <c>attachments: sources</c> embeds; for a picture it is empty.
     /// </remarks>
     internal ISourceContent? Content { get; init; }
+
+    /// <summary>
+    ///     Gets the identity of the file that a factory (<see cref="FromFile(Scope, string)"/>,
+    ///     <see cref="FromResource"/>) read the text from, or <see langword="null"/> for a source that was not read from a
+    ///     file on disk.
+    /// </summary>
+    /// <remarks>
+    ///     Taken when the file is read, from the scope or resolver that read it, and recorded in the
+    ///     <see cref="FileReadLog"/> of every compilation that uses the source, so an output cannot replace the file whichever
+    ///     scope writes it (the source holds only the text and a name).
+    /// </remarks>
+    internal FileReadLog.Origin? Origin { get; init; }
+
     /// <summary>
     ///     Gets the logical location of the source, from which every file that the source names (a picture, the data file
     ///     of a chart, a linked file) starts.
@@ -90,7 +103,8 @@ public sealed record MarkdownSource
     ///     <see cref="Scope"/> (which is a resolver) reads a file under its roots and link mode, and a refusal throws as
     ///     <see cref="ResourceResolverExtensions.Open"/> does. The name of the source is the location where the resource
     ///     was found, so a picture that the Markdown names is looked for next to it by a compilation that uses the same
-    ///     resolver as <see cref="CompileOptions.Resources"/>.
+    ///     resolver as <see cref="CompileOptions.Resources"/>. When the resource is a file on disk the source keeps its
+    ///     identity (<see cref="Resource.Identity"/>) for the <see cref="FileReadLog"/> of the compilations that use it.
     /// </remarks>
     /// <param name="resources">The resolver the resource is read through. Must not be null; the caller owns it.</param>
     /// <param name="reference">The reference to the Markdown, as written. Must not be null, empty, or white space.</param>
@@ -122,7 +136,7 @@ public sealed record MarkdownSource
         using var resource = resources.WithLimits(new ResourceLimits()).Open(reference, referrer);
         using var reader = new StreamReader(resource.Stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
         var name = resource.Location.IsRoot ? reference : resource.Location.Path;
-        return new MarkdownSource(name, reader.ReadToEnd());
+        return new MarkdownSource(name, reader.ReadToEnd()) { Origin = FileReadLog.Capture(resource.Identity) };
     }
 
     /// <summary>
@@ -133,7 +147,8 @@ public sealed record MarkdownSource
     ///     reading is the only side effect. The scope decides everything about the path: a relative path is resolved
     ///     against the base folder of the scope (never the working directory of the process), and the link mode and
     ///     roots of the scope govern whether the file may be read at all. The path is kept exactly as supplied so that
-    ///     diagnostics show the path the caller knows.
+    ///     diagnostics show the path the caller knows. The source keeps the identity of the file, so a compilation that
+    ///     uses it records the file in its <see cref="FileReadLog"/>, also when another scope writes the output.
     /// </remarks>
     /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
     /// <param name="path">Path of the file to read. Must not be null, empty, or white space.</param>
@@ -170,6 +185,7 @@ public sealed record MarkdownSource
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return new MarkdownSource(path, scope.ReadAllText(path));
+        var text = scope.ReadAllText(path);
+        return new MarkdownSource(path, text) { Origin = FileReadLog.Capture(scope, path) };
     }
 }

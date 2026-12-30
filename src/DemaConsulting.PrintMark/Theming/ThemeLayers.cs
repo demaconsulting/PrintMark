@@ -122,13 +122,16 @@ internal static class ThemeLayers
     ///     <see langword="null"/> when no source is a host theme.
     /// </param>
     /// <param name="files">Receives the path of every file of a host theme that was read, the files of the <c>extends</c> chain included, or <see langword="null"/> to record none.</param>
-    /// <param name="reads">Receives the identity of every file of a host theme that was read, or <see langword="null"/> to record none.</param>
+    /// <param name="reads">Receives the identity of every file of a host theme that was read and of the file that each source was read from (<see cref="ThemeSource.FromFile"/>), or <see langword="null"/> to record none.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the text unusable.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> or <paramref name="resourcePaths"/> is null.</exception>
     public static YamlMap? FromSource(ThemeSource source, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null, ICollection<string>? files = null, FileReadLog? reads = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(resourcePaths);
+
+        // The file that the factory read the text from is one that an output must not replace, whichever way the source is used
+        FileReadLog.Note(reads, source.Origin);
 
         // A theme the invoker chose is read through the host scope with its own chain and its own assets; the resource
         // folders of the project and the content resolver are not consulted for it
@@ -169,7 +172,7 @@ internal static class ThemeLayers
     ///     no source made by <see cref="ThemeSource.FromHostFile"/> is among the sources.
     /// </param>
     /// <param name="files">Receives the path of every file of a host theme that was read, the files of the <c>extends</c> chain included, or <see langword="null"/> to record none.</param>
-    /// <param name="reads">Receives the identity of every file of a host theme that was read, or <see langword="null"/> to record none.</param>
+    /// <param name="reads">Receives the identity of every file of a host theme that was read and of the file that each source was read from (<see cref="ThemeSource.FromFile"/>), or <see langword="null"/> to record none.</param>
     /// <returns>One entry per source, in order; the entry of a source that is unusable is <see langword="null"/>.</returns>
     public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null, ICollection<string>? files = null, FileReadLog? reads = null)
     {

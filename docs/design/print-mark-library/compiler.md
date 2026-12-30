@@ -285,7 +285,8 @@ trusted scope an SVG link or an include to any readable file is read, which is w
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), puts the files that
 its sources name into the read log (`FileReadLog.Add`; a source made from text names no file), compiles (the compilation
-records every include, picture, diagram data file, and font that it reads into the same log), then refuses a path that
+records every include, picture, diagram data file, and font that it reads into the same log, and the file that each
+Markdown source and each theme source was read from, see *Read log*), then refuses a path that
 is a file in the log (`FileReadLog.Contains`, by file identity; an `ArgumentException` that names the path, nothing
 written), and only then hands the bytes to the scope with `Scope.WriteFile`. The log is `CompileOptions.ReadLog` when
 the caller gave one, else a log of the call. The library has no writer of its own: FileScope
@@ -318,7 +319,15 @@ the scope, `TryGetInfo`, or from the real path when a contained scope refuses a 
 wraps the resolvers that read includes, pictures (and so the data files and images that diagram and SVG pictures name),
 and fonts with `FileReadLog.Watch`, which is the stock recording decorator of FileScope; the identities of the files
 that a watched resolver opened (`Resource.Identity`, the real path) are turned into file identities when the log is
-first asked. `Contains(scope, path)` is true when a file exists at the path and its identity (or, where the file system
+first asked. The factories that read a file into a source (`MarkdownSource.FromFile`, `MarkdownSource.FromResource`,
+`ThemeSource.FromFile`, `ThemeSource.FromHostFile`) take the identity of the file when they read it, from the scope or
+resolver that read it (`FileReadLog.Capture`: `TryGetInfo` and the real path, or `Resource.Identity`), and keep it in
+an internal `Origin` of the source, because the source holds only text and a name and another scope would resolve that
+name elsewhere. The compilation notes the `Origin` of every Markdown source in `CompileCore` and of every theme source
+in `ThemeLayers.FromSource` (so the themes of `CompileOptions.Themes` and of `ProjectOverrides.Themes` are covered, with
+or without a file output). `ThemeSource.FromStream` and `new MarkdownSource(name, text)` know of no file, so the host
+records the file that it read with `FileReadLog.Add`. `Contains(scope, path)` is true when a file exists at the path and
+its identity (or, where the file system
 reports none, its real path) is in the log; it is false for a path that does not exist or that the scope refuses, and it
 throws `IOException` when a file exists and no identity can be found (a host treats that as a refusal). The resolvers
 that the compiler keeps as the content of the document are not wrapped (a scope is recognized by its type for links),

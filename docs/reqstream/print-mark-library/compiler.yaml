@@ -134,7 +134,9 @@ sections:
             title: >-
               The Compiler shall record, in the read log of its options (and of the project that it compiles), the
               identity of every file that it reads through a scope or a resolver (the Markdown sources, includes,
-              pictures, diagram data, theme and custom fonts), and shall refuse, with an argument exception that names
+              pictures, diagram data, theme and custom fonts), including the file that a Markdown source or a theme
+              source was read from by its factory (whichever scope or resolver read it), and shall refuse, with an
+              argument exception that names
               the file and before anything is written, a file path that is a file in the read log, decided by file
               identity (a link, a hard link, another spelling) and never by the text of the paths.
             justification: |
@@ -152,6 +154,14 @@ sections:
               - PrintMarkCompiler_Compile_SourcesToAFileTheCompilationRead_ThrowsAndKeepsTheFile
               - PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile
               - PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_SourcesWithAThemeFromFile_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ProjectWithAThemeFromFileOverride_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ReadLog_ThemeFromFile_IsRecordedInTheLogOfTheCaller
+              - PrintMarkCompiler_Compile_ThemeFromHostFile_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_MarkdownFromFileOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_MarkdownFromResourceOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ReadLog_MarkdownFromFileWithoutAFileOutput_IsRecorded
+              - PrintMarkCompiler_Compile_ThemeSourceWithItsOwnResources_ToTheFontFile_ThrowsAndKeepsTheFile
               - FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth
               - FileReadLog_AddAndContains_MissingFile_ContainsNothing
               - FileReadLog_Contains_PathOutsideTheRoots_IsFalse

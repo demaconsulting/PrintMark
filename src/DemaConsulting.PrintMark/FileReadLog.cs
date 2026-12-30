@@ -100,9 +100,11 @@ public sealed class FileReadLog
     /// <param name="scope">The scope that the path belongs to. Must not be null.</param>
     /// <param name="path">The path of the file as the scope reads it. Must not be null.</param>
     /// <remarks>
-    ///     Use it for a file that the host reads itself (a Markdown file that it turns into a <see cref="MarkdownSource"/>,
-    ///     a theme that it reads for <see cref="ThemeSource.FromHostFile"/>). A path that does not exist, that the scope
-    ///     refuses, or whose identity cannot be found records nothing, because there is no file to protect. The identity is
+    ///     Use it for a file that the host reads itself and turns into a source that has no file of its own (a
+    ///     <see cref="MarkdownSource"/> or a <see cref="ThemeSource"/> made from text or from a stream); the factories that
+    ///     read a file (<see cref="MarkdownSource.FromFile"/>, <see cref="ThemeSource.FromFile"/>,
+    ///     <see cref="ThemeSource.FromHostFile"/>) keep the identity of the file themselves. A path that does not exist, that the scope refuses, or
+    ///     whose identity cannot be found records nothing, because there is no file to protect. The identity is
     ///     taken when the method is called; a file that is replaced afterwards is a different file.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="path"/> is null.</exception>
@@ -202,6 +204,61 @@ public sealed class FileReadLog
         log is null || inner is null ? inner : log.Watch(inner);
 
     /// <summary>
+    ///     Identifies an existing file that was read, kept by a source (<see cref="MarkdownSource"/>,
+    ///     <see cref="ThemeSource"/>) until a run uses it.
+    /// </summary>
+    /// <param name="Id">The file identity, or the default value when the file system reports none.</param>
+    /// <param name="RealPath">The real path of the file, or <see langword="null"/> when it cannot be found.</param>
+    internal readonly record struct Origin(FileId Id, string? RealPath);
+
+    /// <summary>
+    ///     Captures the identity of the file that a factory has just read through a scope.
+    /// </summary>
+    /// <param name="scope">The scope that read the file.</param>
+    /// <param name="path">The path of the file as the scope reads it.</param>
+    /// <returns>The identity of the file, or <see langword="null"/> when there is no such file or no identity can be found.</returns>
+    /// <remarks>
+    ///     The identity is taken from the scope that read the file (after the read, as a read handle has no identity), so
+    ///     the source keeps the file itself and not the text of a path, which another scope would resolve elsewhere.
+    /// </remarks>
+    internal static Origin? Capture(Scope scope, string path) =>
+        ExistingFile(scope, path) && Identify(scope, path, out var id, out var real) ? new Origin(id, real) : null;
+
+    /// <summary>
+    ///     Captures the identity of the resource that a factory has just read through a resolver.
+    /// </summary>
+    /// <param name="identity">The <see cref="Resource.Identity"/> of the resource that was opened.</param>
+    /// <returns>The identity of the file, or <see langword="null"/> when the resource is not a file on disk.</returns>
+    internal static Origin? Capture(string? identity)
+    {
+        if (identity is null || identity.StartsWith(MemoryIdentityPrefix, StringComparison.Ordinal) || !Path.IsPathFullyQualified(identity))
+        {
+            return null;
+        }
+
+        // The file system may report no identity (the resource was opened, so it exists): the real path is then all there is
+        return FileId.TryGet(identity, out var id) ? new Origin(id, null) : new Origin(default, identity);
+    }
+
+    /// <summary>
+    ///     Records the file that a source was read from when there is a log.
+    /// </summary>
+    /// <param name="log">The log, or <see langword="null"/> to record nothing.</param>
+    /// <param name="origin">The identity that the source kept, or <see langword="null"/> for a source that has no file.</param>
+    internal static void Note(FileReadLog? log, Origin? origin)
+    {
+        if (log is null || origin is not { } found)
+        {
+            return;
+        }
+
+        lock (log._gate)
+        {
+            log.Record(found.Id, found.RealPath);
+        }
+    }
+
+    /// <summary>
     ///     Records a file read through a scope when there is a log.
     /// </summary>
     /// <param name="log">The log, or <see langword="null"/> to record nothing.</param>
@@ -298,19 +355,9 @@ public sealed class FileReadLog
             for (var next = taken; next < accesses.Count; next++)
             {
                 var identity = accesses[next].Identity;
-                if (identity is null || identity.StartsWith(MemoryIdentityPrefix, StringComparison.Ordinal) || !Path.IsPathFullyQualified(identity))
+                if (Capture(identity) is { } origin)
                 {
-                    continue;
-                }
-
-                if (FileId.TryGet(identity, out var id))
-                {
-                    Record(id, null);
-                }
-                else
-                {
-                    // The file system reports no identity (it was opened, so it exists): the real path is the best that can be kept
-                    Record(default, identity);
+                    Record(origin.Id, origin.RealPath);
                 }
             }
 

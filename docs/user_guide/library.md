@@ -47,10 +47,13 @@ the pictures and diagram data, the fonts), and `Compile(sources, scope, path)` a
 an `ArgumentException` that names the path, and write nothing, when the path is one of them, also through a link or a
 hard link. Pass one log to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog` to ask the question yourself with
 `log.Contains(scope, path)` before you write a file another way (a project that you load without a log keeps one of its
-own for the overloads). A file that you read yourself (for example the text of a `MarkdownSource` or a theme that you
-pass as text) is yours to record with `log.Add(scope, path)`. The limits are the ones of the tool (see *Paths and File
-Access*): the fonts installed on the machine, a resolver of your own that reports no real path, a path that is replaced
-between the check and the write, and a file system that reports no file identity are not covered.
+own for the overloads). The factories that read a file into a source (`MarkdownSource.FromFile` and `FromResource`,
+`ThemeSource.FromFile` and `FromHostFile`) keep the identity of the file, so the log has it whichever scope writes the
+output. A file that you read yourself (for example the text of a `MarkdownSource` or a theme from
+`ThemeSource.FromStream` or from text) is yours to record with `log.Add(scope, path)`. The limits are the ones of the
+tool (see *Paths and File Access*): the fonts installed on the machine, a resolver of your own that reports no real
+path, a path that is replaced between the check and the write, and a file system that reports no file identity are not
+covered.
 
 ```csharp
 using DemaConsulting.FileScope;

@@ -247,4 +247,203 @@ public class PrintMarkCompilerReadLogTests
         Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "pic.svg"));
         Assert.Equal(Svg, File.ReadAllText(Path.Join(scratch.Path, "pic.svg")));
     }
+
+    /// <summary>
+    ///     Proves that a theme made by <see cref="ThemeSource.FromFile"/> (a file that the factory read as text) and handed to
+    ///     the options is a read file: the overload that writes a file refuses it and keeps it byte for byte.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_SourcesWithAThemeFromFile_ToTheThemeFile_ThrowsAndKeepsTheFile()
+    {
+        // Arrange: a theme file read into a source, and Markdown to compile
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\nText.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n");
+        var path = Path.Join(scratch.Path, "t.yaml");
+        var before = File.ReadAllBytes(path);
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromFile(scope, "t.yaml")] });
+
+        // Act & Assert: the output path is the theme file, so nothing is written
+        var exception = Assert.Throws<ArgumentException>(() => compiler.Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "t.yaml"));
+        Assert.Contains("t.yaml", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    /// <summary>
+    ///     Proves that a theme made by <see cref="ThemeSource.FromFile"/> and handed to the overrides of a project is a read
+    ///     file: the overload that writes the project refuses it and keeps it byte for byte.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ProjectWithAThemeFromFileOverride_ToTheThemeFile_ThrowsAndKeepsTheFile()
+    {
+        // Arrange: a project, and a theme file that the host reads into a source for the overrides
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\nText.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(scratch, "override.yaml", "printmark-theme: 1\n");
+        var path = Path.Join(scratch.Path, "override.yaml");
+        var before = File.ReadAllBytes(path);
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromFile(scope, "override.yaml")] });
+
+        // Act & Assert
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        var exception = Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "override.yaml"));
+        Assert.Contains("override.yaml", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    /// <summary>
+    ///     Proves that a theme made by <see cref="ThemeSource.FromFile"/> is also recorded in the log that the host keeps, for
+    ///     a host that writes its output itself.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ReadLog_ThemeFromFile_IsRecordedInTheLogOfTheCaller()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var log = new FileReadLog();
+        var compiler = new PrintMarkCompiler(new CompileOptions { ReadLog = log, Themes = [ThemeSource.FromFile(scope, "t.yaml")] });
+
+        // Act
+        var pdf = compiler.Compile([new MarkdownSource("a.md", "# A\n\nText.\n")], out var result);
+
+        // Assert
+        Assert.NotEmpty(pdf);
+        Assert.True(result.Success);
+        Assert.True(log.Contains(scope, "t.yaml"));
+    }
+
+    /// <summary>
+    ///     Proves that a theme made by <see cref="ThemeSource.FromHostFile"/> is a read file, handed to the options or to the
+    ///     overrides of a project.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrintMarkCompiler_Compile_ThemeFromHostFile_ToTheThemeFile_ThrowsAndKeepsTheFile(bool inProject)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\nText.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(scratch, "host.yaml", "printmark-theme: 1\n");
+        var path = Path.Join(scratch.Path, "host.yaml");
+        var before = File.ReadAllBytes(path);
+        using var scope = Scope.Trusted(scratch.Path);
+        var theme = ThemeSource.FromHostFile(scope, "host.yaml");
+
+        // Act & Assert
+        if (inProject)
+        {
+            var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] });
+            Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "host.yaml"));
+        }
+        else
+        {
+            var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme] });
+            Assert.Throws<ArgumentException>(() => compiler.Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "host.yaml"));
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    /// <summary>
+    ///     Proves that a Markdown file read through one scope is refused as the output of a compilation that writes through
+    ///     another scope (another base folder): the source keeps the file, not the text of its path.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_MarkdownFromFileOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile()
+    {
+        // Arrange: the Markdown lies in one folder and the output is written through a scope of another folder
+        using var reading = ScratchDirectory.Create("printmark_test_");
+        using var writing = ScratchDirectory.Create("printmark_test_");
+        Write(reading, "a.md", "# A\n\nText.\n");
+        var path = Path.Join(reading.Path, "a.md");
+        var before = File.ReadAllBytes(path);
+        using var readScope = Scope.Trusted(reading.Path);
+        using var writeScope = Scope.Trusted(writing.Path);
+        var sources = new[] { MarkdownSource.FromFile(readScope, "a.md") };
+
+        // Act & Assert: the output is named by its full path, which the writing scope accepts
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(sources, writeScope, path));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    /// <summary>
+    ///     Proves that a Markdown file read through a resolver (<see cref="MarkdownSource.FromResource"/>) is refused as the
+    ///     output of a compilation that writes through another scope, and that Markdown held in memory is not a file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_MarkdownFromResourceOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile()
+    {
+        // Arrange
+        using var reading = ScratchDirectory.Create("printmark_test_");
+        using var writing = ScratchDirectory.Create("printmark_test_");
+        Write(reading, "a.md", "# A\n\nText.\n");
+        var path = Path.Join(reading.Path, "a.md");
+        var before = File.ReadAllBytes(path);
+        using var readScope = Scope.Trusted(reading.Path);
+        using var writeScope = Scope.Trusted(writing.Path);
+        var sources = new[] { MarkdownSource.FromResource(readScope, "a.md") };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(sources, writeScope, path));
+        Assert.Equal(before, File.ReadAllBytes(path));
+
+        // Markdown that the host holds in memory has no file to protect
+        var held = new MemoryResources().Add("held.md", "# Held\n");
+        var log = new FileReadLog();
+        _ = new PrintMarkCompiler(new CompileOptions { Resources = held, ReadLog = log }).Compile([MarkdownSource.FromResource(held, "held.md")], out var result);
+        Assert.True(result.Success);
+        Assert.False(log.Contains(readScope, "a.md"));
+    }
+
+    /// <summary>
+    ///     Proves that a compilation that writes no file still records the files that its Markdown sources were read from in
+    ///     the log of the options, for a host that writes its output itself.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ReadLog_MarkdownFromFileWithoutAFileOutput_IsRecorded()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# A\n\nText.\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var log = new FileReadLog();
+
+        // Act
+        var pdf = new PrintMarkCompiler(new CompileOptions { ReadLog = log }).Compile([MarkdownSource.FromFile(scope, "a.md")], out var result);
+
+        // Assert
+        Assert.NotEmpty(pdf);
+        Assert.True(result.Success);
+        Assert.True(log.Contains(scope, "a.md"));
+    }
+
+    /// <summary>
+    ///     Proves that a font that a theme source reads through a resolver of its own is a read file, even when another scope
+    ///     writes the output.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSourceWithItsOwnResources_ToTheFontFile_ThrowsAndKeepsTheFile()
+    {
+        // Arrange: the theme and its font are held by a scope of their own, the output is written through another scope
+        using var assets = ScratchDirectory.Create("printmark_test_");
+        using var writing = ScratchDirectory.Create("printmark_test_");
+        WriteFont(assets, "Body-Regular.otf");
+        var path = Path.Join(assets.Path, "Body-Regular.otf");
+        var before = File.ReadAllBytes(path);
+        using var assetScope = Scope.Trusted(assets.Path);
+        using var writeScope = Scope.Trusted(writing.Path);
+        var theme = new ThemeSource("own", FontTheme) { Resources = assetScope };
+        var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme] });
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => compiler.Compile([new MarkdownSource("a.md", "# A\n\nText.\n")], writeScope, path));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
 }
