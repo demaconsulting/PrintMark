@@ -44,6 +44,7 @@ public class FontWeightTests
     [InlineData("100", 100)]
     [InlineData("350", 350)]
     [InlineData("450", 450)]
+    [InlineData("+400", 400)]
     [InlineData("900", 900)]
     public void FontWeight_TryParse_NumberInRange_ReturnsIt(string text, int expected)
     {
@@ -56,7 +57,7 @@ public class FontWeightTests
     }
 
     /// <summary>
-    ///     Proves that a value that is not a weight is refused: a number outside the range or with a fraction or a sign, a
+    ///     Proves that a value that is not a weight is refused: a number outside the range or with a fraction or a minus sign, a
     ///     quoted number, a keyword in another case or that does not exist, and an empty text.
     /// </summary>
     [Theory]
@@ -65,7 +66,6 @@ public class FontWeightTests
     [InlineData("0", true)]
     [InlineData("950", true)]
     [InlineData("400.5", true)]
-    [InlineData("+400", true)]
     [InlineData("-400", true)]
     [InlineData("1e3", true)]
     [InlineData("400", false)]

@@ -37,7 +37,7 @@ package still declares it. The tool project lists the one conclusion that only t
 review (`SBM3046`, `SBM3049`) is a warning that does not fail the pack.
 
 The tool project references the library project, so its SBOM lists the library and every package that the library
-brings in: Markdig, YamlDotNet, PdfKit, FileScope, CanvasNet, and the Fonts packages. Build-only packages (analyzers,
+brings in: Markdig, SharpYaml, PdfKit, FileScope, CanvasNet, and the Fonts packages. Build-only packages (analyzers,
 SourceLink, ApiMark, and SbomMark itself) stay in the SBOM as excluded components and are not evaluated as shipped
 components.
 

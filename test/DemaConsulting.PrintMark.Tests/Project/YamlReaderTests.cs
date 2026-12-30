@@ -3,8 +3,8 @@ using DemaConsulting.PrintMark.Project;
 namespace DemaConsulting.PrintMark.Tests.Project;
 
 /// <summary>
-///     Unit tests for the YamlReader unit and the YamlBinder helper: the restricted YAML subset, its positions, its
-///     caps, and the unknown-key warning.
+///     Unit tests for the YamlReader unit and the YamlBinder helper: strict YAML 1.2 with the Core schema, the PrintMark
+///     subset, the positions, the caps, and the unknown-key warning.
 /// </summary>
 public class YamlReaderTests
 {
@@ -139,14 +139,15 @@ public class YamlReaderTests
     }
 
     /// <summary>
-    ///     Proves that anchors, aliases, tags, and merge keys are rejected with their line.
+    ///     Proves that tags, merge keys, and an alias of an unknown anchor are rejected with their line.
     /// </summary>
     [Theory]
-    [InlineData("a: &x 1\n", 1, "Anchors")]
-    [InlineData("a: &x 1\nb: *x\n", 1, "Anchors")]
     [InlineData("a: !!str 1\n", 1, "Tags")]
+    [InlineData("a: !custom 1\n", 1, "Tags")]
+    [InlineData("a: !!map {b: 1}\n", 1, "Tags")]
     [InlineData("x:\n  y: 1\nz:\n  <<: {q: 1}\n", 4, "Merge")]
-    [InlineData("a: [1]\nb: *missing\n", 2, "")]
+    [InlineData("a: [1]\nb: *missing\n", 2, "alias")]
+    [InlineData("a: &x [1, *x]\n", 1, "contains")]
     public void YamlReader_Read_ForbiddenConstruct_IsRejected(string text, int line, string word)
     {
         // Act: read the construct
@@ -161,19 +162,220 @@ public class YamlReaderTests
     }
 
     /// <summary>
-    ///     Proves that a duplicate key is rejected at the second occurrence.
+    ///     Proves that a duplicate key is rejected at the second occurrence, however the repeat is written: plain,
+    ///     quoted, in a flow map, or through an alias.
     /// </summary>
-    [Fact]
-    public void YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey()
+    [Theory]
+    [InlineData("a: 1\nb: 2\na: 3\n", 3)]
+    [InlineData("a: 1\n'a': 3\n", 2)]
+    [InlineData("a: 1\n\"a\": 3\n", 2)]
+    [InlineData("{a: 1, b: 2, a: 3}\n", 1)]
+    [InlineData("x:\n  k: 1\n  k: 2\n", 3)]
+    public void YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey(string text, int line)
     {
         // Act: read a map with a repeated key
-        var (node, diagnostics) = Read("a: 1\nb: 2\na: 3\n");
+        var (node, diagnostics) = Read(text);
 
-        // Assert: the third line is blamed
+        // Assert: the line of the second key is blamed
         Assert.Null(node);
         var diagnostic = Assert.Single(diagnostics);
-        Assert.Equal(3, diagnostic.Line);
-        Assert.Contains("'a'", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(line, diagnostic.Line);
+        Assert.Contains("more than once", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a key that an alias repeats is a duplicate too, in either order, and that it is reported where the
+    ///     second key is written (the alias, or the plain key), and not at the anchor.
+    /// </summary>
+    [Theory]
+    [InlineData("first: &k key\nmap:\n  key: 1\n  *k : 2\n", 4)]
+    [InlineData("first: &k key\nmap:\n  *k : 1\n  key: 2\n", 4)]
+    [InlineData("first: &k key\nmap:\n  *k : 1\n  *k : 2\n", 4)]
+    [InlineData("first: &k key\nmap: {key: 1, *k : 2}\n", 2)]
+    public void YamlReader_Read_DuplicateKeyThroughAlias_IsRejectedAtTheSecondKey(string text, int line)
+    {
+        // Arrange / Act: the alias stands for the text of the anchored key
+        var (node, diagnostics) = Read(text);
+
+        // Assert: the key text is the anchored text, and the line is that of the second occurrence
+        Assert.Null(node);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Contains("\u0027key\u0027", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(line, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that an item or a value with no content is reported at its own line (and not at the opening of the list
+    ///     or the map that holds it), so that the author finds the empty item.
+    /// </summary>
+    [Theory]
+    [InlineData("items:\n  - a\n  -\n", 3)]
+    [InlineData("items:\n  - a\n  -\n  - b\n", 3)]
+    [InlineData("- a\n-\n", 2)]
+    [InlineData("m:\n  a: 1\n  b:\n  c: 2\n", 3)]
+    [InlineData("m:\n  - x: 1\n    y:\n", 3)]
+    public void YamlReader_Read_EmptyItemOrValue_IsRejectedAtItsOwnLine(string text, int line)
+    {
+        // Act
+        var (node, diagnostics) = Read(text);
+
+        // Assert
+        Assert.Null(node);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, line), (diagnostic.Code, diagnostic.Line));
+        Assert.Contains("none", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the YAML 1.2 Core schema is used and nothing of YAML 1.1 is: the booleans, octal numbers, and
+    ///     sexagesimal numbers of YAML 1.1 are plain text, and the text of every scalar is kept as written.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_Yaml11Values_AreKeptAsWrittenText()
+    {
+        // Arrange / Act
+        var (node, diagnostics) = Read("a: yes\nb: No\nc: on\nd: OFF\ne: 0777\nf: 0o17\ng: 1:30\nh: 0x1F\ni: 012\nj: y\n");
+
+        // Assert: every value is the written text of a plain scalar
+        Assert.Empty(diagnostics);
+        var values = Assert.IsType<YamlMap>(node).Entries.Select(e => Assert.IsType<YamlScalar>(e.Value));
+        Assert.Equal(["yes", "No", "on", "OFF", "0777", "0o17", "1:30", "0x1F", "012", "y"], values.Select(v => v.Value));
+        Assert.All(values, v => Assert.True(v.IsPlain));
+    }
+
+    /// <summary>
+    ///     Proves that the merge key of YAML 1.1 has no meaning: quoted it is an ordinary key, and unquoted it is refused
+    ///     rather than treated as a merge.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_MergeKey_IsNeverMerged()
+    {
+        // Act: the anchored map is not merged into the other
+        var (quoted, quotedDiagnostics) = Read("base: &b {x: 1}\nuse:\n  '<<': *b\n  y: 2\n");
+        var (plain, plainDiagnostics) = Read("base: &b {x: 1}\nuse:\n  <<: *b\n  y: 2\n");
+
+        // Assert: quoted gives the keys as written; plain is refused
+        Assert.Empty(quotedDiagnostics);
+        var use = Assert.IsType<YamlMap>(Assert.IsType<YamlMap>(quoted).Find("use")!.Value);
+        Assert.Equal(["<<", "y"], use.Entries.Select(e => e.Key));
+        Assert.Null(plain);
+        Assert.Contains("Merge", Assert.Single(plainDiagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that anchors and aliases of YAML 1.2 are accepted: an alias repeats the anchored node, and the nodes
+    ///     keep the position of the anchor.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_AnchorAndAlias_RepeatTheAnchoredNode()
+    {
+        // Arrange / Act
+        var (node, diagnostics) = Read("a: &x hello\nb: *x\nc: &l [1, 2]\nd: *l\n");
+
+        // Assert: the text is repeated, a list is repeated, and the alias is read at the anchor
+        Assert.Empty(diagnostics);
+        var map = Assert.IsType<YamlMap>(node);
+        var b = Assert.IsType<YamlScalar>(map.Find("b")!.Value);
+        Assert.Equal("hello", b.Value);
+        Assert.Equal(1, b.Line);
+        Assert.Equal(["1", "2"], Assert.IsType<YamlSequence>(map.Find("d")!.Value).Items.Select(i => Assert.IsType<YamlScalar>(i).Value));
+    }
+
+    /// <summary>
+    ///     Proves that an alias bomb is stopped by the node limit and not expanded: every alias counts the nodes that it
+    ///     stands for.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_AliasBomb_IsRejectedByTheNodeLimit()
+    {
+        // Arrange: each level lists the previous one nine times, so the last level stands for 9^5 (59,049) scalars,
+        // more than the node limit
+        var text = "a: &a [x, x, x, x, x, x, x, x, x]\n"
+            + "b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a]\n"
+            + "c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b]\n"
+            + "d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c]\n"
+            + "e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d]\n";
+
+        // Act
+        var (node, diagnostics) = Read(text);
+
+        // Assert: one error, no huge tree
+        Assert.Null(node);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, Assert.Single(diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a second document with content is refused where it starts, also after a document end marker, and
+    ///     that an empty one is not a problem.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n---\nb: 2\n", 3, true)]
+    [InlineData("---\na: 1\n---\nb: 2\n", 4, true)]
+    [InlineData("a: 1\n...\n---\nb: 2\n", 4, true)]
+    [InlineData("a: 1\n---\n- x\n", 3, true)]
+    [InlineData("a: 1\n---\n---\n", 0, false)]
+    [InlineData("---\na: 1\n---\n", 0, false)]
+    [InlineData("---\na: 1\n...\n", 0, false)]
+    public void YamlReader_Read_SecondDocument_IsRefusedOnlyWithContent(string text, int line, bool refused)
+    {
+        // Act
+        var (node, diagnostics) = Read(text);
+
+        // Assert
+        if (refused)
+        {
+            Assert.Null(node);
+            var diagnostic = Assert.Single(diagnostics);
+            Assert.Equal(line, diagnostic.Line);
+            Assert.Contains("one YAML document", diagnostic.Message, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Empty(diagnostics);
+            Assert.Equal("a", Assert.IsType<YamlMap>(node).Entries[0].Key);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a syntax error is reported as PM0012 with its one-based line, and that the message is the reason of
+    ///     the parser without its own position.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_SyntaxError_IsReportedAtItsLine()
+    {
+        // Act: an unterminated flow list that ends on line 2
+        var (node, diagnostics) = Read("a: 1\nb: [1, 2\nc: 3\n");
+
+        // Assert
+        Assert.Null(node);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, diagnostic.Code);
+        Assert.StartsWith("The YAML is not valid: ", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Lin:", diagnostic.Message, StringComparison.Ordinal);
+        Assert.InRange(diagnostic.Line ?? 0, 2, 3);
+    }
+
+    /// <summary>
+    ///     Proves that the positions are one-based lines and columns of the written text, for a block map, a nested map,
+    ///     a block list, a flow collection, and a quoted scalar, with a CRLF text.
+    /// </summary>
+    [Fact]
+    public void YamlReader_Read_Positions_AreOneBasedLinesAndColumns()
+    {
+        // Arrange / Act
+        var (node, diagnostics) = Read("a: 1\r\nlist:\r\n  - x\r\n  - \"y\"\r\nm: {k: v}\r\n");
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var map = Assert.IsType<YamlMap>(node);
+        Assert.Equal((1, 1), (map.Line, map.Column));
+        var list = Assert.IsType<YamlSequence>(map.Find("list")!.Value);
+        Assert.Equal((3, 3), (list.Line, list.Column));
+        Assert.Equal((4, 5), (list.Items[1].Line, list.Items[1].Column));
+        Assert.Equal((5, 1), (map.Find("m")!.Line, map.Find("m")!.Column));
+        var flow = Assert.IsType<YamlMap>(map.Find("m")!.Value);
+        Assert.Equal((5, 4), (flow.Line, flow.Column));
+        Assert.Equal((5, 5), (flow.Entries[0].Line, flow.Entries[0].Column));
     }
 
     /// <summary>
@@ -202,15 +404,19 @@ public class YamlReaderTests
     [Fact]
     public void YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected()
     {
-        // Arrange: exactly 32 and 33 nested lists
+        // Arrange: exactly 32 and 33 nested lists, and 32 nested lists that hold a scalar (the scalar is level 33)
         var atLimit = string.Concat(Enumerable.Repeat("[", YamlReader.MaxDepth)) + string.Concat(Enumerable.Repeat("]", YamlReader.MaxDepth));
         var over = "[" + atLimit + "]";
+        var scalarOver = string.Concat(Enumerable.Repeat("[", YamlReader.MaxDepth)) + "x" + string.Concat(Enumerable.Repeat("]", YamlReader.MaxDepth));
 
-        // Act / Assert: the first reads, the second reports the cap
+        // Act / Assert: the first reads, the others report the cap
         Assert.NotNull(Read(atLimit).Node);
         var (node, diagnostics) = Read(over);
         Assert.Null(node);
-        Assert.Contains("deeper", Assert.Single(diagnostics).Message, StringComparison.Ordinal);
+        Assert.Contains("nesting depth", Assert.Single(diagnostics).Message, StringComparison.Ordinal);
+        var (scalarNode, scalarDiagnostics) = Read(scalarOver);
+        Assert.Null(scalarNode);
+        Assert.Contains("deeper", Assert.Single(scalarDiagnostics).Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -249,12 +455,12 @@ public class YamlReaderTests
         var texts = new[]
         {
             "a: !!binary x\n",
-            "a: &x 1\n",
             "a: *x\n",
             "a: ~\n",
             "~: 1\n",
             "<<: {a: 1}\n",
             "a: 1\na: 2\n",
+            "a: 1\n---\nb: 2\n",
             "#" + new string('x', YamlReader.MaxTextLength),
             "[" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes)) + "]",
             string.Concat(Enumerable.Repeat("[", YamlReader.MaxDepth + 1)) + string.Concat(Enumerable.Repeat("]", YamlReader.MaxDepth + 1))
@@ -306,12 +512,12 @@ public class YamlReaderTests
     }
 
     /// <summary>
-    ///     Proves that malformed input that makes the scanner throw a plain InvalidOperationException is reported.
+    ///     Proves that malformed input is reported as a diagnostic and never thrown.
     /// </summary>
     [Fact]
     public void YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown()
     {
-        // Act: the input that the YAML scanner is known to reject unusually
+        // Act: malformed flow collections
         var (node, diagnostics) = Read("a: [1, 2\nb: : :\n");
 
         // Assert: a diagnostic, no exception
@@ -473,5 +679,80 @@ public class YamlReaderTests
         Assert.All(refused, Assert.Null);
         Assert.Equal([2, 3], diagnostics.Select(d => d.Line ?? 0));
         Assert.All(diagnostics, d => Assert.Contains("whole number from 1 to 5", d.Message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a boolean is a plain word of the YAML 1.2 Core schema: the six spellings are accepted, and the
+    ///     booleans of YAML 1.1, other cases, numbers, and quoted words are refused.
+    /// </summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("false", false)]
+    [InlineData("False", false)]
+    [InlineData("FALSE", false)]
+    [InlineData("yes", null)]
+    [InlineData("No", null)]
+    [InlineData("on", null)]
+    [InlineData("OFF", null)]
+    [InlineData("y", null)]
+    [InlineData("n", null)]
+    [InlineData("tRue", null)]
+    [InlineData("1", null)]
+    [InlineData("\"true\"", null)]
+    [InlineData("'True'", null)]
+    public void YamlBinder_AsBool_CoreSchemaSpellings_AreAcceptedAndYaml11Refused(string written, bool? expected)
+    {
+        // Arrange
+        var (node, _) = Read($"flag: {written}\n");
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var value = new YamlBinder(diagnostics).AsBool(((YamlMap)node!).Find("flag")!.Value, "'flag'");
+
+        // Assert: the boolean, or null with one PM0012 error at line 1
+        Assert.Equal(expected, value);
+        if (expected is null)
+        {
+            var diagnostic = Assert.Single(diagnostics);
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, 1), (diagnostic.Severity, diagnostic.Code, diagnostic.Line));
+        }
+        else
+        {
+            Assert.Empty(diagnostics);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a whole number is a decimal integer of the YAML 1.2 Core schema (an optional sign and digits), checked
+    ///     against the range, and that every other spelling is refused.
+    /// </summary>
+    [Theory]
+    [InlineData("3", 3)]
+    [InlineData("+3", 3)]
+    [InlineData("-3", -3)]
+    [InlineData("007", 7)]
+    [InlineData("0o14", null)]
+    [InlineData("0x1F", null)]
+    [InlineData("1.0", null)]
+    [InlineData("1e1", null)]
+    [InlineData("+", null)]
+    [InlineData("--3", null)]
+    [InlineData("99999999999", null)]
+    [InlineData("\"3\"", null)]
+    [InlineData("12", null)]
+    public void YamlBinder_AsInt_CoreDecimalIntegers_AreAcceptedAndOtherFormsRefused(string written, int? expected)
+    {
+        // Arrange: the range is -5 to 10
+        var (node, _) = Read($"n: {written}\n");
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var value = new YamlBinder(diagnostics).AsInt(((YamlMap)node!).Find("n")!.Value, "'n'", -5, 10);
+
+        // Assert
+        Assert.Equal(expected, value);
+        Assert.Equal(expected is null ? 1 : 0, diagnostics.Count);
     }
 }

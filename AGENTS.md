@@ -8,7 +8,7 @@ These values are the canonical source for the project-wide placeholders used thr
 - **project-tagline**: `Print-ready PDF publishing from Markdown`
 - **description**: PrintMark compiles Markdown files into print-ready, tagged PDF documents in pure C#, without
   Pandoc, a headless browser, or WeasyPrint. It ships as the `DemaConsulting.PrintMark` .NET library and the
-  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing), Markdig (Markdown parsing), YamlDotNet
+  `printmark` command-line tool, built on DemaConsulting.PdfKit (PDF writing), Markdig (Markdown parsing), SharpYaml
   (YAML parsing), DemaConsulting.CanvasNet (pictures and diagrams), and DemaConsulting.FileScope (safe file access with
   a link policy chosen by the caller or the user). The output carries the tagged structure that PDF/UA accessibility
   checks expect, embeds its fonts, and is identical for identical input, so it suits automated documentation builds and
@@ -21,7 +21,7 @@ These values are the canonical source for the project-wide placeholders used thr
   PDF/A-3 output and embedded attachments. Raw HTML falls back to readable text and is reported as a diagnostic;
   footnotes stand at the bottom of the page.
 - **languages**: `C#`
-- **technologies**: `.NET`, `Markdig`, `YamlDotNet`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`,
+- **technologies**: `.NET`, `Markdig`, `SharpYaml`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`,
   `DemaConsulting.CanvasNet.Viewer`, `xUnit v3`
 - **packages**: NuGet package `DemaConsulting.PrintMark` (the library) and NuGet package
   `DemaConsulting.PrintMark.Tool` (a .NET tool with the command `printmark`)
@@ -31,7 +31,7 @@ These values are the canonical source for the project-wide placeholders used thr
   `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main files `PrintMarkLibraryTests.cs` and
   `PrintMarkLibraryFeatureTests.cs` for the system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main
   files `IntegrationTests.cs` and `ProjectIntegrationTests.cs` for the system tests), and `test/OtsSoftwareTests/` (the
-  runtime OTS items Markdig, YamlDotNet, TestResults, and HelpCards, and the PdfKit, Fonts, FileScope,
+  runtime OTS items Markdig, SharpYaml, TestResults, and HelpCards, and the PdfKit, Fonts, FileScope,
   and CanvasNet shared packages)
 - **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
   `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);

@@ -133,16 +133,17 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     }
 
     /// <summary>
-    ///     Requires a boolean: the plain words <c>true</c> or <c>false</c>.
+    ///     Requires a boolean: a plain word of the YAML 1.2 Core schema (<c>true</c>, <c>True</c>, <c>TRUE</c>,
+    ///     <c>false</c>, <c>False</c>, or <c>FALSE</c>); <c>yes</c>, <c>on</c>, and the other booleans of YAML 1.1 are text.
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="what">Names the value in the message.</param>
     /// <returns>The value, or null after an error was reported.</returns>
     public bool? AsBool(YamlNode node, string what)
     {
-        if (node is YamlScalar { IsPlain: true } scalar && scalar.Value is "true" or "false")
+        if (node is YamlScalar scalar && scalar.TryGetBool(out var value))
         {
-            return scalar.Value == "true";
+            return value;
         }
 
         Error(node, $"{what} must be true or false.");
@@ -150,8 +151,8 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     }
 
     /// <summary>
-    ///     Requires a whole number from a range. Only a plain (unquoted) scalar has numeric meaning, so a quoted number is
-    ///     text and is refused.
+    ///     Requires a whole number from a range, written as a decimal integer of the YAML 1.2 Core schema (an optional sign
+    ///     and digits). Only a plain (unquoted) scalar has numeric meaning, so a quoted number is text and is refused.
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="what">Names the value in the message.</param>
@@ -161,7 +162,7 @@ internal sealed class YamlBinder(List<Diagnostic> diagnostics)
     public int? AsInt(YamlNode node, string what, int min, int max)
     {
         if (node is YamlScalar { IsPlain: true } scalar
-            && int.TryParse(scalar.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            && YamlScalar.TryParseCoreInt(scalar.Value, out var value)
             && value >= min && value <= max)
         {
             return value;

@@ -221,18 +221,19 @@ internal sealed partial class SvgTranslator
     private Box? BoundsOfContent(XElement bare, Style parent, int depth)
     {
         var (ops, budget, sheet) = (_ops, _budget, _sheet);
-        var drawn = new List<IVectorOp>();
-        _ops = drawn;
+        _ops = [];
 
         // Everything is written on the elements already, so the style sheet must not give them anything again; markers are not
         // part of a bounding box, but a marker is read where it is used, so the shapes of the copy do not draw them here
         _sheet = null;
         _measureDepth++;
+        List<IVectorOp> drawn;
         try
         {
             using var reader = bare.CreateReader();
             reader.MoveToContent();
             ProcessElement(reader, parent, Matrix.Identity, depth);
+            drawn = _ops;
         }
         finally
         {

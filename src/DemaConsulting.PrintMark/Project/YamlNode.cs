@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace DemaConsulting.PrintMark.Project;
 
 /// <summary>
@@ -5,9 +7,9 @@ namespace DemaConsulting.PrintMark.Project;
 ///     place in the file where it starts, so that every later problem can name <c>file:line</c>.
 /// </summary>
 /// <remarks>
-///     PrintMark builds its own tree instead of using the representation model of the YAML library, so the shape of
-///     the data is limited to what PrintMark accepts (no anchors, aliases, tags, merge keys, nulls, or duplicate keys)
-///     and recursion over the tree is bounded by the depth cap of the reader.
+///     PrintMark converts the model of the YAML library into its own tree, so the shape of the data is limited to what
+///     PrintMark accepts (no tags, merge keys, nulls, or duplicate keys, and an alias is replaced by the node it stands
+///     for) and recursion over the tree is bounded by the depth cap of the reader.
 /// </remarks>
 internal abstract class YamlNode
 {
@@ -80,6 +82,44 @@ internal sealed class YamlScalar : YamlNode
     ///     Gets a value indicating whether the scalar is the plain keyword <c>none</c>: "this is deliberately empty".
     /// </summary>
     public bool IsNone => IsPlain && Value == "none";
+
+    /// <summary>
+    ///     Reads a plain scalar as a boolean of the YAML 1.2 Core schema: <c>true</c>, <c>True</c>, <c>TRUE</c>,
+    ///     <c>false</c>, <c>False</c>, or <c>FALSE</c>. The booleans of YAML 1.1 (<c>yes</c>, <c>on</c>, <c>y</c>, and the
+    ///     like) are text, and so is any quoted scalar.
+    /// </summary>
+    /// <param name="value">Receives the boolean.</param>
+    /// <returns><see langword="true"/> when the scalar is a Core boolean.</returns>
+    public bool TryGetBool(out bool value)
+    {
+        value = false;
+        if (!IsPlain)
+        {
+            return false;
+        }
+
+        switch (Value)
+        {
+            case "true" or "True" or "TRUE":
+                value = true;
+                return true;
+            case "false" or "False" or "FALSE":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the text of a plain scalar as a decimal integer of the YAML 1.2 Core schema: an optional sign and digits
+    ///     (<c>[-+]?[0-9]+</c>), within the range of <see cref="int"/>. The octal and hexadecimal forms of the schema, and
+    ///     any other spelling, are not numbers here.
+    /// </summary>
+    /// <param name="text">The text of the scalar.</param>
+    /// <param name="value">Receives the integer.</param>
+    /// <returns><see langword="true"/> when the text is a Core decimal integer.</returns>
+    public static bool TryParseCoreInt(string text, out int value) =>
+        int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
 
     /// <inheritdoc />
     public override string KindName => "text";

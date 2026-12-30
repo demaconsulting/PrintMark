@@ -1270,11 +1270,14 @@ internal static partial class MarkdownParser
                     continue;
                 }
 
-                var list = fence && lower is "imageclass" or "format" ? pandocOnly : unknown;
-                var written = list == pandocOnly ? lower : key;
-                if (!list.Contains(written))
+                // A Pandoc-only word is listed in lower case, any other unknown attribute as written
+                if (fence && lower is "imageclass" or "format")
                 {
-                    list.Add(written);
+                    AddOnce(pandocOnly, lower);
+                }
+                else
+                {
+                    AddOnce(unknown, key);
                 }
             }
 
@@ -1295,6 +1298,19 @@ internal static partial class MarkdownParser
                     + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, dpi (a PDF, slide, or Visio page), define-NAME, and param-NAME.",
                     line,
                     _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
+            }
+        }
+
+        /// <summary>
+        ///     Adds a word to a list unless the list already has it.
+        /// </summary>
+        /// <param name="list">The list.</param>
+        /// <param name="word">The word.</param>
+        private static void AddOnce(List<string> list, string word)
+        {
+            if (!list.Contains(word))
+            {
+                list.Add(word);
             }
         }
 

@@ -506,14 +506,14 @@ internal static class ProjectLoader
             return null;
         }
 
-        rootStrict = map.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
+        rootStrict = map.Find("strict")?.Value is YamlScalar strictScalar && strictScalar.TryGetBool(out var strictValue) && strictValue;
         if (map.Find("printmark") is not null)
         {
             return ProjectFile.Parse(map, name, diagnostics);
         }
 
         // The frame of a Pandoc defaults file may ask for strict mode as well
-        rootStrict |= (map.Find("x-printmark")?.Value as YamlMap)?.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
+        rootStrict |= (map.Find("x-printmark")?.Value as YamlMap)?.Find("strict")?.Value is YamlScalar frameScalar && frameScalar.TryGetBool(out var frameValue) && frameValue;
         return PandocImport.Parse(map, name, diagnostics, overrides.DefaultsFileBase, frameProject => ReadFrameProject(contentScope, frameProject, diagnostics));
     }
 

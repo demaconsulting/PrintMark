@@ -699,12 +699,13 @@ sections:
 
           - id: PrintMark-Project-HostileInput
             title: >-
-              The Project subsystem shall reject YAML that uses anchors, aliases, tags, merge keys, null values, null
-              keys, or duplicate keys with a diagnostic (PM0012) that names the file and line.
+              The Project subsystem shall reject YAML that uses tags, merge keys, null values, null keys, duplicate
+              keys, an alias of an unknown anchor, or a second document with content with a diagnostic (PM0012) that
+              names the file and line, and shall accept anchors and aliases within the limits of the next requirement.
             justification: |
-              Project files may come from outside the organization. A restricted language that is cheap to read leaves
-              no room for the expansion attacks that general YAML allows, and no place for a value to mean something
-              other than what it shows.
+              Project files may come from outside the organization. A language that is cheap to read, with limits that
+              count every node that an alias repeats, leaves no room for the expansion attacks that general YAML
+              allows, and no place for a value to mean something other than what it shows.
             tests:
               - ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics
             children:

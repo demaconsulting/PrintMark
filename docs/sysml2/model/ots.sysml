@@ -13,13 +13,13 @@ package OtsDependencies {
         }
     }
 
-    part def YamlDotNet {
-        doc /* Runtime OTS: YamlDotNet, the YAML library whose pull parser the project reader builds its tree from. */
+    part def SharpYaml {
+        doc /* Runtime OTS: SharpYaml, the YAML library whose serializer and event parser the project reader builds its tree from. */
 
         metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/yaml-dot-net.md");
-            verificationFiles = ("docs/verification/ots/yaml-dot-net.md");
-            requirementFiles = ("docs/reqstream/ots/yaml-dot-net.yaml");
+            designFiles = ("docs/design/ots/sharp-yaml.md");
+            verificationFiles = ("docs/verification/ots/sharp-yaml.md");
+            requirementFiles = ("docs/reqstream/ots/sharp-yaml.yaml");
         }
     }
 

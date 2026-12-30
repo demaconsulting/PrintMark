@@ -70,12 +70,17 @@ Every path is relative to the folder of the project file. A `theme` or `files` e
 
 ## The YAML That PrintMark Reads
 
-Project, theme, metadata, and front matter files use a restricted subset of YAML, so that no input can make the reader
-allocate or loop without bounds. These constructs are errors (`PM0012`): anchors, aliases, tags, merge keys (`<<`),
-null values (an empty value, `~`, or `null`), keys that are not text, and duplicate keys. Write the plain word `none`
-for a value that is deliberately empty. A file may be at most 1 MiB, may nest at most 32 levels, and may have at most
-50,000 nodes. Booleans must be the plain words `true` and `false`; other spellings such as `yes` are errors. Numbers
-and dates stay text until a key reads them, so `version: "3.4.0"` and `date: 2026-03-01` both work as metadata.
+Project, theme, metadata, and front matter files are read as strict YAML 1.2 with the Core schema, and nothing is
+relaxed: the booleans, octal numbers, and merge keys of YAML 1.1 have no special meaning, so `yes`, `on`, and `0777` are
+plain text. The files are limited so that no input can make the reader allocate or loop without bounds: a file may be at
+most 1 MiB, may nest at most 32 levels, and may have at most 50,000 nodes (a node that an alias repeats counts each
+time). Anchors and aliases are allowed within these limits. These constructs are errors (`PM0012`): tags, merge keys
+(`<<`), null values (an empty value, `~`, or `null`), keys that are not text, duplicate keys (however the repeat is
+written), and an alias of an unknown anchor. Write the plain word `none` for a value that is deliberately empty.
+Booleans must be a plain word of the Core schema (`true`, `True`, `TRUE`, `false`, `False`, or `FALSE`); other spellings
+such as `yes` are errors where a setting needs a boolean, and text anywhere else. A whole number is a plain decimal
+integer with an optional sign (`3` or `+3`), and `0o14` and `0x1F` are not numbers for a setting. Numbers and dates stay
+text until a key reads them, so `version: "3.4.0"` and `date: 2026-03-01` both work as metadata.
 
 A document that starts with `---` and ends with a second `---` is read as its first document, which is the style of
 metadata files. A second document that has content is an error.

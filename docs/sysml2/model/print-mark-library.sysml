@@ -62,7 +62,7 @@ package PrintMarkLibrary {
 
         // Runtime OTS items and Shared Packages are parts of the system only
         part markdig : Markdig;
-        part yamlDotNet : YamlDotNet;
+        part sharpYaml : SharpYaml;
         part helpCards : HelpCards;
         part pdfKit : PdfKit;
         part fonts : Fonts;

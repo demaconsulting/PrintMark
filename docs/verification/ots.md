@@ -26,7 +26,7 @@ its requirements to those tests.
 | OTS Item | Verification Approach |
 | --- | --- |
 | Markdig | Integration tests that parse Markdown with Markdig directly (`MarkdigTests.cs`) |
-| YamlDotNet | Integration tests that parse YAML with YamlDotNet directly (`YamlDotNetTests.cs`) |
+| SharpYaml | Integration tests that read YAML with SharpYaml directly (`SharpYamlTests.cs`) |
 | HelpCards | Package tests with in-memory cards (`HelpCardsTests.cs`), and library and tool tests of the cards |
 | TestResults | Package tests (`TestResultsTests.cs`) and tool tests of the TRX and JUnit files the tool writes |
 

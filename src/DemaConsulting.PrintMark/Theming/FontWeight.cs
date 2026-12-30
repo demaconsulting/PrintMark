@@ -1,4 +1,5 @@
 using System.Globalization;
+using DemaConsulting.PrintMark.Project;
 
 namespace DemaConsulting.PrintMark.Theming;
 
@@ -105,7 +106,7 @@ internal static class FontWeight
             }
         }
 
-        if (plain && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= Min and <= Max)
+        if (plain && YamlScalar.TryParseCoreInt(text, out var number) && number is >= Min and <= Max)
         {
             weight = number;
             return true;

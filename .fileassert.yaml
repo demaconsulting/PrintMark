@@ -345,7 +345,7 @@ tests:
               text:
                 - contains: "CycloneDX"
                 - contains: "pkg:nuget/Markdig@"
-                - contains: "pkg:nuget/YamlDotNet@"
+                - contains: "pkg:nuget/SharpYaml@"
             - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
               count: 1
               text:
@@ -359,7 +359,7 @@ tests:
               text:
                 - contains: "CycloneDX"
                 - contains: "pkg:nuget/Markdig@"
-                - contains: "pkg:nuget/YamlDotNet@"
+                - contains: "pkg:nuget/SharpYaml@"
                 - contains: "pkg:nuget/DemaConsulting.PdfKit.Core@"
                 - contains: "pkg:nuget/DemaConsulting.PdfKit.Signing@"
                 - contains: "pkg:nuget/DemaConsulting.FileScope@"

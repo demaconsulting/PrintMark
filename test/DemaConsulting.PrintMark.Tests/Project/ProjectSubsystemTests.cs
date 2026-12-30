@@ -37,6 +37,14 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Tells whether a diagnostic reports one of the limits of the YAML reader: the size of the text, the number of
+    ///     nodes, or the nesting depth.
+    /// </summary>
+    private static bool IsLimitProblem(Diagnostic diagnostic) =>
+        diagnostic.Message.Contains("limit of", StringComparison.Ordinal) ||
+        diagnostic.Message.Contains("nesting depth", StringComparison.Ordinal);
+
+    /// <summary>
     ///     Reads a scalar of the metadata of a project.
     /// </summary>
     private static string Scalar(PrintMarkProject project, string path) =>
@@ -691,7 +699,7 @@ public class ProjectSubsystemTests
 
     /// <summary>
     ///     Proves that hostile or malformed YAML in any file of a project is rejected with a diagnostic and does not
-    ///     throw: an alias, a merge key, a duplicate key, nesting beyond the limit, and invalid syntax.
+    ///     throw: an alias of an unknown anchor, a merge key, a duplicate key, nesting beyond the limit, invalid syntax, a tag, a null, and a second document.
     /// </summary>
     [Fact]
     public void ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics()
@@ -701,13 +709,13 @@ public class ProjectSubsystemTests
         Write(scratch, "a.md", "x\n");
         var cases = new Dictionary<string, string>
         {
-            ["alias.yaml"] = "printmark: 1\nfiles: &list [a.md]\nmetadata: {x: *list}\n",
+            ["alias.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {x: *missing}\n",
             ["merge.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {<<: {a: b}}\n",
             ["duplicate.yaml"] = "printmark: 1\nfiles: [a.md]\nfiles: [a.md]\n",
             ["deep.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: " + new string('[', 40) + new string(']', 40) + "\n",
             ["syntax.yaml"] = "printmark: 1\nfiles: [a.md\nmetadata: {\n",
             ["tag.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: !!str Tagged}\n",
-            ["anchor.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: &t Anchored}\n",
+            ["second-document.yaml"] = "printmark: 1\nfiles: [a.md]\n---\nprintmark: 1\n",
             ["null-value.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {title: ~}\n",
             ["null-key.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {null: x}\n",
             ["nodes.yaml"] = "printmark: 1\nfiles: [a.md]\nmetadata: {list: [" + string.Join(',', Enumerable.Repeat("1", YamlReader.MaxNodes)) + "]}\n",
@@ -729,6 +737,36 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the typed values of a project, a theme, and front matter follow the YAML 1.2 Core schema: a project
+    ///     that writes <c>strict: TRUE</c> is strict, a theme that writes <c>justify: True</c> and a signed number
+    ///     <c>widows: +3</c> is bound, and the booleans of YAML 1.1 (<c>yes</c>) are errors, never booleans.
+    /// </summary>
+    [Fact]
+    public void YamlScalar_TypedValues_FollowTheCoreSchemaInProjectThemeAndFrontMatter()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: Core\ntoggle: yes\n---\n\nx\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\ntypography: {justify: True, widows: +3}\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: TRUE\nfiles: [a.md]\ntheme: [t.yaml]\noutputs: x\n");
+        Write(scratch, "old.yaml", "printmark: 1\nstrict: yes\nfiles: [a.md]\ntheme: [t.yaml]\n");
+        Write(scratch, "bad-theme.yaml", "printmark-theme: 1\ntypography: {justify: yes}\n");
+        Write(scratch, "bad.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [bad-theme.yaml]\n");
+
+        // Act
+        var strict = Load(scratch, "strict.yaml");
+        var old = Load(scratch, "old.yaml");
+        var bad = Load(scratch, "bad.yaml");
+
+        // Assert: TRUE makes the project strict (its unknown key is an error), the theme values are bound, and yes is an error
+        Assert.True(strict.Spec.Theme.Typography.Justify);
+        Assert.Equal(3, strict.Spec.Theme.Typography.Widows);
+        Assert.Contains(strict.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.UnknownKey });
+        Assert.Contains(old.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.ProjectFileProblem });
+        Assert.Contains(bad.Diagnostics, d => d is { Severity: DiagnosticSeverity.Error, Code: DiagnosticCodes.ProjectFileProblem } && d.Message.Contains("true or false", StringComparison.Ordinal));
+        Assert.Equal("Core", Scalar(strict, "title"));
+    }
+    /// <summary>
     ///     Proves that the three limits of the YAML reader are inclusive through the loader: a project file of exactly
     ///     1,048,576 characters, with nodes at exactly 50,000, and nested to exactly 32 levels is read without a limit
     ///     problem, and one more of each is a PM0012 error that names the limit and carries a line.
@@ -747,7 +785,7 @@ public class ProjectSubsystemTests
             ["nodes-at.yaml"] = (Nodes(YamlReader.MaxNodes - 6), string.Empty),
             ["nodes-over.yaml"] = (Nodes(YamlReader.MaxNodes - 5), "limit of 50000 nodes"),
             ["depth-at.yaml"] = (Depth(YamlReader.MaxDepth - 1), string.Empty),
-            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "limit of 32 levels"),
+            ["depth-over.yaml"] = (Depth(YamlReader.MaxDepth), "nesting depth of 32"),
             ["size-at.yaml"] = (Size(YamlReader.MaxTextLength), string.Empty),
             ["size-over.yaml"] = (Size(YamlReader.MaxTextLength + 1), "limit of 1048576 characters")
         };
@@ -764,11 +802,11 @@ public class ProjectSubsystemTests
             var project = Load(scratch, name);
             if (limit.Length == 0)
             {
-                Assert.DoesNotContain(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+                Assert.DoesNotContain(project.Diagnostics, d => IsLimitProblem(d));
                 continue;
             }
 
-            var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("limit of", StringComparison.Ordinal));
+            var problem = Assert.Single(project.Diagnostics, IsLimitProblem);
             Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, name), (problem.Severity, problem.Code, problem.Source));
             Assert.Contains(limit, problem.Message, StringComparison.Ordinal);
             Assert.True(problem.Line > 0);

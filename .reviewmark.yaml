@@ -1182,14 +1182,14 @@ reviews:
       - "docs/verification/ots/markdig.md"                          # OTS verification
       - "test/OtsSoftwareTests/MarkdigTests.cs"                     # OTS integration tests
 
-  # OTS-YamlDotNet Review (one per OTS item)
-  - id: OTS-YamlDotNet
-    title: Review that YamlDotNet Provides Required Functionality
+  # OTS-SharpYaml Review (one per OTS item)
+  - id: OTS-SharpYaml
+    title: Review that SharpYaml Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/yaml-dot-net.yaml"                      # OTS requirements
-      - "docs/design/ots/yaml-dot-net.md"                           # OTS integration design
-      - "docs/verification/ots/yaml-dot-net.md"                     # OTS verification
-      - "test/OtsSoftwareTests/YamlDotNetTests.cs"                  # OTS integration tests
+      - "docs/reqstream/ots/sharp-yaml.yaml"                        # OTS requirements
+      - "docs/design/ots/sharp-yaml.md"                             # OTS integration design
+      - "docs/verification/ots/sharp-yaml.md"                       # OTS verification
+      - "test/OtsSoftwareTests/SharpYamlTests.cs"                   # OTS integration tests
 
   # OTS-HelpCards Review (one per OTS item)
   - id: OTS-HelpCards

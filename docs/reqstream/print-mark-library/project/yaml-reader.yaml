@@ -1,10 +1,10 @@
 ---
 # Software Unit Requirements for YamlReader
 #
-# These requirements describe what the YamlReader unit must do: read the restricted YAML of project, metadata, and
-# front matter files into a tree with positions, reject everything that could make a value mean something other than
-# what it shows or exhaust the process, report every problem with its file and line, and give typed access to the
-# tree. Each is a child of the Project subsystem requirement it helps satisfy.
+# These requirements describe what the YamlReader unit must do: read the strict YAML 1.2 (Core schema) of project,
+# metadata, and front matter files into a tree with positions, reject everything that could make a value mean something
+# other than what it shows or exhaust the process, report every problem with its file and line, and give typed access to
+# the tree. Each is a child of the Project subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -15,44 +15,54 @@ sections:
             requirements:
               - id: PrintMark-YamlReader-Subset
                 title: >-
-                  The YamlReader shall read YAML text into a tree of text values, lists, and maps that remembers the
-                  file, line, and column of every node, keep every scalar as text (the plain word none stays
-                  recognizable as deliberately empty, and a quoted word is always ordinary text), keep the order of the
-                  keys, give no tree and no problem for empty text, and read the first document of a file written
-                  between two document markers.
+                  The YamlReader shall read YAML text as strict YAML 1.2 with the Core schema into a tree of text
+                  values, lists, and maps that remembers the file, line, and column of every node, keep every scalar as
+                  text as written (the plain word none stays recognizable as deliberately empty, a quoted word is always
+                  ordinary text, and the booleans, octal numbers, and merge key of YAML 1.1 have no special meaning),
+                  keep the order of the keys, give no tree and no problem for empty text, read the first document of a
+                  file written between two document markers, and accept an anchor and its aliases within the limits.
                 justification: |
                   Authors write project and metadata files by hand. A small, predictable language whose values are text
                   that the caller interprets avoids the surprises of implicit typing (a version written as 1.10 must
                   stay 1.10), and positions let every later message point at the text.
                 children:
-                  - PrintMark-OTS-YamlDotNet-EventParser
-                  - PrintMark-OTS-YamlDotNet-ScalarStyles
-                  - PrintMark-OTS-YamlDotNet-Decorations
+                  - PrintMark-OTS-SharpYaml-Identity
+                  - PrintMark-OTS-SharpYaml-Model
+                  - PrintMark-OTS-SharpYaml-CoreSchema
+                  - PrintMark-OTS-SharpYaml-Aliases
                 tests:
                   - YamlReader_Read_SimpleMap_GivesScalarsWithPositions
                   - YamlReader_Read_NoneKeyword_PreservedOnlyWhenPlain
                   - YamlReader_Read_QuotedNull_IsText
                   - YamlReader_Read_EmptyText_GivesNoNodeAndNoProblem
                   - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly
+                  - YamlReader_Read_Yaml11Values_AreKeptAsWrittenText
+                  - YamlReader_Read_AnchorAndAlias_RepeatTheAnchoredNode
 
               - id: PrintMark-YamlReader-Rejections
                 title: >-
-                  The YamlReader shall reject, with a diagnostic at the line of the construct, anchors, aliases, tags,
-                  merge keys, null values and null keys (empty, a tilde, or the word null written as null, Null, or
-                  NULL; a value gets the advice to write none), keys that are not text, duplicate keys in one map, and a
-                  second document that has content, while a quoted null word stays ordinary text.
+                  The YamlReader shall reject, with a diagnostic at the line of the construct, tags, merge keys, an
+                  alias of an unknown anchor or of a node that contains it, null values and null keys (empty, a tilde,
+                  or the word null written as null, Null, or NULL; a value gets the advice to write none), keys that are
+                  not text, duplicate keys in one map (however the repeat is written, an alias included), and a second
+                  document that has content, while a quoted null word stays ordinary text and an empty second document
+                  (the closing marker of a metadata file) is no problem.
                 justification: |
-                  These constructs make a value depend on text elsewhere in the file, or give a key two meanings.
-                  Rejecting them keeps a reviewed file equal to what is built and closes the way for alias expansion
-                  attacks.
+                  These constructs make a value depend on a conversion or on text elsewhere in the file, or give a key
+                  two meanings. Rejecting them keeps a reviewed file equal to what is built.
                 children:
-                  - PrintMark-OTS-YamlDotNet-Documents
+                  - PrintMark-OTS-SharpYaml-Aliases
+                  - PrintMark-OTS-SharpYaml-Documents
                 tests:
                   - YamlReader_Read_NullValue_IsRejectedWithAdvice
                   - YamlReader_Read_NullKey_IsRejected
                   - YamlReader_Read_QuotedNullKey_IsText
                   - YamlReader_Read_ForbiddenConstruct_IsRejected
                   - YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey
+                  - YamlReader_Read_DuplicateKeyThroughAlias_IsRejectedAtTheSecondKey
+                  - YamlReader_Read_EmptyItemOrValue_IsRejectedAtItsOwnLine
+                  - YamlReader_Read_MergeKey_IsNeverMerged
+                  - YamlReader_Read_SecondDocument_IsRefusedOnlyWithContent
                   - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly
                   - YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine
 
@@ -60,16 +70,20 @@ sections:
                 title: >-
                   The YamlReader shall refuse text that is longer than 1 048 576 characters (1 MiB) before parsing it,
                   that nests values deeper than 32 levels (the root is level 1), or that has more than 50 000 nodes
-                  (every scalar, list, and map counts), each limit being inclusive so that exactly the limit is
-                  accepted and one more is refused, with a diagnostic of code PM0012 that names the limit and the line.
+                  (every scalar, list, and map counts, a node that an alias repeats each time it is repeated), each
+                  limit being inclusive so that exactly the limit is accepted and one more is refused, with a
+                  diagnostic of code PM0012 that names the limit and the line.
                 justification: |
                   A file from outside the organization must not be able to make a build run out of memory or stack;
                   fixed limits that are far above any real project file are cheap and easy to state.
+                children:
+                  - PrintMark-OTS-SharpYaml-Limits
                 tests:
                   - YamlReader_Read_VeryDeepNesting_IsRejectedByDepthCap
                   - YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected
                   - YamlReader_Read_TooManyNodes_IsRejected
                   - YamlReader_Read_TextOverSizeCap_IsRejected
+                  - YamlReader_Read_AliasBomb_IsRejectedByTheNodeLimit
                   - YamlReader_Read_LimitsAreInclusive_ExactlyTheLimitIsAccepted
                   - YamlReader_Read_EveryRejectionClass_ReportsPM0012WithALine
 
@@ -83,18 +97,23 @@ sections:
                   A mistake in a file is data, not a programming error: the author needs the file and line, and a
                   failure to read one optional block must not stop the build.
                 children:
-                  - PrintMark-OTS-YamlDotNet-SourceMarks
-                  - PrintMark-OTS-YamlDotNet-SyntaxErrors
+                  - PrintMark-OTS-SharpYaml-SourceMarks
+                  - PrintMark-OTS-SharpYaml-SyntaxErrors
                 tests:
                   - YamlReader_Read_MalformedFlowCollection_IsReportedNotThrown
+                  - YamlReader_Read_SyntaxError_IsReportedAtItsLine
+                  - YamlReader_Read_Positions_AreOneBasedLinesAndColumns
                   - YamlReader_Read_WithOffsetAndWarningSeverity_ShiftsLinesAndSeverity
                   - YamlReader_Read_SimpleMap_GivesScalarsWithPositions
 
               - id: PrintMark-YamlReader-TypedAccess
                 title: >-
-                  The YamlReader shall give typed access to the tree (map, list, text, true or false, a whole number in
-                  a range, and a list of text where one text counts as a list of one), accept a number only when it is
-                  written plain (a quoted number is text and is refused), report a value of the wrong shape as an error
+                  The YamlReader shall give typed access to the tree (map, list, text, a boolean, a whole number in a
+                  range, and a list of text where one text counts as a list of one), accept a boolean only as a plain
+                  word of the YAML 1.2 Core schema (true, True, TRUE, false, False, or FALSE; yes, on, and the other
+                  booleans of YAML 1.1 are text and are refused), accept a number only when it is written plain as a
+                  decimal integer of the Core schema (an optional sign and digits; a quoted number is text and is
+                  refused, and so are the octal and hexadecimal forms), report a value of the wrong shape as an error
                   at the place of the value that names the setting, and warn about each key that is not known, at the
                   file and line of the key itself (also in a map that was merged from several files), with the
                   nearest known key as a suggestion, never reporting a key that starts with x- .
@@ -105,5 +124,8 @@ sections:
                 tests:
                   - YamlBinder_TypedAccess_WrongShapes_AreReportedAtThePlace
                   - YamlBinder_AsInt_QuotedNumber_IsRefusedAndPlainNumberAccepted
+                  - YamlBinder_AsBool_CoreSchemaSpellings_AreAcceptedAndYaml11Refused
+                  - YamlBinder_AsInt_CoreDecimalIntegers_AreAcceptedAndOtherFormsRefused
+                  - YamlScalar_TypedValues_FollowTheCoreSchemaInProjectThemeAndFrontMatter
                   - YamlBinder_CheckKeys_UnknownKey_WarnsWithSuggestionAndSkipsFreeForm
                   - YamlBinder_CheckKeys_MergedMapOfTwoFiles_NamesTheFileOfEachKey

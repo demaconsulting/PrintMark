@@ -70,8 +70,8 @@
     <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.2.0" />
     <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.2.0" />
     <PackageReference Include="DemaConsulting.Fonts.Montserrat" Version="0.2.0" />
-    <!-- YamlDotNet is a runtime OTS item, used here to prove the event parser that the project reader builds on. -->
-    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <!-- SharpYaml is a runtime OTS item, used here to prove the strict YAML 1.2 serializer and event parser that the project reader builds on. -->
+    <PackageReference Include="SharpYaml" Version="3.19.1" />
     <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are
          drawn to pixels. -->
     <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.2" />
