@@ -239,6 +239,26 @@ A compilation whose Markdown is given as `MarkdownSource` text, whose resources 
 or bytes needs no file: the library has no file access of its own, the same input gives the same bytes from memory, from
 a trusted scope, and from memory over a scope, and the PDF/A and accessibility checks pass for it.
 
+#### Typed sources and included files
+
+`MarkdownSource` has an internal `Content` (`ISourceContent`, `SourceContent.cs`): `ListingContent` (the lines, the
+language, the first line, the `CodeOptions`) or `FigureContent` (the `PictureRef`, the alternative text, the caption,
+the label). `ProjectLoader` sets it for a code, text, or picture file of a project (see *ProjectLoader Design*); a
+source with `Content` is not Markdown and `MarkdownParser` makes its one block without parsing the text, so a code file
+has no front matter and no heading and a picture source has no text. The public constructor and `FromFile` make Markdown
+sources, as before, so no public API changed.
+
+`CompileCore` makes one `IncludeReader` from the content resolver and the resource limits of the options and gives it to
+`MarkdownParser.Parse` (for the second parse with math off too), so the file of a fenced `include=` is read through the
+same resolver as the pictures and the roots and the link mode of the caller decide whether it may be read (see
+*MarkdownParser Design*). The limit on the number of resources counts the files of the includes separately from those of
+the image library, which has its own wrapper of the resolver. A compilation with no resolver gives the reader none, and
+every include is reported as a file that cannot be read.
+
+With `attachments: sources` (`AttachSources`) `CollectAttachments` embeds the original text of every source with
+`Content` of a listing (described as "Listing source", the media type from the name) as it embeds Markdown ("Markdown
+source"), and nothing for a figure, whose source has no text; the picture file is not an attachment.
+
 #### Compile overloads
 
 `Compile(sources, out result)` is the byte overload. The stream overload requires a non-null, writable stream

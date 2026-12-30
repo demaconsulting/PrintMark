@@ -116,6 +116,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableAlignTests.cs"  # integration tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs"  # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHeadingSuffixTests.cs"  # integration (number suffix)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTypedFilesTests.cs"  # integration (typed files, includes)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
@@ -167,6 +168,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/CompileOptions.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/CompileResult.cs"                               # unit source
       - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/SourceContent.cs"                               # unit source
       - "src/DemaConsulting.PrintMark/ThemeSource.cs"                                 # unit source
       - "src/DemaConsulting.PrintMark/PageSize.cs"                                    # unit source
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
@@ -177,6 +179,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTypedSourcesTests.cs"   # unit tests (typed sources)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
@@ -210,6 +213,8 @@ reviews:
       - "docs/verification/print-mark-library/markdown-parser.md"                     # unit verification
       - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/MarkdownParser.Pandoc.cs"                       # unit source
+      - "src/DemaConsulting.PrintMark/MarkdownParser.Include.cs"                      # unit source (included files)
+      - "src/DemaConsulting.PrintMark/IncludeReader.cs"                               # unit source (included files)
       - "src/DemaConsulting.PrintMark/PandocSyntax.cs"                                # unit source
       - "src/DemaConsulting.PrintMark/TexMathSyntax.cs"                               # unit source (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
@@ -227,6 +232,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureFragmentTests.cs"   # unit tests (picture fragments)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureAttributesTests.cs"  # unit tests (picture attributes)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserMathTests.cs"              # unit tests (TeX math)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserIncludeTests.cs"           # unit tests (included files)
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -241,7 +247,9 @@ reviews:
       - "docs/design/print-mark-library/document-model.md"                            # unit design
       - "docs/verification/print-mark-library/document-model.md"                      # unit verification
       - "src/DemaConsulting.PrintMark/DocumentModel.cs"                               # unit source
+      - "src/DemaConsulting.PrintMark/LineSpec.cs"                                    # unit source (line ranges)
       - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"                   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/LineSpecTests.cs"                        # unit tests (line ranges)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserMathTests.cs"              # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserCrossReferenceTests.cs"    # unit tests (cross-references)
 
@@ -263,10 +271,12 @@ reviews:
       - "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.Dialects.cs"        # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/Languages.cs"                      # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/Languages.Scripting.cs"            # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/Languages.Systems.cs"              # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/MarkdownScanner.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/XmlScanner.cs"                     # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/YamlScanner.cs"                    # unit source
       - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterLanguageTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterSystemsTests.cs"  # unit tests (C, C++, VHDL)
       - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterTests.cs"    # unit tests
 
   # PrintMarkLibrary-PandocPreprocessor Review (one per unit)
@@ -341,9 +351,12 @@ reviews:
       - "docs/design/print-mark-library/project/project-file.md"                      # unit design
       - "docs/verification/print-mark-library/project/project-file.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Project/ProjectFile.cs"                         # unit source
+      - "src/DemaConsulting.PrintMark/Project/FileEntry.cs"                           # unit source (typed files)
+      - "src/DemaConsulting.PrintMark/Project/FileEntryReader.cs"                     # unit source (typed files)
       - "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs"                        # unit source
       - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs"   # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs"     # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame token)
@@ -362,6 +375,7 @@ reviews:
       - "docs/verification/print-mark-library/project/project-loader.md"              # unit verification
       - "src/DemaConsulting.PrintMark/Project/ProjectLoader.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
   # PrintMarkLibrary-Project-PandocImport Review (one per unit)
@@ -1033,6 +1047,7 @@ reviews:
       - "docs/verification/print-mark-tool.md"                                  # system verification
       - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/TypedFilesIntegrationTests.cs"  # integration tests (typed files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process

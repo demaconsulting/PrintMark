@@ -140,16 +140,20 @@ internal static partial class MarkdownParser
     ///     Whether <c>$...$</c> and <c>$$...$$</c> are read as TeX math (the default); <see langword="false"/> leaves the
     ///     dollar signs as plain text, which is what <c>canvasnet-math: false</c> asks for.
     /// </param>
+    /// <param name="includes">
+    ///     Reads the files that fenced code blocks include (<c>include="..."</c>), or <see langword="null"/> when there is
+    ///     nothing to read them through, which reports each include as a file that cannot be read.
+    /// </param>
     /// <returns>The document and the diagnostics found; never null.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sources"/> contains a null element.</exception>
-    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null, bool math = true)
+    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null, bool math = true, IncludeReader? includes = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
         // One converter spans all sources: it owns the diagnostics list and the document-wide heading identifiers
         var targets = links ?? LinkTargets.ForNames(sources.Where(source => source is not null).ToList(), null, string.Empty, false);
-        var converter = new Converter(targets, math);
+        var converter = new Converter(targets, math, includes ?? new IncludeReader(null));
         var blocks = new List<Block>();
         var names = new List<string>(sources.Count);
 
@@ -165,6 +169,14 @@ internal static partial class MarkdownParser
             }
 
             names.Add(source.Name);
+
+            // A typed file (code, text, or a picture) is not Markdown: nothing of it is parsed, so it has no front matter and no headings
+            if (source.Content is not null)
+            {
+                prepared.Add(PandocPreprocessor.Run(string.Empty));
+                syntax.Add(null);
+                continue;
+            }
 
             // The Pandoc list markers become ordinary ones of the same width before Markdig reads the text
             prepared.Add(PandocPreprocessor.Run(source.Text));
@@ -226,14 +238,21 @@ internal static partial class MarkdownParser
         private bool _hasMath;
 
         /// <summary>
+        ///     Reads the files that fenced code blocks include.
+        /// </summary>
+        private readonly IncludeReader _includes;
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
         /// </summary>
         /// <param name="links">Which files make up the document.</param>
         /// <param name="math">Whether the dollar signs of TeX math are read.</param>
-        public Converter(LinkTargets links, bool math = true)
+        /// <param name="includes">Reads the files that fenced code blocks include.</param>
+        public Converter(LinkTargets links, bool math, IncludeReader includes)
         {
             _links = links;
             _math = math;
+            _includes = includes;
         }
 
         /// <summary>
@@ -489,6 +508,13 @@ internal static partial class MarkdownParser
             _line = 1;
             ReportUnrecognizedTables(pandoc.Problems);
 
+            if (source.Content is { } content)
+            {
+                // A code, text, or picture file of a project: one block, made without reading the text as Markdown
+                output.Add(content.ToBlock(_source));
+                return;
+            }
+
             if (syntax is null)
             {
                 Report(DiagnosticCodes.UnsupportedConstruct, "The source is nested too deeply to parse as Markdown; its text was kept as a code block.", 1);
@@ -703,6 +729,9 @@ internal static partial class MarkdownParser
 
                 case Md.QuoteBlock quote:
                     output.Add(new BlockQuote(ConvertContainer(quote, depth), _source, line));
+                    break;
+
+                case Md.CodeBlock code when TryConvertInclude(code, line, output):
                     break;
 
                 case Md.CodeBlock code:
@@ -1390,22 +1419,8 @@ internal static partial class MarkdownParser
         /// <param name="attributes">The attributes.</param>
         /// <param name="key">The attribute to read.</param>
         /// <returns>The length, or <see langword="null"/> when the attribute is missing or not a length.</returns>
-        private static Theming.Length? ReadSize(Dictionary<string, string> attributes, string key)
-        {
-            if (!attributes.TryGetValue(key, out var text))
-            {
-                return null;
-            }
-
-            var trimmed = text.Trim();
-            var pixels = trimmed.EndsWith("px", StringComparison.OrdinalIgnoreCase) ? trimmed[..^2] : trimmed;
-            if (double.TryParse(pixels, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value > 0 && double.IsFinite(value))
-            {
-                return Theming.Length.Points(value * 0.75);
-            }
-
-            return Theming.Length.TryParse(trimmed, out var length) && length is { Value: > 0 } ? length : null;
-        }
+        private static Theming.Length? ReadSize(Dictionary<string, string> attributes, string key) =>
+            attributes.TryGetValue(key, out var text) ? PictureRef.ReadSize(text) : null;
 
         /// <summary>
         ///     Decodes the percent escapes of an image path as written in Markdown.

@@ -15,9 +15,10 @@ or a complete list of what is wrong.
 #### Data Model
 
 The unit is a stateless static class. It produces a `PrintMarkProject` (see *Compiler Design*) holding a `DocumentSpec`
-(metadata, parts with their files, runs, typed theme, output, strictness), the `MarkdownSource` of each input file, the
-PDF information, the theme files that were applied, the merged theme tree, the custom fonts, the images of the page
-layers, the attachments, and the diagnostics. A set of reserved Windows device names is kept for the sanitizer.
+(metadata, parts with their files, runs, typed theme, output, strictness), the `MarkdownSource` of each input file (for
+a code, text, or picture file a source whose `Content` is the listing or the figure, see *Compiler Design*), the PDF
+information, the theme files that were applied, the merged theme tree, the custom fonts, the images of the page layers,
+the attachments, and the diagnostics. A set of reserved Windows device names is kept for the sanitizer.
 
 #### Key Methods
 
@@ -55,15 +56,30 @@ outputs, the diagnostics, and the strict rule). The stages run in this order bec
 before:
 
 1. `strict` is the strict flag of the model or of the overrides.
-2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands
-   its entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal
-   order). A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the
-   loader drops the `NoMatch` report of the file scope, so the same fact is never reported twice. Each file is read once
-   through the scope; an unreadable file is an error. A file that is listed twice is an error, where "twice" is decided
-   by the identity of the file, not by the text of the path: `IdentityKey` uses the file identity of the scope (volume
-   and file index, the same for a link and a hard link) when it is available, else the real path, and the keys are
-   compared with `PathIdentity.Comparer`, which follows the case rules of the platform (case-insensitive on Windows,
-   case-sensitive on Linux). With `each-file` one part per file is made (`{id}-{n}`, only the first restarts the run).
+2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands its
+   entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal order).
+   A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the loader drops
+   the `NoMatch` report of the file scope, so the same fact is never reported twice. Each file is read once through the
+   scope; an unreadable file is an error. A file that is listed twice is an error, where "twice" is decided by the
+   identity of the file, not by the text of the path: `IdentityKey` uses the file identity of the scope (volume and file
+   index, the same for a link and a hard link) when it is available, else the real path, and the keys are compared with
+   `PathIdentity.Comparer`, which follows the case rules of the platform (case-insensitive on Windows, case-sensitive on
+   Linux). With `each-file` one part per file is made (`{id}-{n}`, only the first restarts the run). `ReadSource` types
+   each file: the type is the `as` of the entry, else the type of the extension (`FileKinds.Of`), and `ExpandFiles`
+   gives each matched file the `FileEntry` of the entry that matched it. A Markdown file is read as before (its problems
+   are reported against the file). A code or text file is read through the scope, its text is made line feeds only
+   without the trailing blank lines, `LineSpec.Select` chooses the lines of `lines` (a range past the end, or a choice
+   of no line, is a PM0012 warning at the entry, and the whole file or the lines that exist are shown), and the source
+   holds the original text (for `attachments: sources`) and a `ListingContent` with the chosen lines, the language (of
+   the entry, else of the extension for code, none for text), the first line chosen (the line of a diagnostic about the
+   text), and the `CodeOptions` of the entry (line numbers, which `start` also turns on, highlighted lines, caption,
+   label). A picture file is only checked (it must exist and be readable through the scope; it is read when the figure
+   is laid out) and its source holds a `FigureContent` whose `PictureRef` names the file by its name, so that it is
+   looked for next to the source, with the width, the `dpi` (kept only for a picture that has a resolution), the
+   alternative text (the entry's `alt`, else its caption, else the file name), the caption, and the label. A missing or
+   refused code, text, or picture file is a PM0012 error at the file and line of the entry (`ReadText` takes the place
+   to report at), where a Markdown file is still reported against the file itself. The input files of a Pandoc defaults
+   file and the files of `LoadFiles` have the entry `FileEntry.Markdown`, so they are Markdown whatever the extension.
 3. A project with no input file and no other error gets the error "The project has no input files."
 4. `LayerMetadata`: level 1, the front matter of the input files (parsed with `MarkdownParser`, read with `YamlReader`
    at warning severity and the line offset of the block); level 2, the metadata files in order (error severity); level
@@ -164,8 +180,9 @@ Null scope arguments are rejected by the public front.
 
 #### Dependencies
 
-- **ProjectFile**, **PandocImport**, **YamlReader**, **DocumentMetadata**: parsing and metadata.
-- **MarkdownParser**: the front matter of the sources.
+- **ProjectFile**, **PandocImport**, **YamlReader**, **DocumentMetadata**: parsing and metadata; `FileKinds` and
+  `FileEntry` (ProjectFile) for the type and the options of a file.
+- **MarkdownParser**: the front matter of the sources, and `LineSpec` for the lines of a listing.
 - **ThemeLayers**, **ThemeBinder**, **FieldTemplate** (Theming); **CustomFonts**, **ImageLibrary** (Layout).
 - **FileScope** (Shared Package): every read, the glob, path normalization, the file identity, and `PathIdentity`
   (the comparer that follows the case rules of the platform).

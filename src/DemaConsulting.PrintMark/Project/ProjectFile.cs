@@ -694,13 +694,13 @@ internal sealed record ProjectFile(
 
         if (files is not null)
         {
-            var entries = ReadFileEntries(files.Value, "'files'", binder, folder, frame);
-            if (entries.Count == 0)
+            var (paths, entries) = ReadFileEntries(files.Value, "'files'", binder, folder, frame);
+            if (paths.Count == 0)
             {
                 binder.Error(files.Value, "The project has no content: 'files' lists no file.");
             }
 
-            parts.Add(NewContent(ShorthandPartId, entries));
+            parts.Add(NewContent(ShorthandPartId, paths, entries));
             return parts;
         }
 
@@ -747,10 +747,11 @@ internal sealed record ProjectFile(
     ///     Creates a content part with the defaults.
     /// </summary>
     /// <param name="id">The part id.</param>
-    /// <param name="entries">The file entries.</param>
+    /// <param name="paths">The file entries as paths or patterns.</param>
+    /// <param name="entries">What the list says about each entry, by entry text.</param>
     /// <returns>The part.</returns>
-    private static PartSpec NewContent(string id, IReadOnlyList<string> entries) =>
-        new(id, PartKind.Content, null, null, PartStart.Any, DefaultRun, false, entries);
+    private static PartSpec NewContent(string id, IReadOnlyList<string> paths, IReadOnlyDictionary<string, FileEntry>? entries = null) =>
+        new(id, PartKind.Content, null, null, PartStart.Any, DefaultRun, false, paths, Entries: entries);
 
     /// <summary>
     ///     Reads one part.
@@ -856,9 +857,9 @@ internal sealed record ProjectFile(
             return new PartSpec(id, kind, template, null, PartStart.Any, run, false, []);
         }
 
-        var entries = map.Find("files") is { } filesEntry
+        var (entries, fileOptions) = map.Find("files") is { } filesEntry
             ? ReadFileEntries(filesEntry.Value, "'files'", binder, folder, frame)
-            : [];
+            : (new List<string>(), new Dictionary<string, FileEntry>(StringComparer.Ordinal));
         if (entries.Count == 0)
         {
             binder.Error(map, $"The content part '{id}' needs 'files'.");
@@ -871,7 +872,7 @@ internal sealed record ProjectFile(
         var numbered = map.Find("numbered") is not { } numberedEntry || binder.AsBool(numberedEntry.Value, "'numbered'") != false;
         var appendix = map.Find("appendix") is { } appendixEntry && binder.AsBool(appendixEntry.Value, "'appendix'") == true;
 
-        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder), Appendix: appendix);
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder), Appendix: appendix, Entries: fileOptions);
     }
 
     /// <summary>
@@ -928,7 +929,8 @@ internal sealed record ProjectFile(
         map.Find(key) is { } entry ? binder.AsText(entry.Value, $"'{key}'") : null;
 
     /// <summary>
-    ///     Reads the <c>files</c> entries: paths or patterns relative to the project folder.
+    ///     Reads the <c>files</c> entries: paths or patterns relative to the project folder, each as text or as a map
+    ///     (<c>{path: Rules.inc, as: code, lines: "10-40"}</c>, see <see cref="FileEntryReader"/>).
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="what">Names the value in messages.</param>
@@ -938,12 +940,33 @@ internal sealed record ProjectFile(
     ///     Whether the entries belong to the frame of a Pandoc defaults file, where <see cref="InputFilesToken"/> is kept as
     ///     it is; anywhere else the token is an error.
     /// </param>
-    /// <returns>The entries in the order written.</returns>
-    private static List<string> ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
+    /// <returns>The entries in the order written as paths or patterns, and what each says (the type, the options, and its line) by entry text.</returns>
+    private static (List<string> Paths, Dictionary<string, FileEntry> Entries) ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
     {
         var result = new List<string>();
-        foreach (var text in binder.AsTextList(node, what))
+        var entries = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        IReadOnlyList<YamlNode> items;
+        if (node is YamlScalar)
         {
+            items = [node];
+        }
+        else if (binder.AsSequence(node, what) is { } sequence)
+        {
+            items = sequence.Items;
+        }
+        else
+        {
+            return (result, entries);
+        }
+
+        foreach (var item in items)
+        {
+            var (text, entry) = ReadFileEntry(item, what, binder);
+            if (text is null)
+            {
+                continue;
+            }
+
             if (text.Contains(InputFilesToken, StringComparison.Ordinal))
             {
                 if (frame && text == InputFilesToken)
@@ -952,19 +975,41 @@ internal sealed record ProjectFile(
                 }
                 else
                 {
-                    binder.Error(node, $"{what}: '{InputFilesToken}' stands for the 'input-files' of a Pandoc defaults file and is valid only as an entry of its 'x-printmark' frame; a native project lists its files.");
+                    binder.Error(item, $"{what}: '{InputFilesToken}' stands for the 'input-files' of a Pandoc defaults file and is valid only as an entry of its 'x-printmark' frame; a native project lists its files.");
                 }
             }
             else if (ProjectPaths.TryResolve(text, folder, folder, out var resolved, out var problem))
             {
                 result.Add(resolved);
+                entries.TryAdd(resolved, entry);
             }
             else
             {
-                binder.Error(node, $"{what}: {problem}");
+                binder.Error(item, $"{what}: {problem}");
             }
         }
 
-        return result;
+        return (result, entries);
+    }
+
+    /// <summary>
+    ///     Reads one entry of a file list: a path as text or a map with a <c>path</c>.
+    /// </summary>
+    /// <param name="item">The node of the entry.</param>
+    /// <param name="what">Names the list in messages.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The path as written (<see langword="null"/> after an error) and the entry.</returns>
+    private static (string? Path, FileEntry Entry) ReadFileEntry(YamlNode item, string what, YamlBinder binder)
+    {
+        switch (item)
+        {
+            case YamlScalar scalar:
+                return (scalar.Value, new FileEntry(Source: scalar.Source, Line: scalar.Line));
+            case YamlMap map:
+                return FileEntryReader.Read(map, binder);
+            default:
+                binder.Error(item, $"An entry of {what} must be text or a map with a 'path', not {item.KindName}.");
+                return (null, new FileEntry());
+        }
     }
 }

@@ -564,3 +564,38 @@ sections:
                   document has no revision.
                 tests:
                   - ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup
+
+              - id: PrintMark-ProjectLoader-TypedFiles
+                title: >-
+                  The ProjectLoader shall read every file of a content part as the type of its entry (`as`, else the
+                  type of its extension), as a source that holds the lines of a listing for a code or text file (the
+                  language of the entry or of the extension, the lines that `lines` chooses, and the line numbers,
+                  highlighted lines, caption, and label of the entry), a figure of the picture that the file is for a
+                  picture file, and the text to parse for a Markdown file; expand a pattern entry to files that are each
+                  typed by their own extension with the options of the entry; keep a Pandoc input and a list of files
+                  with no project file as Markdown; and report a file listed twice, under any spelling or type, once.
+                justification: |
+                  Each file must become the content that its type means in the order that the project lists it, and a
+                  project that was written for Markdown only must not change.
+                tests:
+                  - ProjectLoader_Load_FilesByExtension_AreListingsFiguresAndMarkdown
+                  - ProjectLoader_Load_EntryOptions_ReachTheContent
+                  - ProjectLoader_Load_AsOverridesTheTypeOfTheExtension
+                  - ProjectLoader_Load_PatternEntry_TypesEachMatchAndKeepsTheOptions
+                  - ProjectLoader_Load_PandocInputsAndFileLists_AreAlwaysMarkdown
+                  - ProjectLoader_Load_SameFileTwice_IsReportedOnce
+
+              - id: PrintMark-ProjectLoader-TypedFileProblems
+                title: >-
+                  The ProjectLoader shall read a code, text, or picture file through the file scope like every other
+                  file, report one that is missing or refused as an error (PM0012) at the file and line of its entry in
+                  the project file (a Markdown file is still reported against the file), and report a range of `lines`
+                  that runs past the end of the file (the lines that exist are shown) or chooses no line (the whole file
+                  is shown) as a warning (PM0012) at the entry, an error in a strict project.
+                justification: |
+                  The file scope of the caller decides what a document may read, and the place to fix a missing file or
+                  a range is the entry that names it.
+                tests:
+                  - ProjectLoader_Load_MissingTypedFile_IsAnErrorAtTheEntry
+                  - ProjectLoader_Load_TypedFileOutsideTheRoots_IsRefusedAtTheEntry
+                  - ProjectLoader_Load_LinesOutOfRange_IsAWarningAtTheEntryAndAnErrorWhenStrict

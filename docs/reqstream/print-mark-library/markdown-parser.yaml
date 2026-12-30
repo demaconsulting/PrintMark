@@ -1291,3 +1291,49 @@ sections:
               A document that uses the dollar sign for something else must be able to keep its text exactly.
             tests:
               - MarkdownParser_Math_Off_LeavesDollarSignsAsText
+
+          - id: PrintMark-MarkdownParser-TypedSources
+            title: >-
+              The MarkdownParser shall make one code block from a source that holds the lines of a listing and one
+              figure from a source that holds a picture, with the caption, label, line numbers, highlighted lines, and
+              the alternative text that the content holds, without reading its text as Markdown (so that it has no front
+              matter and no heading), in the order of the sources.
+            justification: |
+              A code file whose first line is `---` or whose line starts with `#` is not Markdown; reading it as
+              Markdown would turn text into metadata and headings.
+            tests:
+              - MarkdownParser_Parse_TypedSources_AreOneBlockAndNothingIsParsedAsMarkdown
+
+          - id: PrintMark-MarkdownParser-IncludeFence
+            title: >-
+              The MarkdownParser shall make a listing from the file that a fenced code block names with `include="path"`
+              (the path starting at the folder of the Markdown file, the file read through the include reader and never
+              parsed, so that an included file cannot include another), with the language of the fence or of the
+              extension of the file, line endings normalized, and the caption, label, line numbers, start, and
+              highlighted lines of the fence, also in a list item and for a fence that names a diagram language.
+            justification: |
+              Code in prose has to come from the file that holds it; a fence that includes a file is always a listing,
+              and a Markdown file that is included is shown, not followed.
+            tests:
+              - MarkdownParser_Parse_IncludeFence_IsAListingOfTheFileRelativeToTheMarkdown
+              - MarkdownParser_Parse_IncludeFence_ReadsTheOptionsOfTheFence
+              - MarkdownParser_Parse_IncludeFence_StartNumbersTheLines
+              - MarkdownParser_Parse_IncludeFence_PathStartsAtTheFolderOfTheMarkdown
+              - MarkdownParser_Parse_IncludeFence_NeverParsesTheFileAndNeverRecurses
+              - MarkdownParser_Parse_IncludeFence_InsideContainersAndOnDiagramFences_IsAListing
+
+          - id: PrintMark-MarkdownParser-IncludeFenceProblems
+            title: >-
+              The MarkdownParser shall report as PM0053 at the line of the fence (a warning, an error in a strict
+              project) a body of an include fence (which is ignored), an empty `include`, a file that is missing or
+              refused or has no resolver (the block is left out), a `lines` that is not a list of ranges or chooses no
+              line (the whole file is shown) or runs past the end (cut there), and a language that the highlighter does
+              not know (plain text), and leave a fence with no `include` as it was.
+            justification: |
+              An include that is shown differently from what it asks for, or that is silently missing, leaves a reader
+              with a document that is not what its author wrote.
+            tests:
+              - MarkdownParser_Parse_IncludeFenceWithBody_IsReportedAndTheBodyIsIgnored
+              - MarkdownParser_Parse_IncludeFenceThatCannotBeRead_IsReportedAndLeftOut
+              - MarkdownParser_Parse_IncludeFenceWithBadLines_IsReportedAndShowsWhatExists
+              - MarkdownParser_Parse_IncludeFenceWithUnknownLanguage_IsReportedAndPlainFencesAreUnchanged

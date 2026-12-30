@@ -222,3 +222,20 @@ sections:
               heading of level 1 for the structure, the bookmarks, and the contents.
             tests:
               - DocumentModel_Heading_TitleStyle_IsAbsentByDefaultAndKeptWhenSet
+
+          - id: PrintMark-DocumentModel-LineRanges
+            title: >-
+              The DocumentModel shall read the `lines` of a listing as a comma-separated list of one-based line numbers
+              and ranges (`10-40,55`) and refuse anything else with a message that shows the accepted form, and choose
+              the lines of a file in the order of the file once each, cut a range at the end of the file, and show the
+              whole file with a report when no line is chosen.
+            justification: |
+              A range that is read loosely would show other lines than the author meant, and a listing must never be
+              empty because of a mistake in a number.
+            tests:
+              - LineSpec_TryParse_WellFormedText_GivesRangesInOrderWritten
+              - LineSpec_TryParse_MalformedText_IsRefusedWithMessage
+              - LineSpec_Select_NoRanges_ChoosesTheWholeFile
+              - LineSpec_Select_Ranges_ChoosesLinesInFileOrderOnce
+              - LineSpec_Select_RangePastTheEnd_IsCutAndReported
+              - LineSpec_Select_NoLineChosen_ShowsTheWholeFileAndReports

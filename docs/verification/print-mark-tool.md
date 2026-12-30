@@ -699,3 +699,25 @@ while a Markdown file reached through a link inside the root is refused (exit co
 **PrintMarkTool_Help_ListsProjectOptions**: `--help` is passed; the usage text names `--project`, `--meta`, `--strict`,
 `--theme`, and the project argument, with exit code 0. This scenario is tested by
 `PrintMarkTool_Help_ListsProjectOptions`.
+
+### Typed Files
+
+The scenarios are in `TypedFilesIntegrationTests.cs`; the tool runs as a process in a scratch folder.
+
+**PrintMarkTool_TypedFiles_WithinAndStrict_ComposeAndRebuildIdentically** (`PrintMark-Tool-TypedFiles`): a project that
+lists a Markdown file, a C file, a VHDL file, a log, and a diagram, and whose Markdown file includes a C++ header in a
+fence, is built twice with `--file-access within --allow-root docs --strict`; both runs exit with code 0 and print no
+warning or error, the two files are the same bytes, and the text has "Listing 1: Utility", "Listing 2: Hello in C",
+"Listing 3: Blinker", "Figure 1: The flow", the reference "See Listing 2.", and the lines of every file. This scenario
+is tested by `PrintMarkTool_TypedFiles_WithinAndStrict_ComposeAndRebuildIdentically`.
+
+**PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtTheLineOfTheEntry**: an unknown `as` is the error
+`Error: printmark.yaml:5: PM0012` on the error stream with exit code 1 and no PDF file; a bad `lines` is a warning at
+its line with exit code 0 and the file written, and with `--strict` it is an error with exit code 1 and no file. This
+scenario is tested by `PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtTheLineOfTheEntry`.
+
+**PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes**: with
+`--file-access within --allow-root docs`, a code file that an entry lists outside the root is an error at the entry
+(exit code 1, no file), a file that a fence includes outside the root is a `PM0053` warning at the fence with exit code
+0 and no text of the file in the PDF file, and with `--strict` it is an error with exit code 1 and no file. This
+scenario is tested by `PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes`.

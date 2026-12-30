@@ -68,7 +68,7 @@ matter, with the input files [[#title]] and [[#intro]].
 
 | Key | Meaning |
 | --- | --- |
-| `input-files` | Required unless a frame lists its own files. One content part with the id `body`. |
+| `input-files` | One body part; every file is Markdown. Required unless a frame lists files. |
 | `metadata-files`, `resource-path` | As in a native project. |
 | `metadata`, `variables` | Metadata maps; `variables` has the lower priority. |
 | `number-sections` | Numbers the headings, like `heading-numbers`. |

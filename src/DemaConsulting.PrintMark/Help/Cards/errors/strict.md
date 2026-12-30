@@ -52,7 +52,7 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   a page layer such as a cover logo. A file that a picture links to and the file scope refuses is also `PM0024`. A
   strict build cannot publish a document with a missing picture.
 - `PM0026`: a diagram or chart that cannot be drawn (an error in its source, or a data file or include that is missing
-  or refused), so that its source is shown as code. A strict build cannot publish a chart without its drawing.
+  or refused), so that its source is shown as code.
 - `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point). A strict
   build cannot publish a document with a missing glyph.
 - `PM0038`: a diagram or SVG picture that is drawn as pixels instead of vector graphics (a pattern, a mask, an image
@@ -62,6 +62,8 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0044`: an option of a picture that does nothing (an attribute that nothing reads, or one that the kind of picture
   does not use, such as `theme=dark` on a PDF page). A strict build must not publish a picture that differs from what
   was asked for.
+- `PM0053`: a fence with `include=` that fails, see [[markdown/code]]; the same in the `files` of a project is
+  `PM0012`.
 - `PM0045`: a TeX equation that is shown as its source instead of drawn (a syntax error, an unsupported command, a
   character that no font has, or too much TeX), in any place that lays out text. Math in the bookmarks or the title is
   plain text and reports nothing, and neither does a document with `canvasnet-math: false`.

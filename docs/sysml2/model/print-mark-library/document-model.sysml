@@ -238,14 +238,18 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     part def DocumentModel {
-        doc /* The format-independent description of a document: blocks (including tables, figures, display equations, code options, and admonitions) and inlines (including inline math) with their source locations and the destinations of headings. */
+        doc /* The format-independent description of a document: blocks (including tables, figures, display equations, code options, and admonitions) and inlines (including inline math) with their source locations and the destinations of headings, and the reading of the line ranges of a listing (10-40,55) and the choice of those lines from a file. */
 
         attribute sourceNames : String [0..*];
         attribute blocks : Block [0..*];
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/DocumentModel.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/DocumentModel.cs",
+                "src/DemaConsulting.PrintMark/LineSpec.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/LineSpecTests.cs");
             designFiles = ("docs/design/print-mark-library/document-model.md");
             verificationFiles = ("docs/verification/print-mark-library/document-model.md");
             requirementFiles = ("docs/reqstream/print-mark-library/document-model.yaml");

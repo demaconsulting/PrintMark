@@ -388,13 +388,14 @@ public sealed class PrintMarkCompiler
         var links = linkScope is null
             ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor)
             : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor);
-        var parsed = MarkdownParser.Parse(sources, links);
+        var includes = new IncludeReader(content, _options.ResourceLimits);
+        var parsed = MarkdownParser.Parse(sources, links, includes: includes);
 
         // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
         // document that has math and switched it off is parsed again with the dollar signs as plain text
         if (parsed.HasMath && !IsMathEnabled(project, parsed))
         {
-            parsed = MarkdownParser.Parse(sources, links, math: false);
+            parsed = MarkdownParser.Parse(sources, links, math: false, includes: includes);
         }
 
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
@@ -1016,12 +1017,13 @@ public sealed class PrintMarkCompiler
                 ? AttachmentFile.FullPath(scope, model.Folder)
                 : AttachmentFile.CommonFolder(sources.Select(source => AttachmentFile.FullPath(scope, source.Name)));
             var relationship = project?.Model?.Attachments?.Relationship ?? PdfAssociatedFileRelationship.Source;
-            foreach (var source in sources)
+            foreach (var source in sources.Where(source => source.Content is not FigureContent))
             {
                 var name = AttachmentFile.NameIn(folder, AttachmentFile.FullPath(scope, source.Name));
                 if (names.Add(name))
                 {
-                    attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), "Markdown source", relationship));
+                    var description = source.Content is null ? "Markdown source" : "Listing source";
+                    attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), description, relationship));
                 }
             }
         }

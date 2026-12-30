@@ -345,3 +345,21 @@ sections:
               change the coloring of every listing.
             tests:
               - CodeHighlighter_Languages_Definitions_AreImmutable
+
+          - id: PrintMark-CodeHighlighter-CCppVhdl
+            title: >-
+              The CodeHighlighter shall recognize C, C++, and VHDL by the names and file extensions that authors write
+              (`c`, `h`, `cpp`, `c++`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, `vhdl`, `vhd`), classify the keywords, types,
+              numbers, strings, character literals, comments, and preprocessor lines of C and C++ (raw strings too) and
+              the reserved words, types, comments, strings, and character literals of VHDL in any case, tell an
+              attribute tick of VHDL from a character literal, and tell the names of the languages and of plain text
+              from names it does not know.
+            justification: |
+              Embedded and firmware documents show C, C++, and VHDL; the text must be colored by what it is and shown
+              exactly as written.
+            tests:
+              - CodeHighlighter_Canonical_CCppVhdlNames_MapToTheirLanguage
+              - CodeHighlighter_IsKnown_Names_AreKnownOrNot
+              - CodeHighlighter_Tokenize_C_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_Cpp_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_Vhdl_FindsLexicalClassesAndSeparatesTicksFromCharacters

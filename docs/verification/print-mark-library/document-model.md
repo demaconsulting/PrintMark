@@ -4,11 +4,11 @@ This document describes the unit-level verification strategy for the `DocumentMo
 
 ### Verification Approach
 
-The unit is verified by unit tests in `DocumentModelTests.cs`. The model types are plain immutable records, so the tests
-construct them directly and assert on what a consumer can observe: the values read back, the plain text of inlines, the
-behavior of a derived copy, and the copying of lists (including the highlight ranges of the code options and the blocks
-of an admonition). Nothing is mocked; the unit has no dependencies other than the
-.NET base class library (and the `Length` value of the Theme unit, which tests build directly).
+The unit is verified by unit tests in `DocumentModelTests.cs` and `LineSpecTests.cs`. The model types are plain
+immutable records, so the tests construct them directly and assert on what a consumer can observe: the values read back,
+the plain text of inlines, the behavior of a derived copy, and the copying of lists (including the highlight ranges of
+the code options and the blocks of an admonition). Nothing is mocked; the unit has no dependencies other than the .NET
+base class library (and the `Length` value of the Theme unit, which tests build directly).
 
 ### Test Environment
 
@@ -97,3 +97,18 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Heading_TitleStyle_IsAbsentByDefaultAndKeptWhenSet` (`PrintMark-DocumentModel-HeadingTitleStyle`): a
   heading has no title style unless one is set, a heading with one keeps its level and the name through a copy with
   another change, and differs from a heading without it.
+
+#### Line ranges
+
+The tests are in `LineSpecTests.cs` and use only text.
+
+- `LineSpec_TryParse_WellFormedText_GivesRangesInOrderWritten` and
+  `LineSpec_TryParse_MalformedText_IsRefusedWithMessage` (`PrintMark-DocumentModel-LineRanges`): ranges with white space
+  are read in the order written, and fifteen kinds of malformed text (empty, a double comma, zero, signs, backwards,
+  open, three numbers, words, a semicolon, a space, and a number over the integer range) are refused with a message that
+  shows the accepted form and the text.
+- `LineSpec_Select_NoRanges_ChoosesTheWholeFile`, `LineSpec_Select_Ranges_ChoosesLinesInFileOrderOnce`,
+  `LineSpec_Select_RangePastTheEnd_IsCutAndReported`, and `LineSpec_Select_NoLineChosen_ShowsTheWholeFileAndReports`: no
+  range shows the whole file, overlapping ranges written out of order give the lines once in file order, a range past
+  the end is cut with a message, and ranges that choose no line (also in an empty file) show the whole file with a
+  message.

@@ -85,7 +85,8 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
 
 ## Values and defaults
 
-- `files`: paths or patterns, required for a `content` part. With `each-file: true` (default `false`) every file
+- `files`: paths or patterns, required for a `content` part; an entry can be a map for a code, text, or picture file,
+  see [[project/typed-files]]. With `each-file: true` (default `false`) every file
   becomes its own part with the ids `{id}-1`, `{id}-2`, and so on; `restart` then applies to the first file only.
 - `start`: `any` (default), `next` (a new page), `recto` (a right-hand page), or `verso` (a left-hand page).
 - `run`: the page run to join (default `main`); `restart: true` (default `false`) starts the numbering again.

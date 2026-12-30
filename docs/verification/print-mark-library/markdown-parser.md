@@ -13,7 +13,9 @@ sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFi
 a paragraph, the places where math is read, and the switch that turns it off),
 `MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
 `MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
-spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables), and, from
+spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables),
+`MarkdownParserIncludeTests.cs` (the files of fenced `include=` blocks, read through an `IncludeReader` over files in
+memory, and the sources that hold a listing or a figure), and, from
 other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links between
 files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs` (fence
 attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS item
@@ -575,3 +577,34 @@ These scenarios are in `MarkdownParserMathTests.cs` (`PrintMark-MarkdownParser-T
 - `TexMathSyntax_TryRead_EdgeCases_FollowTheRules`: the syntax function gives the TeX, the mode, the label, and the end
   for the edge cases of the rules (the closing sign decides, an escape skips the next character, the end of the text
   ends the search).
+
+#### Typed sources and included files
+
+The tests are in `MarkdownParserIncludeTests.cs` and `LineSpecTests.cs`; they parse text with files held in memory
+(`MemoryResources` through an `IncludeReader`), with no file system.
+
+- `MarkdownParser_Parse_TypedSources_AreOneBlockAndNothingIsParsedAsMarkdown` (`PrintMark-MarkdownParser-TypedSources`):
+  a Markdown source, a source whose listing starts with `---` and has a line that starts with `#`, and a picture source
+  give one heading, one code block (with the caption, label, and language of the content), and one figure (with the
+  alternative text, caption, and label), in order, with no front matter and no diagnostic.
+- `MarkdownParser_Parse_IncludeFence_IsAListingOfTheFileRelativeToTheMarkdown`
+  (`PrintMark-MarkdownParser-IncludeFence`): a fence with `include` between two paragraphs is one code block of the file
+  with the fence's language, the name of the source and the line of the fence, and the line endings made line feeds.
+- `MarkdownParser_Parse_IncludeFence_ReadsTheOptionsOfTheFence`: the lines, caption, label, line numbers, and highlight
+  of the plain form, of the Pandoc form with a class, and of a fence with no language (the language of the extension).
+- `MarkdownParser_Parse_IncludeFence_StartNumbersTheLines`: `start` numbers the lines that are shown.
+- `MarkdownParser_Parse_IncludeFence_PathStartsAtTheFolderOfTheMarkdown`: a path with `..` from a Markdown file in a
+  deep folder, and a path from a Markdown file at the root.
+- `MarkdownParser_Parse_IncludeFence_NeverParsesTheFileAndNeverRecurses`: an included Markdown file with a heading and a
+  fence that includes another file is shown as text: no heading, the inner fence not followed.
+- `MarkdownParser_Parse_IncludeFence_InsideContainersAndOnDiagramFences_IsAListing`: a fence in a list item, and a fence
+  that names `mermaid` with `include`, are code blocks and no figure.
+- `MarkdownParser_Parse_IncludeFenceWithBody_IsReportedAndTheBodyIsIgnored`
+  (`PrintMark-MarkdownParser-IncludeFenceProblems`): a body gives one `PM0053` at the line of the fence, and the file is
+  shown.
+- `MarkdownParser_Parse_IncludeFenceThatCannotBeRead_IsReportedAndLeftOut`: a missing file, an empty `include`, and a
+  parse with no reader are `PM0053` warnings with the block left out, and an error when the targets are strict.
+- `MarkdownParser_Parse_IncludeFenceWithBadLines_IsReportedAndShowsWhatExists`: a range that runs backwards, a range
+  that runs past the end, and a range that chooses no line.
+- `MarkdownParser_Parse_IncludeFenceWithUnknownLanguage_IsReportedAndPlainFencesAreUnchanged`: `klingon` is reported and
+  the lines are shown, `text` is not reported, and a fence of an unknown language with no `include` is not reported.

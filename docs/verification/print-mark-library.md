@@ -1923,3 +1923,27 @@ described with the Compiler unit, which verifies them: `PrintMark-Lib-TexMathEve
   with `canvasnet-math: false` in the metadata of the project, and with `--meta canvasnet-math=false`, both with
   `--strict`, the exit code is 0, `PM0045` is not reported, and the text of the file shows the dollar signs and the TeX
   as typed.
+
+#### Typed files and included files
+
+The scenarios are in `PrintMarkLibraryTypedFilesTests.cs`; they build a project in a scratch folder (or Markdown
+sources and files in memory), compile it through the public API, and read the finished PDF file back.
+
+- `PrintMarkLibrary_TypedFiles_Project_ComposesListingsAndFiguresStrictlyAndAccessibly` (`PrintMark-Lib-TypedFiles`,
+  `PrintMark-Lib-IncludeFences`, and `PrintMark-Lib-HighlightCCppVhdl`): a strict PDF/A-3 project that lists a Markdown
+  file, a C# file with a caption, a label, line numbers, and a highlighted line, a log, a Mermaid diagram, and a VHDL
+  file, and whose Markdown file includes a line of the C# file in a fence, compiles with nothing above information; the
+  captions are "Listing 1" (the include), "Listing 2", "Listing 3", and "Figure 1" in document order; the references in
+  the text read those numbers; the lines of every file are in the text; the log has no heading (a line that starts with
+  `#` is text, and the outline holds the one heading of the Markdown file); and the accessibility and the PDF/A checks
+  find nothing.
+- `PrintMarkLibrary_TypedFiles_AttachedSources_AreTheTextOfCodeAndTextFilesButNotPictures`: the files that the PDF/A
+  file embeds are the Markdown, the C file, the log, and the VHDL file by their names, and no picture.
+- `PrintMarkLibrary_TypedFiles_Output_IsDeterministic`: two compiles of the same project give the same bytes.
+- `PrintMarkLibrary_TypedFiles_IncludeThroughAConfinedScope_RefusesFilesOutsideTheRoots`: through a scope that confines
+  file access, an included file inside the folder of the project is shown and one beside the folder (`../secret.txt`) is
+  one `PM0053` warning at its fence (an error in a strict project) that names the roots; its text is in no page and in
+  no byte of the file.
+- `PrintMarkLibrary_TypedFiles_IncludeFromMemoryResources_ReadsTheResolverAndReportsWhenThereIsNone`: with files in
+  memory the include is read relative to the name of the source and shown with its caption (C is highlighted), and a
+  compilation with no resolver reports the include as unreadable and does not fail.

@@ -734,3 +734,15 @@ others, or a diagnostic out of the order of the stages is a failure.
   clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).
   Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
   runtime proves its own identity (see the system verification for the cross-runtime position).
+
+#### Typed sources (`PrintMarkCompilerTypedSourcesTests.cs`)
+
+- `PrintMarkCompiler_Compile_IncludeFence_IsReadThroughTheResolverAndItsLimits` (`PrintMark-Compiler-TypedSources`): two
+  fences include a small file and a file over the limit of the options from a `MemoryResources`; the small one is shown,
+  the other is a `PM0053` warning at the line of its fence that names the file, and its text is in no page.
+- `PrintMarkCompiler_Compile_TypedSources_AreListingAndFigureBlocks`: a Markdown source, a source with listing content
+  (whose text starts with `---`), and a source with figure content compile with nothing above information, with the
+  numbered caption "Listing 1: Config", the text of the listing (not metadata), and "Figure 1: Flow".
+- `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
+  Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
+  source", the Markdown with "Markdown source") and the picture source is not.

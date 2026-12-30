@@ -55,6 +55,7 @@ words:
   - commonmark
   - containerfile
   - coproc
+  - cplusplus
   - crossref
   - cyclonedx
   - dejavu
@@ -63,6 +64,7 @@ words:
   - distinguishability
   - docnumber
   - docrev
+  - downto
   - enduml
   - esac
   - FEFF
@@ -194,6 +196,29 @@ overrides:
       - csplit
       - pscustomobject
       - securestring
+  # The keyword tables of the C, C++, and VHDL highlighters list the keywords and library names as the languages spell
+  # them
+  - filename: "{src/DemaConsulting.PrintMark/Highlighting/Languages.Systems.cs,.textlint.yaml}"
+    words:
+      - compl
+      - consteval
+      - constexpr
+      - constinit
+      - deque
+      - nand
+      - Noreturn
+      - ssize
+      - ulogic
+      - vmode
+      - xnor
+  # The tests of typed files mark the text of a listing with a made-up word of its own and look for the word in the
+  # PDF file, or check that it is absent
+  - filename: "{test/**/*Typed*.cs,test/**/MarkdownParserIncludeTests.cs,.textlint.yaml}"
+    words:
+      - BIGTEXT
+      - nqapla
+      - qapla
+      - TOPSECRET
   # The generator of the small PowerPoint, Visio, and PDF test files writes the XML names of Office Open XML and the
   # structure keywords of PDF as the formats spell them
   - filename: "{test/DemaConsulting.PrintMark.Tests/TestFormats.cs,samples/tools/make-formats.py,.textlint.yaml}"

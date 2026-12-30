@@ -3,8 +3,8 @@
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
 The DocumentModel unit is the format-independent description of a document that every stage after parsing consumes. Its
-source file is `DocumentModel.cs`. (The public report types and the stable diagnostic codes belong to the Compiler unit;
-see *Compiler Design*.)
+source files are `DocumentModel.cs` and `LineSpec.cs` (the line ranges of a listing). (The public report types and the
+stable diagnostic codes belong to the Compiler unit; see *Compiler Design*.)
 
 ### Purpose
 
@@ -84,7 +84,10 @@ What the fields hold:
   `Extension` that gives the kind; the `Title`; the requested `Width` and `Height`; the `Fragment` after the first `#`
   of the address, as written; the `Options`, the picture parameters written after the image; `DisplayPath`, the address
   for messages); `Caption` is empty for a figure without a caption; `Fallback` is the code block of a diagram that
-  cannot be drawn, else null.
+  cannot be drawn, else null. `PictureRef.ReadSize(text)` reads a width or a height as written (pixels, or a length with
+  a unit or a percentage, above zero), for the attributes of an image and for the `width` of a typed figure, and
+  `TryReadDpi` reads a resolution from 36 to 1200. A figure that a picture file of a project makes (see *Compiler
+  Design*) is a `FigureBlock` of this kind with a `Path` that is the file name and no fallback.
 - `Link.Uri` is the normalized absolute address, empty for an internal link; `Destination` names the destination of a
   heading of the document and is null for a link to an address.
 - `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);
@@ -147,6 +150,20 @@ fallbacks of unsupported constructs.
 
 The records are changed only by creating a modified copy (`block with { Level = 2 }`); the original is never altered.
 This is the mechanism by which later stages derive variants without affecting data that other stages still hold.
+
+#### LineSpec.TryParse(text, out ranges, out problem) and LineSpec.Select(text, ranges)
+
+`TryParse` reads the `lines` or `highlight` of a listing: a comma-separated list of items, each a one-based line number
+or a range `first-last` (decimal digits only, at least 1, `last` not below `first`, white space around an item ignored).
+Anything else (an empty item, `0`, a sign, a backwards or open range, three numbers, a word, a number over the integer
+range) refuses the whole text with a message that shows the accepted form and the text, and gives no range. `Select`
+chooses lines from the text of a file (line feeds only, no trailing line feed): with no range it returns the whole text;
+otherwise it marks the chosen lines in an array of the file's line count, so that the lines come in file order once each
+however the ranges overlap, cuts a range that runs past the end, ignores one that starts past it, and when no line is
+chosen returns the whole text. It returns the chosen text, the number in the file of the first line chosen, and a
+message when a range was cut or past the end or when nothing was chosen. Both are pure functions; the callers (the
+`ProjectLoader` for the `lines` of a typed file, `MarkdownParser` for the `lines` of an include fence, `FileEntryReader`
+for `lines` and `highlight`) decide the severity and the place of the report.
 
 ### Error Handling
 

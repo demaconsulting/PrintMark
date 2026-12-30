@@ -64,8 +64,10 @@ PrintMark provides:
   `--strict`); a picture is judged by the size it is placed at, so an SVG that is tens of thousands of units wide is
   drawn, never dropped, and every figure that has a problem is reported at its own line
 - 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
-  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
-  captions
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, nginx, C, C++, and VHDL, with line numbers, highlighted
+  lines, and captions; a project can list code, text, and picture files beside Markdown as listings and figures
+  (`{path: src/Parser.cs, caption: "The parser", lines: "10-40"}`), and a fence with `include="src/Parser.cs"` shows a
+  file, both read through the same confined file scope
 - 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
   file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class

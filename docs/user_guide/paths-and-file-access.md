@@ -1,7 +1,8 @@
 # Paths and File Access
 
 Every file that PrintMark reads or writes goes through a file scope. The files that a document names (Markdown files,
-the files of a project, pictures, the data file of a chart, the files that an SVG links to or a diagram includes) go
+the code, text, and picture files of a project, the files that fenced code blocks include, pictures, the data file of
+a chart, the files that an SVG links to or a diagram includes) go
 through the content scope, which is the whole policy for them: no file is read or made behind it. The few files that you
 choose for the run (the theme, the project file, and the output, log, and results files) go through a second, trusted
 scope that the policy does not confine. This chapter explains where each kind of path starts, how patterns match
@@ -16,6 +17,8 @@ the path, decides whether it may be used.
 | Path | Written in | Relative to |
 | ------------------------------------- | ------------------------------- | ------------------------------------ |
 | `files`, `metadata-files` | A native project | The folder of the project file |
+| `files` (code, text, and picture files) | A native project | The folder of the project file |
+| `include="..."` of a fenced code block | A Markdown file | The Markdown file |
 | `theme`, `resource-path` | A native project | The folder of the project file |
 | `attachments.files[].path` | A native project | The folder of the project file |
 | `output` | A native project | The folder of the project file |

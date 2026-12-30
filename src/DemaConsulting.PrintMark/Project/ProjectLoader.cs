@@ -92,7 +92,7 @@ internal static class ProjectLoader
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
     public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> files, ProjectOverrides overrides)
     {
-        var part = new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, files.Select(FsPathText).ToList());
+        var part = new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, files.Select(FsPathText).ToList(), Entries: FileEntry.MarkdownEntries(files.Select(FsPathText)));
         var runs = new Dictionary<string, RunSpec> { [ProjectFile.DefaultRun] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) };
         var model = new ProjectFile(
             string.Empty, string.Empty, null, null, [], MetaMap.Empty, [], null, [], false, runs, null, false, [part]);
@@ -142,17 +142,17 @@ internal static class ProjectLoader
 
             var files = ExpandFiles(scope, part, SourceOf(model.Path), diagnostics);
             var accepted = new List<string>();
-            foreach (var file in files)
+            foreach (var (file, entry) in files)
             {
                 // The same file under another spelling (case on a case-insensitive platform, a link, a hard link) counts as listed twice
                 if (!seen.Add(IdentityKey(scope, file)))
                 {
                     diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", SourceOf(model.Path)));
                 }
-                else if (ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing)) is { } text)
+                else if (ReadSource(scope, model, file, entry, diagnostics) is { } source)
                 {
                     accepted.Add(file);
-                    sources.Add(new MarkdownSource(file, text));
+                    sources.Add(source);
                 }
             }
 
@@ -574,9 +574,16 @@ internal static class ProjectLoader
     /// <param name="diagnostics">Receives the problem.</param>
     /// <param name="what">Names the kind of file in the message.</param>
     /// <param name="notFoundHint">Gives text that is added to the message when the file is not found, or when a confined scope refuses it as outside the roots, or null for none.</param>
+    /// <param name="place">
+    ///     The file and line to report a problem at (the entry of a typed file in the project file), or <see langword="null"/> to
+    ///     report it against the file itself.
+    /// </param>
+    /// <param name="readContent"><see langword="false"/> to only check that the file may be read, which returns an empty text.</param>
     /// <returns>The text, or null.</returns>
-    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null)
+    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null, (string Source, int? Line)? place = null, bool readContent = true)
     {
+        var source = place?.Source ?? FsPathText(path);
+        var line = place?.Line;
         try
         {
             if (!scope.TryFileExists(path, out var exists, out var decision))
@@ -585,18 +592,23 @@ internal static class ProjectLoader
                 // really the base's doing (the file is beside the defaults file, inside the roots), say that instead.
                 if (decision.Fault == PathFault.OutsideRoots && notFoundHint?.Invoke(path) is { } hint)
                 {
-                    diagnostics.Add(Problem($"{what} '{path}' was not found.{hint}", FsPathText(path)));
+                    diagnostics.Add(Problem($"{what} '{path}' was not found.{hint}", source, line));
                     return null;
                 }
 
-                diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", FsPathText(path)));
+                diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", source, line));
                 return null;
             }
 
             if (!exists)
             {
-                diagnostics.Add(Problem($"{what} '{path}' was not found.{notFoundHint?.Invoke(path)}", FsPathText(path)));
+                diagnostics.Add(Problem($"{what} '{path}' was not found.{notFoundHint?.Invoke(path)}", source, line));
                 return null;
+            }
+
+            if (!readContent)
+            {
+                return string.Empty;
             }
 
             if (scope.TryReadAllText(path, out var text, out decision))
@@ -604,14 +616,90 @@ internal static class ProjectLoader
                 return text;
             }
 
-            diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", FsPathText(path)));
+            diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", source, line));
         }
         catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
         {
-            diagnostics.Add(Problem($"{what} '{path}' cannot be read: {ex.Message}", FsPathText(path)));
+            diagnostics.Add(Problem($"{what} '{path}' cannot be read: {ex.Message}", source, line));
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Reads one file of a content part into a source: Markdown as text to parse, a code or text file as the content of a
+    ///     listing, and a picture file as the content of a figure (checked here, read when the figure is laid out).
+    /// </summary>
+    /// <remarks>
+    ///     The type is the one the entry writes (<c>as</c>), else the one of the extension of the file
+    ///     (<see cref="FileKinds.Of"/>). A problem with a Markdown file is reported against the file, as it always was; a
+    ///     problem with another file (it is missing or may not be read, <c>lines</c> is out of range) is reported at the
+    ///     entry in the project file that lists it, which is where it is fixed.
+    /// </remarks>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="model">The project.</param>
+    /// <param name="file">The path of the file.</param>
+    /// <param name="entry">What the file list says about the file, or <see langword="null"/> for nothing.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>The source, or <see langword="null"/> when the file cannot be used (a problem was reported).</returns>
+    private static MarkdownSource? ReadSource(Scope scope, ProjectFile model, string file, FileEntry? entry, List<Diagnostic> diagnostics)
+    {
+        var kind = entry?.Kind ?? FileKinds.Of(file);
+        if (kind == FileKind.Markdown)
+        {
+            return ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing)) is { } text
+                ? new MarkdownSource(file, text)
+                : null;
+        }
+
+        (string Source, int? Line)? place = entry is { Source: { } at } ? (at, entry.Line) : null;
+        if (kind == FileKind.Figure)
+        {
+            return ReadText(scope, file, diagnostics, "Input file", null, place, readContent: false) is null ? null : FigureSource(file, entry);
+        }
+
+        if (ReadText(scope, file, diagnostics, "Input file", null, place) is not { } raw)
+        {
+            return null;
+        }
+
+        var normalized = raw.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').TrimEnd('\n');
+        var selection = LineSpec.Select(normalized, entry?.Lines);
+        if (selection.Problem is { } problem)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.ProjectFileProblem,
+                $"The 'lines' of '{file}': {problem}",
+                place?.Source ?? FsPathText(file),
+                place?.Line));
+        }
+
+        var language = kind == FileKind.Code ? entry?.Language ?? FileKinds.LanguageOf(file) : null;
+        var numbered = entry?.LineNumbers == true || entry?.Start is not null;
+        var highlight = entry?.Highlight ?? [];
+        CodeOptions? options = numbered || highlight.Count > 0 || entry?.Caption is not null || entry?.Label is not null
+            ? new CodeOptions(null, numbered, entry?.Start ?? 1, highlight, null, entry?.Caption, entry?.Label)
+            : null;
+        return new MarkdownSource(file, raw) { Content = new ListingContent(selection.Text, language, selection.FirstLine, options) };
+    }
+
+    /// <summary>
+    ///     Makes the source of a picture file: a figure whose picture is the file, looked for next to the source.
+    /// </summary>
+    /// <param name="file">The path of the file.</param>
+    /// <param name="entry">What the file list says about the file, or <see langword="null"/> for nothing.</param>
+    /// <returns>The source, with no text.</returns>
+    private static MarkdownSource FigureSource(string file, FileEntry? entry)
+    {
+        var name = Path.GetFileName(file);
+        var extension = FileKinds.ExtensionOf(name);
+        List<KeyValuePair<string, string>>? options = entry?.Dpi is { } dpi && PictureRef.TakesDpi(extension)
+            ? [new("dpi", dpi.ToString("R", System.Globalization.CultureInfo.InvariantCulture))]
+            : null;
+        var picture = new PictureRef(name, null, extension, null, entry?.Width, null, null, options);
+        var alt = entry?.Alt ?? entry?.Caption ?? (extension.Length > 0 ? name[..^extension.Length] : name);
+        return new MarkdownSource(file, string.Empty) { Content = new FigureContent(picture, alt, entry?.Caption, entry?.Label) };
     }
 
     /// <summary>
@@ -621,15 +709,16 @@ internal static class ProjectLoader
     /// <param name="part">The part.</param>
     /// <param name="projectPath">The project file, for diagnostics; <see langword="null"/> for a list of Markdown files.</param>
     /// <param name="diagnostics">Receives problems.</param>
-    /// <returns>The files in document order.</returns>
-    private static List<string> ExpandFiles(Scope scope, PartSpec part, string? projectPath, List<Diagnostic> diagnostics)
+    /// <returns>The files in document order, each with what the list says about the entry that gave it (<see langword="null"/> for nothing).</returns>
+    private static List<(string File, FileEntry? Entry)> ExpandFiles(Scope scope, PartSpec part, string? projectPath, List<Diagnostic> diagnostics)
     {
-        var files = new List<string>();
+        var files = new List<(string File, FileEntry? Entry)>();
         foreach (var entry in part.Sources)
         {
+            var described = part.Entries?.GetValueOrDefault(entry);
             if (!ProjectPaths.IsPattern(entry))
             {
-                files.Add(entry);
+                files.Add((entry, described));
                 continue;
             }
 
@@ -653,7 +742,7 @@ internal static class ProjectLoader
                         null));
                 }
 
-                files.AddRange(result.Matches.Select(match => ScopePath(scope, match.FullPath)));
+                files.AddRange(result.Matches.Select(match => (ScopePath(scope, match.FullPath), described)));
             }
             catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
             {

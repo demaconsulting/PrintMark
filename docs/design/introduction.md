@@ -31,7 +31,7 @@ software items, specifically:
   and records the list styles, and stands in a placeholder for Pandoc tables, before the parser reads a source
 - **DocumentModel (Unit)** — The format-independent document description
 - **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
-  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, nginx, C, C++, and VHDL code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
@@ -174,6 +174,7 @@ src/DemaConsulting.PrintMark/
 ├── CompileOptions.cs           — Public options of a compilation (Compiler unit)
 ├── CompileResult.cs            — Public result: diagnostics and page count (Compiler unit)
 ├── MarkdownSource.cs           — Public named Markdown input (Compiler unit)
+├── SourceContent.cs            — The listing or figure that a code, text, or picture file contributes (Compiler unit)
 ├── ThemeSource.cs              — Public named theme given as text, a stream, or a file (Compiler unit)
 ├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
 ├── PdfALevel.cs                — Public PDF/A conformance level enumeration (Compiler unit)
@@ -187,6 +188,9 @@ src/DemaConsulting.PrintMark/
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
 ├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page
 │                                 breaks, line blocks (MarkdownParser unit)
+├── MarkdownParser.Include.cs   — The listing of a fenced code block with `include=` (MarkdownParser unit)
+├── IncludeReader.cs            — Reads the file of an include through the content resolver (MarkdownParser unit)
+├── LineSpec.cs                 — Reads and applies the line ranges of a listing (DocumentModel unit)
 ├── TexMathSyntax.cs            — The rules and the inline parser of TeX math between dollar signs (MarkdownParser unit)
 ├── PandocPreprocessor.cs       — Rewriting of Pandoc list markers before parsing (PandocPreprocessor unit)
 ├── PandocPreprocessor.Tables.cs — Pandoc simple, headerless, and multiline tables (PandocPreprocessor unit)
@@ -207,6 +211,7 @@ src/DemaConsulting.PrintMark/
 │   ├── GenericScanner.Dialects.cs — Dialect rules of shell, Python, Dockerfile, nginx (CodeHighlighter unit)
 │   ├── Languages.cs            — Language definitions and keyword tables (CodeHighlighter unit)
 │   ├── Languages.Scripting.cs  — Definitions of the scripting languages (CodeHighlighter unit)
+│   ├── Languages.Systems.cs    — Definitions of C, C++, and VHDL (CodeHighlighter unit)
 │   ├── MarkdownScanner.cs      — Markdown scanner (CodeHighlighter unit)
 │   ├── XmlScanner.cs           — XML scanner (CodeHighlighter unit)
 │   └── YamlScanner.cs          — YAML scanner (CodeHighlighter unit)
@@ -217,6 +222,8 @@ src/DemaConsulting.PrintMark/
 │   ├── ProjectFile.cs          — Project, part, run, and output specifications (ProjectFile unit)
 │   ├── DocumentSpec.cs         — Kinds and specifications of the parts of a document (ProjectFile unit)
 │   ├── AttachmentFile.cs       — Files to embed in the output (ProjectFile unit)
+│   ├── FileEntry.cs            — Types of file, the extension map, and the entry of a file list (ProjectFile unit)
+│   ├── FileEntryReader.cs      — The map form of an entry of a file list (ProjectFile unit)
 │   ├── ProjectLoader.cs        — Loading, validating, and overriding a project (ProjectLoader unit)
 │   ├── PandocImport.cs         — Pandoc defaults and title files to a project (PandocImport unit)
 │   └── DocumentMetadata.cs     — Metadata map, precedence, and PDF information (DocumentMetadata unit)

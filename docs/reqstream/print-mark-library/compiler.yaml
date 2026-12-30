@@ -1539,3 +1539,18 @@ sections:
               `align` of the table style.
             tests:
               - PrintMarkCompiler_GeneratedParts_RevisionColumnAlign_UnsetIsDefaultAndStatedIsKept
+
+          - id: PrintMark-Compiler-TypedSources
+            title: >-
+              The Compiler shall read the files that fenced `include=` blocks name through the content resolver (the
+              scope of a project, else the resolver of the options, else the scope that writes the file) with the
+              resource limits of the options, compile a source that holds a listing or a figure as that block, and embed
+              with `AttachSources` the text of a code or text file as read (with the description of a listing source),
+              the Markdown as before, and nothing for a picture file.
+            justification: |
+              The file policy of the caller must decide every file that a document reads, and the sources that are
+              embedded in an archive file must be the text that the author wrote.
+            tests:
+              - PrintMarkCompiler_Compile_IncludeFence_IsReadThroughTheResolverAndItsLimits
+              - PrintMarkCompiler_Compile_TypedSources_AreListingAndFigureBlocks
+              - PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture

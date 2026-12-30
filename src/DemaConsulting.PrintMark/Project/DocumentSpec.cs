@@ -138,7 +138,8 @@ internal enum BlankPolicy
 /// <param name="EachFile">Whether each matched file becomes a part of its own (expanded when the project is loaded).</param>
 /// <param name="Numbered">Whether the headings of the part take section numbers when heading numbering is on.</param>
 /// <param name="Sources">
-///     The Markdown files of a content part as scope paths. In a <see cref="ProjectFile"/> these are the entries as
+///     The files of a content part as scope paths (Markdown, code, text, and picture files: see <paramref name="Entries"/>).
+///     In a <see cref="ProjectFile"/> these are the entries as
 ///     written (literal paths or glob patterns) resolved against the folder; <see cref="ProjectLoader"/> replaces them with
 ///     the files they match, in the order written.
 /// </param>
@@ -160,6 +161,12 @@ internal enum BlankPolicy
 ///     contents entry, or bookmark) when the document has no revisions; <see langword="true"/> (the default) keeps the page
 ///     with the text for no revisions.
 /// </param>
+/// <param name="Entries">
+///     What the file list says about each entry of <paramref name="Sources"/> (the type, the options, and the line in the
+///     project file), by the entry text as it stands in <paramref name="Sources"/>; <see langword="null"/> or a missing entry
+///     for an entry that has none, whose type then comes from the extension of each file it matches
+///     (see <see cref="FileKinds.Of"/>). <see cref="ProjectLoader"/> reads it while expanding the entries to files.
+/// </param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -178,7 +185,8 @@ internal sealed record PartSpec(
     bool? SignatureFields = null,
     bool InToc = true,
     bool Appendix = false,
-    bool ShowEmpty = true);
+    bool ShowEmpty = true,
+    IReadOnlyDictionary<string, FileEntry>? Entries = null);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

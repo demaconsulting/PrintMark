@@ -4,8 +4,9 @@
 
 The ProjectFile unit binds a native project file to the model of the project and resolves the paths in it. Its source
 files are `Project/ProjectFile.cs` (the `ProjectPaths` helper and the `ProjectFile` model with its parser),
-`Project/DocumentSpec.cs` (parts, page runs, output, and the specification the pipeline works from), and
-`Project/AttachmentFile.cs` (attachment types and helpers).
+`Project/DocumentSpec.cs` (parts, page runs, output, and the specification the pipeline works from),
+`Project/AttachmentFile.cs` (attachment types and helpers), `Project/FileEntry.cs` (the types of file and the entry of a
+file list), and `Project/FileEntryReader.cs` (the map form of an entry).
 
 #### Purpose
 
@@ -26,12 +27,27 @@ with values and never with text.
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
   list of tables, signatories, revisions), `Template`, `FirstTemplate`, `Start` (`PartStart`: any, next, recto, verso),
-  `Run`, `Restart`, `Sources` (the entries as written, later the matched files), `EachFile`, `Numbered`, `InToc`
+  `Run`, `Restart`, `Sources` (the entries as written, later the matched files), `Entries` (what the list says about
+  each entry, see `FileEntry`), `EachFile`, `Numbered`, `InToc`
   (whether the headings of the part are listed in the generated table of contents; true when not written), and for
   generated kinds `Title`, `Depth`, `Groups`, `Anchors`, and `SignatureFields`. Every kind is laid out and rendered: a
   content part holds files, covers and back covers are template-only pages, and the generated kinds are built from the
   rest of the document (the comments of `DocumentSpec` say so).
 - **`RunSpec`** (record): `Style` (`PageNumberStyle`), `Start`, `Blanks` (`BlankPolicy`), `Prefix`.
+- **`FileKind`** (enum) and **`FileKinds`** (static): the type of a file of a part (`Markdown`, `Code`, `Text`,
+  `Figure`). `FileKinds.Of(path)` is the extension map: code is
+  `.cs .c .cpp .h .hpp .py .ps1 .sh .vhd .vhdl .js .ts .sql` and the data files `.json .yaml .xml` (with `LanguageOf`
+  giving the language of the extension), text is `.log` and `.out`, a figure is every extension in
+  `CanvasNetViewer.Extensions` (so `.vl.json` is a figure and `.json` is code), and everything else, including `.md`,
+  `.markdown`, `.txt`, and an unknown extension, is Markdown, as it was before types existed. `TryParse` and `NameOf`
+  read and write the names of `as`.
+- **`FileEntry`** (record): what a list says about one entry of `Sources`: `Kind` (`as`, or `null` for the extension to
+  decide), the listing options (`Language`, `Lines`, `Caption`, `Label`, `LineNumbers`, `Start`, `Highlight`), the
+  figure options (`Width`, `Alt`, `Dpi`), and the `Source` file and `Line` where it is written, so that a problem found
+  while the file is read names the line of the entry. `FileEntry.Markdown` is the entry of a file that is Markdown
+  whatever its extension. `PartSpec.Entries` holds them by the entry text, for the entries that are not patterns the one
+  file and for a pattern the options for every match.
+- **`FileEntryReader`** (static): reads the map form of an entry (`path`, `as`, and the options) with the binder.
 - **`OutputSpec`**, **`DocumentSpec`**: the output template and path; the metadata, parts, runs, theme, output, and
   strictness that the pipeline works from.
 - **`AttachmentSpec`**, **`AttachmentEntry`**, **`AttachmentFile`**: the `attachments` key, one extra file of it, and a
@@ -91,6 +107,23 @@ is never an unknown key (`PM0013`). `ProjectLoader` copies the part unchanged, s
 A missing `id` becomes `part-{index}`; an `id` that is empty or only white space is an error at the line of the `id`
 (an empty identifier could not name the part in diagnostics or fields), and a repeated `id` is an error.
 
+##### ReadFileEntries and FileEntryReader
+
+`ReadFileEntries` reads the `files` of a part: a single text, or a list whose entries are a text or a map. Each entry
+gives the path text (resolved against the folder of the project, a pattern kept as a pattern) and a `FileEntry` with the
+file and line of the entry; an entry of another shape is a `PM0012` error at the entry. `FileEntryReader.Read` reads a
+map: it checks the keys (`PM0013` for an unknown key, `x-` keys are free), requires `path`, reads `as` (an unknown name
+is a `PM0012` error), and reads each option into the entry. The type that decides which options apply is `as`, else the
+type of the extension of the path when the path is one file; for a pattern with no `as` the type is not known, so its
+options are not checked against a type. An option that the type does not take (`width` on code, `language` on text, any
+option on Markdown) is a `PM0012` warning at the value that names what the type takes and is ignored. A value that
+cannot be used is also a warning and is ignored: `lines` and `highlight` that `LineSpec.TryParse` refuses (the whole
+file is shown, no line stands out), a `language` the highlighter does not know (`CodeHighlighter.IsKnown`), a `label`
+that has not the prefix of its target (`lst:` for code and text, `fig:` for a figure), a `width` that
+`PictureRef.ReadSize` cannot read, a `dpi` that is not 36 to 1200 or is on a picture that has no resolution. A value of
+the wrong kind (`line-numbers: 3`) is an error through the binder. The input files of the frame of a Pandoc defaults
+file are given the entry `FileEntry.Markdown` by `PandocImport`, so they stay Markdown.
+
 ##### ReadAttachments
 
 Reads the switches, the default relationship, and the extra files (a path, or a map with `path`, `name`, `description`,
@@ -116,6 +149,10 @@ written. Numbers are read only from plain scalars: a quoted number is text and i
 #### Dependencies
 
 - **YamlReader**: the node tree and the binder.
+- **MarkdownParser**: `LineSpec` reads the ranges of `lines` and `highlight`.
+- **CodeHighlighter**: `CodeHighlighter.IsKnown` tells a language that is known.
+- **DocumentModel**: `PictureRef.ReadSize`, `PictureRef.TryReadDpi`, and `LineRange`.
+- **CanvasNet** (Shared Package): `CanvasNetViewer.Extensions` is the list of the picture extensions.
 - **DocumentMetadata**: the inline `metadata` key becomes a metadata tree.
 - **LinkTargets** (Navigation): `LinkTargets.IsValidBaseUrl` checks the link base address.
 - **Compiler**: `PdfALevel`, `Diagnostic`, and `DiagnosticCodes`.

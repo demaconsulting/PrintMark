@@ -52,8 +52,26 @@ internal static partial class GenericScanner
             Dialect.Shell => ScanShell(text, i, language, previousWord, state, spans, out word),
             Dialect.Dockerfile => ScanDockerfile(text, i, atLineStart, language, previousWord, state, spans, out word),
             Dialect.Nginx => ScanNginx(text, i, language, state, spans, out word),
+            Dialect.Vhdl => ScanVhdlCharacter(text, i, spans),
             _ => 0
         };
+    }
+
+    /// <summary>
+    ///     Scans a VHDL character literal (<c>'0'</c>, <c>'Z'</c>). A tick that follows a name or a closing parenthesis
+    ///     with no space between (<c>clk'event</c>, <c>std_logic'('1')</c>) is an attribute or a qualification and is left
+    ///     to the common rules.
+    /// </summary>
+    /// <returns>The offset after the literal; 0 when the tick does not start one.</returns>
+    private static int ScanVhdlCharacter(string text, int i, List<TokenSpan> spans)
+    {
+        if (text[i] != '\'' || i + 2 >= text.Length || text[i + 2] != '\'')
+        {
+            return 0;
+        }
+
+        var previous = i > 0 ? text[i - 1] : ' ';
+        return char.IsAsciiLetterOrDigit(previous) || previous is '_' or ')' ? 0 : Add(spans, i, i + 3, TokenKind.String);
     }
 
     /// <summary>

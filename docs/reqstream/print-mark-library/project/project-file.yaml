@@ -380,3 +380,39 @@ sections:
                 tests:
                   - ProjectFile_Parse_RevisionsShowEmpty_IsReadAndDefaultsToTrue
                   - ProjectFile_Parse_RevisionsShowEmpty_BadValueOrOtherKind_IsErrorWithLine
+
+              - id: PrintMark-ProjectFile-TypedEntries
+                title: >-
+                  The ProjectFile shall read each entry of `files` as a path or as a map with `path`, `as` (markdown,
+                  code, text, or figure), and the options of a listing (language, lines, caption, label, line-numbers,
+                  start, highlight) or of a figure (caption, label, width, alt, dpi), keep with each entry its type, its
+                  options, and the file and line where it is written, take the type of an entry that has no `as` from
+                  the extension (the code, text, and picture extensions of the map, and Markdown for every other), and
+                  keep the input files of a defaults file and of a list of files as Markdown entries.
+                justification: |
+                  A document is composed of files of different types, and the extension that decides the type has to be
+                  the same wherever the list is read; every later report about an entry needs the place where it is
+                  written.
+                tests:
+                  - FileKinds_Of_Extension_GivesTheTypeOfTheMap
+                  - FileKinds_LanguageOf_Extension_GivesTheLanguage
+                  - ProjectFile_Parse_TypedEntries_AreReadWithTheirOptionsAndLines
+                  - ProjectFile_Parse_TypedEntriesInParts_AreReadAndPatternsKeepTheirOptions
+                  - ProjectFile_Parse_MarkdownMapEntryAndInputFilesToken_AreHandled
+
+              - id: PrintMark-ProjectFile-TypedEntryProblems
+                title: >-
+                  The ProjectFile shall report, with the file and line of the value, an unknown `as`, an entry with no
+                  `path`, an entry that is neither text nor a map, and a value of the wrong kind as errors (PM0012); a
+                  `lines` or `highlight` that is not a list of ranges, an unknown `language`, a `label` without the
+                  prefix of its target, a `width` that is not a length, a `dpi` out of range or on a picture that has
+                  none, and an option that the type does not take as warnings (PM0012) that leave the option out; and an
+                  unknown key of an entry as PM0013 with a suggestion.
+                justification: |
+                  An option that is ignored without a word leaves an author with a document that differs from what was
+                  written; the line of the value is where the author fixes it.
+                tests:
+                  - ProjectFile_Parse_MistakesInATypedEntry_AreErrorsAtTheLine
+                  - ProjectFile_Parse_UnusableValue_IsAWarningAtTheLineAndIsIgnored
+                  - ProjectFile_Parse_OptionOfAnotherType_IsAWarningNamingWhatTheTypeTakes
+                  - ProjectFile_Parse_UnknownKeyOfAnEntry_IsPM0013WithASuggestion

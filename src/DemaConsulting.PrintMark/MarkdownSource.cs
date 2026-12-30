@@ -50,6 +50,16 @@ public sealed record MarkdownSource
     public string Text { get; }
 
     /// <summary>
+    ///     Gets what a typed file of a project contributes instead of Markdown (a listing of a code or text file, or a
+    ///     figure of a picture file), or <see langword="null"/> for a source that is Markdown.
+    /// </summary>
+    /// <remarks>
+    ///     A source with content is not parsed as Markdown: its blocks are made from the content (so a file of code that
+    ///     starts with <c>---</c> has no front matter and a line of it that looks like a heading is not one). <see cref="Text"/>
+    ///     is the text of the file as it was read, which <c>attachments: sources</c> embeds; for a picture it is empty.
+    /// </remarks>
+    internal ISourceContent? Content { get; init; }
+    /// <summary>
     ///     Gets the logical location of the source, from which every file that the source names (a picture, the data file
     ///     of a chart, a linked file) starts.
     /// </summary>

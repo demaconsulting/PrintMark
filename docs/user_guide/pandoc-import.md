@@ -85,10 +85,12 @@ Wrote out/guide.pdf (2 pages)
 | `table-of-contents`, `toc` | A `toc` part with the id `toc` before the body |
 | `toc-depth` | The `depth` of that contents part, 1 to 6 |
 
-A file that you name in `input-files` is an ordinary Markdown source. The `title.txt` of a Pandoc build is a Markdown
-file whose only content is a YAML block, so it adds its values to the metadata and adds no text to the document. Because
-the path of every entry is relative to the working folder (unless you choose the defaults file as the base), write
-`${.}` where you want a path that starts at the folder of the defaults file instead.
+A file that you name in `input-files` is an ordinary Markdown source, whatever its extension: the types by extension of
+a native project (a `.cs` file as a listing, a `.log` file as text) do not apply to a defaults file, so a Pandoc build
+is read as it always was. The `title.txt` of a Pandoc build is a Markdown file whose only content is a YAML block, so it
+adds its values to the metadata and adds no text to the document. Because the path of every entry is relative to the
+working folder (unless you choose the defaults file as the base), write `${.}` where you want a path that starts at the
+folder of the defaults file instead.
 
 Pandoc's heading attributes carry over: a heading that ends in `{#id .appendix}` (or `{.appendix}`) in a source of a
 Pandoc build starts the lettered appendices in PrintMark too, when the headings are numbered (`number-sections`); the
