@@ -172,8 +172,9 @@ the one contract for a log file that cannot be opened: every failure to open it 
 - *Preconditions*: Neither path is malformed (`ArgumentException`, a `PathException`, otherwise).
 - *Postconditions*: The question is put to the host scope, so it is answered for a file outside the roots of the content
   scope too. True when the real paths are equal under `PathIdentity.Comparer` (`Scope.TryGetRealPath`, which
-  resolves links, junctions, dot segments, and the on-disk spelling, also for a file that does not exist yet; the
-  lexically resolved path when the scope cannot report one), or when both exist and `Scope.TryIsSameFile` finds the same
+  resolves links, junctions, dot segments, and the on-disk spelling, also for a file that does not exist yet; an
+  `IOException`, never a guess, when the scope cannot report one), or when both exist and `Scope.TryIsSameFile` finds
+  the same
   file identity (two hard links of one file). A path that the scope refuses is the same as nothing; the operation that
   uses the path reports the refusal.
 
