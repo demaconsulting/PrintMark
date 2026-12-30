@@ -301,7 +301,8 @@ public sealed class PrintMarkCompiler
     /// </exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
-    ///     when <paramref name="outputPath"/> is empty, white space, or malformed (<see cref="PathException"/>).
+    ///     when <paramref name="outputPath"/> is empty, white space, or malformed (<see cref="PathException"/>), or when it is
+    ///     the same file (by file identity, also through links) as a file that a source is named after; nothing is written.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the caller may not write the
@@ -312,6 +313,16 @@ public sealed class PrintMarkCompiler
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+
+        // The output replaces whatever is at its path, so it must not be a file that a source was read from: decided by file
+        // identity through the scope that writes it, before anything is compiled or written (a source that has no file of
+        // that name, such as one made from text, is not a file that can be replaced)
+        ArgumentNullException.ThrowIfNull(sources);
+        var existing = sources.Where(source => source is not null && ProjectLoader.FileExists(scope, source.Name)).Select(source => source.Name);
+        if (ProjectLoader.FindProtectedFile(scope, outputPath, existing) is { } protectedFile)
+        {
+            throw new ArgumentException($"The output path '{outputPath}' is the same file as the source '{protectedFile}'.", nameof(outputPath));
+        }
 
         // The scope that writes the PDF file also reads the images of the Markdown (next to the Markdown file)
         var bytes = CompileCore(sources, null, scope, out var result);
@@ -769,7 +780,10 @@ public sealed class PrintMarkCompiler
     /// </param>
     /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="scope"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when there is no output path or it is malformed.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when there is no output path or it is malformed, or when it is the same file (by file identity, also
+    ///     through links) as an input file or a file in <see cref="PrintMarkProject.ConfigurationFiles"/>; nothing is written.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
@@ -784,6 +798,12 @@ public sealed class PrintMarkCompiler
             throw new ArgumentException("The project has no output path; name one in the project or pass it.", nameof(outputPath));
         }
 
+        // The output replaces whatever is at its path, so it must not be a file that the project reads: decided by file
+        // identity through the scope that writes it, before anything is compiled or written
+        if (ProjectLoader.FindProtectedFile(scope, path, project.InputFiles.Concat(project.ConfigurationFiles)) is { } protectedFile)
+        {
+            throw new ArgumentException($"The output path '{path}' is the same file as '{protectedFile}', which the project reads.", nameof(outputPath));
+        }
         var bytes = Compile(project, out var result);
         scope.WriteFile(path, bytes);
         return result;

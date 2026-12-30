@@ -327,8 +327,9 @@ internal sealed class Context : IDisposable
             try
             {
                 // A project names its files itself, and a theme file names the files it extends, so the opening waits until
-                // they are known and compared
-                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
+                // they are known and compared; a run that loads no project (version, help, validation) has nothing to wait for
+                var loadsProject = !result.Version && !result.Help && !result.Validate;
+                if (loadsProject && (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0))
                 {
                     result.DeferLogFile(parser.LogFile);
                 }
@@ -481,9 +482,22 @@ internal sealed class Context : IDisposable
     ///     Finds the real path of a path, so that two spellings of one file compare equal.
     /// </summary>
     /// <param name="path">The path as the user wrote it.</param>
-    /// <returns>The real path, or the lexically resolved path when FileScope cannot determine a real path.</returns>
-    private string RealPath(string path) =>
-        Host.TryGetRealPath(path, out var real, out _) ? real : Host.Resolve(path);
+    /// <returns>The real path.</returns>
+    /// <exception cref="IOException">
+    ///     Thrown when the real path cannot be determined: a decision about a file is never made from the text of its path,
+    ///     so a run that cannot tell whether two paths name one file stops instead of guessing.
+    /// </exception>
+    private string RealPath(string path)
+    {
+        if (Host.TryGetRealPath(path, out var real, out _) && real is not null)
+        {
+            return real;
+        }
+
+        // A malformed path is reported as such (PathException); any other path that cannot be resolved stops the run
+        _ = Host.Resolve(path);
+        throw new IOException($"The real path of '{path}' cannot be determined, so it cannot be compared with the other files of the run");
+    }
 
     /// <summary>
     ///     Finds the real path that a log file has after it was opened: the real path of its folder and its own name.
@@ -1216,30 +1230,20 @@ internal sealed class Context : IDisposable
     ///     Disposes resources used by the Context.
     /// </summary>
     /// <remarks>
-    ///     Never throws and may be called more than once. A log whose opening was still pending (a run with a
-    ///     project that ended before the project files were known) is opened now, so the entries of that run reach the
-    ///     log; a failure to open it is ignored here. Every log entry is flushed when it is written
+    ///     Never throws and may be called more than once. A log whose opening is still pending (a run with a project or a
+    ///     theme file that ended before the files of the project were known: a usage error, or a failure to load) is
+    ///     <b>not</b> opened: the log replaces whatever is at its path, and until every file that the run reads is known
+    ///     it could be one of them (a project that the defaults file imports, a theme that another one extends), so the
+    ///     entries of such a run stay on the console only. Every log entry of an open log is flushed when it is written
     ///     (<c>AutoFlush</c>), so nothing is pending when the log file is closed, and a failure while closing
     ///     it loses no entry; such a failure is ignored. The file scope is released even when closing the log fails, and
     ///     a file-system failure while releasing the scope is ignored.
     /// </remarks>
     public void Dispose()
     {
-        // A pending log is opened now, so that the entries written so far are not lost
-        var pending = _pendingLogFile;
+        // A pending log is dropped, never opened: its path was not yet compared with every file of the project
         _pendingLogFile = null;
-        if (pending is not null && _logWriter is null)
-        {
-            try
-            {
-                OpenLogFile(pending);
-            }
-            catch (InvalidOperationException)
-            {
-                // Dispose never throws; the open failure was reported when the same path was refused or is reported
-                // by the operating system again on the next run
-            }
-        }
+        _pendingLogEntries.Clear();
 
         // Close and dispose the log file writer if it exists
         var writer = _logWriter;

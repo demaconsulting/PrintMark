@@ -1011,6 +1011,7 @@ sections:
         children:
           - PrintMark-Compiler-SourceList
           - PrintMark-Compiler-OutputArgument
+          - PrintMark-Compiler-OutputNotInput
           - PrintMark-Compiler-OptionValidation
           - PrintMark-Compiler-OptionValidationAccepted
           - PrintMark-Compiler-OptionValidationPdfA

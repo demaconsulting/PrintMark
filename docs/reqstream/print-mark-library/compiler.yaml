@@ -130,6 +130,20 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
 
+          - id: PrintMark-Compiler-OutputNotInput
+            title: >-
+              The Compiler shall refuse, with an argument exception that names the file and before anything is
+              compiled or written, a file path that is the same file as a file that a source or a project reads (an
+              input, the project file, a theme or metadata file, an attachment file), decided by the file identity or
+              the real path that the writing scope reports and never by the text of the paths.
+            justification: |
+              The output replaces whatever is at its path, so a path that reaches an input or a configuration file by
+              another spelling would destroy it; a host that writes through its own scope must be protected by the
+              library itself, not only by the command-line tool.
+            tests:
+              - PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile
+
           - id: PrintMark-Compiler-Sources
             title: >-
               The Compiler shall accept Markdown as named sources whose name is not null, empty, or white space and

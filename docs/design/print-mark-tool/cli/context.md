@@ -146,8 +146,9 @@ the document (the theme files, the files they extend, and the project files), an
 before opening it, writes the kept entries first, and then continues as an open log. If the comparison finds a
 collision, no log is created, the entries are dropped, and the reason is returned; `CompileCommand` reports it as an
 error and compiles nothing, so no file of the project is replaced. A run that ends before the project is loaded (a
-missing project file) leaves the opening to `Dispose`, which opens a pending log so that no entry of the run is lost;
-that comparison is against the arguments only. `OpenLogFile` opens the log through the host scope with
+usage error, a missing project file, a project that cannot be loaded) opens no log at all: `Dispose` drops a pending
+log, because until the files of the project are known the log could be one of them (a project that a Pandoc defaults
+file imports), and its entries stay on the console. `OpenLogFile` opens the log through the host scope with
 `Scope.CreateOrReplace`, which creates the folders that do not exist yet, keeps the previous log when the open fails,
 and replaces a link or hard link at the path as a name instead of writing through it, and wraps the stream in a
 `StreamWriter` with `AutoFlush`; after the open it records the real path of the new log (`LogRealPath`: the real path of
@@ -227,8 +228,9 @@ project.
 - *Parameters*: None.
 - *Returns*: `void`.
 - *Preconditions*: None.
-- *Postconditions*: A log whose opening was still pending is opened first (so that no entry is lost; a failure to open
-  it is ignored here), `_logWriter` is disposed and set to null, and the scope is released even when closing the log
+- *Postconditions*: A log whose opening was still pending is dropped, never opened (its path was not compared with
+  every file of the project, and the log replaces whatever is at its path), `_logWriter` is disposed and set to null,
+  and the scope is released even when closing the log
   failed (and the host scope is released even when releasing the content scope failed). Every log entry was flushed when
   it was written (`AutoFlush`), so closing the file loses nothing. May be called more than once.
 
@@ -263,7 +265,7 @@ exception. These exceptions propagate to `Program.Main`.
 the log is audit evidence and losing it silently would be worse than failing; `WriteError` has set the error state
 before it writes, so the exit code stays 1. `Program.Main` reports the exception as an expected failure.
 
-`Dispose` never throws: a failure while opening a pending log, while closing the log file, or while releasing a scope
+`Dispose` never throws: a failure while closing the log file, or while releasing a scope
 (an `IOException` or `UnauthorizedAccessException`) is ignored, since every entry was already flushed and a scope holds
 nothing that is still pending; the scopes are released in nested `finally` blocks, so a failure to close the log or the
 first scope never keeps another open.

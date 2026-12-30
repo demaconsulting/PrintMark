@@ -311,4 +311,100 @@ public class CompileCommandOutputDirectoryTests
         Assert.False(Directory.Exists(target));
         Assert.False(File.Exists(Path.Join(folder.Path, "escape.pdf")));
     }
+
+    /// <summary>
+    ///     Test that an output folder that is a link to the folder of an input names the input through the link, which is
+    ///     refused by file identity: the input and the project keep their content (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDirectory_LinkToTheFolderOfAnInput_IsRefusedAndKeepsTheFiles()
+    {
+        // Arrange: the template names the input file, and the folder is a link to the folder of that file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("real/intro.md", "# Intro\n");
+        var project = folder.WriteText("real/printmark.yaml", "printmark: 1\noutput: \"intro.md\"\nfiles: [intro.md]\n");
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link", "real");
+
+        // Act
+        var result = Run(project, "--output-dir", link);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also an input file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("# Intro\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that an output folder that is a link to the folder of the project file, with a template that names the
+    ///     project file or a metadata file of the project, is refused by file identity and the files keep their content
+    ///     (skipped where links cannot be made).
+    /// </summary>
+    [Theory]
+    [InlineData("printmark.yaml")]
+    [InlineData("meta.yaml")]
+    public void CompileCommand_Run_OutputDirectory_LinkToTheFolderOfAConfigurationFile_IsRefusedAndKeepsTheFiles(string name)
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("real/intro.md", "# Intro\n");
+        var meta = folder.WriteText("real/meta.yaml", "title: Kept\n");
+        var project = folder.WriteText("real/printmark.yaml", $"printmark: 1\noutput: \"{name}\"\nmetadata-files: [meta.yaml]\nfiles: [intro.md]\n");
+        var projectText = File.ReadAllText(project);
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "link", "real");
+
+        // Act
+        var result = Run(project, "--output-dir", link);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("is also", result.Error, StringComparison.Ordinal);
+        Assert.Equal("title: Kept\n", File.ReadAllText(meta));
+        Assert.Equal(projectText, File.ReadAllText(project));
+    }
+
+    /// <summary>
+    ///     Test that a log that names, through a link to its folder, the shared project that a defaults file imports is
+    ///     refused after the load and the shared project keeps its content (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDirectory_LogIsTheImportedProjectThroughALink_IsRefusedAndKeepsTheProject()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var definition = WriteRepository(folder);
+        var shared = Path.Join(folder.Path, "docs", "theme", "shared.yaml");
+        var before = File.ReadAllText(shared);
+        var link = LinkGate.Create(folder, LinkGate.FolderKind, "theme-link", "docs/theme");
+        var target = Path.Join(folder.Path, "out");
+
+        // Act
+        var result = Run(definition, "--meta", "version=1.2.3", "--output-dir", target, "--log", Path.Join(link, "shared.yaml"));
+
+        // Assert: the log is refused, nothing is written, and the shared project is as it was
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(shared));
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that a log that is a metadata file of the project is refused after the load and the file keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("p/intro.md", "# Intro\n");
+        var meta = folder.WriteText("p/meta.yaml", "title: Kept\n");
+        var project = folder.WriteText("p/printmark.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nmetadata-files: [meta.yaml]\nfiles: [intro.md]\n");
+
+        // Act
+        var result = Run(project, "--output-dir", Path.Join(folder.Path, "out"), "--log", meta);
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
+        Assert.Equal("title: Kept\n", File.ReadAllText(meta));
+    }
 }

@@ -1108,6 +1108,25 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --log refuses an input file that it names through a linked folder, decided by file identity and never
+    ///     by the text of the path (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_LogIsInputThroughALinkedFolder_ThrowsAndKeepsInput()
+    {
+        // Arrange: a Markdown file in a real folder, and the log named through a link to that folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("real/guide.md", "# Guide\n");
+        var linkFolder = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
+
+        // Act & Assert: the log file is refused, and the input is intact
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Context.Create([input, "--log", Path.Join(linkFolder, "guide.md")]));
+        Assert.Contains("is also an input file", exception.Message);
+        Assert.Equal("# Guide\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
     ///     Test that --log refuses a symbolic link to the output file.
     /// </summary>
     [Fact]
@@ -1315,10 +1334,11 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that a deferred log that was never opened by the command is opened by Dispose, so that no entry is lost.
+    ///     Test that a deferred log that was never opened by the command is not opened by Dispose, because its path was
+    ///     never compared with the files of the project: the entries stay unwritten and nothing is created.
     /// </summary>
     [Fact]
-    public void Context_Dispose_PendingLog_OpensLogWithEntries()
+    public void Context_Dispose_PendingLog_DoesNotOpenTheLog()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -1331,7 +1351,7 @@ public class ContextTests
         context.Dispose();
 
         // Assert
-        Assert.Equal("only entry", File.ReadAllText(log).Trim());
+        Assert.False(File.Exists(log));
     }
 
     /// <summary>

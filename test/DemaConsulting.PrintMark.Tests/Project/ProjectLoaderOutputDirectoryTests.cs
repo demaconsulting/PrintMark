@@ -265,6 +265,162 @@ public class ProjectLoaderOutputDirectoryTests
         Assert.Equal("{title}.pdf", exact.ResolvedOutputPath);
     }
 
+    /// <summary>
+    ///     Gets the kind of folder link that this platform creates without a privilege.
+    /// </summary>
+    private static LinkKind FolderLink => OperatingSystem.IsWindows() ? LinkKind.Junction : LinkKind.SymbolicLinkFolder;
+
+    /// <summary>
+    ///     Creates a link to a folder, or skips the test where the machine cannot create one.
+    /// </summary>
+    private static void GateFolderLink(ScratchDirectory scratch, string link, string target)
+    {
+        if (!scratch.CanCreateLink(FolderLink, out var reason))
+        {
+            Assert.Skip(reason);
+        }
+
+        Assert.True(scratch.TryCreateLink(FolderLink, link, target, out _, out reason), reason);
+    }
+
+    /// <summary>
+    ///     Proves that an output folder that is a link to the folder of an input, outside the roots of the content scope, is
+    ///     found through the host scope: the output is the same file as the input, so the load refuses it and gives no path.
+    ///     The decision is made by file identity and never by the text of the paths (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OutputDirectory_LinkToTheFolderOfAnInput_ThroughTheHostScope_IsRefused()
+    {
+        // Arrange: the content scope reaches only docs; the host scope reaches everything; 'elsewhere' links into docs/p
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/p/printmark.yaml", "printmark: 1\noutput: \"a.md\"\nfiles: [a.md]\n");
+        Write(scratch, "docs/p/a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "elsewhere"));
+        GateFolderLink(scratch, "elsewhere/link", "docs/p");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, [Path.Join(scratch.Path, "docs")], LinkMode.Within);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "docs/p/printmark.yaml", new ProjectOverrides { OutputDirectory = Path.Join(scratch.Path, "elsewhere", "link") });
+
+        // Assert
+        Assert.True(project.HasErrors);
+        Assert.Null(project.ResolvedOutputPath);
+        Assert.Contains(project.Diagnostics, d => d.Message.Contains("also an input file", StringComparison.Ordinal));
+        Assert.Equal("x\n", File.ReadAllText(Path.Join(scratch.Path, "docs", "p", "a.md")));
+    }
+
+    /// <summary>
+    ///     Proves that <c>Compile</c> to a path that is a configuration file of the project, reached through a link to its
+    ///     folder, throws and writes nothing: the project file and a metadata file are both listed as configuration files
+    ///     and compared by file identity (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ToAConfigurationFileThroughALinkedFolder_ThrowsAndKeepsTheFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nmetadata-files: [meta.yaml]\nfiles: [a.md]\n");
+        Write(scratch, "p/meta.yaml", "title: Kept\n");
+        Write(scratch, "p/a.md", "x\n");
+        GateFolderLink(scratch, "link", "p");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+
+        // Act
+        var compiler = new PrintMarkCompiler();
+        var onProject = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "link/printmark.yaml"));
+        var onMetadata = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "link/meta.yaml"));
+        var onInput = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "link/a.md"));
+
+        // Assert: refused by identity, and every file is as it was
+        Assert.Contains("p/meta.yaml", project.ConfigurationFiles);
+        Assert.Contains("printmark.yaml", onProject.Message, StringComparison.Ordinal);
+        Assert.Contains("meta.yaml", onMetadata.Message, StringComparison.Ordinal);
+        Assert.Contains("a.md", onInput.Message, StringComparison.Ordinal);
+        Assert.Equal("title: Kept\n", File.ReadAllText(Path.Join(scratch.Path, "p", "meta.yaml")));
+        Assert.StartsWith("printmark: 1", File.ReadAllText(Path.Join(scratch.Path, "p", "printmark.yaml")), StringComparison.Ordinal);
+        Assert.Equal("x\n", File.ReadAllText(Path.Join(scratch.Path, "p", "a.md")));
+    }
+
+    /// <summary>
+    ///     Proves that <c>Compile</c> of Markdown sources to a path that is the file of a source, reached through a link to
+    ///     its folder, throws and writes nothing, while a source made from text that names no file does not block the path
+    ///     (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_SourcesToTheFileOfASourceThroughALinkedFolder_ThrowsAndKeepsTheFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "x\n");
+        GateFolderLink(scratch, "link", "p");
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler();
+
+        // Act
+        var fromFile = Assert.Throws<ArgumentException>(() => compiler.Compile([MarkdownSource.FromFile(scope, "p/a.md")], scope, "link/a.md"));
+        var fromText = compiler.Compile([new MarkdownSource("note.md", "# Note\n")], scope, "out/note.md");
+
+        // Assert
+        Assert.Contains("a.md", fromFile.Message, StringComparison.Ordinal);
+        Assert.Equal("x\n", File.ReadAllText(Path.Join(scratch.Path, "p", "a.md")));
+        Assert.True(fromText.Success);
+    }
+
+    /// <summary>
+    ///     Proves that <c>Compile</c> to a path that is a file that the project reads (an input, the project file, a
+    ///     metadata file) throws and writes nothing, whatever the spelling of the path.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nmetadata-files: [meta.yaml]\nfiles: [a.md]\n");
+        Write(scratch, "p/meta.yaml", "title: Kept\n");
+        Write(scratch, "p/a.md", "x\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+
+        // Act: the paths are spelled with a dot segment, which is no other file
+        var compiler = new PrintMarkCompiler();
+        var onProject = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "p/./printmark.yaml"));
+        var onMetadata = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "p/../p/meta.yaml"));
+        var onInput = Assert.Throws<ArgumentException>(() => compiler.Compile(project, scope, "p/a.md"));
+
+        // Assert: refused, and every file is as it was
+        Assert.Contains("printmark.yaml", onProject.Message, StringComparison.Ordinal);
+        Assert.Contains("meta.yaml", onMetadata.Message, StringComparison.Ordinal);
+        Assert.Contains("a.md", onInput.Message, StringComparison.Ordinal);
+        Assert.Equal("title: Kept\n", File.ReadAllText(Path.Join(scratch.Path, "p", "meta.yaml")));
+        Assert.StartsWith("printmark: 1", File.ReadAllText(Path.Join(scratch.Path, "p", "printmark.yaml")), StringComparison.Ordinal);
+        Assert.Equal("x\n", File.ReadAllText(Path.Join(scratch.Path, "p", "a.md")));
+    }
+
+    /// <summary>
+    ///     Proves that <c>Compile</c> of Markdown sources to the path of a source file throws and writes nothing, while a
+    ///     source made from text that names no file does not block the path.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "x\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler();
+
+        // Act
+        var fromFile = Assert.Throws<ArgumentException>(() => compiler.Compile([MarkdownSource.FromFile(scope, "p/a.md")], scope, "p/./a.md"));
+        var fromText = compiler.Compile([new MarkdownSource("note.md", "# Note\n")], scope, "out/note.md");
+
+        // Assert
+        Assert.Contains("a.md", fromFile.Message, StringComparison.Ordinal);
+        Assert.Equal("x\n", File.ReadAllText(Path.Join(scratch.Path, "p", "a.md")));
+        Assert.True(fromText.Success);
+    }
+
     private static PrintMarkProject LoadFiles(ScratchDirectory scratch, IReadOnlyList<string> files, ProjectOverrides overrides)
     {
         using var scope = Scope.Trusted(scratch.Path);

@@ -383,18 +383,19 @@ sections:
                   The Context class shall, for a run with a project file or a theme file, open the log file only after
                   the files of the project and of the themes are known, refuse it (nothing created or replaced) when it
                   is the project file, an input file that the project lists, a file that the load found, or the output
-                  file, keep the entries written meanwhile as the first entries of the log, and open a pending log when
-                  it is disposed so that no entry is lost.
+                  file, keep the entries written meanwhile as the first entries of the log, and never open a pending log
+                  when the run ends before the files are known (a usage error, a failure to load, or disposal), so
+                  that the entries of such a run stay on the console.
                 justification: |
                   A project lists its inputs itself, and a theme names the files it extends, so they are known only
                   after they are loaded, and opening the log replaces whatever is at its path: `--log chapter.md` would
-                  erase a chapter that the project lists. The banner and the first messages of the run are written
-                  before the
-                  project is loaded, and an early failure (a missing project file) must still reach the log.
+                  erase a chapter that the project lists, and `--log shared.yaml` the project that a Pandoc defaults
+                  file imports. A run that stops before the load cannot tell whether the log is one of them, so the log
+                  stays unopened; the console still shows every message.
                 tests:
                   - Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries
                   - Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend
-                  - Context_Dispose_PendingLog_OpensLogWithEntries
+                  - Context_Dispose_PendingLog_DoesNotOpenTheLog
 
               - id: PrintMark-Context-LogReplace
                 title: >-

@@ -191,6 +191,14 @@ internal static class ProjectLoader
         var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
         var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
 
+        // The metadata files and the extra files of the attachments are read by the load too, and an output must not
+        // replace them any more than a theme file
+        configurationFiles.AddRange(model.MetadataFiles);
+        if (model.Attachments is { } attachmentSpec)
+        {
+            configurationFiles.AddRange(attachmentSpec.Files.Select(file => file.Path));
+        }
+
         // The templates for the PDF information (pdf-title, pdf-author, pdf-subject, pdf-keywords) need the theme constants; a
         // title given on the command line (or in the overrides) is the title as is. --author is the metadata key author, so it
         // does not stop pdf-author: the template wins, and the author of the command line stays a signer
@@ -218,7 +226,7 @@ internal static class ProjectLoader
             images.TryGet(source, out _, out _);
         }
 
-        var outputPath = ResolveOutput(scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics, metadataPlace);
+        var outputPath = ResolveOutput(hostScope ?? scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics, metadataPlace);
 
         var themeFiles = model.ThemeFiles.Concat(overrides.ThemeFiles).ToList();
         var spec = new DocumentSpec(
@@ -339,6 +347,114 @@ internal static class ProjectLoader
         }
 
         return result;
+    }
+
+    /// <summary>
+    ///     Finds the first file among the given ones that is the same file as an output path, by file identity and never by
+    ///     the text of the paths.
+    /// </summary>
+    /// <param name="scope">The scope that examines the paths; it should be the scope that writes the output.</param>
+    /// <param name="output">The output path, which need not exist.</param>
+    /// <param name="files">The paths of the files that the output must not replace.</param>
+    /// <returns>The path of the first file that is the same file as the output, or <see langword="null"/> when there is none.</returns>
+    /// <remarks>
+    ///     Two spellings of one file (a link, a folder that is a link, a hard link, a letter-case variant) are the same file
+    ///     when their real paths are equal under the comparison of the platform, or when the scope says that both exist and
+    ///     are one file. The real path of a file that does not exist yet is the real path of its folder and its own name, so
+    ///     an output below a link to the folder of an input is found. There is no fallback to the text of a path: a path that
+    ///     the scope cannot examine is not reported as a collision by its text, and a scope that refuses to examine the
+    ///     output refuses to write it too, which is the decision that counts.
+    /// </remarks>
+    internal static string? FindProtectedFile(Scope scope, string output, IEnumerable<string> files)
+    {
+        if (!TryRealPath(scope, output, out var outputReal))
+        {
+            return null;
+        }
+
+        foreach (var file in files)
+        {
+            if (string.IsNullOrWhiteSpace(file))
+            {
+                continue;
+            }
+
+            if (TryRealPath(scope, file, out var fileReal) && PathIdentity.Comparer.Equals(outputReal, fileReal))
+            {
+                return file;
+            }
+
+            if (IsSameExistingFile(scope, output, file))
+            {
+                return file;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Tells whether a file exists through the scope, without throwing for a path that the scope refuses.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="path">The path as written.</param>
+    /// <returns><see langword="true"/> when the scope allows the path and the file exists.</returns>
+    internal static bool FileExists(Scope scope, string path)
+    {
+        try
+        {
+            return scope.TryFileExists(path, out var exists, out _) && exists;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the real path of a path through the scope.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="path">The path as written.</param>
+    /// <param name="real">Receives the real path.</param>
+    /// <returns><see langword="true"/> when the scope determined the real path; <see langword="false"/> when it cannot examine the path.</returns>
+    private static bool TryRealPath(Scope scope, string path, out string real)
+    {
+        try
+        {
+            if (scope.TryGetRealPath(path, out var found, out _) && found is not null)
+            {
+                real = found;
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            // The scope cannot examine the path: it has no real path to compare
+        }
+
+        real = string.Empty;
+        return false;
+    }
+
+    /// <summary>
+    ///     Tells whether two paths are one existing file by the identity that the file system reports, which also
+    ///     recognizes two hard links of one file.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="first">The first path.</param>
+    /// <param name="second">The second path.</param>
+    /// <returns><see langword="true"/> when both exist and are one file.</returns>
+    private static bool IsSameExistingFile(Scope scope, string first, string second)
+    {
+        try
+        {
+            return scope.TryIsSameFile(first, second, out var same, out _) && same;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -914,7 +1030,10 @@ internal static class ProjectLoader
     ///     without one there is no path. The folder is chosen by the host and is not checked here: the scope that writes
     ///     the file decides whether it may be written.
     /// </remarks>
-    /// <param name="scope">The file scope.</param>
+    /// <param name="examiner">
+    ///     The scope that examines the output path for a collision with a file that the document reads: the host scope when
+    ///     there is one (the output of the host is a host path), else the scope of the project.
+    /// </param>
     /// <param name="model">The project.</param>
     /// <param name="overrides">The command-line overrides.</param>
     /// <param name="theme">The theme, for its constants.</param>
@@ -926,7 +1045,7 @@ internal static class ProjectLoader
     /// <param name="metadataPlace">The place of the metadata of the document, for the reports of the other templates.</param>
     /// <returns>The path, or null when there is none or it is unusable.</returns>
     private static string? ResolveOutput(
-        Scope scope,
+        Scope examiner,
         ProjectFile model,
         ProjectOverrides overrides,
         Theme theme,
@@ -937,7 +1056,8 @@ internal static class ProjectLoader
         List<Diagnostic> diagnostics,
         SourcePlace? metadataPlace)
     {
-        // The command line is taken literally: the user wrote the path, and the scope decides whether it is allowed
+        // The command line is taken literally: the user wrote the path, and the scope decides whether it is allowed (the
+        // compiler and the host compare it with the files that the document reads before they write it)
         if (overrides.Output is not null)
         {
             return overrides.Output;
@@ -1022,8 +1142,7 @@ internal static class ProjectLoader
             return null;
         }
 
-        var resolved = IdentityKey(scope, path);
-        if (sources.Any(source => PathIdentity.Comparer.Equals(IdentityKey(scope, source.Name), resolved)))
+        if (FindProtectedFile(examiner, path, sources.Select(source => source.Name)) is not null)
         {
             diagnostics.Add(Problem($"The output file '{path}' is also an input file.", SourceOf(model.Path)));
             return null;

@@ -74,6 +74,11 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null path, an
   empty path, a white-space path, and a read-only stream are rejected with the documented exception types naming
   `output` or `outputPath`, and the read-only stream is untouched.
+- `PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile`: a project written to its own project
+  file, a metadata file, or an input file (spelled with dot segments) throws an `ArgumentException` that names the file,
+  and every file keeps its content.
+- `PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile`: sources written to the path of a source
+  file throw and keep that file, while a source made from text that names no file does not block its path.
 
 #### Sources and options
 

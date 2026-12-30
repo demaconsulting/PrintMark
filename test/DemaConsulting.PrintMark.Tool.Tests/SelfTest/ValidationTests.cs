@@ -318,7 +318,7 @@ public class ValidationTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         var theme = scratch.WriteText("results.xml", "printmark-theme: 1\n");
         var logFile = scratch.PathOf("file.log");
-        using (var context = Context.Create(["--silent", "--log", logFile, "--theme", theme, "--results", theme]))
+        using (var context = Context.Create(["--silent", "--validate", "--log", logFile, "--theme", theme, "--results", theme]))
         {
             // Act: run validation with the theme file also named as the results file
             Validation.Run(context);
@@ -328,6 +328,32 @@ public class ValidationTests
         }
 
         // Assert: the refusal is reported in the usual form, and the file is unchanged
+        Assert.Contains("Error: Failed to write results file: the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
+    }
+
+    /// <summary>
+    ///     Test that Run refuses a results file that is a theme file reached through a linked folder, decided by file
+    ///     identity and never by the text of the path, and leaves that file unchanged (skipped where links cannot be made).
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileIsThemeFileThroughALinkedFolder_ReportsErrorAndKeepsTheme()
+    {
+        // Arrange: a theme in a real folder, and the results file named through a link to that folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var theme = scratch.WriteText("real/results.xml", "printmark-theme: 1\n");
+        var linkFolder = LinkGate.Create(scratch, LinkGate.FolderKind, "link-to-real", "real");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--validate", "--log", logFile, "--theme", theme, "--results", Path.Join(linkFolder, "results.xml")]))
+        {
+            // Act: run validation with the theme file also named, through the link, as the results file
+            Validation.Run(context);
+
+            // Assert: the error sets exit code 1
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the refusal is reported, and the file is unchanged
         Assert.Contains("Error: Failed to write results file: the file is also a theme file", File.ReadAllText(logFile));
         Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
     }

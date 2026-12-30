@@ -46,12 +46,14 @@ Steps:
 
 1. Check the two options that choose the output with `CheckOutputOptions`: `--output` together with `--output-dir`, and
    an `--output-dir` that is white space, are errors (`--output and --output-dir cannot be used together ...`,
-   `--output-dir requires a folder`) that end the run, with the pending log opened for the message and nothing read or
-   written. The check needs only the arguments, so it precedes everything else.
+   `--output-dir requires a folder`) that end the run with nothing read or written and no log opened (the files of a
+   project are not known yet, and a log must never replace one). The check needs only the arguments, so it precedes
+   everything else.
 2. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
 3. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
-   stop after the first of the two that reports an error (the pending log is opened first, so the error reaches it).
+   stop after the first of the two that reports an error (a deferred log stays unopened, so the error is on the console
+   only).
    `CheckArguments` refuses Markdown files together with `--output-dir` (`--output-dir holds the file that the 'output'
    of a project names, and Markdown files on the command line have no project; use --output <file.pdf> to name the
    file, or give a project file`): Markdown files have no `output` template, and no file name is made from the title.
@@ -80,7 +82,8 @@ Steps:
 - *Returns*: `void`.
 
 Calls `CheckProjectArguments` and `TryGetCreationDate`, stopping after the first that reports an error (the pending log
-is opened first, with nothing to compare, so that the error reaches the log). Then loads the project with
+stays unopened, because the files that the project and its themes import are not known and the log must never replace
+one; the error is on the console). Then loads the project with
 `PrintMarkProject.Load(context.Host, context.Files, projectFile, overrides)` (the root project file is a host input,
 read through the host scope; everything it names is content), where the overrides come from `CreateProjectOverrides`,
 and hands the loaded project to `CompileLoaded`. The library decides whether the file is native or Pandoc defaults and

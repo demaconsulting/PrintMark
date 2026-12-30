@@ -415,10 +415,21 @@ scenario is tested by `CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeeps
 a log file; the log holds the banner, which was written before the project was loaded, and then the `Wrote` line, in
 that order. This scenario is tested by `CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart`.
 
-**CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog**: A project file that does not exist is given
-with a log file; the run exits with 1, and the error `was not found` is in the log, because a pending log is opened when
-the run ends before the project was loaded. This scenario is tested by
-`CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog`.
+**CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorStaysOnConsoleAndNoLogIsCreated**: A project file that does
+not exist is given with a log file; the run exits with 1, the error `was not found` is on the console, and no log file
+is created, because a run that ends before the project is loaded does not know the files of the project and the log must
+never replace one. This scenario is tested by
+`CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorStaysOnConsoleAndNoLogIsCreated`.
+
+**CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated**: A Pandoc defaults
+file imports `shared.yaml`, and the run names that file as the log with `--output` and `--output-dir` together (a usage
+error found before the load); the run exits with 1, and the imported project keeps its content. This scenario is tested
+by `CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated`.
+
+**CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile**: The `--log` option
+names a metadata file that the project reads; after the load the log file is refused as a file of the project and the
+metadata file keeps its content. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile`.
 
 **CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten**: A plain Markdown file (no project, no
 theme) with a link to an anchor that does not exist is compiled without and with `--strict`; the first run writes a

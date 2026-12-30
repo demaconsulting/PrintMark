@@ -36,7 +36,8 @@ N/A - standard test environment.
 - A log file that is the same file as an input file, a project file, a theme file, or the output file (also through a
   link, a hard link, or when neither exists yet) is refused with an `InvalidOperationException` before it is opened, so
   the file keeps its content; for a run with a project file the log is opened after the project is loaded and compared
-  with the files that the project lists, and a pending log is opened by the disposal, so that no entry is lost;
+  with the files that the project lists, and a pending log is never opened by the disposal (a run that ends before the
+  files are known leaves no log);
   any other log file is opened as before. An existing log file is replaced when the new log is opened, and a hard link
   at the log path is replaced as a name, so the file it shared content with keeps its content.
 - Without file access options the scope is trusted (follow, no roots, the working directory as base); `--file-access`
@@ -180,10 +181,10 @@ tested by `Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope`.
 operation with an `ObjectDisposedException`, so the scope was released. This scenario is tested by
 `Context_Dispose_ReleasesFileScope`.
 
-**Context_Dispose_PendingLog_OpensLogWithEntries**: A context for a run with a project file and a `--log` option writes
-one entry and is disposed without the log ever having been opened; the disposal opens the log, and the entry is in it,
-so an early failure of such a run is not lost. This scenario is tested by
-`Context_Dispose_PendingLog_OpensLogWithEntries`.
+**Context_Dispose_PendingLog_DoesNotOpenTheLog**: A context for a run with a project file and a `--log` option writes
+one entry and is disposed without the log ever having been opened; the log file is not created, because its path was
+never compared with the files of the project and opening it could replace one. This scenario is tested by
+`Context_Dispose_PendingLog_DoesNotOpenTheLog`.
 
 **Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry**: A silent context with a log file is disposed and
 then `WriteLine` is called; nothing is thrown and the closed log file holds no late entry. A failure to write a log

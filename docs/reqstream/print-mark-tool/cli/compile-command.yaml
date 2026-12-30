@@ -203,13 +203,16 @@ sections:
               - id: PrintMark-CompileCommand-LogNotProjectFile
                 title: >-
                   The CompileCommand class shall, once a project is loaded, refuse a log file that is an input file of
-                  the project, the output file of the run, a theme file, or a file that a theme extends, with an error
-                  and exit code 1, before the log is opened, and shall leave those files unchanged.
+                  the project, the output file of the run, a theme file, a metadata file, or a file that a theme or an
+                  imported project extends, with an error and exit code 1, before the log is opened, and shall leave
+                  those files unchanged; a run that ends before the project is loaded (a usage error, a missing project
+                  file) shall open no log, so that a log that names a file the project imports cannot replace it.
                 justification: |
                   The log replaces whatever is at its path, and the files of a project and the files that a theme
                   extends are known only after they are loaded, so `--log chapter.md` would erase a chapter that the
-                  project lists and `--log base.yaml` the theme that another theme extends. The comparison with the
-                  project file itself
+                  project lists and `--log base.yaml` the theme that another theme extends. A usage error is found
+                  before anything is loaded, when those files are not known, so the log is left unopened and the
+                  messages stay on the console. The comparison with the project file itself
                   is made by the context when the command line is read.
                 tests:
                   - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
@@ -218,7 +221,9 @@ sections:
                   - CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
-                  - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog
+                  - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorStaysOnConsoleAndNoLogIsCreated
+                  - CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated
+                  - CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile
 
               - id: PrintMark-CompileCommand-ProjectOverrides
                 title: >-

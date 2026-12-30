@@ -1106,11 +1106,11 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Test that a project run that fails before the project is loaded (a missing project file) still writes its
-    ///     error to the log.
+    ///     Test that a project run that fails before the project is loaded (a missing project file) reports the error on
+    ///     the console and does not create the log, whose path could be a file that the project imports.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog()
+    public void CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorStaysOnConsoleAndNoLogIsCreated()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -1118,9 +1118,10 @@ public class ProjectCommandTests
 
         // Act
         var originalError = Console.Error;
+        var error = new StringWriter();
         try
         {
-            Console.SetError(TextWriter.Null);
+            Console.SetError(error);
             Assert.Equal(1, Program.Execute([folder.PathOf("missing.yaml"), "-o", folder.PathOf("o.pdf"), "--log", log], Program.Run));
         }
         finally
@@ -1129,6 +1130,38 @@ public class ProjectCommandTests
         }
 
         // Assert
-        Assert.Contains("was not found", File.ReadAllText(log), StringComparison.Ordinal);
+        Assert.Contains("was not found", error.ToString(), StringComparison.Ordinal);
+        Assert.False(File.Exists(log));
+    }
+
+    /// <summary>
+    ///     Test that a usage error found before the project is loaded (<c>--output</c> with <c>--output-dir</c>) never
+    ///     opens a log that names a project that the defaults file imports: the imported project stays as it was.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated()
+    {
+        // Arrange: a defaults file in one folder that imports a shared project from another
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var shared = folder.WriteText("theme/shared.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nmetadata: {title: Shared}\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        folder.WriteText("docs/a/intro.md", "# Intro\n");
+        var definition = folder.WriteText("docs/a/definition.yaml", "input-files: [intro.md]\nx-printmark: {project: ../../theme/shared.yaml, base: defaults-file}\n");
+        var before = File.ReadAllText(shared);
+
+        // Act
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(TextWriter.Null);
+            var exit = Program.Execute([definition, "--log", shared, "--output", folder.PathOf("x.pdf"), "--output-dir", folder.PathOf("out")], Program.Run);
+            Assert.Equal(1, exit);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // Assert
+        Assert.Equal(before, File.ReadAllText(shared));
     }
 }

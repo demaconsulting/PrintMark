@@ -105,8 +105,6 @@ internal static class CompileCommand
         // The exact output file and the output folder are two ways to answer one question, so they are not combined
         if (!CheckOutputOptions(context))
         {
-            // Nothing was loaded, so no file can collide with the log; open it for the messages so far
-            context.OpenPendingLog([]);
             return;
         }
 
@@ -120,8 +118,6 @@ internal static class CompileCommand
         // Check the command line and the environment before any file is read
         if (!CheckArguments(context) || !TryGetCreationDate(context, out var creationDate))
         {
-            // Nothing was loaded, so no file of a project can collide with the log; open it for the messages so far
-            context.OpenPendingLog([]);
             return;
         }
 
@@ -177,11 +173,10 @@ internal static class CompileCommand
     /// </remarks>
     private static void RunProject(Context context)
     {
-        // Check the command line and the environment before any file is read
+        // Check the command line and the environment before any file is read; a failure here leaves a deferred log
+        // unopened (the files that the project and its themes import are not known, and the log must never replace one)
         if (!CheckProjectArguments(context, out var projectFile) || !TryGetCreationDate(context, out var creationDate))
         {
-            // Nothing was loaded, so no file of a project can collide with the log; open it for the messages so far
-            context.OpenPendingLog([]);
             return;
         }
 
@@ -265,7 +260,7 @@ internal static class CompileCommand
         // PDF file over one of them would destroy the settings of the next run, so it is refused before anything is written
         if (project.ConfigurationFiles.Concat(context.ThemeFiles).FirstOrDefault(file => context.IsSameFile(file, output)) is { } configuration)
         {
-            context.WriteError($"Error: The output file '{output}' is also a theme file or a project file ('{configuration}')");
+            context.WriteError($"Error: The output file '{output}' is also a theme file or a project file, or another file that configures the document ('{configuration}')");
             return;
         }
 
