@@ -42,8 +42,12 @@ valid, a limit that is off by one, a line that is wrong, or an exception that le
   `Null`, and `NULL` are rejected as a map key at the line of the key, and the same words in quotes are text keys.
 - `YamlReader_Read_ForbiddenConstruct_IsRejected`: a tag, a merge key, an alias of an unknown anchor, and an alias of a
   node that contains it are rejected at their lines.
-- `YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey` and `YamlReader_Read_DuplicateKeyThroughAlias_IsRejected`: the
-  second occurrence is reported, whether it is plain, quoted, in a flow map, or an alias.
+- `YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey` and
+  `YamlReader_Read_DuplicateKeyThroughAlias_IsRejectedAtTheSecondKey`: the second occurrence is reported at its own
+  line, whether it is plain, quoted, in a flow map, or an alias (in either order, with the text of the anchored key, at
+  the alias and not at the anchor).
+- `YamlReader_Read_EmptyItemOrValue_IsRejectedAtItsOwnLine`: an empty item of a list and an empty value of a key are
+  reported as a null at their own line, and not at the opening of the list or the map.
 - `YamlReader_Read_VeryDeepNesting_IsRejectedByDepthCap`, `YamlReader_Read_DepthAtLimit_AcceptedAndOneMoreRejected`,
   `YamlReader_Read_TooManyNodes_IsRejected`, and `YamlReader_Read_TextOverSizeCap_IsRejected`: the three limits, at the
   boundary and beyond.
@@ -65,8 +69,8 @@ valid, a limit that is off by one, a line that is wrong, or an exception that le
   `FALSE` are booleans; `yes`, `No`, `on`, `off`, `y`, `n`, `tRue`, `1`, and the quoted `"true"` are refused with an
   error.
 - `YamlBinder_AsInt_CoreDecimalIntegers_AreAcceptedAndOtherFormsRefused`: `3`, `+3`, `-3`, and `007` are integers where
-  the range allows them; `0o14`, `0x1F`, `1.0`, `1e1`, `3 `, `+`, and a number beyond the range of an integer are
-  refused.
+  the range allows them; `0o14`, `0x1F`, `1.0`, `1e1`, `+`, `--3`, the quoted `"3"`, `12` (beyond the range of the
+  test), and `99999999999` (beyond the range of an integer) are refused.
 - `YamlScalar_TypedValues_FollowTheCoreSchemaInProjectThemeAndFrontMatter`: `strict: TRUE` in a project file, a theme
   setting `justify: True` and a `weight: +400`, and a front matter `title` are read through the loaders with the Core
   forms.

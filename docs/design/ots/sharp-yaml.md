@@ -34,14 +34,15 @@ which report the file and line of each setting, and a typed object cannot give t
 
 ### Integration Pattern
 
-SharpYaml is a runtime dependency referenced by the package reference of the library project and shipped as a
-dependency of the NuGet package. Only the `YamlReader` unit uses it, as strict YAML 1.2 with the Core schema and no
-relaxed or pre-processed input: it calls `YamlSerializer.Deserialize<YamlElement>` once per text with explicit options
-(the Core schema, a nesting limit of 32 levels, an alias expansion limit of 50,000 nodes, and the name of the file),
-then reads the events of the text with `Parser.CreateParser` to refuse a second document that has content (the model
-leaves later documents unread), and converts the model into an immutable tree of its own, in which it refuses a repeated
-key, a tag, the merge key, a null, and a key that is not text, and counts the nodes and the depth again so that the
-expansion of an alias is counted node by node. The conversion is the only code that handles SharpYaml types, and
+SharpYaml is a runtime dependency referenced by the package reference of the library project and shipped as a dependency
+of the NuGet package. Only the `YamlReader` unit uses it, as strict YAML 1.2 with the Core schema and no relaxed or
+pre-processed input: it calls `YamlSerializer.Deserialize<YamlElement>` once per text with explicit options (the Core
+schema, a nesting limit of 32 levels, an alias expansion limit of 50,000 nodes, and the name of the file), then reads
+the events of the text with `Parser.CreateParser` to refuse a second document that has content (the model leaves later
+documents unread) and a repeated key (the events know where an alias is written, and the model does not), and converts
+the model into an immutable tree of its own, in which it refuses a tag, the merge key, a null (an empty item or value is
+an empty plain scalar at its own position), and a key that is not text, and counts the nodes and the depth again so that
+the expansion of an alias is counted node by node. The conversion is the only code that handles SharpYaml types, and
 nothing of SharpYaml escapes the unit. The serializer reports a duplicate key only for typed objects, and
 `YamlSerializerOptions.DuplicateKeyHandling` has no effect on the model, which is why the reader checks the keys itself.
 The reader treats a `YamlException` as invalid YAML and reports its reason and line. The features are verified by direct

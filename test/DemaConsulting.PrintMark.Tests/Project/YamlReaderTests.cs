@@ -184,17 +184,46 @@ public class YamlReaderTests
     }
 
     /// <summary>
-    ///     Proves that a key that an alias repeats is a duplicate too.
+    ///     Proves that a key that an alias repeats is a duplicate too, in either order, and that it is reported where the
+    ///     second key is written (the alias, or the plain key), and not at the anchor.
     /// </summary>
-    [Fact]
-    public void YamlReader_Read_DuplicateKeyThroughAlias_IsRejected()
+    [Theory]
+    [InlineData("first: &k key\nmap:\n  key: 1\n  *k : 2\n", 4)]
+    [InlineData("first: &k key\nmap:\n  *k : 1\n  key: 2\n", 4)]
+    [InlineData("first: &k key\nmap:\n  *k : 1\n  *k : 2\n", 4)]
+    [InlineData("first: &k key\nmap: {key: 1, *k : 2}\n", 2)]
+    public void YamlReader_Read_DuplicateKeyThroughAlias_IsRejectedAtTheSecondKey(string text, int line)
     {
         // Arrange / Act: the alias stands for the text of the anchored key
-        var (node, diagnostics) = Read("first: &k key\nmap:\n  *k : 1\n  key: 2\n");
+        var (node, diagnostics) = Read(text);
+
+        // Assert: the key text is the anchored text, and the line is that of the second occurrence
+        Assert.Null(node);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Contains("\u0027key\u0027", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(line, diagnostic.Line);
+    }
+
+    /// <summary>
+    ///     Proves that an item or a value with no content is reported at its own line (and not at the opening of the list
+    ///     or the map that holds it), so that the author finds the empty item.
+    /// </summary>
+    [Theory]
+    [InlineData("items:\n  - a\n  -\n", 3)]
+    [InlineData("items:\n  - a\n  -\n  - b\n", 3)]
+    [InlineData("- a\n-\n", 2)]
+    [InlineData("m:\n  a: 1\n  b:\n  c: 2\n", 3)]
+    [InlineData("m:\n  - x: 1\n    y:\n", 3)]
+    public void YamlReader_Read_EmptyItemOrValue_IsRejectedAtItsOwnLine(string text, int line)
+    {
+        // Act
+        var (node, diagnostics) = Read(text);
 
         // Assert
         Assert.Null(node);
-        Assert.Contains("'key'", Assert.Single(diagnostics).Message, StringComparison.Ordinal);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, line), (diagnostic.Code, diagnostic.Line));
+        Assert.Contains("none", diagnostic.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

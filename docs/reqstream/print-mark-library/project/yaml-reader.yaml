@@ -59,7 +59,8 @@ sections:
                   - YamlReader_Read_QuotedNullKey_IsText
                   - YamlReader_Read_ForbiddenConstruct_IsRejected
                   - YamlReader_Read_DuplicateKey_IsRejectedAtSecondKey
-                  - YamlReader_Read_DuplicateKeyThroughAlias_IsRejected
+                  - YamlReader_Read_DuplicateKeyThroughAlias_IsRejectedAtTheSecondKey
+                  - YamlReader_Read_EmptyItemOrValue_IsRejectedAtItsOwnLine
                   - YamlReader_Read_MergeKey_IsNeverMerged
                   - YamlReader_Read_SecondDocument_IsRefusedOnlyWithContent
                   - YamlReader_Read_MarkerBlock_ReadsFirstDocumentOnly

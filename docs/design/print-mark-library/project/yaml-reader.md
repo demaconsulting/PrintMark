@@ -38,19 +38,21 @@ Preconditions: no argument is null. Text longer than 1,048,576 characters (`MaxT
 Otherwise `YamlSerializer.Deserialize<YamlElement>` reads the first document into the model with the Core schema, a
 nesting limit of 32 levels (`MaxDepth`), an alias expansion limit of 50,000 nodes (`MaxNodes`), and the name of the
 file. The event parser then reads the text to find a second document that has content (an empty one, such as the closing
-marker of a metadata file, is no problem). A recursive converter then builds the tree from the model; it counts depth
-and nodes again, because the serializer counts the depth of collections only and an alias expands to nodes that the
-converter counts one by one. The root is at depth 1 and scalars, sequences, and maps all count as one node each; the
-converter rejects a node whose depth is above 32 and the node that is number 50,001, so exactly the limit is accepted.
-The converter rejects, at the line of the construct: a tag; a merge key (which YAML 1.2 does not define, so that nobody
-expects a merge); a plain null scalar (empty, `~`, `null`, `Null`, `NULL`) as a value with the advice to write `none`,
-`enabled: false`, or to omit the key, and the same spellings as a map key; a key that is not a scalar; a repeated key in
-one map, whether the repeat is plain, quoted, or an alias (the serializer leaves this to the caller, and the option
-`DuplicateKeyHandling` has no effect on the model); nesting deeper than the limit; and more nodes than the limit.
-Anchors and aliases are accepted within the limits; an alias of an unknown anchor and an alias of a node that contains
-it are syntax errors of the serializer. A quoted null word, as a value or as a key, is ordinary text. An empty first
-document gives no node and no problem. Every problem is added to `diagnostics` with the code `PM0012`, the severity
-`errorSeverity`, the name of the source, and the line plus `lineOffset`; a limit problem names the limit
+marker of a metadata file, is no problem) and a repeated key in a map, whether the repeat is plain, quoted, or an alias
+(the serializer leaves this to the caller, and the option `DuplicateKeyHandling` has no effect on the model); only the
+events know where an alias is written, so the problem is reported at the alias, with the text of the anchored scalar. A
+recursive converter then builds the tree from the model; it counts depth and nodes again, because the serializer counts
+the depth of collections only and an alias expands to nodes that the converter counts one by one. The root is at depth 1
+and scalars, sequences, and maps all count as one node each; the converter rejects a node whose depth is above 32 and
+the node that is number 50,001, so exactly the limit is accepted. The converter rejects, at the line of the construct: a
+tag; a merge key (which YAML 1.2 does not define, so that nobody expects a merge); a plain null scalar (empty, `~`,
+`null`, `Null`, `NULL`) as a value with the advice to write `none`, `enabled: false`, or to omit the key, and the same
+spellings as a map key; a key that is not a scalar; nesting deeper than the limit; and more nodes than the limit. An
+item of a list or a value of a key with no content is an empty plain scalar at its own line, and is reported as a null
+at that line. Anchors and aliases are accepted within the limits; an alias of an unknown anchor and an alias of a node
+that contains it are syntax errors of the serializer. A quoted null word, as a value or as a key, is ordinary text. An
+empty first document gives no node and no problem. Every problem is added to `diagnostics` with the code `PM0012`, the
+severity `errorSeverity`, the name of the source, and the line plus `lineOffset`; a limit problem names the limit
 (`The file is larger than the limit of 1048576 characters.` at line 1,
 `The nesting is deeper than the limit of 32 levels.`, `The file has more than the limit of 50000 nodes.`; the nesting
 limit of the serializer is reported as `The YAML is not valid: The maximum nesting depth of 32 has been exceeded.`). The

@@ -105,8 +105,8 @@ internal static class YamlReader
             };
             var root = YamlSerializer.Deserialize<YamlElement>(text, options);
 
-            // The deserializer ignores everything after the first document
-            builder.CheckSingleDocument(text);
+            // The deserializer ignores everything after the first document and accepts a repeated key
+            builder.CheckEvents(text);
 
             // An empty document (a file with no content, or only a marker) is "nothing", not a null value
             return root is null or YamlValue { Scalar: { Style: ScalarStyle.Plain, Value: null or "" } }
@@ -158,32 +158,128 @@ internal static class YamlReader
             diagnostics.Add(new Diagnostic(severity, DiagnosticCodes.ProjectFileProblem, message, source, line + lineOffset));
 
         /// <summary>
-        ///     Rejects a second document that has content; empty documents (the closing marker of a metadata file) pass.
+        ///     Reads the events of the text to check what the model does not: a second document that has content (empty
+        ///     documents, such as the closing marker of a metadata file, pass) and a repeated key in a map.
         /// </summary>
+        /// <remarks>
+        ///     The repeated key is found here and not in the model, because only the events know where an alias stands: a
+        ///     key that is an alias is reported at the alias, and its text is the text of the anchored scalar. A key that is
+        ///     a collection is not compared; the converter refuses it as a key that is not text.
+        /// </remarks>
         /// <param name="text">The YAML text.</param>
-        /// <exception cref="RejectedException">Thrown, after the problem is reported, when a later document has content.</exception>
-        public void CheckSingleDocument(string text)
+        /// <exception cref="RejectedException">Thrown, after the problem is reported, for the first problem found.</exception>
+        public void CheckEvents(string text)
         {
             using var reader = new StringReader(text);
             var parser = Parser.CreateParser(reader, MaxDepth);
             var documents = 0;
+            var firstOfLaterDocument = false;
+
+            // The text of the scalar that each anchor names (null on a collection), and one entry for each open collection:
+            // the keys of a map, or null for a sequence
+            var anchors = new Dictionary<string, string?>(StringComparer.Ordinal);
+            var open = new Stack<MappingKeys?>();
 
             while (parser.MoveNext())
             {
-                if (parser.Current is not DocumentStart || ++documents == 1)
+                switch (parser.Current)
                 {
-                    continue;
-                }
-
-                // A later document must be empty: its first event is an empty plain scalar
-                if (parser.MoveNext() &&
-                    parser.Current is { } first and not Scalar { Style: ScalarStyle.Plain, Value: null or "", Tag: null or "", Anchor: null or "" })
-                {
-                    throw Reject(first.Start, "Only one YAML document is allowed; remove the extra '---' section.");
+                    case DocumentStart:
+                        anchors.Clear();
+                        open.Clear();
+                        firstOfLaterDocument = ++documents > 1;
+                        break;
+                    case MappingEnd or SequenceEnd:
+                        open.Pop();
+                        break;
+                    case Scalar or AnchorAlias or MappingStart or SequenceStart:
+                        var node = parser.Current;
+                        CheckLaterDocument(node, ref firstOfLaterDocument);
+                        CheckNode(node, anchors, open);
+                        break;
                 }
             }
         }
 
+        /// <summary>
+        ///     Rejects the first node of a later document unless it is an empty plain scalar.
+        /// </summary>
+        /// <param name="node">The node event.</param>
+        /// <param name="firstOfLaterDocument">Whether the node is the first of a document after the first; cleared here.</param>
+        private void CheckLaterDocument(ParsingEvent node, ref bool firstOfLaterDocument)
+        {
+            if (!firstOfLaterDocument)
+            {
+                return;
+            }
+
+            firstOfLaterDocument = false;
+            if (node is not Scalar { Style: ScalarStyle.Plain, Value: null or "", Tag: null or "", Anchor: null or "" })
+            {
+                throw Reject(node.Start, "Only one YAML document is allowed; remove the extra '---' section.");
+            }
+        }
+
+        /// <summary>
+        ///     Checks one node event: a key that repeats, then the anchor it names, then the collection it opens.
+        /// </summary>
+        /// <param name="node">The node event: a scalar, an alias, or the start of a collection.</param>
+        /// <param name="anchors">The anchors of the document so far.</param>
+        /// <param name="open">The open collections.</param>
+        private void CheckNode(ParsingEvent node, Dictionary<string, string?> anchors, Stack<MappingKeys?> open)
+        {
+            // A node inside a map is alternately a key and a value; the text of a key is its text, or the text of the scalar
+            // that an alias stands for, and the place of a key is where it is written, so an alias is reported at the alias
+            var keys = open.Count > 0 ? open.Peek() : null;
+            var isKey = keys?.NextIsKey() == true;
+            var keyText = node switch
+            {
+                Scalar scalar => scalar.Value ?? string.Empty,
+                AnchorAlias alias => anchors.GetValueOrDefault(alias.Value),
+                _ => null,
+            };
+
+            if (isKey && keyText is not null && !keys!.Seen.Add(keyText))
+            {
+                throw Reject(node.Start, $"The key '{keyText}' appears more than once in the same map.");
+            }
+
+            if (node is NodeEvent { Anchor: { Length: > 0 } anchor })
+            {
+                anchors[anchor] = node is Scalar anchored ? anchored.Value ?? string.Empty : null;
+            }
+
+            if (node is MappingStart)
+            {
+                open.Push(new MappingKeys());
+            }
+            else if (node is SequenceStart)
+            {
+                open.Push(null);
+            }
+        }
+
+        /// <summary>
+        ///     The keys seen so far in one map, and the position in its alternation of keys and values.
+        /// </summary>
+        private sealed class MappingKeys
+        {
+            /// <summary>
+            ///     The number of nodes seen in the map.
+            /// </summary>
+            private int _count;
+
+            /// <summary>
+            ///     Gets the texts of the keys seen so far.
+            /// </summary>
+            public HashSet<string> Seen { get; } = new(StringComparer.Ordinal);
+
+            /// <summary>
+            ///     Counts the next node of the map.
+            /// </summary>
+            /// <returns><see langword="true"/> when the node is a key, and <see langword="false"/> when it is a value.</returns>
+            public bool NextIsKey() => _count++ % 2 == 0;
+        }
         /// <summary>
         ///     Builds the node of an element.
         /// </summary>
@@ -277,6 +373,13 @@ internal static class YamlReader
         }
 
         /// <summary>
+        ///     Creates the exception for a null element in the model of SharpYaml, which an OTS test shows it never holds: an
+        ///     empty item or value is an empty plain scalar with its own position.
+        /// </summary>
+        /// <returns>The exception.</returns>
+        private static InvalidOperationException NullElement() => new("The YAML library gave no node for an element.");
+
+        /// <summary>
         ///     Builds a sequence.
         /// </summary>
         /// <param name="sequence">The sequence element.</param>
@@ -287,10 +390,9 @@ internal static class YamlReader
             var items = new List<YamlNode>(sequence.Count);
             foreach (var item in sequence)
             {
-                // A null element is an item with no value: the same null that a scalar can be
-                items.Add(item is null
-                    ? throw Reject(sequence.SequenceStart.Start, "A null (empty) value is not supported; use 'none', 'enabled: false', or omit the key.")
-                    : Convert(item, depth + 1));
+                // An item with no value is an empty plain scalar at its own place (the null of the YAML text), which the
+                // conversion of a scalar reports; the model never holds a null element
+                items.Add(Convert(item ?? throw NullElement(), depth + 1));
             }
 
             var start = sequence.SequenceStart.Start;
@@ -298,7 +400,7 @@ internal static class YamlReader
         }
 
         /// <summary>
-        ///     Builds a map and rejects merge keys, non-text keys, null keys, and duplicate keys.
+        ///     Builds a map and rejects merge keys, non-text keys, and null keys.
         /// </summary>
         /// <param name="mapping">The map element.</param>
         /// <param name="depth">The depth of the map.</param>
@@ -306,7 +408,6 @@ internal static class YamlReader
         private YamlMap ConvertMap(YamlMapping mapping, int depth)
         {
             var entries = new List<YamlEntry>(mapping.Count);
-            var keys = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var (keyElement, valueElement) in mapping)
             {
@@ -327,15 +428,9 @@ internal static class YamlReader
                     throw Reject(key.Start, "A null (empty) key is not supported.");
                 }
 
+                // A repeated key was found in the events; a key with no value has an empty plain scalar, which is reported
                 var keyText = key.Value ?? string.Empty;
-                if (!keys.Add(keyText))
-                {
-                    throw Reject(key.Start, $"The key '{keyText}' appears more than once in the same map.");
-                }
-
-                var value = valueElement is null
-                    ? throw Reject(key.Start, "A null (empty) value is not supported; use 'none', 'enabled: false', or omit the key.")
-                    : Convert(valueElement, depth + 1);
+                var value = Convert(valueElement ?? throw NullElement(), depth + 1);
                 entries.Add(new YamlEntry(keyText, key.Start.Line + 1 + lineOffset, key.Start.Column + 1, value));
             }
 

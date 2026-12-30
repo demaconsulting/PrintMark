@@ -265,6 +265,24 @@ public class SharpYamlTests
     }
 
     /// <summary>
+    ///     Proves that an item of a sequence and the value of a key with no content are empty plain scalars that carry their
+    ///     own position, and never a missing node, so that the reader reports them at their own line.
+    /// </summary>
+    [Fact]
+    public void SharpYaml_Deserialize_EmptyItemAndValue_AreEmptyPlainScalarsAtTheirOwnPlace()
+    {
+        // Act: an empty item on the third line, and an empty value on the second line of a map
+        var items = Assert.IsType<YamlSequence>(Assert.IsType<YamlMapping>(Load("items:\n  - a\n  -\n"))["items"]);
+        var map = Assert.IsType<YamlMapping>(Load("a: 1\nb:\nc: 2\n"));
+
+        // Assert: scalars, empty and plain, at line 2 (from zero) and line 1
+        var item = Assert.IsType<YamlValue>(items[1]).Scalar;
+        Assert.Equal((string.Empty, ScalarStyle.Plain, 2), (item.Value ?? string.Empty, item.Style, item.Start.Line));
+        var value = Assert.IsType<YamlValue>(map["b"]).Scalar;
+        Assert.Equal((string.Empty, ScalarStyle.Plain, 1), (value.Value ?? string.Empty, value.Style, value.Start.Line));
+    }
+
+    /// <summary>
     ///     Proves that malformed YAML is refused with a <see cref="YamlException"/> that carries the zero-based position
     ///     where the problem starts and a reason without a position of its own, so that the message can name the line: an
     ///     unclosed quote, a tab used for indentation, an inconsistent indentation, and an unclosed flow sequence are

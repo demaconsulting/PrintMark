@@ -50,6 +50,8 @@ round), or a malformed text that is accepted is a failure.
   events of a stream of two documents give two document starts and two document ends.
 - `SharpYaml_Deserialize_EmptyTextAndMarker_GiveNoNodeAndAnEmptyScalar` (`PrintMark-OTS-SharpYaml-Documents`): an empty
   text and a text of only a comment give no node, and a marker alone gives an empty plain scalar.
+- `SharpYaml_Deserialize_EmptyItemAndValue_AreEmptyPlainScalarsAtTheirOwnPlace` (`PrintMark-OTS-SharpYaml-Documents`):
+  an empty item of a sequence and the empty value of a key are empty plain scalars at the line where they are written.
 - `SharpYaml_Deserialize_MalformedText_ThrowsExceptionWithPositionAndReason` (`PrintMark-OTS-SharpYaml-SyntaxErrors`):
   an unclosed quote, a tab used for indentation, an inconsistent indentation, and an unclosed flow sequence each raise a
   `YamlException` (or a subclass) with the zero-based line of the problem and a reason that has no position of its own,

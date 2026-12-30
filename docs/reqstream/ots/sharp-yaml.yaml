@@ -92,8 +92,9 @@ sections:
             title: >-
               SharpYaml shall read the first document of a stream into the model (a repeated key is not refused, and
               later documents are not read), shall give no node for an empty text or a text of only comments and an
-              empty plain scalar for a marker alone, and shall report each document of a stream with its own start and
-              end events in the event parser.
+              empty plain scalar for a marker alone, shall give an item or a value with no content as an empty plain
+              scalar at its own position (never a missing node), and shall report each document of a stream with its own
+              start and end events in the event parser.
             justification: |
               A metadata file starts and ends with a document marker, and a repeated key and a second document must be
               found by the reader itself, which can do so only when the events show every document and the model is
@@ -102,6 +103,7 @@ sections:
             tests:
               - SharpYaml_Deserialize_RepeatedKeyAndSecondDocument_AreNotRefusedButTheEventsShowThem
               - SharpYaml_Deserialize_EmptyTextAndMarker_GiveNoNodeAndAnEmptyScalar
+              - SharpYaml_Deserialize_EmptyItemAndValue_AreEmptyPlainScalarsAtTheirOwnPlace
 
           - id: PrintMark-OTS-SharpYaml-SyntaxErrors
             title: >-
