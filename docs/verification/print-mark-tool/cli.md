@@ -196,6 +196,21 @@ from the front matter of the collection. This scenario is tested by
 `--output-dir`; the exit code is 1, the error stream names both options, and neither the file nor the folder exists.
 This scenario is tested by `CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing`.
 
+**CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing**: `Program.Main` is run with a native
+project that has no `output` and `--output-dir`; the exit code is 1, the error stream says that the project has no
+`output`, and the folder does not exist (no file is named after the title). This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing`.
+
+**CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
+file and `--output-dir`; the exit code is 1, the error stream says that `--output-dir` holds the file that the `output`
+of a project names, and the folder does not exist. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
+
+**CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
+file and `--output-dir " "`; the exit code is 1, the error stream says that `--output-dir` requires a folder, and no PDF
+file is written. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing`.
+
 **CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
 run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
 exist; the folders are created and the file is written, then a stale file is put at the output path and the run is

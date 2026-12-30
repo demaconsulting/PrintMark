@@ -500,8 +500,17 @@ reads the PDF file back.
   names the file from the metadata; with an output folder in another scratch folder (that does not exist) and a content
   scope that reaches only `docs`, the project loads without a diagnostic, compiling through a scope that may write there
   creates the folder and writes the file with the name of the shared project (and the title in its information); the
-  same project without the folder is named beside the shared project; and an exact output file together with the folder
-  is an `ArgumentException`.
+  same project without the folder is named beside the shared project.
+- `PrintMarkLibrary_OutputDirectory_ProjectWithoutOutput_IsAnErrorAndNoFileIsNamed`
+  (`PrintMark-Lib-OutputDirectoryNeedsOutput`): a Pandoc defaults file with a title and no `output`, and a list of
+  Markdown files with a title override, loaded with an output folder, each have errors with a single `PM0012` error that
+  says that the project has no `output`, no output path, and the folder is not created; compiling the project without an
+  output path is an `ArgumentException`, so no file name is made from the title.
+- `PrintMarkLibrary_OutputDirectory_WithExactOutputFile_IsRefused` (`PrintMark-Lib-OutputDirectoryWithOutput`): an exact
+  output file together with an output folder is an `ArgumentException` that names `overrides`, and neither the folder
+  nor the file is created.
+- `PrintMarkLibrary_OutputDirectory_EmptyFolder_IsRefused` (`PrintMark-Lib-OutputDirectoryEmpty`): an empty and a
+  white-space output folder are each an `ArgumentException` that names `overrides`, for `Load` and for `LoadFiles`.
 - `PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture` (`PrintMark-Lib-ProjectFile`): A back-cover
   part is the last page of the document and has neither a header nor a footer.
 - `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc

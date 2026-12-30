@@ -57,8 +57,8 @@ Markdown files or one project file, not both.
 | --- | --- |
 | `<input.md>...` | One or more Markdown files, joined in the order given. |
 | `<project.yaml>`, `--project <file>` | A project file (native, or Pandoc defaults) instead of Markdown files. |
-| `-o`, `--output <file>` | The PDF file as written; needed without `output` or `--output-dir`. |
-| `--output-dir <folder>` | Folder for the file `output` names (else `{title}.pdf`); not with `-o`. |
+| `-o`, `--output <file>` | The PDF file as written; needed when the project has no `output`. |
+| `--output-dir <folder>` | Folder for the file that the project's `output` names; not with `-o`. |
 | `--title <text>` | The title; default: the first level-1 heading, else the file name. |
 | `--author <text>`, `--subject <text>` | The author and subject. |
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
@@ -77,8 +77,8 @@ Markdown files or one project file, not both.
 **Projects.** A native project (`printmark.yaml`, key `printmark: 1`) sets the metadata, themes, and parts of a
 document. Any other YAML file is read as Pandoc defaults (paths: see [[project]]). Metadata, lowest level first: front
 matter, metadata
-files, the project `metadata`, then `--meta`, `--title`, `--author`. With `--theme`, `--strict`, `--meta`, or
-`--output-dir`, Markdown files form a one-part project.
+files, the project `metadata`, then `--meta`, `--title`, `--author`. With `--theme`, `--strict`, or `--meta`, Markdown
+files form a one-part project.
 
 **General options.**
 

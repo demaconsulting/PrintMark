@@ -58,8 +58,8 @@ instead (see *Output Name and Output Folder* in *Project Files*). A project file
 | `<input.md>...` | Markdown files to compile, joined in the order given |
 | `<project.yaml>` | A project file instead of Markdown files (a name that ends in `.yaml` or `.yml`) |
 | `--project <file>` | The same, with an explicit option |
-| `-o`, `--output <file>` | The PDF file, used as written; required unless `output` or `--output-dir` is set |
-| `--output-dir <folder>` | The folder of the file that `output` names (else `{title}.pdf`); not with `-o` |
+| `-o`, `--output <file>` | The PDF file, used as written; required unless the project sets `output` |
+| `--output-dir <folder>` | The folder of the file that the project's `output` names; not with `-o` |
 | `--theme <file>` | A theme file, applied after the theme files of the project; repeatable |
 | `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
@@ -69,11 +69,15 @@ Files*; `--output-dir` puts that file in a folder of your choice, see *Output Na
 Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
 only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
 `--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
-as well. So does `--output-dir`, which needs the title of that project for the default file name. The themes layer in
+as well. The themes layer in
 the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so `--file-access` and
 `--allow-root` do not apply to it, and the fonts and images that it names are read from its own folder only, see *Host
 Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid is an error, and a key
 that PrintMark does not know is a warning that names the file and the line (an error with `--strict`).
+
+`--output-dir` always names a file through a project, so it needs a project file whose `output` is set: for Markdown
+files on the command line (which have no project) it is a usage error, and for a project without `output` it is an error
+that names the missing `output`; use `--output <file.pdf>` instead in both cases.
 
 ## Options That Set Document Values
 

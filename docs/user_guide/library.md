@@ -89,8 +89,10 @@ write to a stream and return bytes, like the overloads for sources.
 
 `OutputDirectory` is the library counterpart of `--output-dir`: the `output` template of the project is expanded as
 usual from the metadata (a field without a value is a `PM0012` error and `ResolvedOutputPath` is `null`) and the
-result is joined to this folder instead of the folder of the project file; a project without `output` (or a list of
-Markdown files) gets `{title}.pdf`. The folder is chosen by the host, so the loader does not confine it and it need not
+result is joined to this folder instead of the folder of the project file. A project without `output` (a Pandoc defaults
+file whose shared project sets none, or a list of Markdown files) has no file name for the folder to hold: the load has
+a `PM0012` error, `ResolvedOutputPath` is `null`, and no name is invented from the title. The folder is chosen by the
+host, so the loader does not confine it and it need not
 exist, and the scope that writes the file (`Compile(project, scope)`) decides whether it may be written and creates the
 missing folders. `Output` and `OutputDirectory` cannot both be set, and the folder must not be empty:
 `Load` and `LoadFiles` throw an `ArgumentException` for either mistake.

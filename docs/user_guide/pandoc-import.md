@@ -15,8 +15,8 @@ file expects, which is the repository root for the files of this repository:
 printmark docs/user_guide/definition.yaml --output guide.pdf --theme docs/theme/dema.theme.yaml
 ```
 
-A defaults file has no `output`, no `theme`, and no `pdfa` of its own, so give the output with `--output` (or the folder
-with `--output-dir`, which names the file after the title), and the look
+A defaults file has no `output`, no `theme`, and no `pdfa` of its own, so give the output with `--output` (or set
+`output` in a shared project or an `x-printmark` frame, and choose the folder with `--output-dir`), and the look
 with `--theme` (PrintMark uses its built-in theme otherwise), or put the settings in an `x-printmark` frame, see
 *One Defaults File for a Full Document*. The other options of the tool, such as `--meta`, `--strict`, and `--pdfa`,
 apply as they do for a native project.

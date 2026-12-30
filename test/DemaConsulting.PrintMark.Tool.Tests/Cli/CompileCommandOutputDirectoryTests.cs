@@ -6,8 +6,9 @@ namespace DemaConsulting.PrintMark.Tool.Tests.Cli;
 
 /// <summary>
 ///     Unit tests for the output folder of the CompileCommand class (<c>--output-dir</c>): the name of the file comes from
-///     the <c>output</c> template of the project (or is the title of a document that has none), the folder is created
-///     and may lie outside the allowed roots, and <c>--output</c> cannot be combined with the folder.
+///     the <c>output</c> template of the project (a project without one, and Markdown files on the command line, are
+///     errors because no name is invented), the folder is created and may lie outside the allowed roots, and
+///     <c>--output</c> cannot be combined with the folder.
 /// </summary>
 /// <remarks>
 ///     The tests run the command on a context built from real arguments and files in scratch folders and check the files
@@ -189,32 +190,44 @@ public class CompileCommandOutputDirectoryTests
     }
 
     /// <summary>
-    ///     Test that Markdown files on the command line go through the project machinery with a folder: no <c>--output</c>
-    ///     is needed, and the file is named after the title (the first heading here), in a folder that is created.
+    ///     Test that Markdown files on the command line with a folder are a usage error, with and without <c>--strict</c>,
+    ///     <c>--meta</c>, and <c>--theme</c> (the options that load the files as a project): exit code 1, a message that says
+    ///     that the folder holds the file that the <c>output</c> of a project names and points to <c>--output</c>, and
+    ///     nothing written, not even the folder. No name is made from the title.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle()
+    public void CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
         var markdown = folder.WriteText("guide.md", "# User Guide\n\nText.\n");
+        var theme = folder.WriteText("theme.yaml", "printmark: 1\n");
         var target = Path.Join(folder.Path, "build", "pdf");
 
         // Act
-        var result = Run(markdown, "--output-dir", target);
+        var plain = Run(markdown, "--output-dir", target);
+        var strict = Run(markdown, "--strict", "--output-dir", target);
+        var meta = Run(markdown, "--meta", "version=1", "--output-dir", target);
+        var themed = Run(markdown, "--theme", theme, "--output-dir", target);
 
         // Assert
-        Assert.Equal(0, result.ExitCode);
-        Assert.True(File.Exists(Path.Join(target, "User Guide.pdf")), result.Error);
-        Assert.Single(Directory.GetFiles(target));
+        foreach (var result in new[] { plain, strict, meta, themed })
+        {
+            Assert.Equal(1, result.ExitCode);
+            Assert.Contains("--output-dir holds the file that the 'output' of a project names", result.Error, StringComparison.Ordinal);
+            Assert.Contains("use --output <file.pdf>", result.Error, StringComparison.Ordinal);
+        }
+
+        Assert.False(Directory.Exists(Path.Join(folder.Path, "build")));
     }
 
     /// <summary>
-    ///     Test that a project without an <c>output</c> (a Pandoc defaults file) gets the default name <c>{title}.pdf</c> in
-    ///     the folder, with the title from the metadata.
+    ///     Test that a project without an <c>output</c> (a Pandoc defaults file with a title) and a folder is an error that
+    ///     names the missing <c>output</c> and the way out, with exit code 1, and that nothing is written: the file is not
+    ///     named after the title, and the folder is not created.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle()
+    public void CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing()
     {
         // Arrange: a defaults file with a title and no output
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -226,8 +239,12 @@ public class CompileCommandOutputDirectoryTests
         var result = Run(definition, "--output-dir", target);
 
         // Assert
-        Assert.Equal(0, result.ExitCode);
-        Assert.True(File.Exists(Path.Join(target, "Widget Handbook.pdf")), result.Error);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("PM0012", result.Error, StringComparison.Ordinal);
+        Assert.Contains("the project has no 'output'", result.Error, StringComparison.Ordinal);
+        Assert.Contains("set 'output' in the project", result.Error, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(target));
+        Assert.Empty(Directory.GetFiles(Path.Join(folder.Path, "d"), "*.pdf"));
     }
 
     /// <summary>
@@ -237,14 +254,15 @@ public class CompileCommandOutputDirectoryTests
     [Fact]
     public void CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused()
     {
-        // Arrange
+        // Arrange: a defaults file whose output names the file that the log is given
         using var folder = ScratchDirectory.Create("printmark_test_");
-        var markdown = folder.WriteText("guide.md", "# User Guide\n");
+        folder.WriteText("d/a.md", "# User Guide\n");
+        var definition = folder.WriteText("d/definition.yaml", "input-files: [a.md]\nx-printmark: {base: defaults-file, output: \"User Guide.pdf\"}\n");
         var target = Path.Join(folder.Path, "out");
         var log = Path.Join(target, "User Guide.pdf");
 
         // Act
-        var result = Run(markdown, "--output-dir", target, "--log", log);
+        var result = Run(definition, "--output-dir", target, "--log", log);
 
         // Assert
         Assert.Equal(1, result.ExitCode);

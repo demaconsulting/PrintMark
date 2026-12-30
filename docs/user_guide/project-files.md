@@ -99,16 +99,18 @@ output: "build/{docnumber}-{version}.pdf"
 ```
 
 Without a title in the metadata, `{title}` falls back to the first level-1 heading, then to the first file name. The
-`--output` option replaces the template, and the tool uses it literally. A project with no `output` needs `--output`
-or `--output-dir`.
+`--output` option replaces the template, and the tool uses it literally. A project with no `output` needs `--output`.
 
 The `--output-dir <folder>` option (`ProjectOverrides.OutputDirectory` in the library) chooses the folder and leaves
 the name to the project. The template is expanded exactly as above, from the metadata of the front matter, the
 project, and `--meta`: a field without a value is still a `PM0012` error with nothing written, `{field|default}`
 still works, and the template must still be relative and free of `..`, so it cannot leave the folder; subfolders
 that it names are created below the folder. The expanded path is joined to the folder that you give instead of the
-folder of the project file. A project with no `output`, such as an imported Pandoc defaults file, gets the template
-`{title}.pdf`, with the title that the rules above give.
+folder of the project file. A project with no `output`, such as an imported Pandoc defaults file whose shared project
+sets none, has no file name for the folder to hold, and none is invented from the title: the run stops with a `PM0012`
+error that names the missing `output`, and nothing is written. Set `output` in the project, or give the exact file with
+`--output` instead of `--output-dir`. Markdown files on the command line have no project, so `--output-dir` with them is
+a usage error.
 
 The folder is chosen by you, like `--output`: it is not confined by `--file-access` and `--allow-root`, so it may lie
 outside the repository, for example a staging folder of a CI build, and it is created when it does not exist (with the

@@ -567,22 +567,21 @@ sections:
 
               - id: PrintMark-CompileCommand-OutputDirectory
                 title: >-
-                  The CompileCommand class shall, with an output folder, load Markdown files on the command line as a
-                  project like the options that need one (so that they get the default name from their title), pass the
-                  folder to the project, write the file that the project resolves through the host scope (which creates
-                  the missing folders and does not apply the allowed roots), and report an error and write nothing when
-                  the project has no name for the file, when the file is an input file, or when the log file is that
-                  file.
+                  The CompileCommand class shall, with an output folder, load a project file as usual, pass the folder
+                  to the project, write the file that the project resolves through the host scope (which creates the
+                  missing folders and does not apply the allowed roots), and report an error and write nothing when the
+                  project has no `output` or no name for the file, when the file is an input file, or when the log file
+                  is that file.
                 justification: |
                   The folder is chosen by whoever runs the tool, like the output file, so the roots that confine the
-                  content must not apply to it; the name comes from the metadata, so the project must be loaded first,
-                  and the checks that protect inputs and the log must apply to the file that the name resolves to.
+                  content must not apply to it; the name comes from the `output` of the project, so the project must be
+                  loaded first, and the checks that protect inputs and the log must apply to the file that the name
+                  resolves to.
                 tests:
                   - CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder
                   - CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth
                   - CompileCommand_Run_OutputDirectory_MissingField_ReportsAndWritesNothing
-                  - CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle
-                  - CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle
+                  - CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing
                   - CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused
                   - CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused
                   - CompileCommand_Run_OutputDirectory_TemplateWithParentFolder_IsRefused
@@ -590,13 +589,17 @@ sections:
               - id: PrintMark-CompileCommand-OutputDirectoryUsage
                 title: >-
                   The CompileCommand class shall report an error, write no file, create no folder, and exit with 1 when
-                  both an output file and an output folder are given, or when the output folder is white space.
+                  both an output file and an output folder are given, when the output folder is white space, or when
+                  Markdown files on the command line are given with an output folder (with or without themes, strict
+                  mode, or metadata).
                 justification: |
-                  The exact file and the folder for a named file are two answers to one question, and a folder with no
-                  name is no answer; the mistake is reported before any file is read.
+                  The exact file and the folder for a named file are two answers to one question, a folder with no name
+                  is no answer, and Markdown files on the command line have no project and so no `output` to name the
+                  file; each mistake is reported before any file is read.
                 tests:
                   - CompileCommand_Run_OutputAndOutputDirectory_IsAUsageErrorAndWritesNothing
                   - CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError
+                  - CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing
 
               - id: PrintMark-CompileCommand-ProjectContentConfined
                 title: >-

@@ -56,28 +56,34 @@ sections:
           - id: PrintMark-Cli-OutputDirectory
             title: >-
               The Cli subsystem shall take the output folder from the `--output-dir` option and write the PDF file in
-              it, under the name that the project gives, in a folder that it creates when it does not exist and that the
-              file access options do not confine.
+              it, under the name that the `output` of the project gives, in a folder that it creates when it does not
+              exist and that the file access options do not confine, and shall report a project that has no `output`
+              as an error with nothing written.
             justification: |
               The caller chooses where the files go while the project keeps the naming convention; the option and the
-              compilation must agree on the folder from the arguments to the written file.
+              compilation must agree on the folder from the arguments to the written file, and a project that names no
+              file has nothing to put in the folder.
             children:
               - PrintMark-Context-OutputDirectory
               - PrintMark-CompileCommand-OutputDirectory
             tests:
               - CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder
+              - CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing
 
           - id: PrintMark-Cli-OutputDirectoryUsage
             title: >-
-              The Cli subsystem shall refuse `--output` together with `--output-dir`, and an empty `--output-dir`, with
-              an error, exit code 1, and nothing written.
+              The Cli subsystem shall refuse `--output` together with `--output-dir`, an empty `--output-dir`, and
+              Markdown files on the command line together with `--output-dir`, with an error, exit code 1, and nothing
+              written.
             justification: |
-              Two answers to one question are a mistake of the author, and it must be reported and not resolved by a
-              guess.
+              Two answers to one question are a mistake of the author, a folder with no name is no answer, and Markdown
+              files have no project to name the file in the folder; each must be reported and not resolved by a guess.
             children:
               - PrintMark-CompileCommand-OutputDirectoryUsage
             tests:
               - CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing
+              - CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing
+              - CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing
 
           - id: PrintMark-Cli-CompileOptions
             title: >-

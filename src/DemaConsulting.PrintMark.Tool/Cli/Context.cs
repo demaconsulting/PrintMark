@@ -142,8 +142,8 @@ internal sealed class Context : IDisposable
     ///     given.
     /// </summary>
     /// <remarks>
-    ///     The file name comes from the <c>output</c> template of the project, expanded from the metadata, or is
-    ///     <c>{title}.pdf</c> when the project has none. Like <see cref="OutputFile"/> the folder is chosen by the person who
+    ///     The file name comes from the <c>output</c> template of the project, expanded from the metadata; a project without
+    ///     one has no name for the folder to hold, which is an error. Like <see cref="OutputFile"/> the folder is chosen by the person who
     ///     runs the tool, so it is a host path that <c>--file-access</c> and <c>--allow-root</c> do not confine, and it
     ///     cannot be combined with <see cref="OutputFile"/>.
     /// </remarks>
@@ -326,9 +326,9 @@ internal sealed class Context : IDisposable
             var opened = false;
             try
             {
-                // A project names its files itself, a theme file names the files it extends, and an output folder gets its
-                // file name from the metadata of the document, so the opening waits until they are known and compared
-                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0 || result.OutputDirectory is not null)
+                // A project names its files itself, and a theme file names the files it extends, so the opening waits until
+                // they are known and compared
+                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
                 {
                     result.DeferLogFile(parser.LogFile);
                 }

@@ -74,11 +74,13 @@ apply after the theme files of a project and below its overrides.
 **OutputFile**: `string?` — Path supplied after `-o` or `--output`, or `null` when none was given.
 
 **OutputDirectory**: `string?` — Folder supplied after `--output-dir`, or `null` when none was given. It is the folder
-of the file that the project names (its `output` template, expanded, or `{title}.pdf`), not a file, and it is kept apart
+of the file that the project names (its `output` template, expanded), not a file, and it is kept apart
 from `OutputFile`; the context only holds it (an empty value, and the combination with `--output`, are refused by
 `CompileCommand`, so that `--help` and the other commands are not affected). A value that is missing, or that is another
-option of the tool, is an `ArgumentException` like any option with a value. The log file is deferred, as it is with a
-project file or a theme file, because the file that the folder and the template name is known only after the load.
+option of the tool, is an `ArgumentException` like any option with a value. The log file is deferred, as it is with any
+project file, because the file that the folder and the template name is known only after the load. A project that has
+no `output` gives the folder no file name, and Markdown files on the command line have no project at all, so both are
+errors of `CompileCommand` and no name is invented.
 
 **Title**, **Author**, **Subject**: `string?` — the values of `--title`, `--author`, and `--subject`, or `null`. A null
 title lets the compiler choose one.

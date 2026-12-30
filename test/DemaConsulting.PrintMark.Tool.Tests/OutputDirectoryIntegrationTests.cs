@@ -159,30 +159,90 @@ public class OutputDirectoryIntegrationTests
     }
 
     /// <summary>
-    ///     Test that a project without <c>output</c> writes <c>{title}.pdf</c> to the folder, for a project and for Markdown
-    ///     files on the command line, and that <c>--output</c> together with <c>--output-dir</c> is a usage error with exit
-    ///     code 1 and no file.
+    ///     Test that a project without <c>output</c> (a Pandoc defaults file with a title) and a folder is a PM0012 error
+    ///     that names the missing <c>output</c>, with exit code 1 and the message that the project has errors and was not compiled, and that
+    ///     nothing is written: the file is not named after the title, and the folder is not created.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail()
+    public void PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
         Write(folder, "d/definition.yaml", "input-files: [a.md]\nmetadata: {title: Widget Handbook}\nx-printmark: {base: defaults-file}\n");
         Write(folder, "d/a.md", "Text.\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "d/definition.yaml", "--output-dir", "out");
+
+        // Assert
+        Assert.Equal(1, exit);
+        Assert.Contains("PM0012", error, StringComparison.Ordinal);
+        Assert.Contains("the project has no 'output'", error, StringComparison.Ordinal);
+        Assert.Contains("has errors and was not compiled", error, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Join(folder.Path, "out")));
+        Assert.Empty(Directory.GetFiles(Path.Join(folder.Path, "d"), "*.pdf"));
+    }
+
+    /// <summary>
+    ///     Test that Markdown files on the command line with a folder are a usage error with exit code 1 that points to
+    ///     <c>--output</c> and to a project file, and that nothing is written: the file is not named after the title, and
+    ///     the folder is not created.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
         Write(folder, "guide.md", "# Plain Guide\n");
 
         // Act
-        var project = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "d/definition.yaml", "--output-dir", "out");
-        var files = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "guide.md", "--output-dir", "out");
-        var conflict = Runner.RunSeparately(out _, out var conflictError, folder.Path, "dotnet", _dllPath, "d/definition.yaml", "--output-dir", "other", "--output", "x.pdf");
+        var plain = Runner.RunSeparately(out _, out var plainError, folder.Path, "dotnet", _dllPath, "guide.md", "--output-dir", "out");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "guide.md", "--strict", "--meta", "version=1", "--output-dir", "out");
 
         // Assert
-        Assert.Equal([0, 0, 1], [project, files, conflict]);
-        Assert.True(File.Exists(Path.Join(folder.Path, "out", "Widget Handbook.pdf")));
-        Assert.True(File.Exists(Path.Join(folder.Path, "out", "Plain Guide.pdf")));
+        Assert.Equal([1, 1], [plain, strict]);
+        Assert.Contains("--output-dir holds the file that the 'output' of a project names", plainError, StringComparison.Ordinal);
+        Assert.Contains("--output-dir holds the file that the 'output' of a project names", strictError, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Join(folder.Path, "out")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--output</c> together with <c>--output-dir</c> is a usage error with exit code 1 and no file and no
+    ///     folder.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        WriteRepository(folder);
+
+        // Act
+        var conflict = Runner.RunSeparately(out _, out var conflictError, folder.Path, "dotnet", _dllPath, "docs/overview/definition.yaml", "--meta", "version=1", "--output-dir", "other", "--output", "x.pdf");
+
+        // Assert
+        Assert.Equal(1, conflict);
         Assert.Contains("--output and --output-dir cannot be used together", conflictError, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Join(folder.Path, "other")));
         Assert.False(File.Exists(Path.Join(folder.Path, "x.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that an empty <c>--output-dir</c> is a usage error with exit code 1 and nothing written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        WriteRepository(folder);
+
+        // Act
+        var empty = Runner.RunSeparately(out _, out var emptyError, folder.Path, "dotnet", _dllPath, "docs/overview/definition.yaml", "--meta", "version=1", "--output-dir", "");
+
+        // Assert
+        Assert.Equal(1, empty);
+        Assert.Contains("--output-dir requires a folder", emptyError, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(Path.Join(folder.Path, "docs", "theme"), "*.pdf"));
     }
 }

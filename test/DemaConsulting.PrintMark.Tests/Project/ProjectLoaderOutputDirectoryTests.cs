@@ -5,8 +5,8 @@ namespace DemaConsulting.PrintMark.Tests.Project;
 /// <summary>
 ///     Unit tests for the output folder of the ProjectLoader unit (<see cref="ProjectOverrides.OutputDirectory"/>) through
 ///     the public <see cref="PrintMarkProject"/> API: the template of the project is expanded as it is without the folder
-///     and joined to the folder, a project without a template gets <c>{title}.pdf</c>, the folder may lie outside the roots
-///     of a contained scope, and the combinations that cannot work are refused.
+///     and joined to the folder, a project without a template is an error because no file name is invented, the folder may
+///     lie outside the roots of a contained scope, and the combinations that cannot work are refused.
 /// </summary>
 public class ProjectLoaderOutputDirectoryTests
 {
@@ -168,39 +168,42 @@ public class ProjectLoaderOutputDirectoryTests
     }
 
     /// <summary>
-    ///     Proves that a project without an <c>output</c> gets <c>{title}.pdf</c> in the folder: the title is the metadata
-    ///     <c>title</c> of a Pandoc defaults file, else the first heading, else the name of the first input file, and
-    ///     it is turned into a harmless file name like every field.
+    ///     Proves that a project without an <c>output</c> (a Pandoc defaults file with a title and a native project) is a
+    ///     PM0012 error with an output folder, that the message names the folder and the missing <c>output</c>, and that
+    ///     no output path is resolved: no file name is invented from the title.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_OutputDirectory_WithoutOutput_NamesTheFileAfterTheTitle()
+    public void ProjectLoader_Load_OutputDirectory_WithoutOutput_IsAnErrorWithNoPath()
     {
-        // Arrange: a title in the metadata, a title from the first heading, and a file with neither
+        // Arrange: a defaults file and a native project that have a title and no output
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "p/meta.yaml", "input-files: [p/a.md]\nmetadata: {title: \"Widget: Guide\"}\n");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Guide}\n");
         Write(scratch, "p/a.md", "x\n");
-        Write(scratch, "p/heading.md", "# Heading Title\n\ntext\n");
-        Write(scratch, "p/plain-name.md", "text only\n");
         var overrides = new ProjectOverrides { OutputDirectory = "build" };
 
         // Act
-        var fromMetadata = Load(scratch, "p/meta.yaml", overrides);
-        var fromHeading = LoadFiles(scratch, ["p/heading.md"], overrides);
-        var fromFileName = LoadFiles(scratch, ["p/plain-name.md"], overrides);
+        var defaults = Load(scratch, "p/meta.yaml", overrides);
+        var native = Load(scratch, "p/printmark.yaml", overrides);
 
         // Assert
-        Assert.Empty(fromMetadata.Diagnostics);
-        Assert.Equal("build/Widget- Guide.pdf", fromMetadata.ResolvedOutputPath);
-        Assert.Equal("build/Heading Title.pdf", fromHeading.ResolvedOutputPath);
-        Assert.Equal("build/plain-name.pdf", fromFileName.ResolvedOutputPath);
+        foreach (var project in new[] { defaults, native })
+        {
+            Assert.True(project.HasErrors);
+            Assert.Null(project.ResolvedOutputPath);
+            var error = Assert.Single(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+            Assert.Contains("'build'", error.Message, StringComparison.Ordinal);
+            Assert.Contains("the project has no 'output'", error.Message, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
-    ///     Proves that without an output folder a list of Markdown files still has no output path, and that the title
-    ///     override of the caller names the file.
+    ///     Proves that a list of Markdown files has no <c>output</c> either: with an output folder that is the same PM0012
+    ///     error with no path (a title override does not name a file), and without a folder there is no path and no error.
     /// </summary>
     [Fact]
-    public void ProjectLoader_LoadFiles_OutputDirectory_TitleOverrideNamesTheFile()
+    public void ProjectLoader_LoadFiles_OutputDirectory_IsAnErrorWithNoPath()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -211,8 +214,13 @@ public class ProjectLoaderOutputDirectoryTests
         var with = LoadFiles(scratch, ["a.md"], new ProjectOverrides { OutputDirectory = "out", Title = "Handbook" });
 
         // Assert
+        Assert.False(without.HasErrors);
         Assert.Null(without.ResolvedOutputPath);
-        Assert.Equal("out/Handbook.pdf", with.ResolvedOutputPath);
+        Assert.True(with.HasErrors);
+        Assert.Null(with.ResolvedOutputPath);
+        var error = Assert.Single(with.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Contains("the project has no 'output'", error.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -186,6 +186,7 @@ printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 
 # Keep the name that the project gives the file (its `output` template, filled from the metadata), choose the folder
+# (the project must set `output`; Markdown files on the command line need --output)
 printmark printmark.yaml --meta docnumber=GW-0042 --output-dir build/documents
 ```
 

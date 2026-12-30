@@ -19,7 +19,7 @@ examples:
 
 Name a project as the argument that ends in `.yaml` or `.yml`, or with `--project <file>`; give Markdown files or one
 project file, never both. `-o` or `--output <file>` replaces the `output` of the project (used as written) and is
-required when the project has none; `--output-dir <folder>` sets only its folder. Native
+required when the project has none; `--output-dir <folder>` sets only its folder (needs `output`). Native
 paths are relative to the project folder, Pandoc paths to the working folder
 (or to the defaults file with `--pandoc-base defaults-file`). See [[command-line]].
 

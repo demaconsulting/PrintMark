@@ -583,6 +583,36 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a project that names no output file (a Pandoc defaults file with a title, whose shared project has no
+    ///     <c>output</c> either) is an error when the caller gives an output folder, with no path and a message that names
+    ///     the folder and the missing <c>output</c>, and that the same project without a folder loads without an error.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_OutputDirectory_ProjectWithoutOutput_IsAnErrorWithNoPath()
+    {
+        // Arrange: a shared project and a defaults file that name no output
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/theme/shared.yaml", "printmark: 1\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/overview/title.txt", "---\ntitle: Acme Widget Library\n---\n");
+        Write(scratch, "docs/overview/intro.md", "# Introduction\n\nText.\n");
+        Write(scratch, "docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+
+        // Act
+        var withFolder = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { OutputDirectory = "docs/overview/generated" });
+        var withoutFolder = Load(scratch, "docs/overview/definition.yaml");
+
+        // Assert
+        Assert.True(withFolder.HasErrors);
+        Assert.Null(withFolder.ResolvedOutputPath);
+        var error = Assert.Single(withFolder.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Contains("'docs/overview/generated'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("the project has no 'output'", error.Message, StringComparison.Ordinal);
+        Assert.False(withoutFolder.HasErrors);
+        Assert.Null(withoutFolder.ResolvedOutputPath);
+    }
+
+    /// <summary>
     ///     Proves that the output template of a project reads the constants of the theme, layered from the theme file and
     ///     the overrides of the project, that characters which a file name cannot hold are replaced in the value of a
     ///     constant, and that a missing constant is a note, not an error.

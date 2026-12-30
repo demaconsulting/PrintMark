@@ -123,8 +123,9 @@ before:
    defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, so that a host can refuse to
    write over one of them; a host theme that cannot be read is listed too, and a theme given as text is not.
 6. `ResolveOutput`: a command-line output (`ProjectOverrides.Output`) is used as given. Otherwise the template is the
-   `output` of the project or, when the project has none and the overrides carry an output folder
-   (`ProjectOverrides.OutputDirectory`), `{title}.pdf`; with neither the project has no output path. The template must
+   `output` of the project; with none the project has no output path, and when the overrides carry an output folder
+   (`ProjectOverrides.OutputDirectory`) that is a `PM0012` error that names the folder and says that the project has no
+   `output` (no file name is invented from the title). The template must
    be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`

@@ -62,7 +62,8 @@ options and project overrides and library diagnostics into messages.
 - *Contract*: Accepts the `help` command as the first argument (see Help Command below), or any number of Markdown input
   files, or one project (a native `printmark.yaml` or a Pandoc defaults file, given with `--project <file>` or as an
   argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` or `--output-dir <folder>`
-  (the folder of the file that the project names; not both) and the options `--title <text>`, `--author <text>`,
+  (the folder of the file that the project names, so it needs a project that sets `output`; not both) and the options
+  `--title <text>`, `--author <text>`,
   `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta <key=value>` (repeatable), `--theme <file>`
   (repeatable), `--page-size letter|a4`, `--justify`, `--number-headings`, `--pdfa none|a3a|a3b|a3u`,
   `--attach-sources`, `--system-fonts`, `--strict`, and `--pandoc-base working|defaults-file` (the folder that the

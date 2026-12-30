@@ -186,18 +186,20 @@ and neither the file nor the folder is created. This scenario is tested by
 **CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError**: `--output-dir " "` exits with 1 and says that the
 option requires a folder. This scenario is tested by `CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError`.
 
-**CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle**: a Markdown file whose first heading is
-`User Guide` is given with `--output-dir` and no `--output`; the run exits with 0 and writes `User Guide.pdf`, and only
-that file, into the folder that it creates. This scenario is tested by
-`CompileCommand_Run_OutputDirectory_MarkdownFiles_NamesTheFileAfterTheTitle`.
+**CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing**: a Markdown file whose first heading
+is `User Guide` is given with `--output-dir`, and again with `--strict`, with `--meta`, and with `--theme`; each run
+exits with 1 with the message `--output-dir holds the file that the 'output' of a project names` and `use --output
+<file.pdf>`, and the folder is not created (no file is named after the title). This scenario is tested by
+`CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
 
-**CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle**: a Pandoc defaults file with a
-`title` and no `output` writes `Widget Handbook.pdf` into the folder. This scenario is tested by
-`CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_NamesTheFileAfterTheTitle`.
+**CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing**: a Pandoc defaults file with a
+`title` and no `output` and `--output-dir` exits with 1 with a `PM0012` error that says that the project has no
+`output` and to set `output` in the project; the folder is not created and no PDF file is written. This scenario is
+tested by `CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing`.
 
 **CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused**: `--log` names the file that the folder and the
-title give; the run exits with 1, reports that the log file cannot be used, and creates no file. This scenario is tested
-by `CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused`.
+`output` of the project give; the run exits with 1, reports that the log file cannot be used, and creates no file. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused`.
 
 **CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused**: the template names the input file and the folder
 is the folder of the input; the run exits with 1 with `also an input file` and the input keeps its content. This

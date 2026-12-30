@@ -98,8 +98,10 @@ Reading the files is done with these rules:
   with a `PM0016` error and gives no resolved path.
 - A caller can choose the folder of the output with `ProjectOverrides.OutputDirectory` (the `--output-dir` option of the
   tool): the name is worked out exactly as above (so the shared project of many Pandoc defaults files can keep the
-  naming convention) and joined to that folder instead of the folder of the project; a project without an `output`
-  then gets `{title}.pdf`. The folder is the caller's, so the loader does not confine or create it, and it is refused,
+  naming convention) and joined to that folder instead of the folder of the project. A project without an `output` has
+  no file name for the folder to hold, and none is invented (not from the title): the load reports a `PM0012` error
+  that names the folder and the missing `output`, and gives no path. The folder is the caller's, so the loader does not
+  confine or create it, and it is refused,
   with `ArgumentException` at the public entry points (`PrintMarkProject.Load` and `LoadFiles`, before any file is
   read), when it is empty or white space or when `Output` is set as well.
 - The output name may also read the constants of the theme as `{theme.name}`. The loader layers and binds the theme

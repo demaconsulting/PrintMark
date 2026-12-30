@@ -133,8 +133,8 @@ public sealed class PrintMarkProject
 
     /// <summary>
     ///     Gets the output path: the literal override when one was given, else the expanded <c>output</c> of the project
-    ///     joined to its folder (or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set, where a project
-    ///     without <c>output</c> gets <c>{title}.pdf</c>), else <see langword="null"/>.
+    ///     joined to its folder (or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set), else
+    ///     <see langword="null"/>.
     /// </summary>
     /// <remarks>
     ///     The path as a path of the file scope, or <see langword="null"/> when neither <see cref="ProjectOverrides.Output"/>,
@@ -204,9 +204,10 @@ public sealed class PrintMarkProject
     /// <remarks>
     ///     The paths are paths of the scope, relative to its base folder. The title of the document is the metadata
     ///     <c>title</c> (front matter of the files or <see cref="ProjectOverrides.Title"/>), else the first level-1
-    ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one (or
-    ///     <see cref="ProjectOverrides.OutputDirectory"/> asks for <c>{title}.pdf</c> in a folder), so compile with an
-    ///     explicit path or to a stream. A file that cannot be read is a diagnostic of the project, not an exception.
+    ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one, so compile with an
+    ///     explicit path or to a stream (<see cref="ProjectOverrides.OutputDirectory"/> needs a project <c>output</c>, which
+    ///     a list of files does not have, and is reported as an error). A file that cannot be read is a diagnostic of the
+    ///     project, not an exception.
     /// </remarks>
     /// <example>
     ///     Load two Markdown files as one document with a title, and compile it to a file.

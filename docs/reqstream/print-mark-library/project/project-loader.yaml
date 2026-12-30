@@ -362,20 +362,19 @@ sections:
                   - ProjectLoader_Load_OutputDirectory_OutputThatIsAnInput_IsAnError
                   - ProjectLoader_Load_WithoutOutputDirectory_KeepsTheFolderOfTheProject
 
-              - id: PrintMark-ProjectLoader-OutputDirectoryDefaultName
+              - id: PrintMark-ProjectLoader-OutputDirectoryNeedsOutput
                 title: >-
-                  The ProjectLoader shall name the file `{title}.pdf` in the output folder when the project has no
-                  output name, with the title that the other fields use (the metadata `title`, else the first level-1
-                  heading, else the name of the first input file) cleaned for a file name, also for a list of Markdown
-                  files, and shall give no output path for such a project when there is no output folder.
+                  The ProjectLoader shall, when the overrides give an output folder and the project has no output name
+                  (a Pandoc defaults file, a native project without `output`, or a list of Markdown files), report a
+                  PM0012 error that names the folder and says that the project has no `output`, give no output path,
+                  and invent no file name; without an output folder it shall give no output path and no error.
                 justification: |
-                  A Pandoc defaults file and a list of files have no name for the file, so a caller that chose the
-                  folder
-                  needs one; the title is the name that the document carries, and without a folder the loader keeps the
-                  rule that it chooses no name.
+                  A folder needs a file name to hold, and only the `output` of the project names one; a name made from
+                  the title would hide the mistake of the author, so the loader reports it and the caller sets `output`
+                  or names the exact file with the output override.
                 tests:
-                  - ProjectLoader_Load_OutputDirectory_WithoutOutput_NamesTheFileAfterTheTitle
-                  - ProjectLoader_LoadFiles_OutputDirectory_TitleOverrideNamesTheFile
+                  - ProjectLoader_Load_OutputDirectory_WithoutOutput_IsAnErrorWithNoPath
+                  - ProjectLoader_LoadFiles_OutputDirectory_IsAnErrorWithNoPath
 
               - id: PrintMark-ProjectLoader-Strict
                 title: >-

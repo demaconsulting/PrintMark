@@ -28,8 +28,8 @@ namespace DemaConsulting.PrintMark.Project;
 ///     <para>
 ///         <b>Output name.</b> The <c>output</c> template may use static fields only; each field value is sanitized as a
 ///         file name; the template text must be relative and free of <c>..</c>; the result is joined to the folder of the
-///         project file, or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set (where a project without
-///         <c>output</c> uses <c>{title}.pdf</c>), and may not be one of the inputs.
+///         project file, or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set (the project must then have
+///         an <c>output</c>: no file name is invented), and may not be one of the inputs.
 ///     </para>
 ///     <para>
 ///         <b>Strict.</b> When the project or the overrides ask for it, every Warning becomes an Error; Info stays Info.
@@ -48,12 +48,6 @@ namespace DemaConsulting.PrintMark.Project;
 /// </remarks>
 internal static class ProjectLoader
 {
-    /// <summary>
-    ///     The output template of a project that has no <c>output</c> when the overrides name an output folder: the title of
-    ///     the document, which falls back to the first heading and then to the name of the first input file.
-    /// </summary>
-    private const string DefaultOutputTemplate = "{title}.pdf";
-
     /// <summary>
     ///     The device names that Windows reserves; a file name part equal to one is prefixed with an underscore.
     /// </summary>
@@ -914,10 +908,11 @@ internal static class ProjectLoader
     ///     Works out the output path.
     /// </summary>
     /// <remarks>
-    ///     The path is the literal <see cref="ProjectOverrides.Output"/>, else the template of the project (or <c>{title}.pdf</c>
-    ///     when there is none and <see cref="ProjectOverrides.OutputDirectory"/> is set), expanded from the layered metadata
-    ///     and joined to the output directory when there is one, else to the folder of the project file. The folder is
-    ///     chosen by the host and is not checked here: the scope that writes the file decides whether it may be written.
+    ///     The path is the literal <see cref="ProjectOverrides.Output"/>, else the template of the project expanded from the
+    ///     layered metadata and joined to the output directory when there is one, else to the folder of the project file. A
+    ///     project without a template has no file name: with an output directory that is an error (no name is invented), and
+    ///     without one there is no path. The folder is chosen by the host and is not checked here: the scope that writes
+    ///     the file decides whether it may be written.
     /// </remarks>
     /// <param name="scope">The file scope.</param>
     /// <param name="model">The project.</param>
@@ -948,11 +943,18 @@ internal static class ProjectLoader
             return overrides.Output;
         }
 
-        // A project without 'output' has no file name, unless the caller chose a folder: then the file is named by the title
+        // A project without 'output' has no file name and none is invented; a folder needs a name to put in it
         var directory = overrides.OutputDirectory;
-        var template = model.Output ?? (directory is null ? null : DefaultOutputTemplate);
+        var template = model.Output;
         if (template is null)
         {
+            if (directory is not null)
+            {
+                diagnostics.Add(Problem(
+                    $"The output folder '{directory}' needs a file name, and the project has no 'output': set 'output' in the project, or use an exact output file (--output) instead of an output folder (--output-dir).",
+                    SourceOf(model.Path)));
+            }
+
             return null;
         }
 

@@ -52,12 +52,14 @@ Steps:
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
 3. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
    stop after the first of the two that reports an error (the pending log is opened first, so the error reaches it).
-4. When the context has theme files, is strict (`--strict`), has `--meta` pairs, or has an output folder
-   (`--output-dir`), call `RunThemedFiles` (below) and
-   end the run: the theme layering, the strict mode, the metadata tree, and the default file name (the title) exist only
+   `CheckArguments` refuses Markdown files together with `--output-dir` (`--output-dir holds the file that the 'output'
+   of a project names, and Markdown files on the command line have no project; use --output <file.pdf> to name the
+   file, or give a project file`): Markdown files have no `output` template, and no file name is made from the title.
+4. When the context has theme files, is strict (`--strict`), or has `--meta` pairs, call `RunThemedFiles` (below) and
+   end the run: the theme layering, the strict mode, and the metadata tree exist only
    in a project, so the files must be loaded as one for those options to take effect (without this step `--strict` and
    `--meta` were silently ignored for
-   Markdown files). Plain files without any of the four take the direct path below, where the library reads the front
+   Markdown files). Plain files without any of the three take the direct path below, where the library reads the front
    matter of the files as the metadata of the document (the same lowest level of metadata as in a project), so that the
    options only add what the files cannot say.
 5. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
@@ -85,8 +87,7 @@ and hands the loaded project to `CompileLoaded`. The library decides whether the
 resolves the paths in it; every file it names is read through the content scope of the context, so `--file-access`
 governs it.
 
-**RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, `--meta`, or
-`--output-dir`.
+**RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, or `--meta`.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
@@ -97,7 +98,7 @@ Loads the input files as a project of one content part with
 folder; a theme that cannot be read is a PM0012 error of the load), so that the theme layering, the strict mode, and the
 `--meta` values of the library apply, and compiles it with `CompileLoaded`. The checks of the input files have already
 been made by `CheckArguments`. There is no project file; the log is deferred (opened by `CompileLoaded` after the load)
-when the run has theme files or an output folder, and otherwise is already open.
+when the run has theme files, and otherwise is already open.
 
 **CompileLoaded**: Compiles a loaded project and writes the PDF file.
 
@@ -107,7 +108,8 @@ when the run has theme files or an output folder, and otherwise is already open.
 
 First takes the output file from the context (taken literally), else from the resolved output path of the project (the
 `output` template of the project, expanded and joined to the `--output-dir` folder when one was given, or the project
-folder otherwise; with a folder and no `output` the library makes the name `{title}.pdf`), and
+folder otherwise; with a folder and no `output` the load has a `PM0012` error and no path, which is reported below as a
+project with errors), and
 opens the pending log with `Context.OpenPendingLog`, passing the project file, every input file of the project, the
 output file, the files that configure the document (`PrintMarkProject.ConfigurationFiles`: the project files, the theme
 files, and every file that a theme extends) and the theme files of the command line: the log replaces the file at its
@@ -177,16 +179,17 @@ runs first in `Run`, so nothing is created or written after it fails.
 - *Returns*: `bool` — `true` when the compilation can start; otherwise at least one error was reported.
 
 Reports an error when there are no input files (the message names the usage
-`printmark <input.md>... --output <file.pdf>`) or when neither an output file nor an output folder is given (the message
-names both options). Then asks the scope with `TryFileExists` about every input file and reports one error for every
+`printmark <input.md>... --output <file.pdf>`), when an output folder is given (Markdown files have no project, so no
+`output` template to name a file in the folder; the message points to `--output` and to a project file), or when no
+output file is given. Then asks the scope with `TryFileExists` about every input file and reports one error for every
 input that does not exist, and one error with the reason of the scope for every input that the scope refuses (a link
 that the mode does not allow, a path outside the roots), so that one run shows all of them. For the files that exist, it
 asks whether two names are the same file with `Context.IsSameFile`: a file listed a second time is an error (it would
 repeat its content), and an input that is the same file as the output is an error (the output would replace the source).
 The comparison uses the real paths and file identities that the scope reports, so it follows every link on the path of
-both names and recognizes hard links, and it is the one that `Context` uses for the log file. With an output folder
-there is no output file yet at this point, so the comparison with the output is made by `CompileLoaded`, once the
-project has worked out the name.
+both names and recognizes hard links, and it is the one that `Context` uses for the log file. For a project with an
+output folder there is no output file yet at this point, so the comparison with the output is made by `CompileLoaded`,
+once the project has worked out the name.
 
 **TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
 

@@ -781,6 +781,69 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that a project that has no <c>output</c> and an <c>--output-dir</c> are refused through the whole flow
+    ///     (context, compile command, project loader) with exit code 1, a message that names the missing <c>output</c>,
+    ///     and nothing written: no file named after the title, and no folder.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Widget Handbook}\n");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([project, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("the project has no 'output'", error);
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that Markdown files on the command line and an <c>--output-dir</c> are refused with exit code 1 and a
+    ///     message that points to <c>--output</c> and to a project file, and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output-dir holds the file that the 'output' of a project names", error);
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that an empty <c>--output-dir</c> is refused with exit code 1 and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output-dir", " "], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output-dir requires a folder", error);
+        Assert.Empty(Directory.GetFiles(folder.Path, "*.pdf"));
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>

@@ -1099,10 +1099,10 @@ sections:
         title: >-
           The tool shall, with `--output-dir <folder>`, write the PDF file into that folder under the name that the
           `output` of the project gives (expanded from the metadata of the document, `--meta` included, so that every
-          document of a repository that imports one shared project is named by the same convention, and `{title}.pdf`
-          for a project or Markdown files that have none), create the folder when it does not exist, accept a folder
-          outside the allowed roots of `--file-access` and `--allow-root`, and, when a field of the name has no value or
-          the name leaves the folder, report an error, exit with code 1, and write nothing.
+          document of a repository that imports one shared project is named by the same convention), create the folder
+          when it does not exist, accept a folder outside the allowed roots of `--file-access` and `--allow-root`,
+          and, when a field of the name has no value or the name leaves the folder, report an error, exit with code 1,
+          and write nothing.
         tags: [system]
         justification: |
           A documentation build names each PDF file from the metadata of its own document, with one naming convention
@@ -1117,12 +1117,41 @@ sections:
           - PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots
           - PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated
           - PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten
-          - PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail
 
-      - id: PrintMark-Tool-OutputDirectoryUsage
+      - id: PrintMark-Tool-OutputDirectoryNeedsOutput
         title: >-
-          The tool shall report `--output` together with `--output-dir`, and an empty `--output-dir`, as an error, exit
-          with code 1, and write no file and create no folder.
+          The tool shall, with `--output-dir <folder>`, report a project that has no `output` as an error (PM0012 that
+          names the missing `output`, and that the project has errors and was not compiled), exit with code 1, and write
+          no file and create no folder.
+        tags: [system]
+        justification: |
+          The folder holds the file that the `output` of the project names, so a project without one gives the folder
+          no file name; inventing a name (from the title, for example) would hide the mistake and produce a file that no
+          naming convention asked for. The author is told at once to set `output` in the project or to name the exact
+          file with `--output`.
+        children:
+          - PrintMark-Cli-OutputDirectory
+        tests:
+          - PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten
+
+      - id: PrintMark-Tool-OutputDirectoryMarkdownFiles
+        title: >-
+          The tool shall report Markdown files on the command line together with `--output-dir` as a usage error that
+          points to `--output` and to a project file, exit with code 1, and write no file and create no folder.
+        tags: [system]
+        justification: |
+          Markdown files on the command line have no project and so no `output` template to name a file in the folder;
+          refusing the combination before anything is read tells the author to name the exact file or to give a
+          project file instead of guessing a name.
+        children:
+          - PrintMark-Cli-OutputDirectoryUsage
+        tests:
+          - PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing
+
+      - id: PrintMark-Tool-OutputDirectoryWithOutput
+        title: >-
+          The tool shall report `--output` together with `--output-dir` as a usage error, exit with code 1, and write
+          no file and create no folder.
         tags: [system]
         justification: |
           `--output` is the exact file and `--output-dir` the folder of a file that the project names, so a command
@@ -1130,4 +1159,17 @@ sections:
         children:
           - PrintMark-Cli-OutputDirectoryUsage
         tests:
-          - PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail
+          - PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing
+
+      - id: PrintMark-Tool-OutputDirectoryEmpty
+        title: >-
+          The tool shall report an empty `--output-dir` as a usage error, exit with code 1, and write no file and create
+          no folder.
+        tags: [system]
+        justification: |
+          A folder with no name is no answer to where the file goes; reporting it at once is safer than writing to the
+          working folder by accident.
+        children:
+          - PrintMark-Cli-OutputDirectoryUsage
+        tests:
+          - PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing

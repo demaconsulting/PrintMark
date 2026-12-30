@@ -4344,7 +4344,7 @@ public class PrintMarkLibraryFeatureTests
     ///     names the file from the metadata (the front matter and the overrides), the host chooses a folder outside the
     ///     content scope that does not exist yet, and compiling through a scope that may write there creates the folder
     ///     and writes the file under that name, with the title of the document in it; the same project without a folder
-    ///     is named beside the shared project, and both an exact output file and a folder are refused.
+    ///     is named beside the shared project.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_OutputDirectory_SharedProjectAndHostFolder_WritesTheNamedFileOutsideTheContentScope()
@@ -4378,8 +4378,89 @@ public class PrintMarkLibraryFeatureTests
 
         // Assert: without the folder the name is joined to the shared project, as it was before the option existed
         Assert.Equal("docs/theme/" + Name, beside.ResolvedOutputPath);
+    }
 
-        // Assert: the exact file and the folder cannot be combined
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { OutputDirectory = folder, Output = "x.pdf" }));
+    /// <summary>
+    ///     Proves that a host that gives both an exact output file and an output folder is refused with an
+    ///     <see cref="ArgumentException"/> that names the overrides, for a project loaded through a content scope and a host
+    ///     scope, and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_OutputDirectory_WithExactOutputFile_IsRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/design/printmark.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: Guide}\n");
+        Write(scratch, "docs/design/a.md", "# Design\n");
+        var folder = Path.Join(scratch.Path, "out");
+        using var content = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["docs"] });
+        using var host = Scope.Trusted(scratch.Path);
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, content, "docs/design/printmark.yaml", new ProjectOverrides { OutputDirectory = folder, Output = "x.pdf" }));
+
+        // Assert
+        Assert.Equal("overrides", exception.ParamName);
+        Assert.False(Directory.Exists(folder));
+        Assert.False(File.Exists(Path.Join(scratch.Path, "x.pdf")));
+    }
+
+    /// <summary>
+    ///     Proves that an empty or white-space output folder is refused with an <see cref="ArgumentException"/> that names
+    ///     the overrides, before any file is read, and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_OutputDirectory_EmptyFolder_IsRefused()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: Guide}\n");
+        Write(scratch, "a.md", "# Design\n");
+        using var host = Scope.Trusted(scratch.Path);
+
+        // Act
+        var empty = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, "printmark.yaml", new ProjectOverrides { OutputDirectory = "" }));
+        var blank = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(host, ["a.md"], new ProjectOverrides { OutputDirectory = "  " }));
+
+        // Assert
+        Assert.Equal("overrides", empty.ParamName);
+        Assert.Equal("overrides", blank.ParamName);
+        Assert.False(File.Exists(Path.Join(scratch.Path, "Guide.pdf")));
+    }
+
+    /// <summary>
+    ///     Proves that a project that names no output file (a Pandoc defaults file, and a list of Markdown files with a
+    ///     title) is a <c>PM0012</c> error when the host gives an output folder: no output path, a message that names the
+    ///     missing <c>output</c>, a compile of the project that has nowhere to write (an exception), and no file name invented from
+    ///     the title.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_OutputDirectory_ProjectWithoutOutput_IsAnErrorAndNoFileIsNamed()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "d/title.txt", "---\ntitle: Widget Handbook\n---\n");
+        Write(scratch, "d/a.md", "# Handbook\n\nText.\n");
+        Write(scratch, "d/definition.yaml", "input-files: [title.txt, a.md]\nx-printmark: {base: defaults-file}\n");
+        var folder = Path.Join(scratch.Path, "out");
+        var overrides = new ProjectOverrides { OutputDirectory = folder, Title = "Widget Handbook" };
+        using var host = Scope.Trusted(scratch.Path);
+
+        // Act
+        var defaults = PrintMarkProject.Load(host, "d/definition.yaml", overrides);
+        var files = PrintMarkProject.LoadFiles(host, ["d/a.md"], overrides);
+
+        // Assert
+        foreach (var project in new[] { defaults, files })
+        {
+            Assert.True(project.HasErrors);
+            Assert.Null(project.ResolvedOutputPath);
+            var error = Assert.Single(project.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            Assert.Equal("PM0012", error.Code);
+            Assert.Contains("the project has no 'output'", error.Message, StringComparison.Ordinal);
+        }
+
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(defaults, host));
+        Assert.False(Directory.Exists(folder));
     }
 }

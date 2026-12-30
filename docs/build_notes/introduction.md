@@ -85,8 +85,9 @@ below.
   guide, 18 fences) change for this reason; no other does.
 
 The caller can now choose the folder of the PDF file while the project names the file (#108): the new option
-`--output-dir <folder>` (`ProjectOverrides.OutputDirectory` in the library). Nothing changes for a build that does not
-use it: every existing command line and every existing PDF file are the same as with 0.1.11.
+`--output-dir <folder>` (`ProjectOverrides.OutputDirectory` in the library). `--output-dir` changes nothing for a build
+that does not use it: relative to the previous change in this release (#93), every command line and every PDF file are
+the same.
 
 - The `output` template of the project is expanded as before, from the metadata (front matter, metadata files, the
   `metadata` of the project, and `--meta`), and the expanded path is joined to the folder instead of to the folder of
@@ -95,18 +96,20 @@ use it: every existing command line and every existing PDF file are the same as 
   `definition.yaml` that imports a shared native project in another folder with
   `x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`, which is the case that `--output` could not name
   from fields.
-- A project that has no `output` (a defaults file, or Markdown files on the command line) writes `{title}.pdf` into the
-  folder; the title is the metadata `title`, else the first level-1 heading, else the name of the first input file, and
-  is cleaned for a file name like any other field. Markdown files given with `--output-dir` are loaded as a one-part
-  project, as they are with `--theme`, `--strict`, or `--meta`, and need no `--output`.
+- `--output-dir` needs a project that sets `output`. A project that has no `output` (a defaults file whose shared
+  project sets none) is a `PM0012` error with the folder and the missing `output` named, exit code 1 and nothing
+  written, because no file name is invented. Markdown files on the command line have no project, so they cannot be
+  combined with `--output-dir`: it is a usage error that points to `--output <file.pdf>` and to a project file, and
+  nothing is read or written. In the library, `OutputDirectory` with a project that has no `output` (or with
+  `PrintMarkProject.LoadFiles`) is the same `PM0012` error with no `ResolvedOutputPath`.
 - The folder is a path that you chose, like `--output`: `--file-access` and `--allow-root` do not confine it, it may lie
   outside the repository, and it is created (with the folders above it) when it does not exist. The file is still never
   written over an input file, the project file, a theme file, or the log file.
 - `--output` together with `--output-dir` is an error (`--output and --output-dir cannot be used together`, exit code 1,
   nothing written), and so is an empty folder. In the library, `ProjectOverrides` with both `Output` and
   `OutputDirectory`, or with an empty `OutputDirectory`, makes `Load` and `LoadFiles` throw `ArgumentException`.
-- The message `No output file` now names `--output-dir` as well, and a `--log` file is compared with the file that the
-  folder and the template name before it is opened, as it is for a project.
+- A `--log` file is compared with the file that the folder and the template name before it is opened, as it is for a
+  project.
 
 ## Behavior Changes in 0.1.11
 

@@ -755,9 +755,22 @@ with exit code 1 and a `PM0012` error that names `{version}`; a project whose te
 `must be a relative path without '..'`; no folder and no file is created. This scenario is tested by
 `PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten`.
 
-**PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail**
-(`PrintMark-Tool-OutputDirectoryUsage`): a Pandoc defaults file with a `title` and no `output` writes `Widget
-Handbook.pdf`, and a Markdown file whose first heading is `Plain Guide` writes `Plain Guide.pdf`, both with exit code 0;
+**PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten** (`PrintMark-Tool-OutputDirectoryNeedsOutput`):
+a Pandoc defaults file with a `title` and no `output`, run with `--output-dir out`, exits with 1 with a `PM0012` error
+that says that the project has no `output`, and with `has errors and was not compiled`; no file is written (no file
+named after the title) and the folder is not created. This scenario is tested by
+`PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten`.
+
+**PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryMarkdownFiles`):
+a Markdown file on the command line with `--output-dir out`, and again with `--strict --meta version=1`, exits with 1
+with the message `--output-dir holds the file that the 'output' of a project names`, and the folder is not created. This
+scenario is tested by `PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryWithOutput`):
 `--output` together with `--output-dir` exits with 1 with the message `--output and --output-dir cannot be used
 together`, and neither the file nor the folder is created. This scenario is tested by
-`PrintMarkTool_OutputDir_DefaultNameAndOutputConflict_NameTheFileAfterTheTitleOrFail`.
+`PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryEmpty`): an empty
+`--output-dir` exits with 1 with the message `--output-dir requires a folder`, and no file is written. This scenario is
+tested by `PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing`.

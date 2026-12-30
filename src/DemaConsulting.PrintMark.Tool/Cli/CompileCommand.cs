@@ -125,10 +125,9 @@ internal static class CompileCommand
             return;
         }
 
-        // Theme files, --strict, --meta, and --output-dir apply through a project, so the files are loaded as one (the
-        // output and the checks are the same): the plain compile path has no theme layers, no strict mode, no metadata
-        // tree, and no title for the name of the file
-        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0 || context.OutputDirectory is not null)
+        // Theme files, --strict, and --meta apply through a project, so the files are loaded as one (the output and
+        // the checks are the same): the plain compile path has no theme layers, no strict mode, and no metadata tree
+        if (context.ThemeFiles.Count > 0 || context.Strict || context.Meta.Count > 0)
         {
             RunThemedFiles(context, creationDate);
             return;
@@ -246,7 +245,7 @@ internal static class CompileCommand
 
         if (string.IsNullOrWhiteSpace(output))
         {
-            context.WriteError("Error: No output file. Use --output <file.pdf> or --output-dir <folder>, or set 'output' in the project");
+            context.WriteError("Error: No output file. Use --output <file.pdf> or set 'output' in the project");
             return;
         }
 
@@ -417,9 +416,16 @@ internal static class CompileCommand
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(context.OutputFile) && context.OutputDirectory is null)
+        if (context.OutputDirectory is not null)
         {
-            context.WriteError("Error: No output file. Use --output <file.pdf> to name the PDF file to write, or --output-dir <folder> to name the folder");
+            // Markdown files on the command line have no project, so no 'output' template to name a file in the folder
+            context.WriteError("Error: --output-dir holds the file that the 'output' of a project names, and Markdown files on the command line have no project; use --output <file.pdf> to name the file, or give a project file");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(context.OutputFile))
+        {
+            context.WriteError("Error: No output file. Use --output <file.pdf> to name the PDF file to write");
             return false;
         }
 
@@ -458,7 +464,7 @@ internal static class CompileCommand
             else
             {
                 seen.Add(input);
-                if (context.OutputFile is not null && context.IsSameFile(input, context.OutputFile))
+                if (context.IsSameFile(input, context.OutputFile))
                 {
                     context.WriteError($"Error: The output file '{context.OutputFile}' is also an input file");
                     valid = false;

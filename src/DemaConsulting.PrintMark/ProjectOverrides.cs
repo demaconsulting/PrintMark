@@ -156,9 +156,9 @@ public sealed class ProjectOverrides
     ///     </para>
     ///     <para>
     ///         A project that has no <c>output</c> (a Pandoc defaults file, or a list of Markdown files loaded with
-    ///         <see cref="PrintMarkProject.LoadFiles"/>) gets the template <c>{title}.pdf</c> in this folder: the title is the
-    ///         metadata <c>title</c>, else the first level-1 heading, else the name of the first input file, and it is
-    ///         turned into a file name like any other field. The folder is a path chosen by the host, as
+    ///         <see cref="PrintMarkProject.LoadFiles"/>) has no file name for the folder to hold, and no name is invented: the
+    ///         load reports a <c>PM0012</c> error and there is no output path. Give the
+    ///         project an <c>output</c>, or use <see cref="Output"/>. The folder is a path chosen by the host, as
     ///         <see cref="Output"/> is, so it may lie outside the roots of a contained scope and it is not checked by the
     ///         loader; the folder need not exist, because the file scope that writes the file creates missing folders. The
     ///         path of the file is <see cref="PrintMarkProject.ResolvedOutputPath"/> (a relative folder stays relative to

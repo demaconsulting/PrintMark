@@ -87,7 +87,7 @@ package PrintMarkLibrary_Compiler {
         attribute meta_value : String [0..*];
         attribute strict : Boolean [0..1];
         attribute output : String [0..1];
-        // The folder of the output file; the file name is made from the output template of the project (or {title}.pdf); not with output
+        // The folder of the output file; the file name is made from the output template of the project, which must have one; not with output
         attribute outputDirectory : String [0..1];
         attribute themeFiles : String [0..*];
         // The themes given as text for a project, layered after the theme files; in-memory themes are not attached

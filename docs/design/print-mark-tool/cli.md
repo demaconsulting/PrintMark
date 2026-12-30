@@ -129,8 +129,9 @@ compile (Markdown files, or a project file with `--project`), the document optio
   level, and attach-sources choice only when the user gave them), reports the diagnostics, and, when there is no error,
   writes the PDF file (through the host scope for `--output` and for the file in the `--output-dir` folder, and through
   the content scope for the output that a project names; the scope replaces the output file only when the whole file was
-  written) and reports it. With `--output-dir` the Markdown files are loaded as a project too (the file is named after
-  the title), and `--output` together with `--output-dir` is a usage error. Every problem that the user can fix is
+  written) and reports it. With `--output-dir` the project must set `output` (a project without it, and Markdown files
+  on the command line, which have no project, are errors; no file name is invented), and `--output` together with
+  `--output-dir` is a usage error. Every problem that the user can fix is
   reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.

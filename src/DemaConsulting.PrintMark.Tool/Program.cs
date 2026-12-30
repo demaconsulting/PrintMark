@@ -212,9 +212,9 @@ internal static class Program
         context.WriteLine("  <input.md>...              Markdown files, in document order (one or more)");
         context.WriteLine("  <project.yaml>             A printmark.yaml project or a Pandoc defaults file (replaces the Markdown files)");
         context.WriteLine("  --project <file>           The same as a positional project file");
-        context.WriteLine("  -o, --output <file>        PDF file to write, used as written (required unless the project sets 'output' or --output-dir is given)");
-        context.WriteLine("  --output-dir <folder>      Folder for the PDF file, named by the 'output' of the project with its fields expanded, or");
-        context.WriteLine("                             {title}.pdf when the project has none; created if missing; not with --output");
+        context.WriteLine("  -o, --output <file>        PDF file to write, used as written (required unless the project sets 'output')");
+        context.WriteLine("  --output-dir <folder>      Folder for the PDF file, named by the project's 'output' with its fields expanded (the");
+        context.WriteLine("                             project must set 'output'); created if missing; not with --output");
         context.WriteLine("  --title <text>             Document title (default: first heading or file name)");
         context.WriteLine("  --author <text>            Document author");
         context.WriteLine("  --subject <text>           Document subject");

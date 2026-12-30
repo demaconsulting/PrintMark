@@ -480,9 +480,9 @@ sections:
           - id: PrintMark-Project-OutputDirectory
             title: >-
               The Project subsystem shall, when the caller gives an output folder, join the output name that it works
-              out (from the `output` of the project, also one that a Pandoc defaults file imports from another folder,
-              or `{title}.pdf` when there is none) to that folder instead of the folder of the project, with the same
-              expansion of the fields and the same refusals, and without confining the folder to the file scope.
+              out (from the `output` of the project, also one that a Pandoc defaults file imports from another folder)
+              to that folder instead of the folder of the project, with the same expansion of the fields and the same
+              refusals, and without confining the folder to the file scope.
             justification: |
               The caller decides where the files go and the project decides how they are named; a shared project that
               many documents import is then the one place of the naming convention, and a name that cannot be made or
@@ -491,7 +491,19 @@ sections:
               - ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder
             children:
               - PrintMark-ProjectLoader-OutputDirectory
-              - PrintMark-ProjectLoader-OutputDirectoryDefaultName
+
+          - id: PrintMark-Project-OutputDirectoryNeedsOutput
+            title: >-
+              The Project subsystem shall, when the caller gives an output folder and the project has no `output` (a
+              Pandoc defaults file, a native project, or a list of Markdown files), report a `PM0012` error that names
+              the folder and the missing `output` and give no output path, and shall invent no file name.
+            justification: |
+              The folder holds the file that the `output` of the project names; a project without one has no name to
+              give, and a name made from the title would hide the mistake of the author.
+            tests:
+              - ProjectSubsystem_Load_OutputDirectory_ProjectWithoutOutput_IsAnErrorWithNoPath
+            children:
+              - PrintMark-ProjectLoader-OutputDirectoryNeedsOutput
 
           - id: PrintMark-Project-OutputNameThemeConstants
             title: >-

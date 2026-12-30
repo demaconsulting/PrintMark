@@ -114,11 +114,12 @@ diagnostic is a failure.
   does not exist is accepted with no diagnostic and is not created; a subfolder of the template and a default stay below
   the folder; a field without a value, and an unsafe template, are errors with no path; an expansion that is an input
   file is an error; and without a folder the path is below the project folder, with the literal output untouched.
-- `ProjectLoader_Load_OutputDirectory_WithoutOutput_NamesTheFileAfterTheTitle` and
-  `ProjectLoader_LoadFiles_OutputDirectory_TitleOverrideNamesTheFile`
-  (`PrintMark-ProjectLoader-OutputDirectoryDefaultName`): `{title}.pdf` in the folder for a defaults file with a title
-  (cleaned for a file name), for a heading, and for the name of the file, also for a list of files with the title of the
-  overrides; and no path for a list of files without a folder.
+- `ProjectLoader_Load_OutputDirectory_WithoutOutput_IsAnErrorWithNoPath` and
+  `ProjectLoader_LoadFiles_OutputDirectory_IsAnErrorWithNoPath`
+  (`PrintMark-ProjectLoader-OutputDirectoryNeedsOutput`): with an output folder, a Pandoc defaults file with a title and
+  a native project without `output`, and a list of Markdown files (also with a title override), each have one `PM0012`
+  error that names the folder and says that the project has no `output`, and no path, so no file name is made from the
+  title; a list of files without a folder has no path and no error.
 - `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath`
   (`PrintMark-ProjectLoader-OutputNameMissingField`, a theory of lenient and strict mode): `{title}-{rev}.pdf` with no
   `rev`, and `{only}.pdf`, are each one `PM0012` error that names the field, the output, and the line of `output` in the
