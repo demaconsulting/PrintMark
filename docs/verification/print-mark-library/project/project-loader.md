@@ -101,6 +101,25 @@ diagnostic is a failure.
   `ProjectLoader_Load_OutputOverride_IsUsedLiterally`: hostile field values, reserved names, rooted and parent paths, a
   late field, an output that is an input, the title fallback (with a default for another field, so no report), and the
   literal command-line path.
+- `ProjectLoader_Load_OutputDirectory_JoinsExpandedTemplateToTheFolder`,
+  `ProjectLoader_Load_OutputDirectory_OutsideTheRootsOfAContainedScope_IsAccepted`,
+  `ProjectLoader_Load_OutputDirectory_TemplateWithSubfolderAndDefault_StaysBelowTheFolder`,
+  `ProjectLoader_Load_OutputDirectory_MissingField_IsAnErrorWithNoPath`,
+  `ProjectLoader_Load_OutputDirectory_UnsafeTemplate_IsAnErrorWithNoPath` (a theory of a parent folder, a rooted path,
+  and a drive),
+  `ProjectLoader_Load_OutputDirectory_OutputThatIsAnInput_IsAnError`, and
+  `ProjectLoader_Load_WithoutOutputDirectory_KeepsTheFolderOfTheProject`
+  (`PrintMark-ProjectLoader-OutputDirectory`): the template of a shared project of a defaults file, expanded from the
+  front matter and `Meta`, joined to a relative folder; an absolute folder outside the roots of a contained scope that
+  does not exist is accepted with no diagnostic and is not created; a subfolder of the template and a default stay below
+  the folder; a field without a value, and an unsafe template, are errors with no path; an expansion that is an input
+  file is an error; and without a folder the path is below the project folder, with the literal output untouched.
+- `ProjectLoader_Load_OutputDirectory_WithoutOutput_IsAnErrorWithNoPath` and
+  `ProjectLoader_LoadFiles_OutputDirectory_IsAnErrorWithNoPath`
+  (`PrintMark-ProjectLoader-OutputDirectoryNeedsOutput`): with an output folder, a Pandoc defaults file with a title and
+  a native project without `output`, and a list of Markdown files (also with a title override), each have one `PM0012`
+  error that names the folder and says that the project has no `output`, and no path, so no file name is made from the
+  title; a list of files without a folder has no path and no error.
 - `ProjectLoader_Load_OutputFieldWithoutValue_IsAnErrorAndResolvesNoPath`
   (`PrintMark-ProjectLoader-OutputNameMissingField`, a theory of lenient and strict mode): `{title}-{rev}.pdf` with no
   `rev`, and `{only}.pdf`, are each one `PM0012` error that names the field, the output, and the line of `output` in the
@@ -180,6 +199,12 @@ diagnostic is a failure.
   of the project and the file it extends, and a host theme source and its chain (one file that both chains extend counts
   once) are listed in the order they were read; a project with no theme lists its project file only; a host theme that
   cannot be read is listed and a theme given as text is not.
+- `ProjectLoader_Load_ReadLog_EveryKindOfFileTheLoadReads_IsRecorded` (`PrintMark-ProjectLoader-ReadLog`): for a project
+  that reads each kind of file that the load reads (the project, the project that a defaults file imports, a theme, a
+  file that a theme extends, a metadata file, an attachment, a Markdown file, a theme font), the log of the overrides
+  contains the file and does not contain a file that nothing read;
+  `ProjectLoader_Load_ReadLog_FailedProject_StillRecordsItsReads`: a project file that is not a map of keys is an error,
+  and its file is in the log.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

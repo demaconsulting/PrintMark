@@ -36,6 +36,19 @@ sections:
                   - Context_Create_ShortOutputFlag_SetsOutputFile
                   - Context_Create_OutputFlag_WithoutValue_ThrowsArgumentException
 
+              - id: PrintMark-Context-OutputDirectory
+                title: >-
+                  The Context class shall take the output folder from the `--output-dir` option, keep it apart from the
+                  output file, and reject the option when its value is missing.
+                justification: |
+                  The caller names the folder for a file that the project names. An option without its value would
+                  otherwise swallow the next option or leave the folder undefined, and the folder must not be mistaken
+                  for the exact output file.
+                tests:
+                  - Context_Create_OutputDirFlag_SetsOutputDirectory
+                  - Context_Create_OutputDirFlag_WithoutValue_ThrowsArgumentException
+                  - Context_Create_OutputAndOutputDirFlags_DoNotSwallowEachOther
+
               - id: PrintMark-Context-DocumentOptions
                 title: >-
                   The Context class shall take the title, author, subject, and language from the `--title`,
@@ -271,10 +284,13 @@ sections:
                   - Context_WriteError_NotSilent_WritesToConsole
 
               - id: PrintMark-Context-LogOutput
-                title: The Context class shall additionally write output to a log file when the log flag is set.
+                title: >-
+                  The Context class shall additionally write output to a log file when the log flag is set: every entry
+                  to the console as it is written, and to the log that appears at its path when the run ends.
                 justification: |
                   Provides persistent logging for debugging and audit trails, enabling post-run
-                  inspection of tool output without requiring console capture.
+                  inspection of tool output without requiring console capture. The console stays live while the run goes
+                  on; the log file is complete when it appears.
                 tests:
                   - Context_Create_LogFlag_OpensLogFile
                   - Context_WriteError_WritesToLogFile
@@ -312,16 +328,19 @@ sections:
 
               - id: PrintMark-Context-Dispose
                 title: >-
-                  The Context class shall close the log file when it is disposed, release its file scopes (the content
-                  scope and the host scope), never throw from the disposal, and allow the disposal to be repeated.
+                  The Context class shall end the log when it is disposed as it does when the run ends, release its file
+                  scopes (the content scope and the host scope), never throw from the disposal, and allow the disposal
+                  to be repeated.
                 justification: |
-                  Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
-                  close must not hide the real result of the run, and must not keep a scope open.
+                  A caller that only disposes the context still gets its log: every entry was flushed when it was
+                  written, so ending the log loses nothing; a failure to replace the log must not hide the real result
+                  of the run, and must not keep a scope open.
                 tests:
                   - Context_Dispose_CalledTwice_DoesNotThrow
                   - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
                   - Context_Dispose_ReleasesFileScope
                   - Context_Dispose_ReleasesTheContentScopeAndTheHostScope
+                  - Context_Dispose_WithoutFinish_CommitsTheLogUnlessTheTargetWasRead
 
               - id: PrintMark-Context-LogFailure
                 title: >-
@@ -339,64 +358,102 @@ sections:
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
                   - Context_Create_LogFlag_PathWithNulCharacter_ThrowsInvalidOperationExceptionWrappingArgumentException
 
-              - id: PrintMark-Context-LogProtected
+              - id: PrintMark-Context-ReadSet
                 title: >-
-                  The Context class shall report an error, with an `InvalidOperationException` that names the
-                  log file, and open and create nothing, when the log file is the same file as an input file, a
-                  project file, a theme file, or the output file named on the command line, and shall tell a report
-                  file (the log file or the results file) that collides with an input file, a project file, a theme
-                  file, the output file, or the log file, by name.
+                  The Context class shall keep the set of files that the run reads, by file identity, starting with the
+                  Markdown files, the project files, and the theme files that the command line names, and shall hand
+                  the same set to the library so that it also holds every file that loading and compiling read.
                 justification: |
-                  Opening a log file replaces whatever is at its path, so `--log input.md` would erase the source of the
-                  document, `--log printmark.yaml` the project, and `--log out.pdf` would collide with the PDF file. The
-                  check needs only the parsed arguments, so it is made when the log file is accepted; it uses the same
-                  file identity (links on every folder of the path, hard links, letter case where the volume ignores
-                  it) as the check of the output file. The same decision is offered to the self-validation for the
-                  results file. After a log file was opened in place of a link, the former target of the link is not
-                  taken for the log. The tests of a log file that is a symbolic link are skipped where symbolic links
-                  are not allowed, so they are supplementary evidence and are not linked here; the hard link tests run
-                  everywhere.
+                  An output must never replace a file that the run read, and the files are not known in advance: a
+                  project lists its files, a theme extends other themes, and a document names includes, pictures,
+                  diagram data, and fonts. One set that every read is recorded in, kept by file identity (so a link, a
+                  hard link, or a letter-case variant of a file is that file), is the one source of truth for every
+                  output, instead of a list of the kinds of file that were thought of. The files that the command line
+                  names are in it from the start, because every run that compiles reads them.
+                tests:
+                  - Context_Create_NamedInputs_ProjectThemeAndMarkdown_AreInTheReadSet
+
+              - id: PrintMark-Context-Preflight
+                title: >-
+                  The Context class shall refuse, before anything is read or created, a log file that is a file that
+                  the command line names as an input or is the output file (an `InvalidOperationException` that names
+                  the log file), and shall tell an output (the output file, the results file) that is such a file, or
+                  the log file, by name, deciding by file identity.
+                justification: |
+                  A usage error must never harm a file: `--log input.md` with a missing output option would otherwise
+                  replace the source before the run found its mistake. The files that the command line names are known
+                  at once, so the check costs nothing and creates nothing, and it uses the same file identity (links on
+                  every folder of the path, hard links, letter case where the volume ignores it) as the check that is
+                  made when an output is written. The tests of a link are skipped where links are not allowed, so they
+                  are supplementary evidence and are not linked here; the hard link tests run everywhere.
                 tests:
                   - Context_Create_LogFlag_IsInputFile_ThrowsAndKeepsInput
                   - Context_Create_LogFlag_IsOutputFile_ThrowsAndKeepsOutput
                   - Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile
                   - Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput
                   - Context_Create_LogFlag_SamePathAsMissingOutput_Throws
-                  - Context_FindCollision_InputOutputLogAndOther_NamesTheCollision
-                  - Context_FindCollision_ProjectFileAndThemeFile_NamesTheCollision
+                  - Context_FindPreflightConflict_InputProjectThemeOutputLogAndOther_NamesTheConflict
 
-              - id: PrintMark-Context-LogProtectedProject
+              - id: PrintMark-Context-StagedLog
                 title: >-
-                  The Context class shall, for a run with a project file or a theme file, open the log file only after
-                  the files of the project and of the themes are known, refuse it (nothing created or replaced) when it
-                  is the project file, an input file that the project lists, a file that the load found, or the output
-                  file, keep the entries written meanwhile as the first entries of the log, and open a pending log when
-                  it is disposed so that no entry is lost.
+                  The Context class shall write the log to a new temporary file beside the log path, so that opening the
+                  log replaces and truncates nothing, shall replace the log path with it in one step when the run ends
+                  (the previous log is never truncated), shall refuse to replace it, remove the temporary file, report
+                  an error, and fail the run when the path is a file that the run read, and shall not replace an
+                  existing file with the log of a run with a project or a theme that ended before the load was over.
                 justification: |
-                  A project lists its inputs itself, and a theme names the files it extends, so they are known only
-                  after they are loaded, and opening the log replaces whatever is at its path: `--log chapter.md` would
-                  erase a chapter that the project lists. The banner and the first messages of the run are written
-                  before the
-                  project is loaded, and an early failure (a missing project file) must still reach the log.
-                tests:
-                  - Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries
-                  - Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend
-                  - Context_Dispose_PendingLog_OpensLogWithEntries
-
-              - id: PrintMark-Context-LogReplace
-                title: >-
-                  The Context class shall open the log file by replacing the file at its path when it is opened, with
-                  its missing folders created, and shall never write through a link or hard link at that path.
-                justification: |
-                  A log path that is a link to another file must not change that file, and the previous log must
-                  survive a log that cannot be opened. Opening the log through FileScope gives all of this, and every
-                  entry is flushed when it is written, so a crash keeps what was logged.
+                  The files that a run reads are known only when it ends, so the only safe moment to decide whether the
+                  log may replace its path is then, and until then nothing may be replaced: a log that appeared at its
+                  path at the start replaced a picture or an include that the run was about to read, and the file was
+                  lost without a trace. The temporary file keeps every flushed entry if the run is killed, and FileScope
+                  names it by a stable pattern (a name that starts with `.fs-` and ends with `.tmp`) so that a leftover
+                  is recognizable. A run that ends before the load
+                  cannot tell whether an existing file at the log path is one that the project lists or a theme extends,
+                  so it keeps that file and the entries stay on the console. The tests of a symbolic link are skipped
+                  where links are not allowed; the hard link tests run everywhere.
                 children:
                   - PrintMark-Shared-FileScope-CrashSafeLog
                 tests:
+                  - Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish
                   - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
                   - Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
                   - Context_Create_LogFlag_MissingFolder_CreatesLogFile
+                  - Context_Finish_LogIsAFileTheRunRead_RefusesKeepsTheFileAndLeavesNoTemp
+                  - Context_Finish_LogIsTheOutputWrittenEarlier_IsRefusedAndKeepsTheOutput
+                  - Context_Finish_ProjectRunEndedBeforeTheLoad_ExistingFileIsKeptAndNewLogIsCreated
+                  - Context_Finish_ProjectRunAfterTheLoad_LogReplacesAFileThatWasNotRead
+                  - Program_Execute_RunThrowsUnexpected_PdfUntouchedAndLogCommitted
+                  - Program_Execute_RunThrowsIOException_PdfUntouchedAndLogCommitted
+
+              - id: PrintMark-Context-StagedOutputs
+                title: >-
+                  The Context class shall write the PDF file and the results file to a new temporary file beside the
+                  target, replace the target with it in one step only when the target is not a file that the run read
+                  (leaving the target as it was and no temporary file behind when it is), add a file that it wrote to
+                  the files that the run read so that a later output cannot replace it, and keep the previous file when
+                  the replacement fails.
+                justification: |
+                  The PDF file and the results file are the other outputs that could destroy an input, and they are
+                  decided at the same moment as the log: when the compilation is done and the files that it read are
+                  all known. Staging them in a temporary file beside the target and replacing the target by a rename
+                  gives a reader no partial file, keeps the previous file on a failure, and lets one check (the file
+                  identity of the target against the read set) cover every kind of file that a document reads. An output
+                  that was written is itself a read file from then on, so a log that names the PDF path cannot replace
+                  the PDF file.
+                children:
+                  - PrintMark-Shared-FileScope-CrashSafeLog
+                  - PrintMark-Shared-FileScope-FileIdentity
+                tests:
+                  - Context_WriteOutputFile_TargetWasReadOrNot_RefusesOrReplaces
+                  - StagedOutput_Open_CreatesTempBesideTargetNamedByTheFileScopePattern_AndTargetIsUntouched
+                  - StagedOutput_TryCommit_TargetNotRead_ReplacesTarget
+                  - StagedOutput_TryCommit_TargetWasRead_RefusesAndRemovesTemp
+                  - StagedOutput_TryCommit_TargetIsHardLinkOfARead_Refused
+                  - StagedOutput_Dispose_WithoutCommit_RemovesTemp
+                  - StagedOutput_TryCommit_TargetMissing_Commits
+                  - StagedOutput_Open_MissingFolder_IsCreated
+                  - StagedOutput_Open_ExistingFolderAsTarget_ThrowsAtOpen
+                  - StagedOutput_Open_PathOutsideTheRoots_ThrowsAndCreatesNothing
 
               - id: PrintMark-Context-FileAccess
                 title: >-
@@ -469,8 +526,9 @@ sections:
 
               - id: PrintMark-Context-HostInputsUse
                 title: >-
-                  The Context class shall open the log file through the host scope, write the results file through it,
-                  and decide which paths name the same file through it.
+                  The Context class shall open the log file through the host scope (as a temporary file beside it),
+                  write the PDF file and the results file through the scope that the caller gives, and decide which
+                  paths name the same file through the host scope.
                 justification: |
                   The files of the user must be read and written the way the user chose, wherever they are.
                 tests:
@@ -486,7 +544,8 @@ sections:
                 justification: |
                   An output, a log, or a results file must never replace an input, and the same file has many names. One
                   decision, made with the real path and the file identity of FileScope instead of any comparison of
-                  text, serves the log file, the output file, the duplicate-input check, and the results file.
+                  text, serves the duplicate-input check and the comparison of the outputs that the command line names
+                  with each other (the files that the run reads are compared by their identity in the read set).
                 children:
                   - PrintMark-Shared-FileScope-RealPath
                   - PrintMark-Shared-FileScope-FileIdentity

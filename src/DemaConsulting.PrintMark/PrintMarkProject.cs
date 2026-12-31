@@ -133,11 +133,13 @@ public sealed class PrintMarkProject
 
     /// <summary>
     ///     Gets the output path: the literal override when one was given, else the expanded <c>output</c> of the project
-    ///     joined to its folder, else <see langword="null"/>.
+    ///     joined to its folder (or to <see cref="ProjectOverrides.OutputDirectory"/> when that is set), else
+    ///     <see langword="null"/>.
     /// </summary>
     /// <remarks>
-    ///     The path as a path of the file scope, or <see langword="null"/> when neither <see cref="ProjectOverrides.Output"/>
-    ///     nor the project names one (then <see cref="PrintMarkCompiler"/> needs an explicit path or a stream).
+    ///     The path as a path of the file scope, or <see langword="null"/> when neither <see cref="ProjectOverrides.Output"/>,
+    ///     <see cref="ProjectOverrides.OutputDirectory"/>, nor the project names one (then <see cref="PrintMarkCompiler"/>
+    ///     needs an explicit path or a stream). With an output directory the path starts with that folder as it was written.
     /// </remarks>
     public string? ResolvedOutputPath => Spec.Output.Path;
 
@@ -150,8 +152,7 @@ public sealed class PrintMarkProject
     public IReadOnlyList<string> InputFiles => _inputFiles;
 
     /// <summary>
-    ///     Gets the files that configure the document and that loading read besides the Markdown files, so that a host can
-    ///     refuse to write the output over one of them.
+    ///     Gets the files that configure the document and that loading read besides the Markdown files: informational.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -163,11 +164,18 @@ public sealed class PrintMarkProject
     ///         A theme that was given as text, a font, an image, and a metadata file are not listed.
     ///     </para>
     ///     <para>
-    ///         Two spellings of one file (a link, a hard link, a letter-case variant) are not merged here; compare a path
-    ///         with the output through the file system, as <see cref="InputFiles"/> must be compared.
+    ///         The list is informational. It is not the way to protect files from an output: pass a
+    ///         <see cref="FileReadLog"/> in <see cref="ProjectOverrides.ReadLog"/>, which records every file that the run
+    ///         reads, by file identity. Two spellings of one file (a link, a hard link, a letter-case variant) are not merged
+    ///         here.
     ///     </para>
     /// </remarks>
     public IReadOnlyList<string> ConfigurationFiles { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the log of the files that loading the project read, which the compilation of the project goes on filling.
+    /// </summary>
+    internal FileReadLog? ReadLog { get; init; }
 
     /// <summary>
     ///     Gets the document specification.
@@ -203,7 +211,9 @@ public sealed class PrintMarkProject
     ///     The paths are paths of the scope, relative to its base folder. The title of the document is the metadata
     ///     <c>title</c> (front matter of the files or <see cref="ProjectOverrides.Title"/>), else the first level-1
     ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one, so compile with an
-    ///     explicit path or to a stream. A file that cannot be read is a diagnostic of the project, not an exception.
+    ///     explicit path or to a stream (<see cref="ProjectOverrides.OutputDirectory"/> needs a project <c>output</c>, which
+    ///     a list of files does not have, and is reported as an error). A file that cannot be read is a diagnostic of the
+    ///     project, not an exception.
     /// </remarks>
     /// <example>
     ///     Load two Markdown files as one document with a title, and compile it to a file.
@@ -226,7 +236,11 @@ public sealed class PrintMarkProject
     /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
     /// <returns>The project; check <see cref="HasErrors"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="markdownFiles"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="markdownFiles"/> is empty.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="markdownFiles"/> is empty, or when <paramref name="overrides"/> sets both
+    ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
+    ///     <see cref="ProjectOverrides.OutputDirectory"/>.
+    /// </exception>
     public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> markdownFiles, ProjectOverrides? overrides = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -236,7 +250,9 @@ public sealed class PrintMarkProject
             throw new ArgumentException("At least one Markdown file is needed.", nameof(markdownFiles));
         }
 
-        return ProjectLoader.LoadFiles(scope, markdownFiles, overrides ?? new ProjectOverrides());
+        overrides = ProjectOverrides.Validated(overrides);
+
+        return ProjectLoader.LoadFiles(scope, markdownFiles, overrides);
     }
 
     /// <summary>
@@ -276,13 +292,19 @@ public sealed class PrintMarkProject
     /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
     /// <returns>The project; check <see cref="HasErrors"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is null, empty, or white space.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when <paramref name="overrides"/> sets both
+    ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
+    ///     <see cref="ProjectOverrides.OutputDirectory"/>.
+    /// </exception>
     public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides? overrides = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return ProjectLoader.Load(scope, path, overrides ?? new ProjectOverrides());
+        overrides = ProjectOverrides.Validated(overrides);
+
+        return ProjectLoader.Load(scope, path, overrides);
     }
 
     /// <summary>
@@ -329,7 +351,9 @@ public sealed class PrintMarkProject
     /// <returns>The project; check <see cref="HasErrors"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostScope"/> or <paramref name="contentScope"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when the two scopes do not have the same base folder.
+    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when the two scopes do not have the same base folder, or
+    ///     when <paramref name="overrides"/> sets both <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/>
+    ///     or an empty <see cref="ProjectOverrides.OutputDirectory"/>.
     /// </exception>
     public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides? overrides = null)
     {
@@ -343,6 +367,8 @@ public sealed class PrintMarkProject
                 nameof(contentScope));
         }
 
-        return ProjectLoader.Load(hostScope, contentScope, path, overrides ?? new ProjectOverrides());
+        overrides = ProjectOverrides.Validated(overrides);
+
+        return ProjectLoader.Load(hostScope, contentScope, path, overrides);
     }
 }

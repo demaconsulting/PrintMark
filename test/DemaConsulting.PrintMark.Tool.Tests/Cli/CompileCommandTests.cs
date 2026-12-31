@@ -85,6 +85,7 @@ public class CompileCommandTests
                 CompileCommand.Run(context, compile);
             }
 
+            context.Finish();
             return new RunResult(context.ExitCode, output.ToString(), error.ToString());
         }
         finally

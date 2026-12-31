@@ -173,23 +173,28 @@ sections:
 
           - id: PrintMark-Shared-FileScope-CrashSafeLog
             title: >-
-              FileScope shall open a file for incremental writing by replacing the destination when it is opened,
-              creating its missing folders, keeping the previous file when the open fails, and replacing a link or
-              hard link at the destination instead of writing through it, and shall return an ordinary write stream,
-              so that every entry that was flushed is readable from a new handle after the writer is abandoned.
+              FileScope shall open a file for incremental writing into a temporary file beside the destination whose
+              name follows a stable pattern, creating the missing folders of the destination, and shall replace the
+              destination in one step only when the stream is committed (a link or hard link at the destination is
+              replaced instead of written through), leave the destination as it was and remove the temporary file when
+              the stream is disposed without a commit, and refuse a folder at the destination.
             justification: |
-              The log of the tool is written entry by entry, so that a crash leaves everything that was logged before
-              it, and it cannot be written in one step. The previous log must survive a log that cannot be opened, and a
-              log path that is a link to another file must not change that file. The folder of a log commonly does not
-              exist yet. A single stream that does all of this lets the tool open its log through FileScope, like every
-              other file, without a System.IO file stream of its own. The durability promised is that of a flushed
-              write to an ordinary stream (visible to another handle without the writer being closed); a guarantee of
-              the storage device itself is not claimed.
+              The tool decides whether an output may replace its path only when the run ends, because only then are all
+              the files that the run read known, and the log is written entry by entry before that, so a crash leaves
+              everything that was logged before it. Writing into a temporary file and replacing the destination by one
+              rename gives both: nothing is replaced or truncated while the run goes on, a reader never sees a partial
+              file, a failed or refused output leaves the previous file whole, and a log path that is a link to another
+              file must not change that file. The folder of an output commonly does not exist yet. The stable name of
+              the temporary file (it starts with `.fs-` and ends with `.tmp`) lets a person recognize what a killed
+              run left behind. The durability promised is that of FileScope (the content is flushed before the
+              replacement unless the scope says otherwise); a guarantee of the storage device itself is not
+              claimed.
             tags: [shared]
             tests:
-              - FileScope_CreateOrReplace_ExistingLogAndFolderAtPath_ReplacesLogAndRefusesFolder
+              - FileScope_OpenWriteAtomic_TempIsRecognizableDiscardedOnDisposeAndFolderIsRefused
+              - FileScope_OpenWriteAtomic_CommitOverHardLink_ReplacesNameAndKeepsOtherName
               - FileScope_CreateOrReplace_FlushedEntriesWithoutDispose_AreReadableFromANewHandle
-              - FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName
+              - Context_Create_LogFlag_ExistingLog_StaysUntouchedUntilFinish
               - Context_Create_LogFlag_MissingFolder_CreatesLogFile
               - Context_Create_LogFlag_ExistingLogFile_ReplacesOldContent
               - Context_Create_LogFlag_LogIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
@@ -217,15 +222,18 @@ sections:
           - id: PrintMark-Shared-FileScope-FileIdentity
             title: >-
               FileScope shall tell whether two existing paths name one file by comparing the identity of the files, so
-              that two hard links of one file are recognized as the same file.
+              that two hard links of one file are recognized as the same file, and shall report the real path of a
+              resource that it opened, from which the identity of the file that was read is found.
             justification: |
               A hard link has its own name and path, and its real path is that name, so a comparison of real paths
-              cannot recognize an output, a log, or a results file that is a hard link to an input. Overwriting it would
-              destroy the input, so the tool also compares the identity of the files and refuses it. A hard link needs
-              no privilege to create, so this protection is verified on every platform.
+              cannot recognize an output, a log, or a results file that is a hard link to a file that the run read.
+              Overwriting it would destroy the input, so the tool records the identity of every file that the run reads
+              and refuses an output whose identity is one of them. A hard link needs no privilege to create, so this
+              protection is verified on every platform.
             tags: [shared]
             tests:
               - FileScope_IsSameFile_HardLinkAndLinkedFolder_RecognizedAndRealPathsResolved
+              - FileScope_ResourceIdentity_HardLinkRead_HasTheFileIdOfTheOtherName
               - Context_IsSameFile_DifferentNamesOfOneFile_ReturnsTrue
               - Context_IsSameFile_DifferentFiles_ReturnsFalse
               - Context_Create_LogFlag_LogIsHardLinkToInput_ThrowsAndKeepsInput

@@ -74,6 +74,48 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing`: a null stream, a null path, an
   empty path, a white-space path, and a read-only stream are rejected with the documented exception types naming
   `output` or `outputPath`, and the read-only stream is untouched.
+- `PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile`: a project written to its own project
+  file, a metadata file, or an input file (spelled with dot segments) throws an `ArgumentException` that names the file,
+  and every file keeps its content.
+- `PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile`: sources written to the path of a source
+  file throw and keep that file, while a source made from text that names no file does not block its path.
+- `PrintMarkCompiler_Compile_ReadLog_EveryKindOfFileTheProjectReads_IsRecorded` (`PrintMark-Compiler-ReadLog`): for a
+  project that reads each kind of file (the project, the project that a defaults file imports, a theme, a file that a
+  theme extends, a metadata file, an attachment, an include, a picture, diagram data, a theme font, a Markdown file),
+  the log of the overrides and the options contains that file after the load and the compilation, and does not contain a
+  file that nothing read.
+- `PrintMarkCompiler_Compile_ReadLog_PlainSourcesRecordWhatTheyRead`: a plain compilation records the include, the
+  picture, the diagram data, and the theme font that it reads in the log of its options.
+- `PrintMarkCompiler_Compile_ProjectToAFileTheProjectRead_ThrowsAndKeepsTheFile`: a project loaded without a log of the
+  caller, compiled to the path of each kind of file that it read, throws an `ArgumentException` that names the file and
+  keeps its bytes; `PrintMarkCompiler_Compile_ProjectToAHardLinkOfAnIncludedFile_ThrowsAndKeepsBothNames`: a hard link
+  of an included file is refused too, and both names keep their content.
+- `PrintMarkCompiler_Compile_SourcesToAFileTheCompilationRead_ThrowsAndKeepsTheFile`: sources compiled to the path of an
+  include, a picture, diagram data, or the source file itself throw and keep the file.
+- `PrintMarkCompiler_Compile_ReadLog_ProjectWithoutALogOfTheCaller_StillRefusesAReadFile`: a project that kept a log of
+  its own, compiled with a compiler that has none, still refuses a read file.
+- `PrintMarkCompiler_Compile_SourcesWithAThemeFromFile_ToTheThemeFile_ThrowsAndKeepsTheFile`,
+  `PrintMarkCompiler_Compile_ProjectWithAThemeFromFileOverride_ToTheThemeFile_ThrowsAndKeepsTheFile`, and
+  `PrintMarkCompiler_Compile_ReadLog_ThemeFromFile_IsRecordedInTheLogOfTheCaller` (`PrintMark-Compiler-ReadLog`): a
+  theme that `ThemeSource.FromFile` read, handed to the options or to the overrides of a project, is a read file: the
+  file overloads refuse its path and keep its bytes, and the log of the caller contains it.
+- `PrintMarkCompiler_Compile_ThemeFromHostFile_ToTheThemeFile_ThrowsAndKeepsTheFile`: the same for a theme of
+  `ThemeSource.FromHostFile`, in the options and in the overrides.
+- `PrintMarkCompiler_Compile_MarkdownFromFileOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile` and
+  `PrintMarkCompiler_Compile_MarkdownFromResourceOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile`: a source that
+  `MarkdownSource.FromFile` or `FromResource` read through one scope is refused as the output of a compilation that
+  writes through another scope (named by its full path), while Markdown held in memory names no file;
+  `PrintMarkCompiler_Compile_ReadLog_MarkdownFromFileWithoutAFileOutput_IsRecorded`: a compilation that writes no file
+  records the file of the source in the log of its options.
+- `PrintMarkCompiler_Compile_ThemeSourceWithItsOwnResources_ToTheFontFile_ThrowsAndKeepsTheFile`: a font that a theme
+  source reads through a resolver of its own is refused as the output of a compilation that writes through another
+  scope.
+- `FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth`, `FileReadLog_AddAndContains_MissingFile_ContainsNothing`,
+  `FileReadLog_Contains_PathOutsideTheRoots_IsFalse`, and
+  `FileReadLog_Watch_OpenedFiles_AreRecordedAndMemoryAndRefusalsAreNot`: the log recognizes a file, its hard link, and
+  its spelling through dot segments; a path that does not exist, or that the scope refuses, is not contained and does
+  not throw; a file that a watched resolver opened (and a hard link of it) is contained, and a file of memory, a refused
+  resolution, and an unrelated file are not.
 
 #### Sources and options
 
@@ -302,6 +344,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   plain sources works the same way.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
+- `PrintMarkProject_Load_OutputAndOutputDirectory_AreRefused` (`PrintMark-Compiler-ProjectOutputOptions`): overrides
+  with both `Output` and `OutputDirectory` make `Load`, the host form of `Load`, and `LoadFiles` throw an
+  `ArgumentException` that names `overrides`, and an empty or white-space `OutputDirectory` is refused for `Load` and
+  `LoadFiles`.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title
   and a metadata value of the overrides, and changing the dictionary afterwards does not change the overrides.
 - `PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning`: the same broken link is an error

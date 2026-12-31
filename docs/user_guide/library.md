@@ -40,6 +40,35 @@ the destination only when the compilation and the write succeeded, so a failure 
 temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through. The
 pictures of the Markdown are read through the same scope, next to the Markdown file.
 
+The overloads that write a file refuse to replace a file that the compilation read. A `FileReadLog` records the identity
+of every file that a load and a compilation read (the project and the projects it imports, the Markdown files, the
+metadata files, the theme files and the files they extend, the attachments, the files that fenced code blocks include,
+the pictures and diagram data, the fonts), and `Compile(sources, scope, path)` and `Compile(project, scope, path)` throw
+an `ArgumentException` that names the path, and write nothing, when the path is one of them, also through a link or a
+hard link. Pass one log to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog` to ask the question yourself with
+`log.Contains(scope, path)` before you write a file another way (a project that you load without a log keeps one of its
+own for the overloads). The factories that read a file into a source (`MarkdownSource.FromFile` and `FromResource`,
+`ThemeSource.FromFile` and `FromHostFile`) keep the identity of the file, so the log has it whichever scope writes the
+output. A file that you read yourself (for example the text of a `MarkdownSource` or a theme from
+`ThemeSource.FromStream` or from text) is yours to record with `log.Add(scope, path)`. The limits are the ones of the
+tool (see *Paths and File Access*): the fonts installed on the machine, a resolver of your own that reports no real
+path, a path that is replaced between the check and the write, and a file system that reports no file identity are not
+covered.
+
+```csharp
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+var reads = new FileReadLog();
+var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = reads });
+byte[] pdf = new PrintMarkCompiler(new CompileOptions { ReadLog = reads }).Compile(project, out _);
+if (!reads.Contains(scope, "out/book.pdf"))
+{
+    scope.WriteFile("out/book.pdf", pdf);
+}
+```
+
 ## Compile a Project
 
 A project, which is a `printmark.yaml` or a Pandoc defaults file, is loaded first and compiled second. Loading reads
@@ -79,12 +108,40 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, `Themes` (themes given as
-text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file,
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`,
+`Themes` (themes given as text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a
+Pandoc defaults file,
 `false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
 offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
+
+`OutputDirectory` is the library counterpart of `--output-dir`: the `output` template of the project is expanded as
+usual from the metadata (a field without a value is a `PM0012` error and `ResolvedOutputPath` is `null`) and the
+result is joined to this folder instead of the folder of the project file. A project without `output` (a Pandoc defaults
+file whose shared project sets none, or a list of Markdown files) has no file name for the folder to hold: the load has
+a `PM0012` error, `ResolvedOutputPath` is `null`, and no name is invented from the title. The folder is chosen by the
+host, so the loader does not confine it and it need not
+exist, and the scope that writes the file (`Compile(project, scope)`) decides whether it may be written and creates the
+missing folders. `Output` and `OutputDirectory` cannot both be set, and the folder must not be empty:
+`Load` and `LoadFiles` throw an `ArgumentException` for either mistake.
+
+```csharp
+using var scope = Scope.Trusted();
+var overrides = new ProjectOverrides
+{
+    OutputDirectory = "artifacts/documents",
+    Meta = new Dictionary<string, string> { ["version"] = "1.2.3" },
+};
+PrintMarkProject project = PrintMarkProject.Load(scope, "docs/overview/definition.yaml", overrides);
+
+// Below artifacts/documents, such as "artifacts/documents/10020001-1.2.3 Acme Widget Library Overview Rev A.pdf"
+Console.WriteLine(project.ResolvedOutputPath);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, scope);
+}
+```
 
 The diagnostics of loading are part of the `CompileResult` of a project, followed by those of the compilation. In a
 strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an

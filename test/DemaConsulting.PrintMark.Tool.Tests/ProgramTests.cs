@@ -253,6 +253,80 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that a run that ends in an unexpected exception writes no PDF file and leaves the one that existed before
+    ///     untouched, while the log of the run is still written at its path (it holds the entries up to the crash), and the
+    ///     exception reaches the caller.
+    /// </summary>
+    [Fact]
+    public void Program_Execute_RunThrowsUnexpected_PdfUntouchedAndLogCommitted()
+    {
+        // Arrange: a previous PDF file and a previous log, and a run that writes an entry and then crashes
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var pdf = scratch.WriteText("out.pdf", "previous pdf");
+        var log = scratch.WriteText("run.log", "previous log\n");
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(TextWriter.Null);
+
+            // Act & Assert: the exception is not swallowed
+            Assert.Throws<NullReferenceException>(() => Program.Execute(
+                ["--silent", "--log", log, "-o", pdf],
+                context =>
+                {
+                    context.WriteLine("entry before the crash");
+                    throw new NullReferenceException("defect");
+                }));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // Assert: the PDF file is untouched, the log is the one of the run, and no temporary file is left
+        Assert.Equal("previous pdf", File.ReadAllText(pdf));
+        Assert.Equal("entry before the crash", File.ReadAllText(log).Trim());
+        Assert.DoesNotContain(Directory.GetFiles(scratch.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
+    }
+
+    /// <summary>
+    ///     Test that a run that ends in an expected file-system failure returns exit code 1, writes no PDF file, and still
+    ///     writes its log, which holds the entries up to the failure.
+    /// </summary>
+    [Fact]
+    public void Program_Execute_RunThrowsIOException_PdfUntouchedAndLogCommitted()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var pdf = scratch.WriteText("out.pdf", "previous pdf");
+        var log = scratch.PathOf("run.log");
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(TextWriter.Null);
+
+            // Act
+            var exit = Program.Execute(
+                ["--silent", "--log", log, "-o", pdf],
+                context =>
+                {
+                    context.WriteLine("entry before the failure");
+                    throw new IOException("disk failure");
+                });
+
+            // Assert
+            Assert.Equal(1, exit);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        Assert.Equal("previous pdf", File.ReadAllText(pdf));
+        Assert.Equal("entry before the failure", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
     ///     Test that Main reports a malformed log path (a NUL character) as one 'Error:' line with exit code 1.
     /// </summary>
     [Fact]

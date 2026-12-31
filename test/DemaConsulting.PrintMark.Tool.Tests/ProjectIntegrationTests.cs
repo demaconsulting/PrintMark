@@ -1106,18 +1106,19 @@ public class ProjectIntegrationTests
         var logIsOutput = Runner.RunInDirectory(out var logIsOutputOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--log", "o.pdf");
         var outputIsProject = Runner.RunInDirectory(out var outputIsProjectOutput, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "printmark.yaml");
 
-        // Assert: every one is refused with exit code 1, and no file changed or appeared
+        // Assert: every one is refused with exit code 1, and no file that the run read changed; the PDF file of the project
+        // is the file that the log never replaces
         Assert.Equal(1, logIsProject);
-        Assert.Contains("Error: Failed to open log file 'printmark.yaml': the file is also a project file", logIsProjectOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: Failed to open log file 'printmark.yaml': the file is also an input file named on the command line", logIsProjectOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsInput);
-        Assert.Contains("Error: The log file cannot be used", logIsInputOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: The log file 'a.md' was not written because it is a file that the run read", logIsInputOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsOutput);
-        Assert.Contains("Error: The log file cannot be used", logIsOutputOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: The log file 'o.pdf' was not written because it is a file that the run read", logIsOutputOutput, StringComparison.Ordinal);
         Assert.Equal(1, outputIsProject);
-        Assert.Contains("Error: The output file 'printmark.yaml' is also the project file", outputIsProjectOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: The output file 'printmark.yaml' is also an input file named on the command line", outputIsProjectOutput, StringComparison.Ordinal);
         Assert.Equal(ProjectText, File.ReadAllText(Path.Join(folder.Path, "printmark.yaml")));
         Assert.Equal("# One\n\ntext\n", File.ReadAllText(Path.Join(folder.Path, "a.md")));
-        Assert.False(File.Exists(Path.Join(folder.Path, "o.pdf")));
+        Assert.StartsWith("%PDF", File.ReadAllText(Path.Join(folder.Path, "o.pdf")), StringComparison.Ordinal);
     }
 
     /// <summary>

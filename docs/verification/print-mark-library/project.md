@@ -81,6 +81,16 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
+- `ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder`
+  (`PrintMark-Project-OutputDirectory`): a Pandoc defaults file that imports a shared project from another folder, with
+  an output folder and `version` from `Meta`, gets the path `docs/overview/generated/` plus the name that the shared
+  template makes from the front matter; without `version` the project has an error and no path; a template that leaves
+  the folder is an error and gives no path; without a folder the name is joined to the folder of the shared project, as
+  before.
+- `ProjectSubsystem_Load_OutputDirectory_ProjectWithoutOutput_IsAnErrorWithNoPath`
+  (`PrintMark-Project-OutputDirectoryNeedsOutput`): a Pandoc defaults file whose shared project has no `output`, loaded
+  with an output folder, has one `PM0012` error that names the folder and says that the project has no `output`, and no
+  path; without the folder it has no error and no path.
 - `PrintMark-Project-MetadataPlace` has no test of its own: it is proved by the tests of its child, the `ProjectLoader`
   unit (`PrintMark-ProjectLoader-MetadataPlace`: a report of a field without a value names the file and line of the
   nearest key that exists, and for a key that is set in no file the front matter, the command-line option, or the
@@ -125,6 +135,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains`: through the public API, a project
   with a theme that extends a theme and a host theme that extends another lists its project file, both themes, and both
   parents in `ConfigurationFiles`, each once.
+- `ProjectSubsystem_Load_ReadLog_ProjectWithThemeChainMetadataAndAttachment_RecordsEveryFileTheLoadRead`
+  (`PrintMark-Project-ReadLog`): through the public API, a project with a theme chain, a metadata file, an attachment,
+  and a host theme that extends another fills the log of the overrides with each of those files and the project file and
+  its input, and not with a file that nothing reads.
 - `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
   anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
   and invalid syntax each give an error of the project file with a line and no exception.

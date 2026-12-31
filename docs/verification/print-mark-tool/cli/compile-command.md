@@ -32,15 +32,16 @@ CI, where `FILESCOPE_REQUIRE_LINKS=1`; they need no network and no installed fon
 - A valid compilation writes the PDF file, creating its folder, and reports the file and its page count; the files are
   joined in command-line order and the options of the context reach the file (metadata, paper size, justification, and
   heading numbers).
-- A missing, repeated, or output-equal input file, a missing output file, no input file, an option value that the
-  library rejects, and a bad `SOURCE_DATE_EPOCH` are reported as `Error:` lines on the context, so the exit code is 1,
-  and no PDF file is written; the error for a rejected option value has no parameter-name suffix.
+- A missing or repeated input file, a missing output file, no input file, an output that is a file that the command line
+  names, an option value that the library rejects, and a bad `SOURCE_DATE_EPOCH` are reported as `Error:` lines on the
+  context, so the exit code is 1, and no PDF file is written; the error for a rejected option value has no
+  parameter-name suffix.
 - A project file (native or Pandoc defaults) is compiled in place of Markdown files and writes the output named on the
   command line (literally) or else by the project; the title, author, subject, keywords, language, `--meta` values, and
   theme files of the command line win over the project; two project files, Markdown files next to a project, a missing
-  project, no output, an output that is an input of the project or the project file itself, and a project with an error
-  diagnostic are errors with exit code 1 and no file. A log file that is the project file, an input that the project
-  lists, or the output file is refused before it is opened and nothing of it is replaced; the log of a run with a
+  project, no output, an output that is a file that the run read (the project file, an input of the project, a theme, a
+  metadata file, ...), and a project with an error diagnostic are errors with exit code 1 and no file. A log file that
+  is a file that the run read is refused when the run ends and nothing of it is replaced; the log of a run with a
   project holds the entries from the start of the run.
 - `--strict` turns the findings that strict mode covers (an unknown key of a project, a link without a target) into
   errors, for a project and for Markdown files without a project; without it the same input succeeds with warnings.
@@ -51,8 +52,8 @@ CI, where `FILESCOPE_REQUIRE_LINKS=1`; they need no network and no installed fon
   off, and `--attach-sources` embeds the Markdown sources.
 - Two names are the same file when their real paths are equal (every link, in the file name and in every folder of the
   path, is resolved by the scope through `Context.IsSameFile`), when both are hard links of one file, and when they
-  differ only in letter case on a volume that ignores case; the output is never written over an input, whatever name it
-  is given. On a case-sensitive volume a case-variant name
+  differ only in letter case on a volume that ignores case; the output is never written over a file that the run read,
+  whatever name it is given. On a case-sensitive volume a case-variant name
   is another file and is accepted.
 - The output file is replaced only after the whole PDF file was written: a failure of the compilation (an option the
   library rejects, an error diagnostic) or of the write (an output path that is an existing folder) leaves an
@@ -159,6 +160,56 @@ nothing is written. This scenario is tested by `CompileCommand_Run_FileAccessWit
 implies `within`) and an output outside the root, the output is written (the `--output` file is a host output), and an
 input outside the root is refused with the error about the allowed roots, exit code 1, and no output. This scenario is
 tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten`.
+
+The scenarios of the output folder (`--output-dir`) are in `CompileCommandOutputDirectoryTests.cs`. They use a small
+synthetic documentation repository: one shared project that names the file from `docnumber`, `version`, `title`,
+`subtitle`, and `docrev`, and a collection with a title page and a Pandoc defaults file that imports the shared project.
+
+**CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder**: with `--meta
+version=1.2.3 --file-access within --allow-root docs --strict` and a folder in another scratch folder that does not
+exist, the run exits with 0, the file named `10020001-1.2.3 Acme Widget Library Overview Rev A.pdf` is in the new folder
+(and the title of the document is in its information), and no PDF file is in the folder of the shared project. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_OutsideTheAllowedRoots_WritesTheNamedFileAndCreatesTheFolder`.
+
+**CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth**: the folder is `generated`
+beside the collection and `--log` names a file in it; the PDF file and the log are written, and the log names the file.
+This scenario is tested by `CompileCommand_Run_OutputDirectory_InsideTheRepositoryWithLogInTheFolder_WritesBoth`.
+
+**CompileCommand_Run_OutputDirectory_MissingField_ReportsAndWritesNothing**: no `version` is given; the run exits with
+1, the error is a `PM0012` that names `{version}`, and the folder is not created. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_MissingField_ReportsAndWritesNothing`.
+
+**CompileCommand_Run_OutputAndOutputDirectory_IsAUsageErrorAndWritesNothing**: `--output` and `--output-dir` together,
+for a project and for Markdown files, exit with 1 with the message `--output and --output-dir cannot be used together`,
+and neither the file nor the folder is created. This scenario is tested by
+`CompileCommand_Run_OutputAndOutputDirectory_IsAUsageErrorAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError**: `--output-dir " "` exits with 1 and says that the
+option requires a folder. This scenario is tested by `CompileCommand_Run_OutputDirectory_WhiteSpace_IsAUsageError`.
+
+**CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing**: a Markdown file whose first heading
+is `User Guide` is given with `--output-dir`, and again with `--strict`, with `--meta`, and with `--theme`; each run
+exits with 1 with the message `--output-dir holds the file that the 'output' of a project names` and `use --output
+<file.pdf>`, and the folder is not created (no file is named after the title). This scenario is tested by
+`CompileCommand_Run_OutputDirectory_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing**: a Pandoc defaults file with a
+`title` and no `output` and `--output-dir` exits with 1 with a `PM0012` error that says that the project has no
+`output` and to set `output` in the project; the folder is not created and no PDF file is written. This scenario is
+tested by `CompileCommand_Run_OutputDirectory_ProjectWithoutOutput_ReportsAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused**: `--log` names the file that the folder and the
+`output` of the project give; the PDF file is written at that path first, the log is refused (the run exits with 1 and
+reports that the log file was not written), and the PDF file keeps the path. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_LogIsTheOutputFile_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused**: the template names the input file and the folder
+is the folder of the input; the run exits with 1 with `also an input file` and the input keeps its content. This
+scenario is tested by `CompileCommand_Run_OutputDirectory_OutputIsAnInputFile_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_TemplateWithParentFolder_IsRefused**: a template `../escape.pdf` is an error
+(`must be a relative path without '..'`), exit code 1, and nothing is written next to the folder or in it. This scenario
+is tested by `CompileCommand_Run_OutputDirectory_TemplateWithParentFolder_IsRefused`.
 
 **CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput**: A project outside the only allowed root names a
 Markdown file inside it; the project is read through the host scope, the exit code is 0, and the output outside the root
@@ -306,41 +357,45 @@ without `--output`; the run reports `No output file`, exits with 1, and writes n
 `CompileCommand_Run_ProjectWithoutOutput_ReportsErrorAndWritesNothing`.
 
 **CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput**: The output option names an input file of
-the project; the run reports `is also an input file`, exits with 1, and the input keeps its content. This scenario is
+the project (not named on the command line); the run compiles, reports `was not written because it is a file that the
+run read`, exits with 1, and the input keeps its content. This scenario is
 tested by `CompileCommand_Run_ProjectOutputIsInputOfProject_ReportsErrorAndKeepsInput`.
 
 **CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject**: The output option names the project file; the run
-reports `is also the project file`, exits with 1, and the project file keeps its content. This scenario is tested by
-`CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject`.
+reports `is also an input file named on the command line`, exits with 1, and the project file keeps its content. This
+scenario is tested by `CompileCommand_Run_OutputIsProjectFile_IsRefusedAndKeepsProject`.
 
 **CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject**: The `--log` option names the project file; creating
-the context is refused with an `InvalidOperationException` that names the project file, and the project file keeps its
-content. This scenario is tested by `CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject`.
+the context is refused with an `InvalidOperationException` that says the file is an input file named on the command
+line, and the project file keeps its content. This scenario is tested by
+`CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject`.
 
 **CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme** and
 **CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme**: The output option names the
-theme file of `--theme`, for Markdown files and for a project; each run reports `is also a theme file or a project
-file`, exits with 1, writes no PDF file, and the theme keeps its text. These scenarios are tested by
+theme file of `--theme`, for Markdown files and for a project; each run reports `is also an input file named on the
+command line`, exits with 1, writes no PDF file, and the theme keeps its text. These scenarios are tested by
 `CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme` and
 `CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme`.
 
 **CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes**: A theme extends a theme that extends a
-third; the output names the file at the bottom of the chain and then the one in the middle; both runs are refused as
-above and all three files keep their text. This scenario is tested by
+third; the output names the file at the bottom of the chain and then the one in the middle (files that the command line
+does not name, so the read set learns them when the themes are loaded); both runs report `was not written because it is
+a file that the run read`, exit with 1, and all three files keep their text. This scenario is tested by
 `CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes`.
 
 **CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme**,
 **CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme**, and
 **CompileCommand_Run_OutputIsThemeFileThroughALinkedFolder_IsRefusedAndKeepsTheme**: The output reaches the theme file
 through a path that goes down a folder and up again, through a hard link, and through a link to its folder; each is
-refused as above and the theme keeps its text. The linked folder case is skipped where links cannot be created, and
-failed in CI, which requires them; it is supplementary evidence and no requirement links it. These scenarios are tested
-by the three tests named.
+refused as above (`is also an input file named on the command line`) and the theme keeps its text. The linked folder
+case is skipped where links cannot be created, and failed in CI, which requires them; it is supplementary evidence and
+no requirement links it. These scenarios are tested by the three tests named.
 
 **CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme** and
 **CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject**: The output names a theme
-file that the project lists in its `theme` key, and the project file when a theme is given too; each is refused and the
-file keeps its text. These scenarios are tested by the two tests named.
+file that the project lists in its `theme` key (refused at the write: `was not written because it is a file that the run
+read`), and the project file when a theme is given too (refused up front: `is also an input file named on the command
+line`); each file keeps its text. These scenarios are tested by the two tests named.
 
 **CompileCommand_Run_ThemeChain_OtherOutput_IsWritten**: With a theme that extends another, an output that is none of
 the files is written and the run exits with 0. This scenario is tested by
@@ -349,27 +404,41 @@ the files is written and the run exits with 0. This scenario is tested by
 **CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme** and
 **CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme**: The `--log` option names the theme file of
 `--theme`, and a file that the theme extends; the first is refused when the context is created, with an
-`InvalidOperationException` that names the theme file, the second after the themes are loaded, with the error that the
-log file cannot be used, before the log is opened and with no PDF file written; the theme files keep their text. These
-scenarios are tested by the two tests named.
+`InvalidOperationException` that says the file is an input file named on the command line, the second when the run ends
+(the themes have read the file), with the error that the log file was not written because it is a file that the run read
+and exit code 1; the theme files keep their text and no temporary file is left. These scenarios are tested by the two
+tests named.
 
 **CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput**: The `--log` option names an input file that the
-project lists; after the project is loaded the run reports that the log file cannot be used, exits with 1, writes no PDF
-file, and the input keeps its content, because the log was never opened. This scenario is tested by
-`CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput`.
+project lists; when the run ends the log is refused with the error that the log file was not written because it is a
+file that the run read, the run exits with 1, and the input keeps its content; no temporary file is left. This scenario
+is tested by `CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput`.
 
 **CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput**: The `--log` option names the output file that the
-project names, which already exists; the run is refused with exit code 1 and the existing output keeps its content. This
-scenario is tested by `CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput`.
+project names, which already exists; the PDF file is written first and keeps the path, the log is refused (it would
+replace a file that the run wrote), and the run exits with 1. This scenario is tested by
+`CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput`.
 
 **CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart**: A project is compiled through `Program.Execute` with
 a log file; the log holds the banner, which was written before the project was loaded, and then the `Wrote` line, in
 that order. This scenario is tested by `CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart`.
 
-**CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog**: A project file that does not exist is given
-with a log file; the run exits with 1, and the error `was not found` is in the log, because a pending log is opened when
-the run ends before the project was loaded. This scenario is tested by
-`CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog`.
+**CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorIsOnConsoleAndInTheNewLog**: A project file that does not
+exist is given with a log file that does not exist; the run exits with 1, the error `was not found` is on the console,
+and it is in the log, which is written when the run ends because no file at its path could be one that the project
+imports. This scenario is tested by
+`CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorIsOnConsoleAndInTheNewLog`.
+
+**CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated**: A Pandoc defaults
+file imports `shared.yaml`, and the run names that file as the log with `--output` and `--output-dir` together (a usage
+error found before the load); the run exits with 1, and the imported project keeps its content, because a run that ended
+before the load does not replace an existing file with its log. This scenario is tested by
+`CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated`.
+
+**CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile**: The `--log` option
+names a metadata file that the project reads; when the run ends the log is refused as a file that the run read and the
+metadata file keeps its content. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_LogIsAMetadataFileOfTheProject_IsRefusedAndKeepsTheFile`.
 
 **CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten**: A plain Markdown file (no project, no
 theme) with a link to an anchor that does not exist is compiled without and with `--strict`; the first run writes a

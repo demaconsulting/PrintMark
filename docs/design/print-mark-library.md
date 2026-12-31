@@ -83,14 +83,14 @@ and rendering only reads the layout, which is why those are plain immutable valu
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
   scope for pictures, the base address for links, and the themes given as text (for compilations without a project),
   all optional.
-- **`PrintMarkProject.Load(scope, path, overrides)`**, **`PrintMarkProject.Load(hostScope, contentScope, path,
-  overrides)`**, and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
-  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope;
-  the second form reads the root project file through the host scope and everything it names through the content scope,
-  and requires both to share their base folder):
-  the result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings
-  of the command line (title, author, metadata values, strict mode, output, theme files, and themes given as text) that
-  win over the project.
+- **`PrintMarkProject.Load(scope, path, overrides)`**,
+  **`PrintMarkProject.Load(hostScope, contentScope, path, overrides)`**, and
+  **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound, method calls reading a native project file or a Pandoc
+  defaults file, or a list of Markdown files, through the scope; the second form reads the root project file through the
+  host scope and everything it names through the content scope, and requires both to share their base folder): the
+  result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings of
+  the command line (title, author, metadata values, strict mode, output, the output folder, theme files, and themes
+  given as text) that win over the project.
 - **`Compile(project, ...)`** (inbound, method calls): the same three delivery forms as for sources, for a loaded
   project; the options that are set win over the metadata of the project.
 - **`CompileResult`** and **`Diagnostic`** (outbound, immutable records): the diagnostics have a severity, a stable code

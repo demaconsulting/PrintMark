@@ -105,8 +105,8 @@ missing is then pixels (`PM0038`).
 
 The compiler writes the PDF file through the scope, completely or not at all, so only a finished file replaces an old
 one. The `output` key of a project is refused (`PM0012`) when it names an input Markdown file, whatever the
-spelling of the path. A path that the host passes to the compiler is used as written, so the host must not choose a
-source, project, or theme file. Remote addresses are never fetched.
+spelling of the path. A path that is a file the run read (source, include, picture, theme, project) is refused, by file
+identity. Remote addresses are never fetched.
 
 ## Diagnostics
 

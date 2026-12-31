@@ -29,7 +29,13 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 internal sealed class Context : IDisposable
 {
     /// <summary>
-    ///     Log file stream writer (if logging is enabled).
+    ///     The staged log file (a temporary file beside the log path), or <see langword="null"/> when logging is off or the
+    ///     log was committed or discarded.
+    /// </summary>
+    private StagedOutput? _log;
+
+    /// <summary>
+    ///     Log file stream writer over <see cref="_log"/> (if logging is enabled).
     /// </summary>
     private StreamWriter? _logWriter;
 
@@ -39,30 +45,21 @@ internal sealed class Context : IDisposable
     private string? _logFile;
 
     /// <summary>
-    ///     The real path of the log file, found before it was opened, or <see langword="null"/> when logging is off.
+    ///     Indicates whether every file that the run reads is known: <see langword="false"/> for a run with a project or a
+    ///     theme file until <see cref="MarkReadsComplete"/> says that the load is over.
     /// </summary>
     /// <remarks>
-    ///     On Windows the open log cannot be queried through its path (the handle of the log allows no other open that
-    ///     does not share deletion), so the real path is found once, before the log is opened.
+    ///     A project lists files and a theme names the files it extends, and none of them is read (so none is in
+    ///     <see cref="Reads"/>) before the load. A run that ends before that cannot prove that an existing log path is not
+    ///     one of them, so <see cref="Finish"/> does not replace an existing file with the log while this is
+    ///     <see langword="false"/>. It is the one case where the read set does not know the files that the run would have read.
     /// </remarks>
-    private string? _logRealPath;
+    private bool _readsComplete = true;
 
     /// <summary>
-    ///     The path of a log file whose opening is deferred until the files of a project are known, or
-    ///     <see langword="null"/> when no opening is pending.
+    ///     Indicates whether <see cref="Finish"/> has run.
     /// </summary>
-    /// <remarks>
-    ///     Opening a log replaces whatever is at its path, and the files that a project lists, and the files that a theme
-    ///     file extends, are known only after the project or the themes are loaded, so a run with a project file or a
-    ///     theme file defers the opening until <see cref="OpenPendingLog"/> has compared the log path with those files.
-    /// </remarks>
-    private string? _pendingLogFile;
-
-    /// <summary>
-    ///     The entries written while the opening of the log is pending, in order; they are the first entries of the log.
-    /// </summary>
-    private readonly List<string> _pendingLogEntries = [];
-
+    private bool _finished;
     /// <summary>
     ///     Indicates whether errors have been reported.
     /// </summary>
@@ -136,6 +133,18 @@ internal sealed class Context : IDisposable
     ///     Gets the path of the PDF file to write, or <see langword="null"/> when none was given.
     /// </summary>
     public string? OutputFile { get; private init; }
+
+    /// <summary>
+    ///     Gets the folder that the PDF file is written in (<c>--output-dir</c>), or <see langword="null"/> when none was
+    ///     given.
+    /// </summary>
+    /// <remarks>
+    ///     The file name comes from the <c>output</c> template of the project, expanded from the metadata; a project without
+    ///     one has no name for the folder to hold, which is an error. Like <see cref="OutputFile"/> the folder is chosen by the person who
+    ///     runs the tool, so it is a host path that <c>--file-access</c> and <c>--allow-root</c> do not confine, and it
+    ///     cannot be combined with <see cref="OutputFile"/>.
+    /// </remarks>
+    public string? OutputDirectory { get; private init; }
 
     /// <summary>
     ///     Gets the document title, or <see langword="null"/> to let the compiler choose one.
@@ -237,6 +246,20 @@ internal sealed class Context : IDisposable
     public Scope Host { get; }
 
     /// <summary>
+    ///     Gets the files that the run reads, by file identity: the files that the command line names from the start, and
+    ///     every file that the library reads while it loads and compiles.
+    /// </summary>
+    /// <remarks>
+    ///     This is the one set that every output is compared with just before it replaces its target
+    ///     (<see cref="WriteOutputFile"/>, <see cref="Finish"/>), so an output never replaces a file that the run read.
+    ///     The context fills it with the Markdown files, the project files, and the theme files of the command line
+    ///     when it is created (the files that the run is certain to read), the library adds the rest
+    ///     (<see cref="CompileOptions.ReadLog"/> and <see cref="ProjectOverrides.ReadLog"/>), and a committed output joins
+    ///     it so that a later output cannot replace an earlier one.
+    /// </remarks>
+    public FileReadLog Reads { get; } = new();
+
+    /// <summary>
     ///     Private constructor - use Create factory method instead.
     /// </summary>
     /// <param name="files">The content file scope of the run, which the context owns.</param>
@@ -294,6 +317,7 @@ internal sealed class Context : IDisposable
             PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
+            OutputDirectory = parser.OutputDirectory,
             Title = parser.Title,
             Author = parser.Author,
             Subject = parser.Subject,
@@ -307,31 +331,30 @@ internal sealed class Context : IDisposable
             SystemFonts = parser.SystemFonts
         };
 
-        // Open log file if specified; a context that is never returned must not leak its scope
-        if (parser.LogFile != null)
+        // Register what the command line names (the preflight set), then open the staged log; a context that is never
+        // returned must not leak its scope or leave a temporary log behind
+        var opened = false;
+        try
         {
-            var opened = false;
-            try
-            {
-                // A project names its files itself, and a theme file names the files it extends, so the opening waits until
-                // they are known and compared
-                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
-                {
-                    result.DeferLogFile(parser.LogFile);
-                }
-                else
-                {
-                    result.OpenLogFile(parser.LogFile);
-                }
+            result.RegisterNamedInputs();
 
-                opened = true;
-            }
-            finally
+            // A project names its files itself, and a theme file names the files it extends: they are read, and so known,
+            // only when the load is over (a run that loads no project has nothing to wait for)
+            var loadsProject = !result.Version && !result.Help && !result.Validate;
+            result._readsComplete = !(loadsProject && (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0));
+
+            if (parser.LogFile != null)
             {
-                if (!opened)
-                {
-                    result.Dispose();
-                }
+                result.OpenLogFile(parser.LogFile);
+            }
+
+            opened = true;
+        }
+        finally
+        {
+            if (!opened)
+            {
+                result.Dispose();
             }
         }
 
@@ -403,213 +426,138 @@ internal sealed class Context : IDisposable
         (Host.TryIsSameFile(first, second, out var same, out _) && same);
 
     /// <summary>
-    ///     Finds out why a file must not be overwritten by a report of the run (the log file or the results file).
-    /// </summary>
-    /// <param name="path">The path of the report file as the user wrote it.</param>
-    /// <returns>
-    ///     The reason as a phrase (for example <c>the file is also an input file</c>), or <see langword="null"/> when
-    ///     the file collides with nothing.
-    /// </returns>
-    /// <remarks>
-    ///     A report file replaces whatever is at its path, so a path that is the same file as an input file, a project
-    ///     file, a theme file, the output file, or the log file would destroy that file. The check needs only the
-    ///     parsed arguments; the files that a project lists are compared when the log is opened
-    ///     (<see cref="OpenPendingLog"/>).
-    /// </remarks>
-    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
-    public string? FindCollision(string path)
-    {
-        // The open log cannot be queried on Windows, so the same spelling of its path is decided without a query
-        if (_logFile is not null && PathIdentity.Comparer.Equals(Host.Resolve(path), Host.Resolve(_logFile)))
-        {
-            return "the file is also the log file";
-        }
-
-        var argumentCollision = FindArgumentCollision(path);
-        if (argumentCollision is not null)
-        {
-            return argumentCollision;
-        }
-
-        return _logRealPath is not null && PathIdentity.Comparer.Equals(RealPath(path), _logRealPath)
-            ? "the file is also the log file"
-            : null;
-    }
-
-    /// <summary>
-    ///     Finds out whether a path is the same file as one that the command line names as a source or as the output.
-    /// </summary>
-    /// <param name="path">The path as the user wrote it.</param>
-    /// <returns>The reason as a phrase, or <see langword="null"/> when the path collides with none of them.</returns>
-    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
-    private string? FindArgumentCollision(string path)
-    {
-        if (InputFiles.Any(input => IsSameFile(path, input)))
-        {
-            return "the file is also an input file";
-        }
-
-        if (ProjectFiles.Any(project => IsSameFile(path, project)))
-        {
-            return "the file is also a project file";
-        }
-
-        if (ThemeFiles.Any(theme => IsSameFile(path, theme)))
-        {
-            return "the file is also a theme file";
-        }
-
-        return OutputFile is not null && IsSameFile(path, OutputFile)
-            ? "the file is also the output file"
-            : null;
-    }
-
-    /// <summary>
     ///     Finds the real path of a path, so that two spellings of one file compare equal.
     /// </summary>
     /// <param name="path">The path as the user wrote it.</param>
-    /// <returns>The real path, or the lexically resolved path when FileScope cannot determine a real path.</returns>
-    private string RealPath(string path) =>
-        Host.TryGetRealPath(path, out var real, out _) ? real : Host.Resolve(path);
-
-    /// <summary>
-    ///     Finds the real path that a log file has after it was opened: the real path of its folder and its own name.
-    /// </summary>
-    /// <param name="logFile">The log path as the user wrote it.</param>
-    /// <returns>The real path of the log file that now exists.</returns>
-    /// <remarks>
-    ///     Opening the log replaces a link at its path by a new regular file, so the real path of the link before the
-    ///     open (the target) is not the path of the log. The name is therefore taken as written and only the folder is
-    ///     resolved, which also works on Windows, where the open log cannot be queried through its own path.
-    /// </remarks>
-    private string LogRealPath(string logFile)
+    /// <returns>The real path.</returns>
+    /// <exception cref="IOException">
+    ///     Thrown when the real path cannot be determined: a decision about a file is never made from the text of its path,
+    ///     so a run that cannot tell whether two paths name one file stops instead of guessing.
+    /// </exception>
+    private string RealPath(string path)
     {
-        var resolved = Host.Resolve(logFile);
-        var folder = Path.GetDirectoryName(resolved);
-        return folder is null ? resolved : FsPath.Join(RealPath(folder), Path.GetFileName(resolved));
+        if (Host.TryGetRealPath(path, out var real, out _) && real is not null)
+        {
+            return real;
+        }
+
+        // A malformed path is reported as such (PathException); any other path that cannot be resolved stops the run
+        _ = Host.Resolve(path);
+        throw new IOException($"The real path of '{path}' cannot be determined, so it cannot be compared with the other files of the run");
     }
 
     /// <summary>
-    ///     Records the log file whose opening waits until the files of a project are known.
+    ///     The outputs of the run that a path can be checked against: each is compared with the others and with the files
+    ///     that the command line names.
     /// </summary>
-    /// <param name="logFile">Log file path.</param>
-    /// <remarks>
-    ///     The log is compared with the arguments at once, exactly as <see cref="OpenLogFile"/> does, so that a log
-    ///     that names an input, a project file, a theme file, or the output is refused before the run starts; nothing is
-    ///     created. Entries written before <see cref="OpenPendingLog"/> are kept and become the first entries of the log.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">Thrown when the log file collides with a file of the arguments.</exception>
-    private void DeferLogFile(string logFile)
+    public enum OutputTarget
     {
-        try
-        {
-            var collision = FindCollision(logFile);
-            if (collision is not null)
-            {
-                throw new InvalidOperationException(collision);
-            }
+        /// <summary>The log file (<c>--log</c>).</summary>
+        Log,
 
-            _logFile = logFile;
-            _logRealPath = RealPath(logFile);
-            _pendingLogFile = logFile;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
-                                       or ArgumentException or InvalidOperationException)
+        /// <summary>The PDF file (<c>--output</c>).</summary>
+        Output,
+
+        /// <summary>The validation results file (<c>--results</c>).</summary>
+        Results
+    }
+
+    /// <summary>
+    ///     Finds out before anything is read why a path that the command line names as an output cannot be used: it is a
+    ///     file that the command line names as an input, or another output.
+    /// </summary>
+    /// <param name="path">The path of the output as the user wrote it.</param>
+    /// <param name="target">Which output the path is, so that it is not compared with itself.</param>
+    /// <returns>The reason as a phrase that follows a subject (for example <c>is also the output file</c>), or <see langword="null"/>.</returns>
+    /// <remarks>
+    ///     This is the preflight: the inputs that the command line names (the Markdown files, the project files, and the
+    ///     theme files) are in <see cref="Reads"/> from the start, so one question covers all of them, by file identity
+    ///     (a link, a hard link, and a letter-case variant are the same file). The literal outputs are compared with each
+    ///     other by real path and identity. Everything that the run reads later (the files a project lists, the files a theme
+    ///     extends, includes, pictures, diagram data, fonts) is caught when the output is committed, not here.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
+    /// <exception cref="IOException">Thrown when the identity of an existing file at <paramref name="path"/> cannot be found.</exception>
+    public string? FindPreflightConflict(string path, OutputTarget target)
+    {
+        if (Reads.Contains(Host, path))
         {
-            throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+            return "is also an input file named on the command line";
+        }
+
+        if (target != OutputTarget.Log && _logFile is not null && IsSameFile(path, _logFile))
+        {
+            return "is also the log file";
+        }
+
+        // The log and the results file are each compared with the output; the results file is also compared with the log (a
+        // log that names the results path is not refused up front: the results are, when they are written)
+        return target != OutputTarget.Output && OutputFile is not null && IsSameFile(path, OutputFile)
+            ? "is also the output file"
+            : null;
+    }
+
+    /// <summary>
+    ///     Puts the files that the command line names as inputs into the read set.
+    /// </summary>
+    /// <remarks>
+    ///     The Markdown files, the project files, and the theme files are read by every run that compiles, so they are known
+    ///     before anything is read; registering them is what lets the preflight and an early failure protect them. They are
+    ///     looked up through the host scope, which sees every path of the command line (the content scope may refuse a
+    ///     path that a contained scope does not allow, and a file that cannot be read cannot be replaced by a read either).
+    /// </remarks>
+    private void RegisterNamedInputs()
+    {
+        foreach (var path in InputFiles.Concat(ProjectFiles).Concat(ThemeFiles))
+        {
+            Reads.Add(Host, path);
         }
     }
 
     /// <summary>
-    ///     Opens the log file whose opening was deferred, after comparing it with the files of the loaded project.
+    ///     Says that the load of the project is over, so every file that the run reads is known.
     /// </summary>
-    /// <param name="protectedFiles">The files that the log must not replace: the project file, every input the project
-    ///     lists, and the output file; entries that are null or empty are ignored.</param>
-    /// <returns>
-    ///     <see langword="null"/> when the log was opened or no opening was pending; otherwise the reason (for example
-    ///     <c>the file is also an input file of the project</c>), in which case no log is created and the entries that
-    ///     were written so far are not logged.
-    /// </returns>
     /// <remarks>
-    ///     The log replaces whatever is at its path, so a path that names a file of the project is refused here, before
-    ///     any file is replaced. A failure to open the log is thrown, like at the start of a run without a project.
+    ///     Until then a log whose path already holds a file is not committed (see <see cref="Finish"/>): the project may list
+    ///     that file, or a theme may extend it, and it is not in <see cref="Reads"/> until the load has read it.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">Thrown when the log file cannot be opened.</exception>
-    internal string? OpenPendingLog(IEnumerable<string?> protectedFiles)
-    {
-        ArgumentNullException.ThrowIfNull(protectedFiles);
-
-        var logFile = _pendingLogFile;
-        if (logFile is null)
-        {
-            return null;
-        }
-
-        _pendingLogFile = null;
-        string? collision = null;
-        try
-        {
-            collision = protectedFiles.Any(file => !string.IsNullOrWhiteSpace(file) && IsSameFile(logFile, file))
-                ? "the file is also a file of the project"
-                : null;
-        }
-        catch (ArgumentException ex)
-        {
-            throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
-        }
-
-        if (collision is not null)
-        {
-            _pendingLogEntries.Clear();
-            return collision;
-        }
-
-        OpenLogFile(logFile);
-        return null;
-    }
+    public void MarkReadsComplete() => _readsComplete = true;
 
     /// <summary>
-    ///     Opens the log file for writing
+    ///     Opens the log: a new temporary file beside the log path that <see cref="Finish"/> turns into the log.
     /// </summary>
     /// <param name="logFile">Log file path</param>
     /// <remarks>
-    ///     A log file that is the same file as an input file or as the output file is refused before anything is
-    ///     opened or created, because opening the log replaces whatever is at its path. The log is created with
-    ///     <see cref="Scope.CreateOrReplace"/>, which creates the missing folder and replaces an existing log file when
-    ///     the new one is opened, so the previous log is kept when the open fails, and a link or hard link at the log
-    ///     path is replaced as a name and never written through. The stream is an ordinary write stream, so every
-    ///     entry that was flushed survives a crash. The check against the arguments needs only the parsed arguments, so
-    ///     it is made here, before the open. Entries that were written while the opening was pending are written first.
+    ///     A log path that is a file that the command line names, or another output, is refused before anything is created.
+    ///     The temporary file is created new (the missing folder of the log is created with it), so opening the log never
+    ///     replaces or truncates anything, whatever the path is. The log reaches its path only when the run ends and the
+    ///     path is not a file that the run read (<see cref="Finish"/>); until then a flushed entry is in the temporary
+    ///     file, which a killed run leaves beside the log path.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the log file is an input file, a project file, a theme file, or the output file, when the scope
-    ///     refuses the path (<see cref="PathException"/> and <see cref="UnauthorizedAccessException"/>), when the folder
-    ///     cannot be created, or when the file cannot be opened; the original exception is the inner exception.
+    ///     Thrown when the log file is a file that the command line names or another output, when the scope refuses the path
+    ///     (<see cref="PathException"/> and <see cref="UnauthorizedAccessException"/>), when the folder cannot be created,
+    ///     or when the file cannot be opened; the original exception is the inner exception.
     /// </exception>
     private void OpenLogFile(string logFile)
     {
+        StagedOutput? staged = null;
         try
         {
-            // Refuse a log file that would replace an input file or collide with the output file
-            var collision = _logFile is null ? FindCollision(logFile) : FindArgumentCollision(logFile);
-            if (collision is not null)
+            // Refuse a log file that would replace a file that the command line names, or collide with another output
+            var conflict = FindPreflightConflict(logFile, OutputTarget.Log);
+            if (conflict is not null)
             {
-                throw new InvalidOperationException(collision);
+                throw new InvalidOperationException($"the file {conflict}");
             }
 
-            // Open with AutoFlush enabled so log entries are immediately written to disk even if the application
-            // terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(Host.CreateOrReplace(logFile), new UTF8Encoding(false)) { AutoFlush = true };
+            // Open with AutoFlush enabled so log entries are immediately written to the temporary file even if the
+            // application terminates unexpectedly before Finish is called
+            staged = StagedOutput.Open(Host, logFile);
+            _logWriter = new StreamWriter(staged.Stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            _log = staged;
             _logFile = logFile;
-
-            // The log is a new file now (a link at its path was replaced), so its identity is found after the open
-            _logRealPath = LogRealPath(logFile);
-            foreach (var entry in _pendingLogEntries)
-            {
-                _logWriter.WriteLine(entry);
-            }
-
-            _pendingLogEntries.Clear();
+            staged = null;
         }
         // Only the exceptions that FileScope and the open stream document are wrapped with context, which Main then
         // reports as an expected 'Error:' line with exit code 1; a malformed path, such as one with a NUL character,
@@ -619,23 +567,118 @@ internal sealed class Context : IDisposable
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
         }
+        finally
+        {
+            // A temporary file that no log owns is removed
+            staged?.Dispose();
+        }
     }
 
     /// <summary>
-    ///     Writes a line to the log: to the open log file, or to the pending entries while the opening is deferred.
+    ///     Writes an output file of the run (the PDF file or the results file): to a temporary file beside the target, which
+    ///     replaces the target only when the target is not a file that the run read.
     /// </summary>
-    /// <param name="message">The line to write.</param>
-    private void WriteToLog(string message)
+    /// <param name="scope">The scope that writes the file: the host scope for a path of the command line.</param>
+    /// <param name="path">The path of the output as written.</param>
+    /// <param name="content">The content of the file.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the file was written; <see langword="false"/> when the path is a file that the run
+    ///     read, in which case nothing was written, the file is untouched, and an error was reported.
+    /// </returns>
+    /// <remarks>
+    ///     The path is compared with <see cref="Reads"/> by file identity after the run has read everything it needs, which
+    ///     is the only moment the answer is known. A file that was written joins the read set, so a later output (the log)
+    ///     cannot replace it. The previous file is kept when anything fails before the replacement.
+    /// </remarks>
+    /// <exception cref="PathException">Thrown when the path is malformed.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    public bool WriteOutputFile(Scope scope, string path, ReadOnlySpan<byte> content)
     {
-        if (_logWriter is not null)
+        using var staged = StagedOutput.Open(scope, path);
+        staged.Stream.Write(content);
+        if (!staged.TryCommit(Reads))
         {
-            _logWriter.WriteLine(message);
+            WriteError($"Error: '{path}' was not written because it is a file that the run read");
+            return false;
         }
-        else if (_pendingLogFile is not null)
+
+        Reads.Add(scope, path);
+        return true;
+    }
+
+    /// <summary>
+    ///     Ends the run's output: replaces the log path with the log, unless the path is a file that the run read.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The log is written to a temporary file beside its path while the run goes on (the console is live), and
+    ///         this is where it appears at its path. It is replaced in one step, so the previous log is never truncated and a
+    ///         reader never sees a part of it. When the path is a file that the run read (an input, an include, a picture,
+    ///         a theme, ...) nothing is replaced, the temporary file is removed, and an error is reported on the console
+    ///         only (the log is closed) with exit code 1.
+    ///     </para>
+    ///     <para>
+    ///         A run with a project or a theme file that ended before the load is over cannot tell whether the path is one
+    ///         of the files that the project lists, so it does not replace an existing file with the log (a new file is
+    ///         created as usual); the entries stay on the console.
+    ///     </para>
+    ///     <para>
+    ///         It may be called more than once (the later calls do nothing). <see cref="Dispose"/> calls it too, but the
+    ///         exit code of a refusal is known only to a caller that calls it before reading <see cref="ExitCode"/>.
+    ///         After it, further output reaches only the console.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="IOException">Thrown when the log path cannot be replaced or its identity cannot be found.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the log path may not be replaced.</exception>
+    public void Finish()
+    {
+        if (_finished)
         {
-            _pendingLogEntries.Add(message);
+            return;
+        }
+
+        _finished = true;
+
+        // Close the log for writing first: whatever is reported from here on reaches the console only
+        var writer = _logWriter;
+        var log = _log;
+        _logWriter = null;
+        _log = null;
+        if (log is null)
+        {
+            return;
+        }
+
+        try
+        {
+            writer?.Flush();
+            writer?.Dispose();
+
+            // The one case where the read set is incomplete: an existing file might be one that the project would have read
+            if (!_readsComplete && Host.TryFileExists(log.Path, out var exists, out _) && exists)
+            {
+                log.Dispose();
+                WriteError($"Error: The log file '{log.Path}' was not written: the run ended before every file of the project was known, and a file already exists there that the project might read");
+                return;
+            }
+
+            if (!log.TryCommit(Reads))
+            {
+                WriteError($"Error: The log file '{log.Path}' was not written because it is a file that the run read");
+            }
+        }
+        finally
+        {
+            log.Dispose();
         }
     }
+
+    /// <summary>
+    ///     Writes a line to the log, when the log is open.
+    /// </summary>
+    /// <param name="message">The line to write.</param>
+    private void WriteToLog(string message) => _logWriter?.WriteLine(message);
 
     /// <summary>
     ///     Helper class for parsing command-line arguments
@@ -660,6 +703,7 @@ internal sealed class Context : IDisposable
             "--results", "--result",
             "--depth",
             "-o", "--output",
+            "--output-dir",
             "--title",
             "--author",
             "--subject",
@@ -723,6 +767,11 @@ internal sealed class Context : IDisposable
         ///     Gets the output file path.
         /// </summary>
         public string? OutputFile { get; private set; }
+
+        /// <summary>
+        ///     Gets the output folder given with <c>--output-dir</c>.
+        /// </summary>
+        public string? OutputDirectory { get; private set; }
 
         /// <summary>
         ///     Gets the document title.
@@ -878,6 +927,10 @@ internal sealed class Context : IDisposable
                 case "-o":
                 case "--output":
                     OutputFile = GetRequiredStringArgument(arg, args, index, "a filename argument");
+                    return index + 1;
+
+                case "--output-dir":
+                    OutputDirectory = GetRequiredStringArgument(arg, args, index, "a folder argument");
                     return index + 1;
 
                 case "--title":
@@ -1193,45 +1246,23 @@ internal sealed class Context : IDisposable
     ///     Disposes resources used by the Context.
     /// </summary>
     /// <remarks>
-    ///     Never throws and may be called more than once. A log whose opening was still pending (a run with a
-    ///     project that ended before the project files were known) is opened now, so the entries of that run reach the
-    ///     log; a failure to open it is ignored here. Every log entry is flushed when it is written
-    ///     (<c>AutoFlush</c>), so nothing is pending when the log file is closed, and a failure while closing
-    ///     it loses no entry; such a failure is ignored. The file scope is released even when closing the log fails, and
-    ///     a file-system failure while releasing the scope is ignored.
+    ///     Never throws and may be called more than once. It ends the log like <see cref="Finish"/> does (the log replaces
+    ///     its path unless the path is a file that the run read), so a caller that only disposes the context still gets its
+    ///     log; a failure to replace the log is reported on the standard error stream and never thrown, and the previous
+    ///     file is kept. Every log entry is flushed to the temporary file when it is written (<c>AutoFlush</c>), so a failure
+    ///     loses no entry that was written. The file scopes are released even when ending the log fails, and a file-system
+    ///     failure while releasing a scope is ignored.
     /// </remarks>
     public void Dispose()
     {
-        // A pending log is opened now, so that the entries written so far are not lost
-        var pending = _pendingLogFile;
-        _pendingLogFile = null;
-        if (pending is not null && _logWriter is null)
-        {
-            try
-            {
-                OpenLogFile(pending);
-            }
-            catch (InvalidOperationException)
-            {
-                // Dispose never throws; the open failure was reported when the same path was refused or is reported
-                // by the operating system again on the next run
-            }
-        }
-
-        // Close and dispose the log file writer if it exists
-        var writer = _logWriter;
-        _logWriter = null;
         try
         {
-            writer?.Dispose();
+            Finish();
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            // Every entry was flushed when it was written, so a failure to close the file loses nothing
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Every entry was flushed when it was written, so a failure to close the file loses nothing
+            // Dispose never throws: the previous log is untouched, and the reason reaches the person who runs the tool
+            Console.Error.WriteLine($"Error: The log file '{_logFile}' was not written: {ex.Message}");
         }
         finally
         {

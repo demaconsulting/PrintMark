@@ -8,7 +8,7 @@ for people and for AI agents that have only the installed tool.
 
 ```text
 printmark <input.md>... --output <file.pdf> [options]
-printmark <project.yaml> [--output <file.pdf>] [options]
+printmark <project.yaml> [--output <file.pdf> | --output-dir <folder>] [options]
 printmark help [topic]
 printmark --validate [--results <file>]
 ```
@@ -35,9 +35,10 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
 no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
-leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file, the
-project file, or a theme file (a file that a theme extends too): an output path that names one of them is an error,
-also when the two paths differ only in case, or reach the same file through a link.
+leaves an existing output file as it was and leaves no partial file behind. The tool never replaces or truncates a file
+that the run read (an input file, the project file, a theme file and the files it extends, a metadata file, an
+attachment, an include, a picture, the data of a diagram, a font): an output path that names one of them is an error
+(see *Paths and File Access*).
 
 To compile a project instead, name its project file. The project lists its own files, so Markdown files cannot be
 listed next to it, and only one project file can be given:
@@ -47,7 +48,8 @@ printmark docs/user_guide/printmark.yaml --output guide.pdf
 printmark --project docs/user_guide/printmark.yaml
 ```
 
-The `--output` option is optional for a project that sets `output`. A project file that has the top-level key
+The `--output` option is optional for a project that sets `output`, and `--output-dir` names the folder of that file
+instead (see *Output Name and Output Folder* in *Project Files*). A project file that has the top-level key
 `printmark` is a native project; any other YAML file is read as Pandoc defaults, see *Importing Pandoc Defaults Files*.
 
 ## Options That Choose Inputs and Output
@@ -57,20 +59,26 @@ The `--output` option is optional for a project that sets `output`. A project fi
 | `<input.md>...` | Markdown files to compile, joined in the order given |
 | `<project.yaml>` | A project file instead of Markdown files (a name that ends in `.yaml` or `.yml`) |
 | `--project <file>` | The same, with an explicit option |
-| `-o`, `--output <file>` | The PDF file to write; required unless the project sets `output` |
+| `-o`, `--output <file>` | The PDF file, used as written; required unless the project sets `output` |
+| `--output-dir <folder>` | The folder of the file that the project's `output` names; not with `-o` |
 | `--theme <file>` | A theme file, applied after the theme files of the project; repeatable |
 | `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
 braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
+Files*; `--output-dir` puts that file in a folder of your choice, see *Output Name and Output Folder* in *Project
 Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
 only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
 `--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
-as well. The themes layer in the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your
-choice, so `--file-access` and `--allow-root` do not apply to it, and the fonts and images that it names are read from
-its own folder only, see *Host Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is
-not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
-line (an error with `--strict`).
+as well. The themes layer in
+the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so `--file-access` and
+`--allow-root` do not apply to it, and the fonts and images that it names are read from its own folder only, see *Host
+Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid is an error, and a key
+that PrintMark does not know is a warning that names the file and the line (an error with `--strict`).
+
+`--output-dir` always names a file through a project, so it needs a project file whose `output` is set: for Markdown
+files on the command line (which have no project) it is a usage error, and for a project without `output` it is an error
+that names the missing `output`; use `--output <file.pdf>` instead in both cases.
 
 ## Options That Set Document Values
 
@@ -210,7 +218,7 @@ off by default, so a default build gives the same file on every machine. With it
 | `-v`, `--version` | Prints only the version and exits |
 | `-?`, `-h`, `--help` | Prints the usage text |
 | `--silent` | Suppresses console output; errors still set exit code 1 |
-| `--log <file>` | Writes the output to a log file; an existing log file is replaced |
+| `--log <file>` | Writes the output to a log file that appears at its path when the run ends; the console stays live |
 | `--file-access <mode>` | How links in the content are treated: `follow` (default), `within`, or `block` |
 | `--allow-root <folder>` | A folder that the content may be in; repeatable, implies `within` |
 | `--validate` | Runs the self-tests |
@@ -218,10 +226,10 @@ off by default, so a default build gives the same file on every machine. With it
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
 `--file-access` and `--allow-root` are described in *Paths and File Access*; they confine the content of a document and
-not the files that you chose for the run (`--theme`, `--project`, `--output`, `--log`, and `--results`), and they do not
-change how diagrams are drawn (vector graphics in every mode). The order of the actions is
-fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the
-tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
+not the files that you chose for the run (`--theme`, `--project`, `--output`, `--output-dir`, `--log`, and `--results`),
+and they do not change how diagrams are drawn (vector graphics in every mode). The order of the actions is fixed:
+`--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the tool
+prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 
 ## Messages and Diagnostics
 
@@ -321,13 +329,12 @@ printmark --validate --results results.trx
 ```
 
 The format of the results file is chosen by its extension: `.trx` for TRX (MSTest) format, or `.xml` for JUnit format.
-The folder of the results file is created when it does not exist, and the file must not be an input file, a project or
-theme file, the output file, or the log file. A results path that cannot be written, such as a folder, is an error with
-exit code 1 and leaves no partial file. Use `--depth <#>` to set the heading level of the report (default `1`) when you
-embed it in a
-larger Markdown document. The report contains the tool version, machine name, operating system version, .NET runtime
-version, time stamp, and the results of the tests. When a test fails, the tool exits with code 1. Each test has a
-stable name:
+The folder of the results file is created when it does not exist, and the file must not be a file that the run read (an
+input file, a project or theme file) or the output file or the log file. A results path that cannot be written, such as
+a folder, is an error with exit code 1 and leaves no partial file. Use `--depth <#>` to set the heading level of the
+report (default `1`) when you embed it in a larger Markdown document. The report contains the tool version, machine
+name, operating system version, .NET runtime version, time stamp, and the results of the tests. When a test fails, the
+tool exits with code 1. Each test has a stable name:
 
 - **`PrintMark_VersionDisplay`**: `--version` prints a valid version string.
 - **`PrintMark_HelpDisplay`**: `--help` prints the usage and options.
@@ -338,10 +345,18 @@ stable name:
 ## Logging and Silent Mode
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file and creates its folder when needed.
-The log file must not be an input file, the project file, a theme file (a file that a theme extends too), a file that
-the project names, or the output file: the tool then reports an error and exits with code 1 before it replaces the file.
-Opening a log file replaces it, so for a project or a theme the tool first loads them, which tells it what they name,
-and opens the log file after that; the messages of the loading are kept and written to the log file first. They combine:
+The log is written to a temporary file next to the log path while the run goes on, and it appears at its path, replacing
+an older log in one step, when the run ends. So the console shows the output as it happens, but the log file does not
+exist (or still holds the previous run) until the end: `tail -f` on the log path does not follow a run. A run that is
+killed leaves the previous log and a temporary file named `.fs-` followed by twelve hexadecimal digits and `.tmp` beside
+the log path; it holds every entry that was written, and you can delete it. The log file must not be a file that the run
+read: an input file, the project file, a theme file (a file that a theme extends too), a metadata file, an attachment,
+an include, a picture, the data of a diagram, a font, or a file that the project names. A path that the command line
+names is refused with `Failed to open log file` before anything is created; any other file is found when the run ends:
+the log is then not written, the file is left as it was, and the tool reports
+`The log file '...' was not written because it is a file that the run read` and exits with code 1. A run with a project
+or a theme that ends before the project is loaded (a usage error, a missing project) cannot know the files that the
+project names, so it does not replace an existing file with its log. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log
@@ -364,4 +379,14 @@ the files reproducible:
   run: dotnet tool run printmark docs/user_guide/printmark.yaml --output guide.pdf --strict
   env:
     SOURCE_DATE_EPOCH: "1700000000"
+```
+
+When every document names its PDF file from its own metadata, give the folder instead of the file, so that the pipeline
+does not rebuild the name; see *Output Name and Output Folder* in *Project Files*:
+
+```yaml
+- name: Compile the document
+  run: >
+    dotnet tool run printmark docs/design/definition.yaml --meta version=$(BuildVersionSemantic)
+    --file-access within --allow-root docs --strict --output-dir "$(Build.ArtifactStagingDirectory)"
 ```

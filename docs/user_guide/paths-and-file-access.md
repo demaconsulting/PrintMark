@@ -21,7 +21,7 @@ the path, decides whether it may be used.
 | `include="..."` of a fenced code block | A Markdown file | The Markdown file |
 | `theme`, `resource-path` | A native project | The folder of the project file |
 | `attachments.files[].path` | A native project | The folder of the project file |
-| `output` | A native project | The folder of the project file |
+| `output` | A native project | The folder of the project file, or the `--output-dir` folder |
 | `input-files`, `metadata-files` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `resource-path` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `extends` | A theme file | The folder of the theme file |
@@ -30,7 +30,7 @@ the path, decides whether it may be used.
 | `fonts` faces, `src` and `image` of layers | `overrides` of a project | The project folder, then `resource-path` |
 | Pictures of figures | A Markdown file | The Markdown file, then `resource-path` |
 | Links to other files | A Markdown file | The Markdown file that holds the link |
-| `--output`, `--theme`, `--log` | The command line | The working folder |
+| `--output`, `--output-dir`, `--theme`, `--log` | The command line | The working folder |
 | Markdown files and `--project` | The command line | The working folder |
 | `fonts` faces, `src` and `image` of layers | A `--theme` file | Only the folder of that theme file |
 
@@ -134,10 +134,26 @@ folders that the policy would refuse are not looked at, so they do not turn a mi
 `outside the allowed roots` is given for a picture only when the path that you wrote leaves the roots, or when the
 policy refuses a file that is there, and then it is said once, with the one fix that it suggests.
 
-Whatever the mode, the tool never overwrites an input. The output file, the log file, and the results file must not be
-the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
-file must not be the output file or the log file. The files are written as a whole, to a temporary
-file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
+Whatever the mode, the tool never replaces or truncates a file that the run read. The run keeps the identity of every
+file that it reads (the Markdown files, the project file and the project that a Pandoc defaults file imports, the theme
+files and the files they extend, the metadata files, the attachments, the files that fenced code blocks include, the
+pictures and the files that they name, the data of a diagram, and the fonts), and the output file, the log file, and the
+results file are each written to a temporary file next to their path and replace the path at the end of the run only
+when it is not one of those files, also through a link, a hard link, or another spelling (decided by the identity of the
+file, not the text of the path). A path that the command line names (a Markdown file, a project, a theme) is refused up
+front; the other files are found when the output is written, with the error
+`'...' was not written because it is a file that the run read` (and `The log file '...' was not written because ...` for
+the log), exit code 1, and the file left as it was. The results file must not be the output file or the log file either.
+The files are written as a whole, to a temporary file that replaces the old file, so a link or hard link at an output
+path is replaced and never written through.
+
+The guarantee has documented limits. The fonts that are installed on the machine (`--system-fonts`) are read from the
+operating system, outside the files that the run records, so an output named like an installed font is not refused (do
+not name one). A library caller that gives its own resolver is recorded only when the resolver reports the real path of
+the files it opens. A path that another process replaces between the check and the replacement is not covered, because
+the check and the replacement are not one atomic step. On a network or FAT volume that reports no file identity the tool
+compares the real paths instead, which does not recognize a hard link there; where the identity of an existing target
+cannot be found at all, the output is refused.
 
 ## Host Inputs and Content
 
@@ -149,14 +165,16 @@ the policy:
 | ------------ | ---------------------------------------------------------------------- | --------- |
 | Content | Markdown files, files that a project names, pictures, diagram data | Yes |
 | Host input | `--theme` files with their fonts and images, the `--project` file | No |
-| Host output | The `--output`, `--log`, and `--results` files | No |
+| Host output | The `--output` file, the `--output-dir` folder, and the `--log` and `--results` files | No |
 
 It is safe because only the person who runs the tool can name a host file, so a document cannot reach it: a picture,
 a link, or a `files` entry that names the folder of a theme is still content, and is refused outside the roots. A theme
 can read only the folder of its own file, so a `--theme` file does not open any other folder to the build. Under `block`
 a host file is even used through a link, because you chose it. The project is still a project: the files it names (its
 Markdown files, metadata files, `theme` list, and the `output` key of the project) are content and stay confined,
-so a project file cannot widen what the build may read.
+so a project file cannot widen what the build may read. The `output` key only names the file: with `--output-dir` the
+folder is your choice, so the file is written outside the roots when you say so, while the name from the project still
+cannot contain `..` or a rooted path and so cannot leave that folder. The folder is created when it is missing.
 
 ```bash
 # The project, the theme, and the output are outside the one folder that the content may use

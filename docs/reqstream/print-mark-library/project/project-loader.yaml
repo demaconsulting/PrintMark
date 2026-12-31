@@ -290,10 +290,26 @@ sections:
                   cannot be read, and shall record no theme that was given as text.
                 justification: |
                   The loader is the only reader of the chains, so it is the one that can say which files were read; a
-                  host uses the list to protect them from the output. A file that cannot be read is listed too, because
-                  the path was named and an output must not be created over it.
+                  host may show the list. A file that cannot be read is listed too, because the path was named. The list
+                  is informational: the files that an output must not replace are the ones in the read log
+                  (`PrintMark-ProjectLoader-ReadLog`).
                 tests:
                   - ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains
+
+              - id: PrintMark-ProjectLoader-ReadLog
+                title: >-
+                  The ProjectLoader shall record the identity of every file that it reads (the project file, the
+                  project that a defaults file imports, the Markdown, code, and picture files of the parts, the metadata
+                  files, the theme files and their `extends` chains, the theme fonts and images, and the attachments) in
+                  the read log of the overrides, or in a log that the project keeps when the overrides give none, also
+                  when the project file cannot be used.
+                justification: |
+                  The loader is the one reader of these files, so it records each as it reads it, at the primitives that
+                  read a text file, read an attachment, and read a theme file, and through the resolvers for the fonts
+                  and images, instead of a list of paths that a host would compare by text.
+                tests:
+                  - ProjectLoader_Load_ReadLog_EveryKindOfFileTheLoadReads_IsRecorded
+                  - ProjectLoader_Load_ReadLog_FailedProject_StillRecordsItsReads
 
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
@@ -340,6 +356,41 @@ sections:
                   A person who writes a path on the command line means that path.
                 tests:
                   - ProjectLoader_Load_OutputOverride_IsUsedLiterally
+
+              - id: PrintMark-ProjectLoader-OutputDirectory
+                title: >-
+                  The ProjectLoader shall, when the overrides give an output folder, expand the output name exactly as
+                  it does without the folder (a field without a value is an error with no path, `{field|default}` is a
+                  value, and a name that is rooted or has a parent folder is refused) and join the result, with the
+                  subfolders that it names, to the folder as given instead of to the folder of the project, without
+                  requiring the folder to exist or to lie inside the scope, and shall refuse a result that is an input
+                  file.
+                justification: |
+                  The folder is chosen by the host, so the loader must neither check nor create it, while the name,
+                  which
+                  comes from data, keeps every protection that it has below the folder of the project.
+                tests:
+                  - ProjectLoader_Load_OutputDirectory_JoinsExpandedTemplateToTheFolder
+                  - ProjectLoader_Load_OutputDirectory_OutsideTheRootsOfAContainedScope_IsAccepted
+                  - ProjectLoader_Load_OutputDirectory_TemplateWithSubfolderAndDefault_StaysBelowTheFolder
+                  - ProjectLoader_Load_OutputDirectory_MissingField_IsAnErrorWithNoPath
+                  - ProjectLoader_Load_OutputDirectory_UnsafeTemplate_IsAnErrorWithNoPath
+                  - ProjectLoader_Load_OutputDirectory_OutputThatIsAnInput_IsAnError
+                  - ProjectLoader_Load_WithoutOutputDirectory_KeepsTheFolderOfTheProject
+
+              - id: PrintMark-ProjectLoader-OutputDirectoryNeedsOutput
+                title: >-
+                  The ProjectLoader shall, when the overrides give an output folder and the project has no output name
+                  (a Pandoc defaults file, a native project without `output`, or a list of Markdown files), report a
+                  PM0012 error that names the folder and says that the project has no `output`, give no output path,
+                  and invent no file name; without an output folder it shall give no output path and no error.
+                justification: |
+                  A folder needs a file name to hold, and only the `output` of the project names one; a name made from
+                  the title would hide the mistake of the author, so the loader reports it and the caller sets `output`
+                  or names the exact file with the output override.
+                tests:
+                  - ProjectLoader_Load_OutputDirectory_WithoutOutput_IsAnErrorWithNoPath
+                  - ProjectLoader_LoadFiles_OutputDirectory_IsAnErrorWithNoPath
 
               - id: PrintMark-ProjectLoader-Strict
                 title: >-

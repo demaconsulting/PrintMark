@@ -144,6 +144,16 @@ public sealed record ThemeSource
     internal IReadOnlyList<Diagnostic> HostProblems { get; init; } = [];
 
     /// <summary>
+    ///     Gets the identity of the file that the factory read the text from, or <see langword="null"/> for a source that was
+    ///     not read from a file on disk.
+    /// </summary>
+    /// <remarks>
+    ///     Taken when the file is read, from the scope that read it, and recorded in the <see cref="FileReadLog"/> of every
+    ///     run that uses the source, so a host cannot replace the theme file with an output (the source holds only the text).
+    /// </remarks>
+    internal FileReadLog.Origin? Origin { get; init; }
+
+    /// <summary>
     ///     Reads a theme from a stream into a source.
     /// </summary>
     /// <remarks>
@@ -197,7 +207,8 @@ public sealed record ThemeSource
     ///     <see cref="BaseFolder"/> of the result is the folder of the file, so the fonts and images that the theme names
     ///     are found next to it as they are for a theme file. Because the text is read as text, an <c>extends</c> other
     ///     than <c>default</c> is reported as PM0012 when the theme is applied; name such a file in
-    ///     <see cref="ProjectOverrides.ThemeFiles"/> instead.
+    ///     <see cref="ProjectOverrides.ThemeFiles"/> instead. The source keeps the identity of the file, so a compilation
+    ///     that uses it records the file in its <see cref="FileReadLog"/> and refuses to replace it with an output.
     /// </remarks>
     /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
     /// <param name="path">Path of the file to read. Must not be null, empty, or white space.</param>
@@ -236,7 +247,8 @@ public sealed record ThemeSource
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return new ThemeSource(path, scope.ReadAllText(path)) { BaseFolder = ProjectPaths.FolderOf(path) };
+        var text = scope.ReadAllText(path);
+        return new ThemeSource(path, text) { BaseFolder = ProjectPaths.FolderOf(path), Origin = FileReadLog.Capture(scope, path) };
     }
 
     /// <summary>
@@ -261,7 +273,7 @@ public sealed record ThemeSource
     ///         problem is reported as PM0012 when the theme is applied, as it is for a theme file of a project. The
     ///         <see cref="Name"/> is <paramref name="path"/> and <see cref="BaseFolder"/> is its folder. Because the
     ///         resources are read through the host scope, a project with an <c>attachments</c> block that embeds its files
-    ///         embeds this file too.
+    ///         embeds this file too. The source keeps the identity of the file, as for <see cref="FromFile(Scope, string)"/>.
     ///     </para>
     ///     <para>
     ///         The host scope must share its base folder with the scope the content is read through (the paths of a theme
@@ -295,7 +307,13 @@ public sealed record ThemeSource
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var problems = new List<Diagnostic>();
-        var text = Theming.ThemeLayers.TryRead(hostScope, path, FsPath.ToForwardSlashes(path), problems, out var read) ? read : string.Empty;
-        return new ThemeSource(path, text) { BaseFolder = ProjectPaths.FolderOf(path), HostScope = hostScope, HostProblems = problems };
+        var read = Theming.ThemeLayers.TryRead(hostScope, path, FsPath.ToForwardSlashes(path), problems, out var text);
+        return new ThemeSource(path, read ? text : string.Empty)
+        {
+            BaseFolder = ProjectPaths.FolderOf(path),
+            HostScope = hostScope,
+            HostProblems = problems,
+            Origin = read ? FileReadLog.Capture(hostScope, path) : null
+        };
     }
 }

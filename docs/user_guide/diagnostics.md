@@ -255,7 +255,10 @@ Reference*.
   field. The one exception is a field of the `output` file name of a project: it is an error (`PM0012`,
   `The output file name '{title}-{rev}.pdf' needs the field '{rev}', which has no value ...`) with or without strict
   mode, at the line of `output` in the project file, with no output path, so that nothing is written and a file that is
-  already there is left as it is. Add the value, or write `{rev|draft}`.
+  already there is left as it is. Add the value, or write `{rev|draft}`. The same holds when the `output` template is
+  used with an output folder (`--output-dir`). A project that has no `output` at all, used with an output folder, is a
+  `PM0012` error too (`The output folder '...' needs a file name, and the project has no 'output' ...`), because no file
+  name is invented.
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -409,14 +412,16 @@ no code. They all exit with code 1 and write no PDF file:
 | Message | Cause |
 | -------------------------------------------------- | --------------------------------------------------------------- |
 | `No input files` | No Markdown file and no project file was given |
-| `No output file` | There is no `--output` and the project sets no `output` |
+| `No output file` | There is no `--output`, and the project sets no `output` |
+| `--output and --output-dir cannot be used together` | Both options were given; use one |
+| `--output-dir holds the file ...` | Markdown files with `--output-dir`; use `--output` or a project |
 | `Input file '...' was not found` | An input file does not exist |
 | `Input file '...' is listed more than once` | Two names reach the same file |
-| `The output file '...' is also an input file` | The output would replace an input |
-| `The output file '...' is also the project file` | The output would replace the project file |
-| `Failed to open log file '...': ...` | The log file cannot be opened, or is an input, the project, or the output |
-| `The log file cannot be used: ...` | The log file is a file that the project names, or its output |
-| `Failed to write results file: ...` | The results file cannot be written, or is another file of the run |
+| `The output file '...' is also an input file ...` | The output would replace a file that the command line names |
+| `'...' was not written because it is a file ...` | The output would replace a file that the run read |
+| `Failed to open log file '...': ...` | The log file cannot be opened, or names an input |
+| `The log file '...' was not written because ...` | The log would replace a read file, or the run ended early |
+| `Failed to write results file: ...` | The results file cannot be written, or is read by the run |
 | `Only one project file can be given` | More than one project file, or Markdown files next to one |
 | `Unsupported argument '...'` | An option that the tool does not know |
 | `... requires ...` | An option without its value, or with an unusable value |

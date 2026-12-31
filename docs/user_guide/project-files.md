@@ -41,7 +41,7 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | Key | Meaning |
 | ------------------- | --------------------------------------------------------------------------------- |
 | `printmark` | Required. The format version; this release reads `1` |
-| `output` | The PDF file to write, as a template; see *Output Name* |
+| `output` | The PDF file to write, as a template; see *Output Name and Output Folder* |
 | `language` | The language tag of the text, such as `en-US`; below `metadata.language` |
 | `metadata-files` | Metadata files, applied in order |
 | `metadata` | The metadata of the document, as a map |
@@ -85,7 +85,7 @@ text until a key reads them, so `version: "3.4.0"` and `date: 2026-03-01` both w
 A document that starts with `---` and ends with a second `---` is read as its first document, which is the style of
 metadata files. A second document that has content is an error.
 
-## Output Name
+## Output Name and Output Folder
 
 The `output` key is a template. It may use the fields of the metadata (`{title}`, `{version}`, `{docnumber|draft}`) and
 the constants of the theme (`{theme.template-pn}`), but not the fields that exist only while the pages are laid out
@@ -100,6 +100,40 @@ output: "build/{docnumber}-{version}.pdf"
 
 Without a title in the metadata, `{title}` falls back to the first level-1 heading, then to the first file name. The
 `--output` option replaces the template, and the tool uses it literally. A project with no `output` needs `--output`.
+
+The `--output-dir <folder>` option (`ProjectOverrides.OutputDirectory` in the library) chooses the folder and leaves
+the name to the project. The template is expanded exactly as above, from the metadata of the front matter, the
+project, and `--meta`: a field without a value is still a `PM0012` error with nothing written, `{field|default}`
+still works, and the template must still be relative and free of `..`, so it cannot leave the folder; subfolders
+that it names are created below the folder. The expanded path is joined to the folder that you give instead of the
+folder of the project file. A project with no `output`, such as an imported Pandoc defaults file whose shared project
+sets none, has no file name for the folder to hold, and none is invented from the title: the run stops with a `PM0012`
+error that names the missing `output`, and nothing is written. Set `output` in the project, or give the exact file with
+`--output` instead of `--output-dir`. Markdown files on the command line have no project, so `--output-dir` with them is
+a usage error.
+
+The folder is chosen by you, like `--output`: it is not confined by `--file-access` and `--allow-root`, so it may lie
+outside the repository, for example a staging folder of a CI build, and it is created when it does not exist (with the
+folders above it). Naming both `--output` and `--output-dir` is an error. This keeps the naming convention in one shared
+project while the caller decides where the files go. A shared project that every collection of a repository imports
+through `x-printmark: {project: ../theme/shared.yaml, base: defaults-file}` can carry
+
+```yaml
+output: "{docnumber}-{version} {title} {subtitle} Rev {docrev}.pdf"
+```
+
+and the local build and the CI build then choose their folders (here with the front matter `title`, `subtitle`,
+`docnumber`, and `docrev` of each collection):
+
+```bash
+printmark docs/overview/definition.yaml --meta version=1.2.3 --file-access within --allow-root docs --allow-root . \
+  --strict --output-dir docs/overview/generated --log docs/overview/generated/printmark.log
+printmark docs/design/definition.yaml --meta version=1.2.3 --file-access within --allow-root docs \
+  --strict --output-dir "$STAGING" --log "$TEMP/design-printmark.log"
+```
+
+The first command writes `docs/overview/generated/10020001-1.2.3 Acme Widget Library Overview Rev A.pdf`, and the second
+writes a file of the same convention to the folder in `$STAGING`.
 
 ## Parts
 

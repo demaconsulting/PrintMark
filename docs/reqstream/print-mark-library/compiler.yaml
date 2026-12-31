@@ -130,6 +130,43 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_MissingOutput_ThrowsArgumentExceptionsAndWritesNothing
 
+          - id: PrintMark-Compiler-ReadLog
+            title: >-
+              The Compiler shall record, in the read log of its options (and of the project that it compiles), the
+              identity of every file that it reads through a scope or a resolver (the Markdown sources, includes,
+              pictures, diagram data, theme and custom fonts), including the file that a Markdown source or a theme
+              source was read from by its factory (whichever scope or resolver read it), and shall refuse, with an
+              argument exception that names
+              the file and before anything is written, a file path that is a file in the read log, decided by file
+              identity (a link, a hard link, another spelling) and never by the text of the paths.
+            justification: |
+              The output replaces whatever is at its path, so a path that reaches any file that the compilation read,
+              by another spelling or a hard link, would destroy it; a host that writes through its own scope must be
+              protected by the library itself, not only by the command-line tool, and a host that writes the output
+              itself needs the log to ask. Listing the kinds of file that a project names (as the earlier check of the
+              output did) misses the files that a document reads while it is compiled: includes, pictures, diagram data,
+              and fonts.
+            tests:
+              - PrintMarkCompiler_Compile_ReadLog_EveryKindOfFileTheProjectReads_IsRecorded
+              - PrintMarkCompiler_Compile_ReadLog_PlainSourcesRecordWhatTheyRead
+              - PrintMarkCompiler_Compile_ProjectToAFileTheProjectRead_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ProjectToAHardLinkOfAnIncludedFile_ThrowsAndKeepsBothNames
+              - PrintMarkCompiler_Compile_SourcesToAFileTheCompilationRead_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ToAFileThatTheProjectReads_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_SourcesToTheFileOfASource_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_SourcesWithAThemeFromFile_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ProjectWithAThemeFromFileOverride_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ReadLog_ThemeFromFile_IsRecordedInTheLogOfTheCaller
+              - PrintMarkCompiler_Compile_ThemeFromHostFile_ToTheThemeFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_MarkdownFromFileOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_MarkdownFromResourceOfAnotherScope_ToTheMarkdownFile_ThrowsAndKeepsTheFile
+              - PrintMarkCompiler_Compile_ReadLog_MarkdownFromFileWithoutAFileOutput_IsRecorded
+              - PrintMarkCompiler_Compile_ThemeSourceWithItsOwnResources_ToTheFontFile_ThrowsAndKeepsTheFile
+              - FileReadLog_Add_ExistingFileAndItsHardLink_ContainsBoth
+              - FileReadLog_AddAndContains_MissingFile_ContainsNothing
+              - FileReadLog_Contains_PathOutsideTheRoots_IsFalse
+              - FileReadLog_Watch_OpenedFiles_AreRecordedAndMemoryAndRefusalsAreNot
+
           - id: PrintMark-Compiler-Sources
             title: >-
               The Compiler shall accept Markdown as named sources whose name is not null, empty, or white space and
@@ -805,6 +842,17 @@ sections:
               A mistake of the caller is a programming error that must surface at once.
             tests:
               - PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions
+
+          - id: PrintMark-Compiler-ProjectOutputOptions
+            title: >-
+              The Compiler shall reject overrides that give both an output file and an output folder, or an empty output
+              folder, with an argument exception when it loads a project.
+            justification: |
+              The exact file and the folder of a file that the project names are two answers to one question; a mistake
+              of
+              the caller must surface at once and not be settled by a guess.
+            tests:
+              - PrintMarkProject_Load_OutputAndOutputDirectory_AreRefused
 
           - id: PrintMark-Compiler-ProjectLoadingDiagnostics
             title: >-

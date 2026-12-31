@@ -172,8 +172,8 @@ by `PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput`.
 
 **PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput**: The `--log` path is the input file; the tool exits
 with code 1 with an `Error: Failed to open log file` line that says the file is also an input file, no PDF file is
-written, and the input still holds its Markdown, confirming that the log file is refused before it is opened (opening
-truncates it). This scenario is tested by `PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput`.
+written, and the input still holds its Markdown, confirming that the log file is refused when it is opened, before
+anything is created. This scenario is tested by `PrintMarkTool_LogIsInput_Provided_ReportsErrorAndKeepsInput`.
 
 **PrintMarkTool_LogIsOutput_Provided_ReportsErrorAndKeepsOutput**: The `--log` path is the output file, which already
 exists; the tool exits with code 1 with the error that the log file is also the output file, and the output file still
@@ -270,12 +270,13 @@ unchanged. This scenario is tested by `PrintMarkTool_ResultsIsInput_Provided_Rep
 
 **PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme**: A theme file that has the name of a results
 file is passed to `--validate` with `--theme` and also named with `--results`; the combined output contains
-`the file is also a theme file`, the tool exits with code 1, and the theme file is unchanged. This scenario is tested by
-`PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme`.
+`the file is also an input file named on the command line`, the tool exits with code 1, and the theme file is unchanged.
+This scenario is tested by `PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme`.
 
 **PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes**: A Markdown file is compiled with `--theme` that
 names a theme which extends another theme, and the output is named as the first theme and then as the theme that it
-extends; both runs exit with code 1 with `is also a theme file or a project file`, and both theme files keep their text.
+extends; both runs exit with code 1 (`is also an input file named on the command line` for the first,
+`was not written because it is a file that the run read` for the second), and both theme files keep their text.
 This scenario is tested by `PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes`.
 
 **PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf**: A Markdown file is named through a link to its
@@ -656,10 +657,57 @@ byte. This scenario is tested by `PrintMarkTool_AttachFiles_ReachedThroughParent
 
 **PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles**: With a project, the `--log`
 path is the project file, an input of the project, and the output of the project, and the `-o` path is the project file;
-each run exits with code 1 with the error that names the collision (the log is opened only after the project is loaded,
-and is compared with everything that the project names), the project file and the input keep their content, and no
-output file appears. This scenario is tested by
+each run exits with code 1 with the error that names the collision (a file that the command line names is refused when
+the log is opened, every other file when the run ends, against everything that the run read), and the project file and
+the input keep their content; the output of the project is the PDF file that the run wrote, which the log never
+replaces. This scenario is tested by
 `PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles`.
+
+**PrintMarkTool_PdfTarget_IsAFileTheRunRead_IsRefusedAndKeepsTheFile** and
+**PrintMarkTool_LogTarget_IsAFileTheRunRead_IsRefusedAndKeepsTheFile**: For each kind of file that a document reads (a
+Markdown file, a project, the project that a Pandoc defaults file imports, a theme, a metadata file, an attachment, an
+include, a picture, diagram data, and a font of a host theme and of a project theme), the tool is run with that file as
+the `--output` and then as the `--log`; each run exits with code 1 with
+`is also an input file named on the command line` for a file that the command line names (and `Failed to open log file`
+for the log) and with `was not written because it is a file that the run read` (and
+`The log file '...' was not written`) for every other, the file keeps its bytes, and no temporary file is left. These
+scenarios are tested by the two theories of the same names.
+
+**PrintMarkTool_PlainMarkdownRun_LogIsAnImage_IsRefusedAndKeepsTheImage** and
+**PrintMarkTool_ProjectNamedOutput_IsAnImageTheDocumentUses_IsRefused**: A plain run whose log is a PNG picture of the
+document, and a project whose `output` names the picture it shows; each exits with code 1, and the picture keeps its
+bytes (the log used to replace it, and a picture was not one of the files that the output was compared with). These
+scenarios are tested by the two tests of the same names.
+
+**PrintMarkTool_OutputIsHardLinkToAnIncludedFile_IsRefusedAndKeepsBothNames** and
+**PrintMarkTool_LogIsHardLinkToAnImage_IsRefusedAndKeepsBothNames**: The output is a hard link to an included file, and
+the log is a hard link to a picture; each is refused, and both names keep their content. A hard link needs no privilege,
+so this runs everywhere. These scenarios are tested by the two tests of the same names.
+
+**PrintMarkTool_OutputDirIsALinkedFolder_TemplateNamesAnImageOfTheFolder_IsRefused**: The `--output-dir` folder is a
+link to the folder of a project whose `output` template names the picture that the document shows; the run is refused by
+file identity and the picture keeps its content. Skipped where links cannot be created (failed in CI, which requires
+them); it is supplementary evidence. This scenario is tested by
+`PrintMarkTool_OutputDirIsALinkedFolder_TemplateNamesAnImageOfTheFolder_IsRefused`.
+
+**PrintMarkTool_FailureBeforeAnyRead_LogNamesANamedInput_KeepsTheInput** and
+**PrintMarkTool_FailureBeforeTheLoad_LogNamesAFileTheProjectLists_KeepsTheFile**: A run with a usage error (no output
+file) and the log named as the Markdown file keeps the file; a project run that fails before the load (`--output`
+together with `--output-dir`) and a log named as a file that the project lists keeps that file, because such a run never
+replaces an existing file with its log. These scenarios are tested by the two tests of the same names.
+
+**PrintMarkTool_FailingRun_PreviousPdfIsUntouchedAndLogHoldsTheRun**: A run with a missing input, an existing PDF file,
+and an existing log exits with code 1, leaves the PDF file untouched, replaces the log by the log of the run (the banner
+and the error, not the previous content), and leaves no temporary file. This scenario is tested by
+`PrintMarkTool_FailingRun_PreviousPdfIsUntouchedAndLogHoldsTheRun`.
+
+**PrintMarkTool_LogIsWrittenAtTheEndOfTheRun_HoldsTheWholeRun**: A successful run with a PDF file and a log in a folder
+that does not exist writes both, the log holds the banner and the result line, and no temporary file is left. This
+scenario is tested by `PrintMarkTool_LogIsWrittenAtTheEndOfTheRun_HoldsTheWholeRun`.
+
+**PrintMarkTool_ResultsFile_IsAFileTheRunRead_IsRefused**: `--validate` with an input and `--results` naming the same
+file exits with code 1 with `Failed to write results file: the file is also an input file named on the command line`,
+and the file keeps its content. This scenario is tested by `PrintMarkTool_ResultsFile_IsAFileTheRunRead_IsRefused`.
 
 **PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused**: A project in the working folder lists a file outside it
 and `--file-access within` is passed; the tool exits with code 1, names the file, and writes no output. This scenario is
@@ -721,3 +769,56 @@ scenario is tested by `PrintMarkTool_TypedFiles_MistakesInEntries_AreReportedAtT
 (exit code 1, no file), a file that a fence includes outside the root is a `PM0053` warning at the fence with exit code
 0 and no text of the file in the PDF file, and with `--strict` it is an error with exit code 1 and no file. This
 scenario is tested by `PrintMarkTool_TypedFiles_OutsideTheAllowedRoots_AreRefusedForEntriesAndIncludes`.
+
+### Output Folder
+
+The scenarios are in `OutputDirectoryIntegrationTests.cs`; the tool runs as a process in scratch folders. The content is
+a synthetic documentation repository modeled on a real one: a shared project `docs/theme/shared.yaml` with the template
+`{docnumber}-{version} {title} {subtitle} Rev {docrev}.pdf`, a cover, and a body, and two collections (`overview` and
+`design`) that each have a `title.txt` with the front matter, a chapter, and a Pandoc defaults file with
+`x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`.
+
+**PrintMarkTool_OutputDir_LocalBuild_EachCollectionWritesItsNamedFileBesideItself** (`PrintMark-Tool-OutputDirectory`):
+both collections are built with `--meta version=1.2.3 --meta date=2026-12-29 --file-access within --allow-root docs
+--allow-root . --strict --output-dir docs/{collection}/generated --log docs/{collection}/generated/printmark.log`; both
+runs exit with 0 without a warning or an error, each folder holds the file with the exact name (`10020001-1.2.3 Acme
+Widget Library Overview Rev A.pdf` and `10020002-1.2.3 Acme Widget Library Software Design Document Rev A.pdf`), no PDF
+file is in the folder of the shared project, the log is beside the file, and the text of the file has the title and the
+subtitle. This scenario is tested by
+`PrintMarkTool_OutputDir_LocalBuild_EachCollectionWritesItsNamedFileBesideItself`.
+
+**PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots**: the same build with the folder in a staging
+folder outside the repository and outside `--allow-root`, and the log in a third folder, exits with 0, writes the file
+with the same name and the log where it was asked for, and the bytes of the file are those of the local build. This
+scenario is tested by `PrintMarkTool_OutputDir_CiBuild_WritesOutsideTheRepositoryAndTheRoots`.
+
+**PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated**: a native project with the template
+`{docnumber}/{title} {docrev|draft}.pdf` and a folder `build/pdf/new` that does not exist writes
+`build/pdf/new/D-7/Widget Guide draft.pdf`: the folders are created, the subfolder of the template is below the folder,
+and the default is used for the field that has no value. This scenario is tested by
+`PrintMarkTool_OutputDir_MissingFolderAndSubfolderTemplate_AreCreated`.
+
+**PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten**: a collection without a `version` fails
+with exit code 1 and a `PM0012` error that names `{version}`; a project whose template is `../escape.pdf` fails with
+`must be a relative path without '..'`; no folder and no file is created. This scenario is tested by
+`PrintMarkTool_OutputDir_MissingFieldAndUnsafeTemplate_FailWithNothingWritten`.
+
+**PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten** (`PrintMark-Tool-OutputDirectoryNeedsOutput`):
+a Pandoc defaults file with a `title` and no `output`, run with `--output-dir out`, exits with 1 with a `PM0012` error
+that says that the project has no `output`, and with `has errors and was not compiled`; no file is written (no file
+named after the title) and the folder is not created. This scenario is tested by
+`PrintMarkTool_OutputDir_ProjectWithoutOutput_FailsWithNothingWritten`.
+
+**PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryMarkdownFiles`):
+a Markdown file on the command line with `--output-dir out`, and again with `--strict --meta version=1`, exits with 1
+with the message `--output-dir holds the file that the 'output' of a project names`, and the folder is not created. This
+scenario is tested by `PrintMarkTool_OutputDir_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryWithOutput`):
+`--output` together with `--output-dir` exits with 1 with the message `--output and --output-dir cannot be used
+together`, and neither the file nor the folder is created. This scenario is tested by
+`PrintMarkTool_OutputDir_WithOutput_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryEmpty`): an empty
+`--output-dir` exits with 1 with the message `--output-dir requires a folder`, and no file is written. This scenario is
+tested by `PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing`.

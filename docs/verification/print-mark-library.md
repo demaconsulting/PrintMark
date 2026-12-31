@@ -477,6 +477,12 @@ with an independent reader.
   (`PrintMark-Lib-InvalidArguments`): No sources, a null source, repeated names, a missing output (a null stream, a
   stream that cannot be written, and a null or empty path), and invalid options are rejected with argument exceptions
   and nothing is written.
+- `PrintMarkLibrary_ReadLog_ProjectAndPlainRuns_RecordEveryFileAndRefuseAnOutputOverOne` (`PrintMark-Lib-ReadLog`):
+  Through the public API, a project and a plain compilation of a document that includes a file, shows a picture, draws a
+  chart from a data file, and uses a theme that extends another and a metadata file fill one read log each with those
+  files (and a hard link of the include) and not with an unrelated file; the overload that writes a file refuses the
+  include, the picture, the data file, the parent theme, and the hard link, each keeps its bytes, and an output at a new
+  path is written.
 
 ### Project, Theme, Navigation, and Content Scenarios
 
@@ -495,6 +501,22 @@ reads the PDF file back.
   `i,ii,iii,iv,1,2,3,4`; each generated part holds its content (the headings, the figure and table captions, the
   signer, and the revision), the cover and the back cover are empty pages, the footer is the one of the theme, and the
   accessibility checker reports nothing.
+- `PrintMarkLibrary_OutputDirectory_SharedProjectAndHostFolder_WritesTheNamedFileOutsideTheContentScope`
+  (`PrintMark-Lib-OutputDirectory`): a collection of a synthetic documentation repository imports a shared project that
+  names the file from the metadata; with an output folder in another scratch folder (that does not exist) and a content
+  scope that reaches only `docs`, the project loads without a diagnostic, compiling through a scope that may write there
+  creates the folder and writes the file with the name of the shared project (and the title in its information); the
+  same project without the folder is named beside the shared project.
+- `PrintMarkLibrary_OutputDirectory_ProjectWithoutOutput_IsAnErrorAndNoFileIsNamed`
+  (`PrintMark-Lib-OutputDirectoryNeedsOutput`): a Pandoc defaults file with a title and no `output`, and a list of
+  Markdown files with a title override, loaded with an output folder, each have errors with a single `PM0012` error that
+  says that the project has no `output`, no output path, and the folder is not created; compiling the project without an
+  output path is an `ArgumentException`, so no file name is made from the title.
+- `PrintMarkLibrary_OutputDirectory_WithExactOutputFile_IsRefused` (`PrintMark-Lib-OutputDirectoryWithOutput`): an exact
+  output file together with an output folder is an `ArgumentException` that names `overrides`, and neither the folder
+  nor the file is created.
+- `PrintMarkLibrary_OutputDirectory_EmptyFolder_IsRefused` (`PrintMark-Lib-OutputDirectoryEmpty`): an empty and a
+  white-space output folder are each an `ArgumentException` that names `overrides`, for `Load` and for `LoadFiles`.
 - `PrintMarkLibrary_ProjectFile_BackCover_IsTheLastPageWithoutFurniture` (`PrintMark-Lib-ProjectFile`): A back-cover
   part is the last page of the document and has neither a header nor a footer.
 - `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc

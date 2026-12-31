@@ -62,14 +62,17 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   content is buffered a second time (a design property that no requirement states, because it is not observable): the
   tool saves the PDF file with it, and writes its results file with the text form; the library writes the bytes of a
   compiled file with the byte form.
-- **Crash-safe log stream** (`PrintMark-Shared-FileScope-CrashSafeLog`) — `Scope.CreateOrReplace` replaces the
-  destination with a new, empty file when it is opened, creates the missing folders, keeps the previous file when the
-  open fails, replaces a symbolic link or hard link at the destination as a name and never writes through it, and
-  returns an ordinary write stream, so that entries flushed one by one are readable from a new handle after the writer
-  is abandoned (the durability of a flushed write to an ordinary stream; a guarantee of the storage device is not
-  claimed). On Windows the handle holds delete access, so another process (and a read through the same scope) can open
-  the file while it is open only when its share mode includes `FileShare.Delete`; that is a platform note, and the tool
-  reads the log only after it was closed.
+- **Staged write stream** (`PrintMark-Shared-FileScope-CrashSafeLog`) — `Scope.OpenWriteAtomic` writes into a temporary
+  file in the folder of the destination (named `.fs-` and twelve lowercase hexadecimal digits and `.tmp`, a stable
+  pattern that `Scope.IsTemporaryName` recognizes), creates the missing folders, refuses a folder at the destination,
+  and replaces the destination in one step only when the stream is committed; a stream that is disposed without a commit
+  removes the temporary file and leaves the destination as it was. A symbolic link or hard link at the destination is
+  replaced as a name and never written through. The stream is write-only and not seekable, and a flush writes the
+  content to the temporary file (and makes it durable unless the scope is relaxed), so entries flushed one by one are
+  readable from a new handle while the stream is open. On Windows the folder of the destination stays open until the
+  stream is committed or disposed, so a test that deletes the folder disposes the stream first; a commit over a file
+  that has an open read handle fails there, which is why all reads of a run are over before any output is committed. The
+  tool writes every output this way and decides at the commit whether the destination is a file that the run read.
 - **Real-path reporting** (`PrintMark-Shared-FileScope-RealPath`) — `Scope.TryGetRealPath` reports the real path of an
   existing entry, or of a missing entry below an existing folder, with symbolic links, junctions, and the on-disk letter
   case resolved, and `PathIdentity.Comparer` compares paths with the rules of the platform.
@@ -150,22 +153,29 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   `Scope.Trusted(BaseDirectory)` of that folder. The options, values, default, and
   messages follow the command-line contract of FileScope for every tool of DEMA Consulting; PdfKit.Tool, the other tool
   of the program that adopts FileScope, uses the trusted scope only and offers no option yet.
-- **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`CreateOrReplace`),
-  and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`, `PathIdentity.Comparer`,
-  and `TryIsSameFile`). `CompileCommand` asks whether the inputs exist (`TryFileExists`), reads them through
-  `MarkdownSource.FromFile` with the content scope, and saves the PDF file (`Write` with a stream callback) through the
-  host scope for `--output`. `Validation` writes the results file (`WriteAllText`) through the host scope and creates a
-  `ScratchDirectory` for each self-test. The `Compiler` unit of the library reads and writes through the scope of the
-  caller. The project loader reads the project, theme, metadata, and attachment files (`TryFileExists`,
-  `TryReadAllText`, `TryReadAllBytes`), expands file patterns (`Glob`), and writes a matched path relative to the base
-  folder (`BaseDirectory`); the font and picture readers read through the content resolver (`TryOpen`, with the limits);
-  and the link targets resolve a linked file to its real path (`TryGetRealPath`) when the content resolver is a scope.
-- **The log file.** `Context.OpenLogFile` opens the log with `Scope.CreateOrReplace` and wraps the stream in a
-  `StreamWriter` with `AutoFlush`. The destination is replaced when the stream is opened, so the previous log is kept
-  when the open fails, the missing folder is created, and a link or hard link at the log path is replaced as a name and
-  never written through. The tool needs no stream of its own and no suppression of the banned-API rule for the log. On
-  Windows the open log cannot be queried through its path, so `Context` finds the real path of the log before it opens
-  it and compares a later path with that.
+- **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`OpenWriteAtomic`, as
+  a staged output), and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`,
+  `PathIdentity.Comparer`, and `TryIsSameFile`); it also keeps the read set, which asks for the identity of a file
+  (`TryGetInfo`, `FileId`) and records the files that a watched resolver opened (`Resource.Identity`). `CompileCommand`
+  asks whether the inputs exist (`TryFileExists`) and reads them through `MarkdownSource.FromFile` with the content
+  scope; the PDF file is staged and committed by `Context.WriteOutputFile` (`OpenWriteAtomic`) through the host scope
+  for `--output`. `Validation` writes the results file through the same method and creates a `ScratchDirectory` for each
+  self-test. The `Compiler` unit of the library reads and writes through the scope of the caller. The project loader
+  reads the project, theme, metadata, and attachment files (`TryFileExists`, `TryReadAllText`, `TryReadAllBytes`),
+  expands file patterns (`Glob`), and writes a matched path relative to the base folder (`BaseDirectory`); the font and
+  picture readers read through the content resolver (`TryOpen`, with the limits); and the link targets resolve a linked
+  file to its real path (`TryGetRealPath`) when the content resolver is a scope.
+- **The log file.** `Context.OpenLogFile` opens the log with `Scope.OpenWriteAtomic` through `StagedOutput` and wraps
+  the stream in a `StreamWriter` with `AutoFlush`. The destination is untouched while the run goes on, the missing
+  folder is created at once, and a link or hard link at the log path is replaced as a name when the log is committed and
+  never written through. The tool needs no stream of its own and no suppression of the banned-API rule for the log.
+- **File identity and its limits.** FileScope identifies a file by the operating system's file index (volume serial
+  number and file index on Windows, device and inode on Linux and macOS), the same for every hard link of a file. The
+  tool's scopes follow links and never accept reduced guarantees, so on a network or FAT volume the identity is whatever
+  the file system reports; where it reports none, or an index that two hard links do not share, the read set falls back
+  to the real path, which does not recognize a hard link there (best effort). An existing file whose identity and real
+  path cannot be found is refused (fail closed). In a contained scope a file with more than one hard link is refused for
+  queries, so the read set takes its identity from the real path of the file.
 - **The banned-API rule.** The library project and the tool project set
   `<FileScopeBannedApis>true</FileScopeBannedApis>`, which adds the list that FileScope ships
   (`BannedSymbols.FileScope.txt`) to the Microsoft.CodeAnalysis.BannedApiAnalyzers package (rule RS0030, an error in the
@@ -204,7 +214,7 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   comparison for the other decisions. A write replaces a hard link at the destination as a name in every mode.
 - `Write`, `WriteFile`, and `WriteAllText` replace the destination with one rename, so a link or hard link at the
   destination is replaced and the file it pointed to is never changed, and a failed write leaves the destination and no
-  temporary file. `CreateOrReplace` does the same when the stream is opened.
+  temporary file. `OpenWriteAtomic` does the same when the stream is committed.
 - Path failures derive from the base exception types that the tool reports as expected failures (see
   `Program.IsExpectedError`), so no code of the tool catches the package types by name.
 - A resolver that refuses a reference says so with a decision and a reason and never throws for an ordinary refusal; a

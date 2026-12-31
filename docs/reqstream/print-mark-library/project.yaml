@@ -455,16 +455,32 @@ sections:
             title: >-
               The Project subsystem shall list, for a loaded project, the files that configure it besides the Markdown
               files (the project file, the theme files of the project and of the overrides, every theme made from a host
-              file, and each file that those themes extend), each once, so that a host can refuse to write over one of
-              them.
+              file, and each file that those themes extend), each once, for information.
             justification: |
-              A theme file, a file that it extends, and a project file are inputs that were read, and a host that writes
-              the output must not destroy them. The files that a theme extends are known only to the loader, which
-              reads them, so the loader reports them; a host cannot work them out without reading the themes again.
+              A host may want to show or watch the project and theme files. The files that a theme extends are known
+              only to the loader, which reads them, so the loader reports them; a host cannot work them out without
+              reading the themes again. The list is not what protects files from an output (see
+              `PrintMark-Project-ReadLog`).
             tests:
               - ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains
             children:
               - PrintMark-ProjectLoader-ConfigurationFiles
+
+          - id: PrintMark-Project-ReadLog
+            title: >-
+              The Project subsystem shall record in the read log of the overrides (or a log of the project's own) the
+              identity of every file that loading a project reads: the project file and the project that a Pandoc
+              defaults file imports, the Markdown, code, and picture files that the parts list, the metadata files,
+              the theme files and the files they extend, the fonts and images that the themes name, and the
+              attachments, also when the project has errors.
+            justification: |
+              A host that writes the output must be able to refuse a path that is any file the load read, by file
+              identity; the loader is the only reader of those files, so it records them as it reads them, and a list of
+              the kinds of file that the host thinks of always misses one.
+            tests:
+              - ProjectSubsystem_Load_ReadLog_ProjectWithThemeChainMetadataAndAttachment_RecordsEveryFileTheLoadRead
+            children:
+              - PrintMark-ProjectLoader-ReadLog
 
           - id: PrintMark-Project-OutputNameCommandLine
             title: >-
@@ -476,6 +492,34 @@ sections:
               - ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths
             children:
               - PrintMark-ProjectLoader-OutputNameCommandLine
+
+          - id: PrintMark-Project-OutputDirectory
+            title: >-
+              The Project subsystem shall, when the caller gives an output folder, join the output name that it works
+              out (from the `output` of the project, also one that a Pandoc defaults file imports from another folder)
+              to that folder instead of the folder of the project, with the same expansion of the fields and the same
+              refusals, and without confining the folder to the file scope.
+            justification: |
+              The caller decides where the files go and the project decides how they are named; a shared project that
+              many documents import is then the one place of the naming convention, and a name that cannot be made or
+              that would leave the folder still stops the build.
+            tests:
+              - ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder
+            children:
+              - PrintMark-ProjectLoader-OutputDirectory
+
+          - id: PrintMark-Project-OutputDirectoryNeedsOutput
+            title: >-
+              The Project subsystem shall, when the caller gives an output folder and the project has no `output` (a
+              Pandoc defaults file, a native project, or a list of Markdown files), report a `PM0012` error that names
+              the folder and the missing `output` and give no output path, and shall invent no file name.
+            justification: |
+              The folder holds the file that the `output` of the project names; a project without one has no name to
+              give, and a name made from the title would hide the mistake of the author.
+            tests:
+              - ProjectSubsystem_Load_OutputDirectory_ProjectWithoutOutput_IsAnErrorWithNoPath
+            children:
+              - PrintMark-ProjectLoader-OutputDirectoryNeedsOutput
 
           - id: PrintMark-Project-OutputNameThemeConstants
             title: >-

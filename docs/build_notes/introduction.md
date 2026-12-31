@@ -84,6 +84,47 @@ below.
   only. Of the documents of the DEMA Consulting repositories, two (the C++ and the VHDL chapters of the ApiMark user
   guide, 18 fences) change for this reason; no other does.
 
+The caller can now choose the folder of the PDF file while the project names the file (#108): the new option
+`--output-dir <folder>` (`ProjectOverrides.OutputDirectory` in the library). `--output-dir` changes nothing for a build
+that does not use it: relative to the previous change in this release (#93), every command line and every PDF file are
+the same.
+
+- The `output` template of the project is expanded as before, from the metadata (front matter, metadata files, the
+  `metadata` of the project, and `--meta`), and the expanded path is joined to the folder instead of to the folder of
+  the project file. A field without a value is still a `PM0012` error with nothing written, `{field|default}` still
+  works, and the template must still be relative and free of `..`, so it cannot leave the folder. It works with a Pandoc
+  `definition.yaml` that imports a shared native project in another folder with
+  `x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`, which is the case that `--output` could not name
+  from fields.
+- `--output-dir` needs a project that sets `output`. A project that has no `output` (a defaults file whose shared
+  project sets none) is a `PM0012` error with the folder and the missing `output` named, exit code 1 and nothing
+  written, because no file name is invented. Markdown files on the command line have no project, so they cannot be
+  combined with `--output-dir`: it is a usage error that points to `--output <file.pdf>` and to a project file, and
+  nothing is read or written. In the library, `OutputDirectory` with a project that has no `output` (or with
+  `PrintMarkProject.LoadFiles`) is the same `PM0012` error with no `ResolvedOutputPath`.
+- The folder is a path that you chose, like `--output`: `--file-access` and `--allow-root` do not confine it, it may lie
+  outside the repository, and it is created (with the folders above it) when it does not exist. The file is never
+  written over a file that the run read (see the last item of this list).
+- `--output` together with `--output-dir` is an error (`--output and --output-dir cannot be used together`, exit code 1,
+  nothing written), and so is an empty folder. In the library, `ProjectOverrides` with both `Output` and
+  `OutputDirectory`, or with an empty `OutputDirectory`, makes `Load` and `LoadFiles` throw `ArgumentException`.
+- A run never replaces or truncates a file that it read. The tool keeps the identity of every file that the run reads
+  (the Markdown files, the project and the project that a Pandoc defaults file imports, the theme files and the files
+  they extend, the metadata files, the attachments, the includes, the pictures, the data of the diagrams, and the
+  fonts), and the PDF file, the `--log` file, and the `--results` file are each written to a temporary file next to
+  their path and replace it at the end of the run only when it is not one of those files, also through a link or a hard
+  link; otherwise the file is left as it was, the tool reports an `Error:` and exits with code 1. A path that the
+  command line names is refused before anything is read or created. The earlier checks, which compared an output with
+  the inputs, the project and the theme files only, are replaced by this one, so an output or a log named like an
+  include, a picture, a data file, or a font is refused too. The log is written to a temporary file while the run goes
+  on and appears at its path when the run ends: `tail -f` on the log no longer follows a run (the console is unchanged),
+  a run that is killed leaves the previous log and a file named `.fs-` followed by twelve hexadecimal digits and `.tmp`
+  beside the log path, and a project or theme run that ends before the project is loaded does not replace an existing
+  file with its log. In the library, `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog` take a `FileReadLog`, and
+  the overloads that write a file throw `ArgumentException` for a path that the log holds. The limits are the fonts
+  installed on the machine, a resolver of your own that reports no real path, a path that another process replaces
+  between the check and the replacement, and a file system that reports no file identity.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

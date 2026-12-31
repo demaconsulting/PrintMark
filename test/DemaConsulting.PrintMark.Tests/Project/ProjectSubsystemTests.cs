@@ -549,6 +549,70 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the output folder of the overrides takes the place of the project folder for the name that a shared
+    ///     project gives to a Pandoc defaults file that imports it from another folder: the name is made from the front
+    ///     matter and <c>--meta</c>, a missing field is an error with no path, and an unsafe template stays refused.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_OutputDirectory_SharedProjectOfADefaultsFile_NamesTheFileInTheFolder()
+    {
+        // Arrange: a shared project in docs/theme, and two collections that import it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/theme/shared.yaml", "printmark: 1\noutput: \"{docnumber}-{version} {title} Rev {docrev}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/theme/unsafe.yaml", "printmark: 1\noutput: \"../{title}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/overview/title.txt", "---\ntitle: Acme Widget Library\ndocnumber: \"10020001\"\ndocrev: A\n---\n");
+        Write(scratch, "docs/overview/intro.md", "# Introduction\n\nText.\n");
+        Write(scratch, "docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+        Write(scratch, "docs/overview/unsafe.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/unsafe.yaml, base: defaults-file}\n");
+        var overrides = new ProjectOverrides { OutputDirectory = "docs/overview/generated", Meta = new Dictionary<string, string> { ["version"] = "1.2.3" } };
+
+        // Act
+        var named = Load(scratch, "docs/overview/definition.yaml", overrides);
+        var withoutVersion = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { OutputDirectory = "docs/overview/generated" });
+        var unsafeTemplate = Load(scratch, "docs/overview/unsafe.yaml", overrides);
+        var withoutFolder = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { Meta = overrides.Meta });
+
+        // Assert: the name is in the folder of the caller, and without a folder it is where it always was
+        Assert.Empty(named.Diagnostics);
+        Assert.Equal("docs/overview/generated/10020001-1.2.3 Acme Widget Library Rev A.pdf", named.ResolvedOutputPath);
+        Assert.True(withoutVersion.HasErrors);
+        Assert.Null(withoutVersion.ResolvedOutputPath);
+        Assert.True(unsafeTemplate.HasErrors);
+        Assert.Null(unsafeTemplate.ResolvedOutputPath);
+        Assert.Equal("docs/theme/10020001-1.2.3 Acme Widget Library Rev A.pdf", withoutFolder.ResolvedOutputPath);
+    }
+
+    /// <summary>
+    ///     Proves that a project that names no output file (a Pandoc defaults file with a title, whose shared project has no
+    ///     <c>output</c> either) is an error when the caller gives an output folder, with no path and a message that names
+    ///     the folder and the missing <c>output</c>, and that the same project without a folder loads without an error.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_OutputDirectory_ProjectWithoutOutput_IsAnErrorWithNoPath()
+    {
+        // Arrange: a shared project and a defaults file that name no output
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/theme/shared.yaml", "printmark: 1\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/overview/title.txt", "---\ntitle: Acme Widget Library\n---\n");
+        Write(scratch, "docs/overview/intro.md", "# Introduction\n\nText.\n");
+        Write(scratch, "docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+
+        // Act
+        var withFolder = Load(scratch, "docs/overview/definition.yaml", new ProjectOverrides { OutputDirectory = "docs/overview/generated" });
+        var withoutFolder = Load(scratch, "docs/overview/definition.yaml");
+
+        // Assert
+        Assert.True(withFolder.HasErrors);
+        Assert.Null(withFolder.ResolvedOutputPath);
+        var error = Assert.Single(withFolder.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Contains("'docs/overview/generated'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("the project has no 'output'", error.Message, StringComparison.Ordinal);
+        Assert.False(withoutFolder.HasErrors);
+        Assert.Null(withoutFolder.ResolvedOutputPath);
+    }
+
+    /// <summary>
     ///     Proves that the output template of a project reads the constants of the theme, layered from the theme file and
     ///     the overrides of the project, that characters which a file name cannot hold are replaced in the value of a
     ///     constant, and that a missing constant is a note, not an error.
@@ -1163,6 +1227,42 @@ public class ProjectSubsystemTests
         Assert.Contains("themes/host.yaml", files);
         Assert.Contains("themes/host-parent.yaml", files);
         Assert.Equal(files.Count, files.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
+    ///     Proves that the log of the overrides gets every file that the load of a project with a theme chain, a metadata
+    ///     file, an attachment, and a host theme read, with the host and the content scope apart, and nothing else.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_ReadLog_ProjectWithThemeChainMetadataAndAttachment_RecordsEveryFileTheLoadRead()
+    {
+        // Arrange: a project with a theme that extends a theme, a metadata file, an attachment, a host theme that extends
+        // another, and a file that nothing reads
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n\nHello.\n");
+        Write(scratch, "docs/meta.yaml", "title: Kept\n");
+        Write(scratch, "docs/notes.txt", "notes\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata-files: [../docs/meta.yaml]\nattachments: {files: [../docs/notes.txt]}\ntheme: [../themes/own.yaml]\n");
+        Write(scratch, "themes/own.yaml", "printmark-theme: 1\nextends: parent.yaml\n");
+        Write(scratch, "themes/parent.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/host.yaml", "printmark-theme: 1\nextends: host-parent.yaml\n");
+        Write(scratch, "themes/host-parent.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/unrelated.yaml", "printmark-theme: 1\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs", "themes"]);
+        var log = new FileReadLog();
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { ReadLog = log, Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] });
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        foreach (var file in new[] { "build/printmark.yaml", "docs/a.md", "docs/meta.yaml", "docs/notes.txt", "themes/own.yaml", "themes/parent.yaml", "themes/host.yaml", "themes/host-parent.yaml" })
+        {
+            Assert.True(log.Contains(host, file), $"{file} should be a read file");
+        }
+
+        Assert.False(log.Contains(host, "themes/unrelated.yaml"));
     }
 
     /// <summary>

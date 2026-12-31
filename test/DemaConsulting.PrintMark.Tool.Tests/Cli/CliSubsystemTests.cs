@@ -731,6 +731,119 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that <c>--output-dir</c> flows from the context through the compile command to the project loader and the
+    ///     host scope: a Pandoc defaults file that imports a shared project names the file from its metadata, in a folder
+    ///     outside the allowed roots that did not exist.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder()
+    {
+        // Arrange: a shared project with a naming template, a collection with a title page, and a staging folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        using var staging = ScratchDirectory.Create("printmark_staging_");
+        folder.WriteText("docs/theme/shared.yaml", "printmark: 1\noutput: \"{docnumber}-{title} Rev {docrev}.pdf\"\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        folder.WriteText("docs/overview/title.txt", "---\ntitle: Acme Widget Library\ndocnumber: \"10020001\"\ndocrev: A\n---\n");
+        folder.WriteText("docs/overview/intro.md", "# Introduction\n\nText.\n");
+        var definition = folder.WriteText("docs/overview/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {project: ../theme/shared.yaml, base: defaults-file}\n");
+        var target = Path.Join(staging.Path, "artifacts");
+
+        // Act
+        using var context = Context.Create(["--silent", definition, "--file-access", "within", "--allow-root", Path.Join(folder.Path, "docs"), "--strict", "--output-dir", target]);
+        CompileCommand.Run(context);
+
+        // Assert
+        Assert.Equal(0, context.ExitCode);
+        Assert.True(File.Exists(Path.Join(target, "10020001-Acme Widget Library Rev A.pdf")));
+        Assert.Single(Directory.GetFiles(target));
+    }
+
+    /// <summary>
+    ///     Test that <c>--output</c> and <c>--output-dir</c> together are refused by the compile command with exit code 1,
+    ///     and that nothing is written: not the file, and not the folder.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+        var exact = folder.PathOf("exact.pdf");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output", exact, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output and --output-dir cannot be used together", error);
+        Assert.False(File.Exists(exact));
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that a project that has no <c>output</c> and an <c>--output-dir</c> are refused through the whole flow
+    ///     (context, compile command, project loader) with exit code 1, a message that names the missing <c>output</c>,
+    ///     and nothing written: no file named after the title, and no folder.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Widget Handbook}\n");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([project, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("the project has no 'output'", error);
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that Markdown files on the command line and an <c>--output-dir</c> are refused with exit code 1 and a
+    ///     message that points to <c>--output</c> and to a project file, and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+        var target = folder.PathOf("folder");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output-dir", target], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output-dir holds the file that the 'output' of a project names", error);
+        Assert.False(Directory.Exists(target));
+    }
+
+    /// <summary>
+    ///     Test that an empty <c>--output-dir</c> is refused with exit code 1 and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# Title\n");
+
+        // Act
+        var error = RunMainCapturingError([input, "--output-dir", " "], out var exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--output-dir requires a folder", error);
+        Assert.Empty(Directory.GetFiles(folder.Path, "*.pdf"));
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
@@ -1309,7 +1422,7 @@ public class CliSubsystemTests
 
     /// <summary>
     ///     Test that a log file that names the project file, an input that the project lists, or the
-    ///     output file of the project is refused through Program.Main, with exit code 1 and every file unchanged.
+    ///     output file of the project is refused through Program.Main, with exit code 1 and no file that the run read changed.
     /// </summary>
     [Fact]
     public void CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles()
@@ -1326,14 +1439,15 @@ public class CliSubsystemTests
         var logOutput = RunMainCapturingError([project, "--log", output], out var logOutputExit);
         var outputProject = RunMainCapturingError([project, "-o", project], out var outputProjectExit);
 
-        // Assert: each is an error with exit code 1, and all three files are intact
+        // Assert: each is an error with exit code 1; the files that the run read are intact, and the PDF file of the project
+        // is the file that the log did not replace
         Assert.Equal([1, 1, 1, 1], [logProjectExit, logInputExit, logOutputExit, outputProjectExit]);
-        Assert.Contains("project file", logProject);
+        Assert.Contains("input file named on the command line", logProject);
         Assert.Contains("log file", logInput);
         Assert.Contains("log file", logOutput);
-        Assert.Contains("is also the project file", outputProject);
+        Assert.Contains("is also an input file named on the command line", outputProject);
         Assert.Equal("# Guide\n", File.ReadAllText(input));
-        Assert.Equal("previous result", File.ReadAllText(output));
+        Assert.StartsWith("%PDF", File.ReadAllText(output), StringComparison.Ordinal);
         Assert.Equal("printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n", File.ReadAllText(project));
     }
 
@@ -1357,12 +1471,11 @@ public class CliSubsystemTests
         var outputParent = RunMainCapturingError([input, "--theme", top, "-o", parent], out var outputParentExit);
         var logParent = RunMainCapturingError([input, "--theme", top, "-o", folder.PathOf("out.pdf"), "--log", parent], out var logParentExit);
 
-        // Assert: each is an error with exit code 1, no PDF file was written, and both themes are intact
+        // Assert: each is an error with exit code 1, and both themes are intact; only the log run wrote a PDF file
         Assert.Equal([1, 1, 1], [outputTopExit, outputParentExit, logParentExit]);
-        Assert.Contains("is also a theme file or a project file", outputParent);
+        Assert.Contains("was not written because it is a file that the run read", outputParent);
         Assert.Contains("log file", logParent);
-        Assert.False(File.Exists(folder.PathOf("out.pdf")));
-        Assert.DoesNotContain("Wrote", outputTop + outputParent + logParent);
+        Assert.DoesNotContain("Wrote", outputTop + outputParent);
         Assert.Equal(topText, File.ReadAllText(top));
         Assert.Equal(baseText, File.ReadAllText(parent));
     }

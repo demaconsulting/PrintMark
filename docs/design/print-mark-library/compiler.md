@@ -5,7 +5,8 @@
 The Compiler unit is the public entry point of the library: it takes Markdown sources (or a loaded project) and options,
 runs the stages of the pipeline, and returns the PDF file together with the diagnostics. Its source files are
 `PrintMarkCompiler.cs` (the entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result),
-`PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `GeneratedParts.cs` (the parts
+`PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `FileReadLog.cs` (the set of the
+files that a load and a compilation read), `GeneratedParts.cs` (the parts
 that the project generates from its metadata), `PdfALevel.cs`, and the public supporting types that it accepts and
 returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme given as text), `PageSize.cs` (the paper sizes),
 `Diagnostic.cs`, `DiagnosticSeverity.cs`, and
@@ -39,10 +40,12 @@ All public types are immutable and safe to share between threads.
   null entries rejected), and `UseSystemFonts` (default off: installed fonts are the last resort for a character that no
   bundled and no theme font has; read from the options of the compiler, not from the merged options, because the project
   file has no key for it and the project merge does not copy it, so it applies to a project and to sources alike; the
-  internal `SystemFaceSource` replaces the catalog of the machine in tests). The options remember whether `Language` and
-  `Keywords` were set (the internal `LanguageSet` and `KeywordsSet`): a value that is set, also `en-US` or an empty
-  list, counts as given and takes the place of the project's value, while an option that is not set leaves the project's
-  value alone.
+  internal `SystemFaceSource` replaces the catalog of the machine in tests), and `ReadLog` (a `FileReadLog` that
+  receives every file that the compilation reads, default none; a loaded project records into the log of its own
+  overrides; the merged options do not copy it, the compiler reads it from its own options). The options remember
+  whether `Language` and `Keywords` were set (the internal `LanguageSet` and `KeywordsSet`): a value that is set, also
+  `en-US` or an empty list, counts as given and takes the place of the project's value, while an option that is not set
+  leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
@@ -69,10 +72,10 @@ All public types are immutable and safe to share between threads.
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy; dotted paths that
   apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
-  that key, and any other index ignored with PM0037),
-  `Strict`, `Output`,
-  `ThemeFiles` (a copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries
-  rejected).
+  that key, and any other index ignored with PM0037), `Strict`, `Output` (the exact output path), `OutputDirectory` (the
+  folder of the file that the project names; it cannot be combined with `Output` and must not be empty: `Validated`,
+  called by the public `Load` and `LoadFiles` before any file is read, throws `ArgumentException`), `ThemeFiles` (a
+  copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
   four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
@@ -280,8 +283,13 @@ reported as `PM0026` with a message that names the confinement; `PM0026` is an e
 trusted scope an SVG link or an include to any readable file is read, which is what a trusted scope means.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
-(`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and
-then hands the bytes to the scope with `Scope.WriteFile`. The library has no writer of its own: FileScope
+(`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), puts the files that
+its sources name into the read log (`FileReadLog.Add`; a source made from text names no file), compiles (the compilation
+records every include, picture, diagram data file, and font that it reads into the same log, and the file that each
+Markdown source and each theme source was read from, see *Read log*), then refuses a path that
+is a file in the log (`FileReadLog.Contains`, by file identity; an `ArgumentException` that names the path, nothing
+written), and only then hands the bytes to the scope with `Scope.WriteFile`. The log is `CompileOptions.ReadLog` when
+the caller gave one, else a log of the call. The library has no writer of its own: FileScope
 
 1. resolves a relative path against the base folder of the scope (never the working directory) and applies the link
    mode and the roots of the caller (a path that the scope refuses is an `UnauthorizedAccessException`, a malformed
@@ -297,11 +305,41 @@ then hands the bytes to the scope with `Scope.WriteFile`. The library has no wri
 The project overloads require a project that is not null (and a stream or scope that is not null), refuse a project with
 errors with an `InvalidOperationException`, and compile the sources that the project read (`project.Sources`) through
 `CompileCore`. The returned diagnostics are those of loading followed by those of compiling. The scope overload uses the
-path argument, else `ResolvedOutputPath` of the project, and throws an `ArgumentException` when neither exists.
+path argument, else `ResolvedOutputPath` of the project, and throws an `ArgumentException` when neither exists; after
+compiling it refuses, with an `ArgumentException`, a path that is a file in the read log of the project (or of the
+options), and writes nothing.
+
+#### Read log (`FileReadLog`)
+
+`FileReadLog` (`CompileOptions.ReadLog`, `ProjectOverrides.ReadLog`, and a private log that every loaded project keeps)
+holds the identity of every file that a load and a compilation read, so that a host can refuse to replace one of them.
+It is thread-safe. The files are recorded at the primitives that read, not on lists of paths: the project loader notes a
+file when it reads a text file, an attachment, or a theme file (`FileReadLog.Add(scope, path)`: the identity comes from
+the scope, `TryGetInfo`, or from the real path when a contained scope refuses a hard-linked file), and the compiler
+wraps the resolvers that read includes, pictures (and so the data files and images that diagram and SVG pictures name),
+and fonts with `FileReadLog.Watch`, which is the stock recording decorator of FileScope; the identities of the files
+that a watched resolver opened (`Resource.Identity`, the real path) are turned into file identities when the log is
+first asked. The factories that read a file into a source (`MarkdownSource.FromFile`, `MarkdownSource.FromResource`,
+`ThemeSource.FromFile`, `ThemeSource.FromHostFile`) take the identity of the file when they read it, from the scope or
+resolver that read it (`FileReadLog.Capture`: `TryGetInfo` and the real path, or `Resource.Identity`), and keep it in
+an internal `Origin` of the source, because the source holds only text and a name and another scope would resolve that
+name elsewhere. The compilation notes the `Origin` of every Markdown source in `CompileCore` and of every theme source
+in `ThemeLayers.FromSource` (so the themes of `CompileOptions.Themes` and of `ProjectOverrides.Themes` are covered, with
+or without a file output). `ThemeSource.FromStream` and `new MarkdownSource(name, text)` know of no file, so the host
+records the file that it read with `FileReadLog.Add`. `Contains(scope, path)` is true when a file exists at the path and
+its identity (or, where the file system
+reports none, its real path) is in the log; it is false for a path that does not exist or that the scope refuses, and it
+throws `IOException` when a file exists and no identity can be found (a host treats that as a refusal). The resolvers
+that the compiler keeps as the content of the document are not wrapped (a scope is recognized by its type for links),
+only the consumers. Limits: the fonts installed on the machine (`UseSystemFonts`) are read outside any resolver, a
+caller's own resolver is recorded only when it reports a real path in `Resource.Identity`, and a path replaced between
+the check and the write is not covered.
 
 #### PrintMarkProject.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
 
-Require a scope that is not null and a path or list that is not null, empty, or white space, and delegate to
+Require a scope that is not null and a path or list that is not null, empty, or white space, validate the overrides
+(`ProjectOverrides.Validated`: an `OutputDirectory` that is empty or white space, or that is set together with `Output`,
+is an `ArgumentException` that names `overrides`), and delegate to
 `ProjectLoader`; everything that is wrong in a file is a diagnostic of the returned project (see *ProjectLoader
 Design*).
 

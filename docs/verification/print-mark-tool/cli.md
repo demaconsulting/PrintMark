@@ -42,9 +42,10 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
   them relative to the working folder.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
-- A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
-  file that is an input file or the project file, are refused with an `Error:` line on standard error and exit code 1,
-  and none of the files is modified.
+- A log file or an output file that is a file that the run read (an input, a project file, an input that a project
+  lists, a theme or a file that it extends, ...), and a log file that is the output file, are refused with an `Error:`
+  line on standard error and exit code 1, and none of the files that the run read is modified; the log and the PDF
+  file are written to a temporary file beside their path and reach it at the end of the run.
 - The file access options reach the file scope of every file: with `--file-access block` the compile command refuses an
   input reached through a link, writes nothing, and exits with 1, while the default follows the link.
 
@@ -185,6 +186,32 @@ working`, which reports the missing file, exits with 1, and writes nothing, conf
 loader across `Context` and `CompileCommand`. This scenario is tested by
 `CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder`.
 
+**CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder**: a Pandoc defaults
+file that imports a shared project from another folder is compiled with
+`--file-access within --allow-root docs --strict --output-dir` and a folder in another scratch folder that does not
+exist; the exit code is 0 and the only file in the new folder is the one that the template of the shared project names
+from the front matter of the collection. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_ContextAndCompileCommand_NamesTheFileFromTheProjectInANewFolder`.
+
+**CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with `--output` and
+`--output-dir`; the exit code is 1, the error stream names both options, and neither the file nor the folder exists.
+This scenario is tested by `CliSubsystem_OutputDirectoryFlow_WithOutput_IsAUsageErrorAndWritesNothing`.
+
+**CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing**: `Program.Main` is run with a native
+project that has no `output` and `--output-dir`; the exit code is 1, the error stream says that the project has no
+`output`, and the folder does not exist (no file is named after the title). This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_ProjectWithoutOutput_IsAnErrorAndWritesNothing`.
+
+**CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
+file and `--output-dir`; the exit code is 1, the error stream says that `--output-dir` holds the file that the `output`
+of a project names, and the folder does not exist. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
+
+**CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
+file and `--output-dir " "`; the exit code is 1, the error stream says that `--output-dir` requires a folder, and no PDF
+file is written. This scenario is tested by
+`CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing`.
+
 **CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
 run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
 exist; the folders are created and the file is written, then a stale file is put at the output path and the run is
@@ -270,13 +297,16 @@ outside the root exits with 1 and writes nothing. This scenario is tested by
 **CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project
 file, as the input that the project lists, and as the output that the project names, and with the output named as the
-project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
-the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
+project file; each exits with 1 with an error that says input file named on the command line or log file, and the
+project file and the input keep their content; the output that the project names is replaced by the PDF file of the run
+and the log never replaces it (the log of a project run reaches its path when the run ends, after the comparison with
+the files that the run read). This scenario is tested by
 `CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.
 
 **CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run with a Markdown file and a `--theme` that extends another theme, with the output named as the
 theme, as the theme that it extends, and with the `--log` file named as the theme that it extends; each exits with 1,
-the error for the output says `is also a theme file or a project file` and the one for the log says log file, no PDF
-file is written, and both theme files keep their text. This scenario is tested by
+the error for the named theme says `is also an input file named on the command line`, the one for the extended theme
+says `was not written because it is a file that the run read`, and the one for the log says log file; no PDF file is
+written for the two output runs, and both theme files keep their text. This scenario is tested by
 `CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.

@@ -47,6 +47,7 @@ public class CompileCommandThemeProtectionTests
 
             using var context = Context.Create(args);
             CompileCommand.Run(context);
+            context.Finish();
             return new RunResult(context.ExitCode, output.ToString(), error.ToString());
         }
         finally
@@ -72,7 +73,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert: exit code 1 with the reason, and the theme still holds its text
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains($"The output file '{theme}' is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains($"The output file '{theme}' is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -94,7 +95,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -118,9 +119,9 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, atTheBottom.ExitCode);
-        Assert.Contains("is also a theme file or a project file", atTheBottom.Error, StringComparison.Ordinal);
+        Assert.Contains("was not written because it is a file that the run read", atTheBottom.Error, StringComparison.Ordinal);
         Assert.Equal(1, inTheMiddle.ExitCode);
-        Assert.Contains("is also a theme file or a project file", inTheMiddle.Error, StringComparison.Ordinal);
+        Assert.Contains("was not written because it is a file that the run read", inTheMiddle.Error, StringComparison.Ordinal);
         Assert.Equal("printmark-theme: 1\nextends: middle.yaml\n", File.ReadAllText(top));
         Assert.Equal("printmark-theme: 1\nextends: base.yaml\n", File.ReadAllText(middle));
         Assert.Equal(Theme, File.ReadAllText(bottom));
@@ -145,7 +146,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -167,7 +168,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -188,7 +189,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -207,9 +208,9 @@ public class CompileCommandThemeProtectionTests
         // Act
         var result = Run(project, "-o", theme);
 
-        // Assert
+        // Assert: the theme is named by the project, so it is a read file that the commit refuses
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also a theme file or a project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("was not written because it is a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
@@ -231,7 +232,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also the project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(content, File.ReadAllText(project));
     }
 
@@ -251,13 +252,13 @@ public class CompileCommandThemeProtectionTests
         var exception = Assert.Throws<InvalidOperationException>(() => Run(input, "--theme", theme, "-o", folder.PathOf("out.pdf"), "--log", theme));
 
         // Assert
-        Assert.Contains("theme file", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("input file named on the command line", exception.Message, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(theme));
     }
 
     /// <summary>
-    ///     Test that a log file that is a file that a theme extends is refused once the themes are read, before the log is
-    ///     opened, with the file untouched and no PDF file written.
+    ///     Test that a log file that is a file that a theme extends is refused when the run ends (the themes have read it), with
+    ///     the file untouched and no temporary file left; the PDF file is not the log's concern and is written.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme()
@@ -274,9 +275,10 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file cannot be used", result.Error, StringComparison.Ordinal);
+        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(bottom));
-        Assert.False(File.Exists(output));
+        Assert.DoesNotContain(Directory.GetFiles(Path.GetDirectoryName(bottom)!), file => Scope.IsTemporaryName(Path.GetFileName(file)));
     }
 
     /// <summary>

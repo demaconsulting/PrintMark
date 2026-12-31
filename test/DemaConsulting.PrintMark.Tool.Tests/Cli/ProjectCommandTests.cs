@@ -41,6 +41,7 @@ public class ProjectCommandTests
 
             using var context = Context.Create(args);
             CompileCommand.Run(context);
+            context.Finish();
             return new RunResult(context.ExitCode, output.ToString(), error.ToString());
         }
         finally
@@ -368,9 +369,9 @@ public class ProjectCommandTests
         // Act
         var result = Run(project, "-o", input);
 
-        // Assert
+        // Assert: the file is refused when the PDF file would replace it, by the read set and not by a list of inputs
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also an input file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("was not written because it is a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("x\n", File.ReadAllText(input));
     }
 
@@ -1004,13 +1005,13 @@ public class ProjectCommandTests
         var exception = Assert.Throws<InvalidOperationException>(() => Run(project, "-o", folder.PathOf("out.pdf"), "--log", project));
 
         // Assert: the reason is named and the project file keeps its content
-        Assert.Contains("project file", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("input file named on the command line", exception.Message, StringComparison.Ordinal);
         Assert.Equal(content, File.ReadAllText(project));
     }
 
     /// <summary>
-    ///     Test that a log file that is an input file that the project lists is refused after the project is loaded,
-    ///     before the log is created, so the input file keeps its content and nothing is compiled.
+    ///     Test that a log file that is an input file that the project lists is refused when the run ends (the load has
+    ///     read it), so the input file keeps its content and the run fails.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput()
@@ -1024,15 +1025,17 @@ public class ProjectCommandTests
         // Act
         var result = Run(project, "-o", output, "--log", input);
 
-        // Assert: exit code 1 with the reason, the input is unchanged, and no PDF file is written
+        // Assert: exit code 1 with the reason, the input is unchanged, and no temporary file is left
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("log file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("Text of the input.\n", File.ReadAllText(input));
-        Assert.False(File.Exists(output));
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));
     }
 
     /// <summary>
-    ///     Test that a log file that is the output file that the project names is refused, and the existing output keeps its content.
+    ///     Test that a log file that is the output file that the project names loses to the PDF file, which is written first:
+    ///     the log is refused (it would replace a file the run wrote) and the run fails.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput()
@@ -1046,10 +1049,10 @@ public class ProjectCommandTests
         // Act
         var result = Run(project, "--log", output);
 
-        // Assert
+        // Assert: the PDF file replaced the previous output, and the log was refused and did not replace the PDF file
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("log file", result.Error, StringComparison.Ordinal);
-        Assert.Equal("existing output", File.ReadAllText(output));
+        Assert.StartsWith("%PDF", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1069,7 +1072,7 @@ public class ProjectCommandTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("is also the project file", result.Error, StringComparison.Ordinal);
+        Assert.Contains("is also an input file named on the command line", result.Error, StringComparison.Ordinal);
         Assert.Equal(content, File.ReadAllText(project));
     }
 
@@ -1106,11 +1109,12 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Test that a project run that fails before the project is loaded (a missing project file) still writes its
-    ///     error to the log.
+    ///     Test that a project run that fails before the project is loaded (a missing project file) reports the error on
+    ///     the console and, because the log path holds no file that the project could import, still writes the log, which
+    ///     holds the error.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog()
+    public void CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorIsOnConsoleAndInTheNewLog()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -1118,9 +1122,10 @@ public class ProjectCommandTests
 
         // Act
         var originalError = Console.Error;
+        var error = new StringWriter();
         try
         {
-            Console.SetError(TextWriter.Null);
+            Console.SetError(error);
             Assert.Equal(1, Program.Execute([folder.PathOf("missing.yaml"), "-o", folder.PathOf("o.pdf"), "--log", log], Program.Run));
         }
         finally
@@ -1129,6 +1134,38 @@ public class ProjectCommandTests
         }
 
         // Assert
+        Assert.Contains("was not found", error.ToString(), StringComparison.Ordinal);
         Assert.Contains("was not found", File.ReadAllText(log), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a usage error found before the project is loaded (<c>--output</c> with <c>--output-dir</c>) never
+    ///     opens a log that names a project that the defaults file imports: the imported project stays as it was.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_UsageErrorBeforeLoad_LogIsAnImportedProject_ImportedProjectIsNotTruncated()
+    {
+        // Arrange: a defaults file in one folder that imports a shared project from another
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var shared = folder.WriteText("theme/shared.yaml", "printmark: 1\noutput: \"{title}.pdf\"\nmetadata: {title: Shared}\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        folder.WriteText("docs/a/intro.md", "# Intro\n");
+        var definition = folder.WriteText("docs/a/definition.yaml", "input-files: [intro.md]\nx-printmark: {project: ../../theme/shared.yaml, base: defaults-file}\n");
+        var before = File.ReadAllText(shared);
+
+        // Act
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(TextWriter.Null);
+            var exit = Program.Execute([definition, "--log", shared, "--output", folder.PathOf("x.pdf"), "--output-dir", folder.PathOf("out")], Program.Run);
+            Assert.Equal(1, exit);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // Assert
+        Assert.Equal(before, File.ReadAllText(shared));
     }
 }

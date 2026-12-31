@@ -99,8 +99,10 @@ internal static class Program
             // Create context from command-line arguments
             using var context = Context.Create(args);
 
-            // Run the program logic
+            // Run the program logic, then end the outputs: the log replaces its path here (or is refused when the path is a
+            // file that the run read), which decides the exit code
             run(context);
+            context.Finish();
 
             // Return the exit code from the context
             return context.ExitCode;
@@ -205,14 +207,16 @@ internal static class Program
     private static void PrintHelp(Context context)
     {
         context.WriteLine($"Usage: {HelpCommand.ToolName} <input.md>... --output <file.pdf> [options]");
-        context.WriteLine($"       {HelpCommand.ToolName} <project.yaml> [--output <file.pdf>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} <project.yaml> [--output <file.pdf> | --output-dir <folder>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Compile options:");
         context.WriteLine("  <input.md>...              Markdown files, in document order (one or more)");
         context.WriteLine("  <project.yaml>             A printmark.yaml project or a Pandoc defaults file (replaces the Markdown files)");
         context.WriteLine("  --project <file>           The same as a positional project file");
-        context.WriteLine("  -o, --output <file>        PDF file to write (required unless the project sets 'output')");
+        context.WriteLine("  -o, --output <file>        PDF file to write, used as written (required unless the project sets 'output')");
+        context.WriteLine("  --output-dir <folder>      Folder for the PDF file, named by the project's 'output' with its fields expanded (the");
+        context.WriteLine("                             project must set 'output'); created if missing; not with --output");
         context.WriteLine("  --title <text>             Document title (default: first heading or file name)");
         context.WriteLine("  --author <text>            Document author");
         context.WriteLine("  --subject <text>           Document subject");
@@ -238,10 +242,10 @@ internal static class Program
         context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
         context.WriteLine("  --result <file>            Legacy alias for --results");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
-        context.WriteLine("  --log <file>               Write output to log file");
+        context.WriteLine("  --log <file>               Write output to a log file; it appears when the run ends, never over a file the run read");
         context.WriteLine("  --file-access <mode>       How links in the content are treated: follow (default), within, or block");
         context.WriteLine("  --allow-root <folder>      A folder the content may be in (repeatable; implies within)");
-        context.WriteLine("                             --theme, --project, --output, --log, and --results files are not confined");
+        context.WriteLine("                             --theme, --project, --output, --output-dir, --log, and --results files are not confined");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

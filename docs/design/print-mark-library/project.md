@@ -45,9 +45,10 @@ null spellings `~`, `null`, `Null`, and `NULL` both as a value and as a key (a q
 
 Exposed publicly (through the Compiler unit): `PrintMarkProject.Load` and `LoadFiles`, `ProjectOverrides`, and on the
 project `Diagnostics`, `HasErrors`, `Metadata`, `ResolvedOutputPath`, `InputFiles`, and `ConfigurationFiles` (the
-project files, theme files, and files that themes extend, which the load read). Exposed internally: the specification
-(`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the PDF information,
-the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
+project files, theme files, and files that themes extend, which the load read, for information) and the read log
+(`ProjectOverrides.ReadLog`, which the load fills with every file that it reads, by file identity). Exposed internally:
+the specification (`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the
+PDF information, the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
 
 Consumed: the file scope (FileScope), SharpYaml (through the reader only), `MarkdownParser` (to obtain the front matter
 of the sources), the theme layering and binding of the Theming subsystem, `FieldTemplate` (to expand the output name),
@@ -96,6 +97,14 @@ Reading the files is done with these rules:
   is and not where the program was started.
 - An output name that uses a field that is known only after the pages are laid out (`{page}`, `{pages}`) is refused
   with a `PM0016` error and gives no resolved path.
+- A caller can choose the folder of the output with `ProjectOverrides.OutputDirectory` (the `--output-dir` option of the
+  tool): the name is worked out exactly as above (so the shared project of many Pandoc defaults files can keep the
+  naming convention) and joined to that folder instead of the folder of the project. A project without an `output` has
+  no file name for the folder to hold, and none is invented (not from the title): the load reports a `PM0012` error
+  that names the folder and the missing `output`, and gives no path. The folder is the caller's, so the loader does not
+  confine or create it, and it is refused,
+  with `ArgumentException` at the public entry points (`PrintMarkProject.Load` and `LoadFiles`, before any file is
+  read), when it is empty or white space or when `Output` is set as well.
 - The output name may also read the constants of the theme as `{theme.name}`. The loader layers and binds the theme
   before it expands the output name, so the constants are those of the theme files, the `--theme` file, and the
   `overrides` of the project, layered in that order (a higher layer wins by name); it hands them to the field context
