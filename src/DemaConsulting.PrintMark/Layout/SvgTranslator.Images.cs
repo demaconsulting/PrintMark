@@ -241,7 +241,7 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException($"the SVG has an embedded image that is not a {(isPng ? "PNG" : "JPEG")} file as it says");
         }
 
-        var (image, problem) = ImageLibrary.DecodeEmbedded(bytes, isPng ? ".png" : ".jpg");
+        var (image, problem) = ImageLibrary.DecodeEmbedded(bytes, isPng ? ".png" : ".jpg", _cancellationToken);
         if (image is null)
         {
             throw new SvgUnsupportedException($"the SVG has an embedded image that cannot be used ({FirstLine(problem)})");

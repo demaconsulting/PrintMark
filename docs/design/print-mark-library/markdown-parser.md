@@ -519,6 +519,16 @@ main file only calls it where a construct can occur, so a document without them 
   `ReportUnrecognizedTables` as `PM0050` at its line, as a warning, and as an error when the `Strict` flag of the link
   targets is set (like an unresolved link). The text stays in the blocks as the Markdown parser read it.
 
+#### Cancellation
+
+`Parse` takes an optional `CancellationToken` (the token of the compilation, `CompileControl.Token`). It checks the
+token before it parses each source, before it registers the headings of each source, and before it converts each source
+(the conversion reads the files that fenced `include=` blocks name), so a document of many sources stops at the next
+source with an `OperationCanceledException` and no result. Nothing in the parser catches it. The check before the parse
+of each source is one of the five checkpoints with a name: `Parse` has an optional `Action<string>? checkpoint`
+(internal, `null` in every real call, given by `CompileCore` from `CompileControl.Checkpoint`) that is called with
+`CompileControl.Checkpoints.ParseSource` just before that check, so a test can cancel exactly there.
+
 ### Error Handling
 
 Markdown has no syntax errors, so the parser reports only argument misuse by exceptions. Markdig itself refuses text

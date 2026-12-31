@@ -1969,3 +1969,91 @@ sources and files in memory), compile it through the public API, and read the fi
 - `PrintMarkLibrary_TypedFiles_IncludeFromMemoryResources_ReadsTheResolverAndReportsWhenThereIsNone`: with files in
   memory the include is read relative to the name of the source and shown with its caption (C is highlighted), and a
   compilation with no resolver reports the include as unreadable and does not fail.
+
+#### Cancellation and progress
+
+The scenarios are in `PrintMarkLibraryCancellationTests.cs`; they compile documents through the public API (a
+three-part project, a long text, two real charts and two pictures through a resolver that cancels) in a scratch folder.
+A token is cancelled up front, by a progress callback at a chosen report, or by a resolver when a chosen file is opened,
+never by a timer, so each scenario stops at a known place. A cancelled compilation is checked for what it left: a stream
+of length 0, no destination file, an existing destination with its old text, and an output folder with no other entry
+(no temporary file).
+
+- `PrintMarkLibrary_Cancellation_LoadCancelledBeforeLoad_Throws` and
+  `PrintMarkLibrary_Cancellation_LoadCancelledDuringLoad_Throws` (`PrintMark-Lib-Cancellation-LoadToken`, `-BeforeWork`,
+  `-NotADiagnostic`; each for `Load`, `Load` with two scopes, and `LoadFiles`): a token that is cancelled before the
+  call, or by the resolver of a theme when the loader asks for the image that the theme names, ends the load with an
+  `OperationCanceledException` where a live token returns a project (a project with errors, for an empty folder), never
+  a project with a diagnostic about the file.
+- `PrintMarkLibrary_Cancellation_CompileCancelledBeforeCompile_WritesNothing` (`-CompileToken`, `-BeforeWork`,
+  `-NoStreamBytes`, `-NoFile`; all six overloads): a token that is cancelled before the call ends it with an
+  `OperationCanceledException` before a single report, and nothing is written.
+- `PrintMarkLibrary_Cancellation_CompileCancelledAtEachPhase_ThrowsAndWritesNothing` (`-CompileToken`, `-NoStreamBytes`,
+  `-NoFile`, and `PrintMark-Lib-Progress-CancelFromCallback`; the stream and file overloads for sources and for a
+  project, with every phase): a class that implements `IProgress<CompileProgress>` synchronously cancels the token at
+  the first report of `Parsing`, `Layout`, `Pagination`, `Rendering`, `Checking`, and `Writing`; the call throws the
+  `OperationCanceledException`, no later phase is reported, the stream has length 0, and the destination and any
+  temporary file are absent.
+- `PrintMarkLibrary_Cancellation_CompileCancelledBetweenParts_WritesNothing` (`-AtParts`,
+  `PrintMark-Lib-Progress-CancelFromCallback`),
+  `PrintMarkLibrary_Cancellation_CompileCancelledMidPageLayout_WritesNothing` and
+  `PrintMarkLibrary_Cancellation_CompileCancelledDuringPageRendering_WritesNothing` (`-AtPages`): a cancel at the layout
+  of the first part, at the first page that is placed, and at the second page that is drawn stops the compilation there,
+  with the work after the cancel never started (the reports show the last stage that was reached).
+- `PrintMarkLibrary_Cancellation_CompileCancelledDuringDiagramRendering_WritesNothing` (`-InDiagrams`,
+  `-NotADiagnostic`) and `PrintMarkLibrary_Cancellation_CompileCancelledAfterFirstPicture_StopsBeforeTheNextBlock`
+  (`-AtBlocks`): a cancel while a real diagram is drawn ends the compilation without a diagnostic and the data of the
+  second diagram is never read; a cancel while the first picture is read stops the layout before the second.
+- `PrintMarkLibrary_Cancellation_CompileCancelledWhileReadingAnInclude_StopsBeforeTheNextSource` (`-AtFiles`): a cancel
+  while the file of the first source's include is read ends the compilation before the file of the second source is
+  asked for.
+- `PrintMarkLibrary_Cancellation_CompileCancelledAtChecking_WritesNothing` and
+  `PrintMarkLibrary_Cancellation_CompileCancelledAtWriting_LeavesTheDestinationUntouched` (`-BeforeWrite`,
+  `-NoStreamBytes`, `-ExistingFileUntouched`): a cancel at the report of the checking and at the report of the writing
+  (the last point at which the compilation can stop) ends the compilation with nothing written; an existing file holds
+  its old text and is the only entry of its folder.
+- `PrintMarkLibrary_Cancellation_SharedProject_CancelingOneCompilationLeavesAnotherIntact` (`-Independent`): one
+  cancelled compilation of a loaded project does not disturb another, which gives the bytes of an undisturbed one.
+- `PrintMarkLibrary_Cancellation_ProgressReportsPhasesPartsAndPagesInOrder` (`PrintMark-Lib-Progress-Phase`, `-Part`,
+  `-Page`, `-Order`),
+  `PrintMarkLibrary_Cancellation_ProgressWritingIsReportedOnlyByTheOverloadsThatWrite`
+  (`-WritingOnlyWhenWriting`), and
+  `PrintMarkLibrary_Cancellation_ProgressWithAForwardReference_RepeatsLayoutAndPaginationButNotRendering` (`-Repeat`):
+  the reports come in the order of the phases with the part and the page, the writing is reported only by the overloads
+  that write, and the layout and the pagination repeat when the layout runs again while the other phases are reported
+  once.
+- `PrintMarkLibrary_Cancellation_ProgressIsSynchronous_ReportsComeInStepWithTheWork` (`-Synchronous`): the reports and
+  the file reads of the compilation go to one log, which shows each report before the work of its phase and the last
+  report made when the call returns.
+- `PrintMarkLibrary_Cancellation_ProgressAndToken_DoNotChangeTheBytes` (`-NoEffect`) and
+  `PrintMarkLibrary_Cancellation_ProgressCallbackThrows_PropagatesAndWritesNothing` (`-CallbackFailure`,
+  `-Synchronous`): a callback and a token that is not cancelled change no byte, and a callback that throws ends the
+  compilation with its exception and writes nothing.
+
+The write that has started is not interrupted: this is a property of the design (the write of FileScope has no token),
+and it is stated in the user guide and the API documentation; no scenario can land a cancel inside the call of the
+scope, so the scenarios show that the last check comes before it and that nothing is written when it stops the
+compilation. The progress callbacks of these scenarios implement `IProgress<CompileProgress>` and work in `Report`, so
+the cancel lands at the boundary of the report; a `Progress<T>` posts its handler to the context that it captured, which
+makes the cancellation cooperative (seen at a later boundary), and no scenario depends on it.
+
+The unit requirements (`PrintMark-Compiler-Cancellation-*` and `PrintMark-Compiler-Progress-*`) are proven by the unit
+tests of the Compiler (`PrintMarkCompilerCancellationTests.cs` and `CompileControlTests.cs`), not by these scenarios.
+
+#### Binary compatibility
+
+The scenario is in `PrintMarkLibraryBinaryCompatibilityTests.cs`. A program that was built against 0.1.x binds to the
+metadata of the library by the exact signature of each method it calls, so the scenario finds the nine overloads of
+`Load`, `LoadFiles`, and `Compile` of 0.1.x by name and the exact types of their parameters, as the runtime does, and
+calls them as such a program does, through a scratch folder and a real trusted scope.
+
+- `PrintMarkLibrary_BinaryCompatibility_EarlierOverloads_LoadAndCompileTheSameDocument`
+  (`PrintMark-Lib-BinaryCompatibility`): a project of three parts is loaded by each of the three earlier ways of
+  loading (a project file, a project file with separate host and content scopes, and a list of files), and the project
+  and the long sources are compiled by the earlier overloads to bytes, to a stream, and to a file; the nine signatures
+  are found, no project has an error, and the bytes of each equal those of the overloads that take a progress callback
+  and a token, with more than one page. A removed or changed earlier signature makes the lookup fail, which is the
+  failure that a program built against 0.1.x would show as a `MissingMethodException`.
+
+The unit requirements (`PrintMark-Compiler-BinaryCompatibility-*`) are proven by the unit tests of the Compiler
+(`PrintMarkCompilerBinaryCompatibilityTests.cs`), not by this scenario.

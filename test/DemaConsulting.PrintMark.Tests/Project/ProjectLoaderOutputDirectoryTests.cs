@@ -89,7 +89,7 @@ public class ProjectLoaderOutputDirectoryTests
         {
             OutputDirectory = folder,
             Meta = new Dictionary<string, string> { ["version"] = "2.0.0" }
-        });
+        }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Empty(project.Diagnostics);
@@ -301,7 +301,7 @@ public class ProjectLoaderOutputDirectoryTests
         using var content = Scope.Contained(scratch.Path, [Path.Join(scratch.Path, "docs")], LinkMode.Within);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "docs/p/printmark.yaml", new ProjectOverrides { OutputDirectory = Path.Join(scratch.Path, "elsewhere", "link") });
+        var project = PrintMarkProject.Load(host, content, "docs/p/printmark.yaml", new ProjectOverrides { OutputDirectory = Path.Join(scratch.Path, "elsewhere", "link") }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -325,7 +325,7 @@ public class ProjectLoaderOutputDirectoryTests
         Write(scratch, "p/a.md", "x\n");
         GateFolderLink(scratch, "link", "p");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         var compiler = new PrintMarkCompiler();
@@ -380,7 +380,7 @@ public class ProjectLoaderOutputDirectoryTests
         Write(scratch, "p/meta.yaml", "title: Kept\n");
         Write(scratch, "p/a.md", "x\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act: the paths are spelled with a dot segment, which is no other file
         var compiler = new PrintMarkCompiler();

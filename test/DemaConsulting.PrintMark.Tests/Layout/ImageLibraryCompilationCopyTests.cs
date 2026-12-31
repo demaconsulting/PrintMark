@@ -35,8 +35,8 @@ public class ImageLibraryCompilationCopyTests
         var readsAtLoad = counting.Opens;
 
         // Act
-        var first = library.ForCompilation();
-        var second = library.ForCompilation();
+        var first = library.ForCompilation(TestContext.Current.CancellationToken);
+        var second = library.ForCompilation(TestContext.Current.CancellationToken);
         var layerFound = first.TryGet("logo.png", out var layerImage, out _);
         var missingFound = first.TryGet("missing.png", out _, out var missingAgain);
         var readsAfterLayers = counting.Opens;

@@ -18,7 +18,7 @@ public class NavigationSubsystemAppendixTests
         const string Markdown = "# Intro\n\nSee [limits](#limits) and [tools](#sec:tools) and [again](#intro).\n\n# Limits {.appendix}\n\n# Tools {#sec:tools .appendix}\n";
 
         // Act
-        var result = MarkdownParser.Parse([new MarkdownSource("a.md", Markdown)]);
+        var result = MarkdownParser.Parse([new MarkdownSource("a.md", Markdown)], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var headings = result.Document.Blocks.OfType<Heading>().ToList();

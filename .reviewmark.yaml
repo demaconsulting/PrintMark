@@ -117,6 +117,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs"  # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHeadingSuffixTests.cs"  # integration (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTypedFilesTests.cs"  # integration (typed files, includes)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"        # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
 
@@ -179,6 +182,9 @@ reviews:
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/FileReadLog.cs"                                 # unit source (read log)
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/CompilePhase.cs"                                # unit source (progress)
+      - "src/DemaConsulting.PrintMark/CompileProgress.cs"                             # unit source (progress)
+      - "src/DemaConsulting.PrintMark/CompileControl.cs"                              # unit source (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
       - "test/DemaConsulting.PrintMark.Tests/FileReadLogTests.cs"                     # unit tests (read log)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerReadLogTests.cs"        # unit tests (compile read log)
@@ -200,6 +206,10 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs"     # unit tests (TeX math places)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -236,6 +246,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureAttributesTests.cs"  # unit tests (picture attributes)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserMathTests.cs"              # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserIncludeTests.cs"           # unit tests (included files)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserCancellationTests.cs"      # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -381,6 +393,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderOutputDirectoryTests.cs"  # unit tests (output folder)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderReadLogTests.cs"     # unit tests (read log)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderCancellationTests.cs"  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
   # PrintMarkLibrary-Project-PandocImport Review (one per unit)
@@ -738,6 +752,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCancellationTests.cs"    # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs"        # unit tests
@@ -789,6 +805,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs"     # unit tests (resolver)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs"  # unit tests (copies)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCancellationTests.cs"  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ResolverDoubles.cs"               # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
@@ -809,6 +827,8 @@ reviews:
       - "docs/verification/print-mark-library/layout/math-renderer.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Layout/MathRenderer.cs"                         # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/MathRendererTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCancellationTests.cs"  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
 
   # PrintMarkLibrary-Layout-SvgTranslator Review (one per unit)
   - id: PrintMarkLibrary-Layout-SvgTranslator
@@ -890,6 +910,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryContinuationBoxTests.cs"  # unit (continued box)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryTitleGapTests.cs"  # unit (title gap)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorSignatoryEmptyRowsTests.cs"  # unit (empty rows)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCancellationTests.cs"    # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit (missing field)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
@@ -996,6 +1018,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs"    # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererCancellationTests.cs"  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # unit tests (vector figures)

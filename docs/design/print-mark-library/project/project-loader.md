@@ -192,6 +192,25 @@ written. The ignored Pandoc keys
 project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by the
 loader and keep their severity.
 
+##### Cancellation
+
+`Load`, `Load` with two scopes, and `LoadFiles` take a `CancellationToken` from `PrintMarkProject` (its twins that
+end with the overrides and the token; the 0.1.x overloads give `CancellationToken.None`, see *Compiler Design*) and
+check it with `ThrowIfCancellationRequested` at these boundaries: at entry, before the first read; after `ReadModel`
+(the project file and the Pandoc defaults); in `Build` before each part, before each file of a part (the read of the
+file is the unit of work), and after each of the stages that read more files (the metadata, the theme, the font files,
+the output path, and the attachments); the token is also given to the `ImageLibrary` that the loader makes (its
+`Cancellation` property), so the pictures and layer images that are read while the project loads stop too. The metadata
+stage parses the front matter of the input files with `MarkdownParser.Parse`, and the loader gives that parser the
+token and the checkpoint seam, so the parser's check before each source ends a cancelled load there, with the files
+that follow never parsed (`PrintMark-ProjectLoader-Cancellation-Metadata`). Nothing is
+caught: the `catch` clauses of the loader name the file and path exceptions they handle, so the cancellation reaches the
+caller as an `OperationCanceledException` and never as a diagnostic about the file that was being read. A load has no
+parts or pages to report, so it takes no progress callback. A cancelled load returns no project. The checks before each
+part and before each file are two of the five checkpoints with a name: `Load`, `LoadFiles`, and `Build` have an optional
+`Action<string>? checkpoint` (internal, `null` in every real call) that is called with
+`CompileControl.Checkpoints.LoadPart` and `LoadFile` just before those checks, so a test can cancel exactly there.
+
 #### Error Handling
 
 Every problem is a diagnostic; the loader catches `PathException`, `IOException`, and `UnauthorizedAccessException` of

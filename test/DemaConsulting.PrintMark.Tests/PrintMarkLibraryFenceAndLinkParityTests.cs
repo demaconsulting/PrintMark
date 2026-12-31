@@ -116,7 +116,7 @@ public class PrintMarkLibraryFenceAndLinkParityTests
         File.WriteAllText(Path.Join(scratch.Path, "a.md"), "# A\n\n```{.mermaid caption=\"Bad\"}\nthis is ( not a diagram\n```\n");
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nstrict: true\nfiles: [a.md]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         new PrintMarkCompiler(new CompileOptions { CreationDate = Date }).Compile(project, out var result);
 
         // Assert
@@ -380,7 +380,7 @@ public class PrintMarkLibraryFenceAndLinkParityTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "definition.yaml");
+        var project = PrintMarkProject.Load(scope, "definition.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CreationDate = Date }).Compile(project, out var result);
         using var pdf = PdfReadback.Open(bytes);
 
@@ -412,9 +412,9 @@ public class PrintMarkLibraryFenceAndLinkParityTests
         var options = new CompileOptions { CreationDate = Date };
 
         // Act
-        var plain = PrintMarkProject.Load(scope, "plain.yaml", strict);
+        var plain = PrintMarkProject.Load(scope, "plain.yaml", strict, TestContext.Current.CancellationToken);
         var plainBytes = new PrintMarkCompiler(options).Compile(plain, out var plainResult);
-        var first = PrintMarkProject.Load(scope, "first.yaml", strict);
+        var first = PrintMarkProject.Load(scope, "first.yaml", strict, TestContext.Current.CancellationToken);
         var firstBytes = new PrintMarkCompiler(options).Compile(first, out var firstResult);
         var again = new PrintMarkCompiler(options).Compile(first, out _);
         using var plainPdf = PdfReadback.Open(plainBytes);

@@ -844,3 +844,75 @@ sections:
                   resolver serves.
                 tests:
                   - ImageLibrary_LayerResolver_ServesTheImagesOfLayersAndNeverThePicturesOfTheDocument
+
+              - id: PrintMark-ImageLibrary-Cancellation-PerCompilation
+                title: >-
+                  The ImageLibrary shall give the library of a compilation that is made from the library of a project
+                  the cancellation token of that compilation, without changing the token of the library of the project.
+                justification: |
+                  A loaded project is shared by compilations that are cancelled independently; each compilation must
+                  stop
+                  on its own token and a cancelled one must not stop the project.
+                tests:
+                  - ImageLibrary_ForCompilation_TakesTheTokenOfTheCompilation
+
+              - id: PrintMark-ImageLibrary-Cancellation-CanvasNetToken
+                title: >-
+                  The ImageLibrary shall give its cancellation token to CanvasNet in the options of every render of a
+                  picture, so that a long render of a diagram stops inside.
+                justification: |
+                  A diagram can take long to draw, and a document can hold many; the token has to reach the drawing and
+                  not only the gaps between the pictures.
+                children:
+                  - PrintMark-Shared-CanvasNet-Cancellation-Svg
+                  - PrintMark-Shared-CanvasNet-Cancellation-Pixels
+                tests:
+                  - ImageLibrary_TryGetPicture_CancelledBetweenDiagrams_DrawsNoMoreAndHandsTheTokenToTheRenderer
+                  - PictureRenderer_Options_CarryTheTokenOfTheRequest
+
+              - id: PrintMark-ImageLibrary-Cancellation-BeforeEachPicture
+                title: >-
+                  The ImageLibrary shall look at its cancellation token before it reads or draws a picture or a layer
+                  image, so that no further file is read and no further picture is drawn once the token is cancelled.
+                justification: |
+                  A document can hold many pictures; the check separates them, so a cancelled compilation does not read
+                  the files of the pictures that are left.
+                tests:
+                  - ImageLibrary_TryGet_CancelledToken_ThrowsWithoutReadingAFile
+                  - ImageLibrary_TryGetPicture_CancelledBetweenDiagrams_DrawsNoMoreAndHandsTheTokenToTheRenderer
+
+              - id: PrintMark-ImageLibrary-Cancellation-NotAProblem
+                title: >-
+                  The ImageLibrary shall end a call whose render is cancelled with an OperationCanceledException that is
+                  not a problem of the picture (no diagnostic).
+                justification: |
+                  A cancellation that became a problem of the picture would hide it from the host and show the author an
+                  error that is not theirs.
+                tests:
+                  - ImageLibrary_TryGetPicture_CancelledInsideCanvasNet_ThrowsAndIsNotAProblem
+
+              - id: PrintMark-ImageLibrary-Cancellation-KeepsNothing
+                title: >-
+                  The ImageLibrary shall keep nothing of a cancelled attempt, so that the same picture is drawn when it
+                  is asked for again with a live token.
+                justification: |
+                  A picture that was remembered half drawn, or as a problem, would spoil the next compilation of the
+                  project.
+                tests:
+                  - ImageLibrary_TryGetPicture_AfterACancelledDraw_DrawsAgainAndCachesNothingOfTheAbortedAttempt
+
+              - id: PrintMark-ImageLibrary-Cancellation-EmbeddedImages
+                title: >-
+                  The ImageLibrary shall decode a PNG or JPEG file that a drawing embeds (`DecodeEmbedded`) with the
+                  cancellation token that it is given, which it gives to CanvasNet in the request of the decoding, and
+                  shall give the token of its own compilation to the translation of every SVG drawing, so that a
+                  cancellation that arrives after the SVG text is made ends the call with an OperationCanceledException,
+                  not with the reason that the SVG cannot be drawn as vectors, and the image is not decoded.
+                justification: |
+                  An SVG drawing is translated after CanvasNet has drawn it, and the pixels of an embedded image are
+                  decoded during the translation; a decoding that did not take the token would run to its end for a
+                  compilation that was cancelled, and a cancellation that was caught there would be reported as a
+                  problem of the picture.
+                tests:
+                  - ImageLibrary_TryGetPicture_CancelledBeforeAnEmbeddedImageIsDecoded_ThrowsInsteadOfDrawing
+                  - ImageLibrary_DecodeEmbedded_CancelledToken_ThrowsWhereALiveTokenDecodes

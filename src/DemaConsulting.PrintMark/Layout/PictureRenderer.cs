@@ -102,7 +102,10 @@ internal static class PictureRenderer
             RasterScale = request.RasterScale,
             Width = drawWidth,
             Height = drawHeight,
-            MaxDecodedPixels = ImageLibrary.MaxDecodedPixels
+            MaxDecodedPixels = ImageLibrary.MaxDecodedPixels,
+
+            // CanvasNet stops inside a long render, and lets the cancellation through unchanged
+            CancellationToken = request.CancellationToken
         };
     }
 
@@ -284,11 +287,13 @@ internal static class PictureRenderer
 /// <param name="Fragment">The text after the <c>#</c> of the address (<c>page=2</c>), or <see langword="null"/>.</param>
 /// <param name="Attributes">The parameters written as attributes (<c>{page=2}</c>), or <see langword="null"/>; the fragment wins over them.</param>
 /// <param name="RasterScale">The scale of the pictures that an SVG composition embeds as pixels (1 is 96 dpi).</param>
+/// <param name="CancellationToken">The token of the compilation, which CanvasNet honors while it draws.</param>
 internal sealed record PictureRequest(
     IResourceResolver Resources,
     string? Fragment = null,
     IReadOnlyList<KeyValuePair<string, string>>? Attributes = null,
-    double RasterScale = 1);
+    double RasterScale = 1,
+    CancellationToken CancellationToken = default);
 
 /// <summary>
 ///     A resolver that holds nothing and refuses every reference with the reason: what a library without a file scope and

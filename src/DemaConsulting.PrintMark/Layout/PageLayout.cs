@@ -606,6 +606,12 @@ internal sealed record PageLayout(PageSetup Setup, IReadOnlyList<Page> Pages, IR
     public int PageCount => Pages.Count;
 
     /// <summary>
+    ///     Gets the number of parts that the layout was made of, which the progress reports of the rendering name; 0 when the
+    ///     layout was not made from parts.
+    /// </summary>
+    public int PartCount { get; init; }
+
+    /// <summary>
     ///     The ranges of the PDF page labels as a snapshot, or <see langword="null"/> for none.
     /// </summary>
     private readonly IReadOnlyList<PageLabelRange>? _labels;

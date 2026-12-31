@@ -1171,3 +1171,12 @@ with the real fonts, themes, and paginator, and nothing is mocked.
   unordered, task, and nested list items, a quotation, an admonition, emphasis, strong, and struck text have a formula
   in a paragraph element each, and an equation after a footnote reference in the same paragraph is drawn although the
   note was laid out in the middle of the paragraph.
+
+#### Cancellation (`Layout/PaginatorCancellationTests.cs`)
+
+- `BlockLayouter_Layout_CancelledToken_ThrowsAtTheFirstBlock` (`PrintMark-BlockLayouter-Cancellation-AtBlocks`): a
+  layouter that is made with a cancelled token ends at the first block with an `OperationCanceledException` and lays no
+  block out, so a part of thousands of blocks stops without laying the others out, and the same blocks are laid out with
+  a live token. The system scenario
+  `PrintMarkLibrary_Cancellation_CompileCancelledAfterFirstPicture_StopsBeforeTheNextBlock` shows it through the whole
+  compilation (it is not evidence of this unit).

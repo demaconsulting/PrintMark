@@ -2007,3 +2007,13 @@ sections:
                   page without it must still be reported.
                 tests:
                   - BlockLayouter_BuildSignatoryLayout_RepeatTitle_IsArtifactRowsBesideTheRowsAndTakesItsRoom
+
+              - id: PrintMark-BlockLayouter-Cancellation-AtBlocks
+                title: >-
+                  The BlockLayouter shall look at the cancellation token it is given at the start of every block that it
+                  lays out and end the layout with an OperationCanceledException at the next block, with no result.
+                justification: |
+                  A part can hold thousands of blocks or many diagrams; stopping at a block boundary bounds the time
+                  after a cancellation to one block instead of the rest of the part.
+                tests:
+                  - BlockLayouter_Layout_CancelledToken_ThrowsAtTheFirstBlock

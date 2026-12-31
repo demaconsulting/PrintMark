@@ -215,7 +215,7 @@ public class ProjectLoaderTypedFilesTests
         using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -283,7 +283,7 @@ public class ProjectLoaderTypedFilesTests
         var plain = Load(scratch, "plain.yaml");
         var framed = Load(scratch, "frame.yaml");
         using var scope = Scope.Trusted(scratch.Path);
-        var list = PrintMarkProject.LoadFiles(scope, ["a.cs", "b.log"]);
+        var list = PrintMarkProject.LoadFiles(scope, ["a.cs", "b.log"], null, TestContext.Current.CancellationToken);
 
         // Assert: every input is Markdown
         Assert.Empty(plain.Diagnostics);

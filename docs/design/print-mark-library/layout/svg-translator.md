@@ -283,6 +283,12 @@ renderer is *injected*: `TryTranslate` has an optional parameter `SvgElementRast
 problem), and `ImageLibrary` supplies one built on `PictureRenderer.Rasterize` with a transparent background and a
 resolver that refuses every file. Without a rasterizer the old behavior and the old reasons are kept.
 
+`TryTranslate` also takes the `CancellationToken` of the compilation (optional, default none), which the translator
+keeps and gives to the decoding of an embedded PNG or JPEG file (`ImageLibrary.DecodeEmbedded`, where CanvasNet decodes
+the pixels of a file that the PDF library cannot embed as it is). The cancellation is not an `SvgUnsupportedException`
+and not a reason: it passes through `TryTranslate` as an `OperationCanceledException`
+(`PrintMark-SvgTranslator-Cancellation-EmbeddedImages`).
+
 `SvgTranslator.Raster.cs` does the work. `TakeFilter` decides, in this order: no filter or `none` (nothing); a filter
 that is not a reference to a filter of the SVG, or one that is not defined (a reason); a filter on text that is the flat
 background (vectors, as always, unless the text is turned or has an opacity, which a box cannot show exactly); any other

@@ -1146,7 +1146,7 @@ public partial class RenderingSubsystemTests
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("a.md", "# Intro\n\nText.\n\n## Scope\n\nTable: Results\n\n| a |\n|---|\n| 1 |\n");
         folder.WriteText("printmark.yaml", "printmark: 1\ntoc: {depth: 2}\nparts:\n  - {id: toc, kind: toc}\n  - {id: lot, kind: list-of-tables}\n  - {id: body, files: [a.md]}\n");
-        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out _);

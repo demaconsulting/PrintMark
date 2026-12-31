@@ -805,7 +805,7 @@ public class PrintMarkCompilerTests
         scratch.WriteText("a.md", "# A\n");
         scratch.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nlanguage: fr-FR\nmetadata: {title: P, keywords: [p1, p2]}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         var unset = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out _);

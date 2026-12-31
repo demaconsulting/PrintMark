@@ -152,8 +152,8 @@ public class SvgTranslatorScaleTests
         var placement = new SvgPlacement(400, 200, null);
 
         // Act
-        Assert.True(SvgTranslator.TryTranslate(slice, 200, 100, SvgTestKit.Fonts, 1000, out var sliced, out var reason1, placement), reason1);
-        Assert.True(SvgTranslator.TryTranslate(meet, 200, 100, SvgTestKit.Fonts, 1000, out var met, out var reason2, placement), reason2);
+        Assert.True(SvgTranslator.TryTranslate(slice, 200, 100, SvgTestKit.Fonts, 1000, out var sliced, out var reason1, placement, cancellationToken: TestContext.Current.CancellationToken), reason1);
+        Assert.True(SvgTranslator.TryTranslate(meet, 200, 100, SvgTestKit.Fonts, 1000, out var met, out var reason2, placement, cancellationToken: TestContext.Current.CancellationToken), reason2);
 
         // Assert: a clip of the natural picture (200 by 100, scaled by 2 into the 400 by 200 drawing) around the rectangle
         Assert.Equal(3, sliced.Ops.Count);
@@ -178,9 +178,9 @@ public class SvgTranslatorScaleTests
         var meet = Svg("<rect width=\"10\" height=\"10\" stroke=\"#000\"/>", " preserveAspectRatio=\"xMidYMid meet\"");
 
         // Act
-        Assert.True(SvgTranslator.TryTranslate(same, 200, 100, SvgTestKit.Fonts, 1000, out var one, out var r1, placement), r1);
-        Assert.True(SvgTranslator.TryTranslate(plain, 200, 100, SvgTestKit.Fonts, 1000, out var two, out var r2, placement), r2);
-        Assert.True(SvgTranslator.TryTranslate(meet, 200, 100, SvgTestKit.Fonts, 1000, out var three, out var r3, placement), r3);
+        Assert.True(SvgTranslator.TryTranslate(same, 200, 100, SvgTestKit.Fonts, 1000, out var one, out var r1, placement, cancellationToken: TestContext.Current.CancellationToken), r1);
+        Assert.True(SvgTranslator.TryTranslate(plain, 200, 100, SvgTestKit.Fonts, 1000, out var two, out var r2, placement, cancellationToken: TestContext.Current.CancellationToken), r2);
+        Assert.True(SvgTranslator.TryTranslate(meet, 200, 100, SvgTestKit.Fonts, 1000, out var three, out var r3, placement, cancellationToken: TestContext.Current.CancellationToken), r3);
 
         // Assert
         var expected = SvgTestKit.OnlyPath(two);

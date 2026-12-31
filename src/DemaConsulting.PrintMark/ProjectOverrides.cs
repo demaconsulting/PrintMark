@@ -16,7 +16,7 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <b>Defaults and precedence.</b> Every value is optional, and the default of each is "no override": the project
 ///         file decides. The overrides apply to a project that is loaded (<see cref="PrintMarkProject.Load(DemaConsulting.FileScope.Scope, string, ProjectOverrides?)"/> and
-///         <see cref="PrintMarkProject.LoadFiles"/>); a compilation of Markdown sources has no project and takes its
+///         <see cref="PrintMarkProject.LoadFiles(DemaConsulting.FileScope.Scope, IReadOnlyList{string}, ProjectOverrides?)"/>); a compilation of Markdown sources has no project and takes its
 ///         settings from <see cref="CompileOptions"/> instead. Of the theme, the order is the built-in theme, the theme
 ///         files of the project, <see cref="ThemeFiles"/>, <see cref="Themes"/>, the heading numbering of the project, and
 ///         the <c>overrides</c> of the project file; the layout options of <see cref="CompileOptions"/> (page size,
@@ -156,7 +156,7 @@ public sealed class ProjectOverrides
     ///     </para>
     ///     <para>
     ///         A project that has no <c>output</c> (a Pandoc defaults file, or a list of Markdown files loaded with
-    ///         <see cref="PrintMarkProject.LoadFiles"/>) has no file name for the folder to hold, and no name is invented: the
+    ///         <see cref="PrintMarkProject.LoadFiles(DemaConsulting.FileScope.Scope, IReadOnlyList{string}, ProjectOverrides?)"/>) has no file name for the folder to hold, and no name is invented: the
     ///         load reports a <c>PM0012</c> error and there is no output path. Give the
     ///         project an <c>output</c>, or use <see cref="Output"/>. The folder is a path chosen by the host, as
     ///         <see cref="Output"/> is, so it may lie outside the roots of a contained scope and it is not checked by the

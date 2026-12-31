@@ -25,7 +25,7 @@ public class ProjectSubsystemAppendixTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));

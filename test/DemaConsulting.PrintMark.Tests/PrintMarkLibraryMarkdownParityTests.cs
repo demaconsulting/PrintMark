@@ -445,7 +445,7 @@ public class PrintMarkLibraryMarkdownParityTests
         using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
 
         // Act
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result));
 
         // Assert
@@ -661,7 +661,7 @@ public class PrintMarkLibraryMarkdownParityTests
         using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
 
         // Act
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result));
 
         // Assert: both notes are numbered 1, with the label from the theme, at the size of the theme, indented

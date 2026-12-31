@@ -274,7 +274,7 @@ public class PrintMarkCompilerSystemFontTests
         File.WriteAllText(Path.Join(scratch.Path, "a.md"), "Custom text \u4E2D end.\n");
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
 
         // Act

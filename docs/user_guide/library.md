@@ -598,12 +598,117 @@ keys, and the diagnostic codes, so look a topic up there instead of guessing: `c
 `catalog.Search(...)`, and `catalog.Render(card)` read them from code, and `printmark help`, `printmark help <topic>`
 (for example `printmark help errors/codes`), and `printmark help --search <words>` print the same cards.
 
+## Cancel a Compilation and Show Progress
+
+A host that runs the library in its own process (an editor, a build service, a preview) can stop a load or a compilation
+that nobody waits for any more, and can show where a long compilation is. Every signature of earlier versions is kept as
+it was, so a program that was built against an earlier version keeps working without a rebuild; the cancellation and the
+progress are new overloads. `PrintMarkProject.Load` and `LoadFiles` have an overload that ends with the
+`ProjectOverrides` (pass `null` for none) and a `CancellationToken`, and every `PrintMarkCompiler.Compile` overload has
+one that ends with an `IProgress<CompileProgress>` (pass `null` for no progress) and a `CancellationToken`. A call that
+does not need them is written as before:
+
+```csharp
+using System;
+using System.Threading;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+using var cancel = new CancellationTokenSource();
+
+var progress = new Progress<CompileProgress>(report =>
+{
+    Console.WriteLine(report.Phase switch
+    {
+        CompilePhase.Layout => $"Laying out part {report.Part} of {report.PartCount} ({report.PartId})",
+        CompilePhase.Rendering => $"Drawing page {report.Page} of {report.PageCount}",
+        _ => report.Phase.ToString()
+    });
+});
+
+try
+{
+    var project = PrintMarkProject.Load(scope, "printmark.yaml", null, cancel.Token);
+    if (!project.HasErrors)
+    {
+        var result = new PrintMarkCompiler().Compile(project, scope, null, progress, cancel.Token);
+        Console.WriteLine($"{result.PageCount} pages");
+    }
+}
+catch (OperationCanceledException)
+{
+    Console.WriteLine("Cancelled, and nothing was written.");
+}
+```
+
+Call `cancel.Cancel()` from another thread (a Cancel button, a newer request) and the call ends with an
+`OperationCanceledException`. It is never a diagnostic and never a `CompileResult`. The token is checked before any file
+is read and at every boundary of a part, a page, a block, a file, and a picture, and it is handed to the drawing of
+diagrams and equations, so a long Mermaid or Vega-Lite diagram stops inside the drawing. The call returns at the next of
+these boundaries, not instantly: work that cannot be interrupted (reading one font file, saving the finished PDF
+document in memory) runs to its end first. To pass only a token, give `null` for the progress or the overrides, as
+`Compile(sources, stream, null, token)` and `Load(scope, path, null, token)` do.
+
+### What Is Written When You Cancel
+
+Nothing. The PDF file is built completely in memory, and the stream or the file is touched only after the last check:
+
+- A **stream** receives no byte.
+- A **file** is not created, no temporary file is left beside it, and a file that already exists at the path is exactly
+  as it was, because the library writes through FileScope, which writes a temporary file and renames it over the
+  destination in one step.
+- The overload that returns the **bytes** returns nothing; it throws.
+
+The last check comes with the `Writing` report, just before the stream or the file is written. Once the write has
+started it has no token and runs to its end, so a cancel that arrives then has no effect and the file is complete.
+`Load` writes nothing at all.
+
+### The Progress Reports
+
+The callback receives a `CompileProgress` with the `Phase`, the `PartId`, `Part`, and `PartCount` of the part, and the
+`Page` and `PageCount` of the page. A field that does not apply to a phase is 0 (`PartId` is `null`), and a count that
+is not known yet is 0. The reports of one compilation come in this order:
+
+| Phase | When | Part and page |
+| ------------ | ---------------------------------------------------------- | ---------------------------------- |
+| `Parsing` | Once, before the Markdown is read | None |
+| `Layout` | At the start of the layout of each part (pictures and diagrams are drawn here) | The part |
+| `Pagination` | Once for each page that the layout places | The part and the page |
+| `Rendering` | Once for each page that is drawn into the PDF file | The part and the page |
+| `Checking` | Once, before the accessibility and PDF/A checks | The counts of the document |
+| `Writing` | Once, just before the write; only the overloads that write a stream or a file | The page count |
+
+`Layout` and `Pagination` start again, for every part and page, when the layout needs another run (a contents page, or a
+reference to a page whose number moved), so a progress bar must not treat them as a measure that only moves forward:
+`Rendering` is the phase that counts the pages of the file once, in order. `Load` has no progress callback, because it
+has no part or page to report. A progress callback does not change the file, and a compilation with or without one gives
+the same bytes.
+
+The library calls `Report` synchronously on the thread that compiles, at the boundary that the report describes, and
+starts no thread of its own. What a callback that cancels can rely on depends on the `IProgress<CompileProgress>` that
+it is:
+
+- A class that implements `IProgress<CompileProgress>` and does its work in `Report` (a **synchronous** sink) runs at
+  that boundary. A cancel from it takes effect there: no further part, page, or picture is started after the report that
+  cancelled, and a cancel at the `Writing` report stops the write.
+- `Progress<T>` captures the `SynchronizationContext` that was current when it was created and **posts** its handler to
+  it (to the thread pool where there is none, as in a console application), so the handler runs later and a report can
+  arrive late or out of order. A host that cancels from the callback and needs the cancellation to take effect at that
+  exact boundary must pass a synchronous `IProgress<CompileProgress>` implementation. With `Progress<T>` the
+  cancellation still works, because it is cooperative through the token, but it is seen at a later boundary, and a
+  cancel that arrives after the `Writing` report may be too late to stop the write.
+
+A callback that throws ends the compilation with its exception, and nothing is written.
+
 ## Thread Safety
 
 A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every
 compilation works on its own data. A loaded `PrintMarkProject` is immutable as well, and one project can be compiled by
 several threads at once: every compilation reads and caches its pictures in its own set, so concurrent compilations give
-the same bytes as one that runs alone, and a picture file that changed between two compilations is read again.
+the same bytes as one that runs alone, and a picture file that changed between two compilations is read again. The token
+of a call belongs to that call: canceling one compilation of a project leaves the others that run at the same time
+untouched.
 
 ## API Reference
 

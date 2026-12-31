@@ -265,3 +265,44 @@ trusted scope, and through a scope that confines file access for the refusal.
 - `ProjectLoader_Load_LinesOutOfRange_IsAWarningAtTheEntryAndAnErrorWhenStrict`: a range that runs past the end is cut
   (and the first line is the first that exists), a range that chooses no line and a range that runs backwards show the
   whole file, each is one warning at the line of the entry, and the three are errors in a strict project.
+
+#### Cancellation (`Project/ProjectLoaderCancellationTests.cs`)
+
+The tests call the loader directly with a token. A token that is cancelled up front is the trigger for the entry check;
+the check between the stages is provoked with the resolver of a theme source (`CancelOnOpenResolver`), which cancels the
+token when the loader asks for the image that the theme draws on every page, so the cancel happens inside the load and
+no timer is needed.
+
+- `ProjectLoader_Load_CancelledBeforeTheLoad_ThrowsWhereALiveTokenLoads` (`PrintMark-ProjectLoader-Cancellation-Token`,
+  `-BeforeRead`): `Load`, `Load` with two scopes, and `LoadFiles` throw an `OperationCanceledException` for a cancelled
+  token, and return a project for a live one over the same files (so the cancelled call is not merely a failing load).
+- `ProjectLoader_Load_CancelledByTheThemeStage_Throws` (`-Token`, `-NotADiagnostic`, `-BetweenStages`; for a project
+  file and for a list of files): the resolver of the theme cancels the token when the image of the page layer is asked
+  for, and the load ends with the cancellation, not with a project that has a diagnostic about the image.
+- `ProjectLoader_Load_CancelledByTheFontStage_Throws` (`-NotADiagnostic`, `-BetweenStages`; for a project file and for a
+  list of files): the theme has a font and no image, and the resolver of the theme cancels the token when the font file
+  is asked for; the file is the last that the load reads, so the load ends with the cancellation only because the checks
+  after the fonts stop it.
+- `ProjectLoader_Load_CancelledAtThePartCheck_ReadsNoFileOfTheNextPart`
+  (`PrintMark-ProjectLoader-Cancellation-AtParts`): a project of three parts of one file each; the token is live when
+  the call starts, and an internal seam (the `checkpoint` parameter of `Load`, a `null` in every real call) cancels it
+  when the check before the second part is reached. A load with no cancellation reaches the part check and the file
+  check once for each part, in turn; the cancelled one reaches the part check, the file check of the first part, and the
+  part check of the second, and stops there: no file of the second part is read, and nothing else is reached, so only
+  the part check can have stopped it.
+- `ProjectLoader_Load_CancelledAtTheFileCheck_ReadsNoFurtherFile` (`PrintMark-ProjectLoader-Cancellation-AtFiles`; for a
+  project file and for a list of files): one part of three files; the seam cancels the live token when the check before
+  the second file is reached. A load with no cancellation reaches the file check three times; the cancelled one reaches
+  the part check and the file check twice and stops, so the third file is not read and only the file check can have
+  stopped it.
+- `ProjectLoader_Load_CancelledAtTheParserCheckOfTheMetadata_ParsesNoFurtherFile`
+  (`PrintMark-ProjectLoader-Cancellation-Metadata`; for a project file and for a list of files): one part of three
+  files, which the load reads before it layers the metadata; the seam cancels the live token when the parser, which the
+  metadata stage runs over the front matter, reaches its check for the second file. A load with no cancellation reaches
+  the parser check three times; the cancelled one reaches it twice, throws, and the log ends with it, so the third file
+  is never parsed. A loader that did not give the token to the parser would see the seam, but the token it gave would
+  never be cancelled, so the load would parse all three files and the test would fail.
+
+The seam is the only trigger that can land between two files or two parts: the files are read through a FileScope scope,
+which offers no hook that could cancel the token between two reads without a timer. Without the check, the seam is never
+reached at the named point, the token stays live, and the tests fail.

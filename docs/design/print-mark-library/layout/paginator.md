@@ -336,6 +336,20 @@ starts below a rule that was moved and keeps the stated space from it. A templat
 `footer: inherit` has been resolved by the theme binder, so a cover or contents page that opts in carries the header and
 footer of its parent like any other template.
 
+##### Cancellation and progress
+
+`LayoutOptions.Control` (an internal `CompileControl`, `CompileControl.None` by default) carries the token and the
+progress sink of the compilation, and the `BlockLayouter` is made with its token. The paginator checks the token
+(`Check`) before each run of the repeated layout; reports `Layout` for each part (`Advance`, which checks, reports, and
+checks again) at the start of pass 1 for that part, before any block of it is laid out; checks before each page that
+the first pass splits off and before each pass that settles the physical pages; and reports `Pagination` for each page
+at the start of pass 2, with the part of the page (`Page.Identity`, and for a blank page the part of the page before it)
+and the page count of the run in progress. The reports and checks change nothing that is laid out, so a layout with a
+control that is never cancelled is the layout without one. When the layout runs again (see *Repeated runs for
+cross-references*) the `Layout` and `Pagination` reports are made again; `PageLayout.PartCount` records the number of
+parts so that the later stages can report it. A cancelled layout throws `OperationCanceledException` and returns no
+layout. See *Cancellation and progress* in *Compiler Design* for the order of the reports.
+
 #### Error Handling
 
 Null arguments raise `ArgumentNullException`. No document and theme can make the unit fail or loop: a first row that is

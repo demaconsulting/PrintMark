@@ -97,6 +97,11 @@ internal sealed class MathRenderer
     private readonly FontLibrary _fonts;
 
     /// <summary>
+    ///     The token of the compilation, which CanvasNet honors while it draws an equation.
+    /// </summary>
+    private readonly CancellationToken _cancellationToken;
+
+    /// <summary>
     ///     The equations drawn so far, by what decides the drawing.
     /// </summary>
     private readonly Dictionary<(string Tex, bool Display, double Size, Rgb Color), RenderedMath> _cache = [];
@@ -105,12 +110,14 @@ internal sealed class MathRenderer
     ///     Initializes a new instance of the <see cref="MathRenderer"/> class.
     /// </summary>
     /// <param name="fonts">The fonts that the text of the equations is resolved with. Must not be null.</param>
+    /// <param name="cancellationToken">The token of the compilation; a cancelled render throws and caches nothing.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="fonts"/> is null.</exception>
-    public MathRenderer(FontLibrary fonts)
+    public MathRenderer(FontLibrary fonts, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
         _fonts = fonts;
+        _cancellationToken = cancellationToken;
     }
 
     /// <summary>
@@ -174,7 +181,7 @@ internal sealed class MathRenderer
                 Limits = Limits,
                 WarningHandler = warning => AddProblem(problems, seen, warning.Message, warning.Location),
                 UnsupportedFeatureHandler = feature => AddProblem(problems, seen, feature.Message, feature.Location)
-            });
+            }, _cancellationToken);
         }
         catch (MathMlSyntaxException ex)
         {
@@ -196,7 +203,7 @@ internal sealed class MathRenderer
             return new RenderedMath(null, 0, 0, 0, problems);
         }
 
-        if (!SvgTranslator.TryTranslate(picture.ToSvgText(), picture.Width, picture.Height, _fonts, MaxOperations, out var drawing, out var reason))
+        if (!SvgTranslator.TryTranslate(picture.ToSvgText(), picture.Width, picture.Height, _fonts, MaxOperations, out var drawing, out var reason, cancellationToken: _cancellationToken))
         {
             return Failed($"the equation cannot be drawn as vector graphics: {reason}");
         }

@@ -137,7 +137,7 @@ public class PrintMarkCompilerProjectTests
         Write(scratch, "p/printmark.yaml", "printmark: 1\noutput: \"build/{title}.pdf\"\nfiles: [a.md]\nmetadata: {title: Out}\n");
         Write(scratch, "p/a.md", "Hello\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "p/printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "p/printmark.yaml", null, TestContext.Current.CancellationToken);
         var compiler = new PrintMarkCompiler();
         using var stream = new MemoryStream();
         using var readOnly = new MemoryStream([], false);
@@ -153,7 +153,7 @@ public class PrintMarkCompilerProjectTests
         Assert.Equal(result.PageCount, streamResult.PageCount);
         Assert.True(stream.CanWrite);
         Assert.Throws<ArgumentException>(() => compiler.Compile(project, readOnly));
-        var withoutOutput = PrintMarkProject.LoadFiles(scope, ["p/a.md"]);
+        var withoutOutput = PrintMarkProject.LoadFiles(scope, ["p/a.md"], null, TestContext.Current.CancellationToken);
         Assert.Throws<ArgumentException>(() => compiler.Compile(withoutOutput, scope));
         Assert.Throws<ArgumentNullException>(() => compiler.Compile(project, (Scope)null!));
     }
@@ -168,7 +168,7 @@ public class PrintMarkCompilerProjectTests
         using var scope = Scope.Trusted(FixtureRoot);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "docs/user_guide/definition.yaml");
+        var project = PrintMarkProject.Load(scope, "docs/user_guide/definition.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert: the template, toc, filters, and embed-resources keys are reported, but nothing is an error
@@ -535,7 +535,7 @@ public class PrintMarkCompilerProjectTests
         // Act
         var revisions = Assert.IsType<Heading>(GeneratedParts.Revisions(revisionsPart, theme, metadata).Blocks[0]);
         var signatories = Assert.IsType<Heading>(Assert.Single(GeneratedParts.Signatories(signatoriesPart, theme).Blocks));
-        var parsed = Assert.IsType<Heading>(Assert.Single(MarkdownParser.Parse([new MarkdownSource("t.md", "# Chapter\n")]).Document.Blocks));
+        var parsed = Assert.IsType<Heading>(Assert.Single(MarkdownParser.Parse([new MarkdownSource("t.md", "# Chapter\n")], cancellationToken: TestContext.Current.CancellationToken).Document.Blocks));
 
         // Assert
         Assert.Equal(("revisions-title", 1, "part:rev"), (revisions.TitleStyle, revisions.Level, revisions.SourceName));
@@ -675,8 +675,8 @@ public class PrintMarkCompilerProjectTests
 
         // Act: the scope stays open while the project is compiled, because the pictures are read then
         using var scope = Scope.Trusted(scratch.Path);
-        var strictBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
-        var lenientBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+        var strictBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "strict.yaml", null, TestContext.Current.CancellationToken), out var strictResult);
+        var lenientBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "lenient.yaml", null, TestContext.Current.CancellationToken), out var lenientResult);
 
         // Assert: errors with the line and no success in strict mode, warnings and success otherwise, and the same text
         var strictFindings = strictResult.Diagnostics.Where(d => d.Code is DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable).ToList();
@@ -714,8 +714,8 @@ public class PrintMarkCompilerProjectTests
         // Act
         using var scope = Scope.Trusted(scratch.Path);
         var compiler = new PrintMarkCompiler();
-        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
-        var lenientBytes = compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml", null, TestContext.Current.CancellationToken), out var strictResult);
+        var lenientBytes = compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml", null, TestContext.Current.CancellationToken), out var lenientResult);
 
         // Assert
         var strictFinding = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
@@ -764,8 +764,8 @@ public class PrintMarkCompilerProjectTests
         // Act
         using var scope = Scope.Trusted(scratch.Path);
         var compiler = new PrintMarkCompiler();
-        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
-        compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml", null, TestContext.Current.CancellationToken), out var strictResult);
+        compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml", null, TestContext.Current.CancellationToken), out var lenientResult);
 
         // Assert
         Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow).Severity);
@@ -875,7 +875,7 @@ public class PrintMarkCompilerProjectTests
 
         var folder = Path.Join(scratch.Path, "proj");
         using var scope = kind == "contained" ? Scope.Contained(folder, [folder], LinkMode.Block) : Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, kind == "contained" ? "printmark.yaml" : "proj/printmark.yaml");
+        var project = PrintMarkProject.Load(scope, kind == "contained" ? "printmark.yaml" : "proj/printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
 
         // Act
@@ -1350,13 +1350,13 @@ public class PrintMarkCompilerProjectTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, "printmark.yaml"));
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(scope, null!));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, " "));
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(null!, ["a.md"]));
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(scope, null!));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, []));
-        var missing = PrintMarkProject.Load(scope, "missing.yaml");
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, "printmark.yaml", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(scope, null!, null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, " ", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(null!, ["a.md"], null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.LoadFiles(scope, null!, null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, [], null, TestContext.Current.CancellationToken));
+        var missing = PrintMarkProject.Load(scope, "missing.yaml", null, TestContext.Current.CancellationToken);
         Assert.True(missing.HasErrors);
         Assert.Empty(missing.InputFiles);
     }
@@ -1377,14 +1377,14 @@ public class PrintMarkCompilerProjectTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act / Assert: both set
-        var load = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", both));
-        var loadHost = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, scope, "p/printmark.yaml", both));
-        var loadFiles = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], both));
+        var load = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", both, TestContext.Current.CancellationToken));
+        var loadHost = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, scope, "p/printmark.yaml", both, TestContext.Current.CancellationToken));
+        var loadFiles = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], both, TestContext.Current.CancellationToken));
         Assert.All([load, loadHost, loadFiles], ex => Assert.Equal("overrides", ex.ParamName));
 
         // Act / Assert: an empty or white-space folder
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", new ProjectOverrides { OutputDirectory = "" }));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], new ProjectOverrides { OutputDirectory = "  " }));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(scope, "p/printmark.yaml", new ProjectOverrides { OutputDirectory = "" }, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(scope, ["p/a.md"], new ProjectOverrides { OutputDirectory = "  " }, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -1404,7 +1404,7 @@ public class PrintMarkCompilerProjectTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.LoadFiles(scope, ["a.md", "b.md"], overrides);
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md", "b.md"], overrides, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert
@@ -1459,8 +1459,8 @@ public class PrintMarkCompilerProjectTests
         Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: Guide}\n");
         using var scope = kind == "contained" ? Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within) : Scope.Trusted(scratch.Path);
         var options = new CompileOptions { CompressStreams = false, CreationDate = Date };
-        var alone = PrintMarkProject.Load(scope, "printmark.yaml");
-        var shared = PrintMarkProject.Load(scope, "printmark.yaml");
+        var alone = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        var shared = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(alone.HasErrors, string.Join("; ", alone.Diagnostics.Select(d => d.Message)));
         var expected = new PrintMarkCompiler(options).Compile(alone, out var expectedResult);
 

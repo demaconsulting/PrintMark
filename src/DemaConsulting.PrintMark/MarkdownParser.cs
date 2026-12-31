@@ -144,10 +144,13 @@ internal static partial class MarkdownParser
     ///     Reads the files that fenced code blocks include (<c>include="..."</c>), or <see langword="null"/> when there is
     ///     nothing to read them through, which reports each include as a file that cannot be read.
     /// </param>
+    /// <param name="cancellationToken">Cancels the parse; it is checked before each source is parsed, registered, and converted.</param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <returns>The document and the diagnostics found; never null.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sources"/> contains a null element.</exception>
-    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null, bool math = true, IncludeReader? includes = null)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null, bool math = true, IncludeReader? includes = null, CancellationToken cancellationToken = default, Action<string>? checkpoint = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
@@ -163,6 +166,8 @@ internal static partial class MarkdownParser
         var prepared = new List<PandocPreprocessed>(sources.Count);
         foreach (var source in sources)
         {
+            // A source boundary: no further source is parsed once the compilation is cancelled
+            CompileControl.CheckAt(cancellationToken, checkpoint, CompileControl.Checkpoints.ParseSource);
             if (source is null)
             {
                 throw new ArgumentException("Sources must not contain null.", nameof(sources));
@@ -185,12 +190,15 @@ internal static partial class MarkdownParser
 
         for (var index = 0; index < sources.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             converter.RegisterHeadings(sources[index].Name, index, syntax[index]);
         }
 
         // Convert the syntax trees to the format-independent model
         for (var index = 0; index < sources.Count; index++)
         {
+            // The conversion reads the files that code blocks include, so it stops before the next source
+            cancellationToken.ThrowIfCancellationRequested();
             converter.ConvertSource(sources[index], syntax[index], blocks, prepared[index]);
         }
 

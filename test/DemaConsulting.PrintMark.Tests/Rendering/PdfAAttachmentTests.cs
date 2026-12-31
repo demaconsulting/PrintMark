@@ -209,8 +209,8 @@ public class PdfAAttachmentTests
 
         // Act
         using var scope = Scope.Trusted(scratch.Path);
-        var bad = PrintMarkProject.Load(scope, "printmark.yaml");
-        var missing = PrintMarkProject.Load(scope, "second.yaml");
+        var bad = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        var missing = PrintMarkProject.Load(scope, "second.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains(bad.Diagnostics, d => d.Message.Contains("'pdfa' must be none, a3a, a3b, or a3u", StringComparison.Ordinal));

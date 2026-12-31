@@ -186,6 +186,9 @@ src/DemaConsulting.PrintMark/
 ├── Diagnostic.cs               — Public report type (Compiler unit)
 ├── DiagnosticSeverity.cs       — Public severity enumeration (Compiler unit)
 ├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
+├── CompilePhase.cs             — Public phases of a compilation that a progress report names (Compiler unit)
+├── CompileProgress.cs          — Public progress report: phase, part, and page (Compiler unit)
+├── CompileControl.cs           — Internal token and progress sink of one compilation (Compiler unit)
 ├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
 ├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page

@@ -303,7 +303,7 @@ public class NavigationSubsystemTests
             "printmark: 1\ntoc: {depth: 1}\nparts:\n  - {id: toc, kind: toc}\n  - {id: lof, kind: list-of-figures}\n  - {id: lot, kind: list-of-tables}\n  - {id: body, files: [a.md, b.md]}\n");
 
         // Act
-        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert
@@ -348,7 +348,7 @@ public class NavigationSubsystemTests
         folder.WriteText("printmark.yaml", "printmark: 1\ntheme: [t.theme.yaml]\nparts:\n  - {id: toc, kind: toc}\n  - {id: body, files: [a.md], start: next}\n");
 
         // Act
-        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
 
         // Assert

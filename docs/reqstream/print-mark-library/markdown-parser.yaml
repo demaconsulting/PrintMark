@@ -1337,3 +1337,24 @@ sections:
               - MarkdownParser_Parse_IncludeFenceThatCannotBeRead_IsReportedAndLeftOut
               - MarkdownParser_Parse_IncludeFenceWithBadLines_IsReportedAndShowsWhatExists
               - MarkdownParser_Parse_IncludeFenceWithUnknownLanguage_IsReportedAndPlainFencesAreUnchanged
+
+          - id: PrintMark-MarkdownParser-Cancellation-BeforeEachSource
+            title: >-
+              The MarkdownParser shall look at the cancellation token it is given before it parses each source and end
+              the call with an OperationCanceledException at the next source, with no result, so that a token that is
+              cancelled before the call parses nothing.
+            justification: |
+              Parsing a document of many sources takes long; once a host cancels, no further source should be parsed.
+            tests:
+              - MarkdownParser_Parse_CancelledToken_ThrowsWhereALiveTokenParses
+              - MarkdownParser_Parse_CancelledAtThePerSourceCheck_ParsesNoFurtherSourceAndReadsNoInclude
+
+          - id: PrintMark-MarkdownParser-Cancellation-BeforeEachConversion
+            title: >-
+              The MarkdownParser shall look at the cancellation token it is given before it converts each source, and
+              end the call with an OperationCanceledException before the files that the next source includes are read.
+            justification: |
+              The conversion reads the files that fenced code blocks include, so a document of many sources must stop at
+              the next source once a host cancels.
+            tests:
+              - MarkdownParser_Parse_CancelledWhileReadingAnInclude_StopsBeforeTheNextSource

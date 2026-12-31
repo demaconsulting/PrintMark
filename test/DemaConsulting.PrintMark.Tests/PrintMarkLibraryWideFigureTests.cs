@@ -299,7 +299,7 @@ public class PrintMarkLibraryWideFigureTests
         using var scope = Scope.Trusted(folder.Path);
 
         // Act
-        var pdf = new PrintMarkCompiler(Options(null)).Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var result);
+        var pdf = new PrintMarkCompiler(Options(null)).Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var result);
 
         // Assert
         Assert.False(result.Success, Describe(result));
@@ -359,9 +359,9 @@ public class PrintMarkLibraryWideFigureTests
         var compiler = new PrintMarkCompiler(Options(null));
 
         // Act
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var pixels);
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["b.md"], new ProjectOverrides { Strict = true }), out var vectors);
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides()), out var lax);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var pixels);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["b.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var vectors);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides(), TestContext.Current.CancellationToken), out var lax);
 
         // Assert
         Assert.False(pixels.Success, Describe(pixels));

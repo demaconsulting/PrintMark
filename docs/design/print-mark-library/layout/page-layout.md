@@ -24,7 +24,9 @@ parameters sets the property directly and does not copy again; the producers do 
   vertical axis pointing down; `Right` and `Bottom` are derived.
 - **`PageLayout`**: the page setup (size and margins, from the theme), the pages in order (at least one), the
   diagnostics, `PageCount`, the ranges of PDF page labels (`Labels`, null when the document asks for none), and the
-  bookmarks of the document (`Outline`, empty when there are none).
+  bookmarks of the document (`Outline`, empty when there are none), and `PartCount` (the number of parts that the
+  layout was made from, 0 for a layout that was made another way; the renderer and the checks report it as the part
+  count of a compilation).
 - **`Page`**: the one-based number and the items in drawing order. Layer decoration that goes behind the content comes
   first, then the content items in reading order, then the header and footer, then layer decoration in front. A page can
   carry its `Identity` (null when it was made without one) and its own `Geometry` (null for the size of the layout).

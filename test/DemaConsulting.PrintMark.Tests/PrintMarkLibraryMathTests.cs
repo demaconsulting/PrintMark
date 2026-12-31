@@ -80,8 +80,8 @@ public class PrintMarkLibraryMathTests
         var compiler = new PrintMarkCompiler(new CompileOptions { PdfA = PdfALevel.A3u, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) });
 
         // Act
-        var on = compiler.Compile(PrintMarkProject.Load(scope, "on.yaml"), out var onResult);
-        var off = compiler.Compile(PrintMarkProject.Load(scope, "off.yaml"), out var offResult);
+        var on = compiler.Compile(PrintMarkProject.Load(scope, "on.yaml", null, TestContext.Current.CancellationToken), out var onResult);
+        var off = compiler.Compile(PrintMarkProject.Load(scope, "off.yaml", null, TestContext.Current.CancellationToken), out var offResult);
 
         // Assert
         Assert.True(onResult.Success, Describe(onResult));

@@ -390,6 +390,28 @@ shows every file that a figure can show (an interlaced PNG is decoded by CanvasN
 the same reason in either path). The images of layers are raster images only and are not drawings. A problem is returned
 with its reason.
 
+##### Cancellation
+
+The library of a compilation carries the token of the compilation (the internal `Cancellation` property).
+`ForCompilation(token)` copies the caches of the library of the project and sets the token of the copy, and the
+loader sets it on the library that it makes. `TryGet` (a raster or layer image) and `TryGetPicture` check it on entry,
+which is the boundary between two images or two diagrams, so that once a compilation is cancelled no further file is
+read and no further diagram is drawn. The token is also given to every render: the `PictureRequest` carries it, and
+`PictureRenderer.Options` sets `ViewerRenderOptions.CancellationToken` from it (and the rasterizer of the elements of an
+SVG gets it), so that CanvasNet stops inside a long Mermaid, PlantUML, or Vega-Lite render and lets the
+`OperationCanceledException` through unchanged. The failure filters of the library (`IsRendererFailure` and the
+`ViewerException` handlers) do not include a cancellation, so it is never turned into a problem of the picture
+(`PM0026`). A picture is written to the caches only after it has been drawn, so an aborted attempt leaves no entry
+behind and the same picture is drawn again when it is asked for with a live token.
+
+The token reaches the pixels of an image that a drawing embeds too. `TryTranslate` of `SvgTranslator` takes the token
+(the library gives it its own `Cancellation`), and the translator hands it to `ImageLibrary.DecodeEmbedded(bytes,
+extension, cancellationToken)`, which decodes a PNG with an alpha channel or interlacing, or a JPEG that the PDF library
+cannot embed, through the same `DecodeUncached` that a figure uses, with the token in the `PictureRequest` that
+CanvasNet receives. The token of `DecodeEmbedded` is a required parameter, so that no caller can leave it out. A
+cancellation there is an `OperationCanceledException`, never the reason that the SVG cannot be drawn as vectors
+(`PrintMark-ImageLibrary-Cancellation-EmbeddedImages`).
+
 #### Error Handling
 
 A picture that cannot be used is never an exception: the file is missing or refused by the resolver (not found, with the

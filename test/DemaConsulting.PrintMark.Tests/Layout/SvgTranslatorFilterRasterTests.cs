@@ -819,7 +819,7 @@ public class SvgTranslatorFilterRasterTests
 
         // Act
         var enough = Translate(one, new Recorder(), maxOperations: 1);
-        var translated = SvgTranslator.TryTranslate(two, 200, 100, SvgTestKit.Fonts, 1, out _, out var reason, null, new Recorder().Rasterizer);
+        var translated = SvgTranslator.TryTranslate(two, 200, 100, SvgTestKit.Fonts, 1, out _, out var reason, null, new Recorder().Rasterizer, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Single(enough.Ops);

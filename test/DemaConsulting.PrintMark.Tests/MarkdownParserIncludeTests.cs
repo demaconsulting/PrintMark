@@ -151,7 +151,7 @@ public class MarkdownParserIncludeTests
         var strict = Parse("```cs {include=\"nope.cs\"}\n```\n", strict: true);
         var empty = Parse("```cs {include=\"\"}\n```\n");
         var source = new MarkdownSource("guide.md", "```cs {include=\"x.cs\"}\n```\n");
-        var noFiles = MarkdownParser.Parse([source]);
+        var noFiles = MarkdownParser.Parse([source], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var warning = Assert.Single(missing.Diagnostics);
@@ -242,7 +242,7 @@ public class MarkdownParserIncludeTests
         };
 
         // Act
-        var result = MarkdownParser.Parse(sources);
+        var result = MarkdownParser.Parse(sources, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Empty(result.Diagnostics);

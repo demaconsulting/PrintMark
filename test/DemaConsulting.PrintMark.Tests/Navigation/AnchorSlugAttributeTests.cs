@@ -75,7 +75,7 @@ public class AnchorSlugAttributeTests
     public void MarkdownParser_Heading_AppendixClass_IsStrippedAndKept()
     {
         // Act
-        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "# Limits {.appendix}\n\n# Plain\n\n# Named {#sec:n .appendix}\n\nSee [limits](#limits).\n")]);
+        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "# Limits {.appendix}\n\n# Plain\n\n# Named {#sec:n .appendix}\n\nSee [limits](#limits).\n")], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var headings = result.Document.Blocks.OfType<Heading>().ToList();
@@ -96,7 +96,7 @@ public class AnchorSlugAttributeTests
     public void MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored()
     {
         // Act
-        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "# One\n\n## Deep {.appendix}\n")]);
+        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "# One\n\n## Deep {.appendix}\n")], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var deep = result.Document.Blocks.OfType<Heading>().Last();

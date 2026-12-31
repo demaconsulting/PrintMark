@@ -214,7 +214,7 @@ public class PrintMarkLibrarySignatoryContinuationTests
         Write(scratch, "bad.theme.yaml", "printmark-theme: 1\nname: bad\npage-templates:\n  cover:\n    layers:\n      - {id: sign, kind: signatories, continuation-title-position: sideways}\n");
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [bad.theme.yaml]\nparts: [{id: cover, kind: cover}, {id: body, files: [body.md]}]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Assert: the theme problem has the file and line of the key and stops the project, so that it cannot be compiled
         Assert.True(project.HasErrors);

@@ -108,7 +108,7 @@ public class PrintMarkLibraryPandocParityTests
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nheading-numbers: {enabled: true}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md], start: next}\n");
         File.WriteAllText(Path.Join(scratch.Path, "a.md"), EveryConstruct);
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
 
         // Act
@@ -184,7 +184,7 @@ public class PrintMarkLibraryPandocParityTests
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nstrict: true\nfiles: [a.md]\n");
         File.WriteAllText(Path.Join(scratch.Path, "a.md"), "Some [red words]{style=\"color:red\"} here.\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
 
         // Act
@@ -362,7 +362,7 @@ public class PrintMarkLibraryPandocParityTests
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), $"printmark: 1\nstrict: {(strict ? "true" : "false")}\nfiles: [a.md]\n");
         File.WriteAllText(Path.Join(scratch.Path, "a.md"), "Intro\n\n  A    B\n----- ----\n\nAfter\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
 
         // Act

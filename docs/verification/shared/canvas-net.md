@@ -184,6 +184,12 @@ that names the type keyword. Tested by `CanvasNet_Render_SourceErrors_CarryLocat
 drawn at its size, and the result lists one note with the code `svg-image-unresolved` that names the file. Tested by
 `CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest`.
 
+**Cancellation** (`PrintMark-Shared-CanvasNet-Cancellation-Svg` and `-Pixels`): a Mermaid diagram that is rendered with
+a live token is drawn (SVG text), and rendered with a token that is cancelled it ends with an
+`OperationCanceledException` and not with a `ViewerException`, for both the SVG text and the pixels. Tested by
+`CanvasNet_Render_CancelledToken_ThrowsOperationCanceledException`. How PrintMark uses the token is verified by the
+tests of its own units (the ImageLibrary and the MathRenderer), not by this package evidence.
+
 ### Regression Checks
 
 The following test guards a defect of an earlier version of the package and verifies no requirement: PrintMark does not

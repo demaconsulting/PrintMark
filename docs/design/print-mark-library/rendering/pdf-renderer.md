@@ -235,6 +235,18 @@ A link whose element names a destination inside the document (`Dest`) gets a lin
 instead. The destination must be one that the pages define (the names are known before the first page is drawn, so a
 link may point to a later page); otherwise the warning `PM0010` is given and the text stays without an area.
 
+##### Cancellation and progress
+
+`Render(layout, settings, control)` takes the `CompileControl` of the compilation (`CompileControl.None` when it is
+omitted). `DrawPages` calls `Advance` with a `Rendering` report before it draws each page (`Page`, the page count, and
+the part from `Page.Identity`; no part for a page without an identity), which checks the token, reports, and checks
+again. `Render` checks once more just before `PdfDocument.ToArray`, because saving the document is one call that cannot
+be interrupted, so a cancelled compilation ends there and returns no bytes. That check is one of the five checkpoints
+with a name: it calls `CompileControl.Check(CompileControl.Checkpoints.RenderSave)`, which calls the internal test seam
+`CompileControl.Checkpoint` (`null` in every real compilation) just before it looks at the token. The reports change
+nothing that is drawn: the bytes with a control that is never cancelled are those without one. See *Cancellation and
+progress* in *Compiler Design*.
+
 #### Error Handling
 
 A null layout or settings raises `ArgumentNullException`; a title or language that is null, empty, or white space raises

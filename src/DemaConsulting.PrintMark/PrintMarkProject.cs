@@ -22,10 +22,13 @@ namespace DemaConsulting.PrintMark;
 ///         A project file is native when it has the top-level key <c>printmark</c>; anything else is read as Pandoc
 ///         defaults (an imported <c>definition.yaml</c>, whose paths start at the base folder of the scope; the help
 ///         cards <c>project/schema</c> and <c>project/pandoc</c> list the keys that each form reads).
-///         <see cref="LoadFiles"/> builds a project from plain Markdown files, without a project file. A project is
+///         <see cref="LoadFiles(Scope, IReadOnlyList{string}, ProjectOverrides?)"/> builds a project from plain Markdown files, without a project file. A project is
 ///         immutable and safe to share between threads, and it can be compiled any number of times. A project cannot be
 ///         read from text: it is built around the path of its file, and the files that it names are read through the
-///         scope, so a host that generates a project file writes it into the folder of its scope.
+///         scope, so a host that generates a project file writes it into the folder of its scope. Every <c>Load</c> overload has a
+///         twin that takes a <see cref="CancellationToken"/> (after the overrides, which are then required: pass
+///         <see langword="null"/> for none) and stops the load with an <see cref="OperationCanceledException"/>; the overloads
+///         without a token are unchanged from earlier versions, so a program built against an earlier version keeps working.
 ///     </para>
 /// </remarks>
 public sealed class PrintMarkProject
@@ -208,7 +211,10 @@ public sealed class PrintMarkProject
     ///     the overrides (theme files, metadata, strict mode) apply as for a project file.
     /// </summary>
     /// <remarks>
-    ///     The paths are paths of the scope, relative to its base folder. The title of the document is the metadata
+    ///     The same as <see cref="LoadFiles(Scope, IReadOnlyList{string}, ProjectOverrides?, CancellationToken)"/> with no
+    ///     cancellation, which is the signature that a program built against an earlier version of the library calls (it
+    ///     is kept, so such a program keeps working without a rebuild). The paths are paths of the scope, relative to its
+    ///     base folder. The title of the document is the metadata
     ///     <c>title</c> (front matter of the files or <see cref="ProjectOverrides.Title"/>), else the first level-1
     ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one, so compile with an
     ///     explicit path or to a stream (<see cref="ProjectOverrides.OutputDirectory"/> needs a project <c>output</c>, which
@@ -241,7 +247,49 @@ public sealed class PrintMarkProject
     ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
     ///     <see cref="ProjectOverrides.OutputDirectory"/>.
     /// </exception>
-    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> markdownFiles, ProjectOverrides? overrides = null)
+    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> markdownFiles, ProjectOverrides? overrides = null) =>
+        LoadFiles(scope, markdownFiles, overrides, CancellationToken.None);
+
+    /// <summary>
+    ///     Loads a project that consists of Markdown files only (no project file), with cancellation: the files are one
+    ///     content part, and the overrides (theme files, metadata, strict mode) apply as for a project file.
+    /// </summary>
+    /// <remarks>
+    ///     The paths are paths of the scope, relative to its base folder. The title of the document is the metadata
+    ///     <c>title</c> (front matter of the files or <see cref="ProjectOverrides.Title"/>), else the first level-1
+    ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one, so compile with an
+    ///     explicit path or to a stream (<see cref="ProjectOverrides.OutputDirectory"/> needs a project <c>output</c>, which
+    ///     a list of files does not have, and is reported as an error). A file that cannot be read is a diagnostic of the
+    ///     project, not an exception.
+    /// </remarks>
+    /// <example>
+    ///     Load two Markdown files as one document with a time limit; the load throws
+    ///     <see cref="OperationCanceledException"/> when the limit passes first.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.Threading;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    /// var project = PrintMarkProject.LoadFiles(scope, ["intro.md", "usage.md"], null, limit.Token);
+    /// Console.WriteLine($"{project.InputFiles.Count} input files, errors: {project.HasErrors}");
+    /// </code>
+    /// </example>
+    /// <param name="scope">The file scope through which every file is read. Must not be null; the caller owns it.</param>
+    /// <param name="markdownFiles">The paths of the Markdown files in document order. Must not be null or empty.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none. Required here (pass <see langword="null"/> for none), so that a call without a token keeps binding to the overload without one.</param>
+    /// <param name="cancellationToken">Cancels the load: an <see cref="OperationCanceledException"/> is thrown at the next part, file, or stage.</param>
+    /// <returns>The project; check <see cref="HasErrors"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="markdownFiles"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="markdownFiles"/> is empty, or when <paramref name="overrides"/> sets both
+    ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
+    ///     <see cref="ProjectOverrides.OutputDirectory"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled; the load stops and no project is returned.</exception>
+    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> markdownFiles, ProjectOverrides? overrides, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(markdownFiles);
@@ -252,19 +300,19 @@ public sealed class PrintMarkProject
 
         overrides = ProjectOverrides.Validated(overrides);
 
-        return ProjectLoader.LoadFiles(scope, markdownFiles, overrides);
+        return ProjectLoader.LoadFiles(scope, markdownFiles, overrides, cancellationToken);
     }
 
     /// <summary>
     ///     Loads a project from a project file or a Pandoc defaults file.
     /// </summary>
     /// <remarks>
-    ///     The project file, the metadata files, the themes, the fonts, the images of the theme layers, and every input
-    ///     file are read now, through <paramref name="scope"/>; the scope is not needed to compile the project afterwards
-    ///     except to write the file. A project file with the top-level key <c>printmark</c> is native, and any other is
-    ///     read as Pandoc defaults. No file problem throws: a missing or refused file, a bad key, a missing input file, or
-    ///     a bad theme is a diagnostic in <see cref="Diagnostics"/> (usually <c>PM0012</c>), so check
-    ///     <see cref="HasErrors"/>. Only a null scope or a blank path throws.
+    ///     The same as <see cref="Load(Scope, string, ProjectOverrides?, CancellationToken)"/> with no cancellation, which
+    ///     is the signature that a program built against an earlier version of the library calls (it is kept, so such a
+    ///     program keeps working without a rebuild). The project file, the metadata files, the themes, the fonts, the
+    ///     images of the theme layers, and every input file are read now, through <paramref name="scope"/>. No file
+    ///     problem throws: it is a diagnostic in <see cref="Diagnostics"/>, so check <see cref="HasErrors"/>. Only a null
+    ///     scope or a blank path throws.
     /// </remarks>
     /// <example>
     ///     Load a project, print what loading found, and compile it when it has no error.
@@ -297,19 +345,103 @@ public sealed class PrintMarkProject
     ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
     ///     <see cref="ProjectOverrides.OutputDirectory"/>.
     /// </exception>
-    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides? overrides = null)
+    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides? overrides = null) =>
+        Load(scope, path, overrides, CancellationToken.None);
+
+    /// <summary>
+    ///     Loads a project from a project file or a Pandoc defaults file, with cancellation.
+    /// </summary>
+    /// <remarks>
+    ///     The project file, the metadata files, the themes, the fonts, the images of the theme layers, and every input
+    ///     file are read now, through <paramref name="scope"/>; the scope is not needed to compile the project afterwards
+    ///     except to write the file. A project file with the top-level key <c>printmark</c> is native, and any other is
+    ///     read as Pandoc defaults. No file problem throws: a missing or refused file, a bad key, a missing input file, or
+    ///     a bad theme is a diagnostic in <see cref="Diagnostics"/> (usually <c>PM0012</c>), so check
+    ///     <see cref="HasErrors"/>. Only a null scope or a blank path throws.
+    /// </remarks>
+    /// <example>
+    ///     Load a project with a time limit, and compile it when it has no error; the load throws
+    ///     <see cref="OperationCanceledException"/> when the limit passes first.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.Threading;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml", null, limit.Token);
+    /// if (!project.HasErrors)
+    /// {
+    ///     new PrintMarkCompiler().Compile(project, scope, null, null, limit.Token);
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="scope">The file scope through which every file is read. Must not be null; the caller owns it.</param>
+    /// <param name="path">The path of the project file, relative to the base folder of the scope.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none. Required here (pass <see langword="null"/> for none), so that a call without a token keeps binding to the overload without one.</param>
+    /// <param name="cancellationToken">Cancels the load: an <see cref="OperationCanceledException"/> is thrown at the next part, file, or stage.</param>
+    /// <returns>The project; check <see cref="HasErrors"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when <paramref name="overrides"/> sets both
+    ///     <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/> or an empty
+    ///     <see cref="ProjectOverrides.OutputDirectory"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled; the load stops and no project is returned.</exception>
+    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides? overrides, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         overrides = ProjectOverrides.Validated(overrides);
 
-        return ProjectLoader.Load(scope, path, overrides);
+        return ProjectLoader.Load(scope, path, overrides, cancellationToken);
     }
 
     /// <summary>
     ///     Loads a project from a project file or a Pandoc defaults file that the invoker chose (a host input), through a
     ///     host scope, while everything the project names is read through a content scope.
+    /// </summary>
+    /// <remarks>
+    ///     The same as
+    ///     <see cref="Load(Scope, Scope, string, ProjectOverrides?, CancellationToken)"/> with no cancellation, which is the
+    ///     signature that a program built against an earlier version of the library calls (it is kept, so such a program
+    ///     keeps working without a rebuild). The project file, and the theme files given as
+    ///     <see cref="ThemeSource.FromHostFile"/> in <see cref="ProjectOverrides.Themes"/>, are read through
+    ///     <paramref name="hostScope"/>; every file that the project names is read through
+    ///     <paramref name="contentScope"/> with exactly its confinement. Both scopes must have the same base folder.
+    ///     No file problem throws: it is a diagnostic in <see cref="Diagnostics"/>.
+    /// </remarks>
+    /// <example>
+    ///     Read the project file and the theme from outside the folder the content is confined to.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var host = Scope.Trusted();
+    /// using var content = Scope.Contained(host.BaseDirectory, ["docs"]);
+    /// var overrides = new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/company.yaml")] };
+    /// var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", overrides);
+    /// Console.WriteLine($"{project.InputFiles.Count} input files, errors: {project.HasErrors}");
+    /// </code>
+    /// </example>
+    /// <param name="hostScope">The scope through which the project file is read. Must not be null; the caller owns it.</param>
+    /// <param name="contentScope">The scope through which every file that the project names is read. Must not be null; the caller owns it.</param>
+    /// <param name="path">The path of the project file, relative to the base folder of the host scope.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
+    /// <returns>The project; check <see cref="HasErrors"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostScope"/> or <paramref name="contentScope"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when the two scopes do not have the same base folder.
+    /// </exception>
+    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides? overrides = null) =>
+        Load(hostScope, contentScope, path, overrides, CancellationToken.None);
+
+    /// <summary>
+    ///     Loads a project from a project file or a Pandoc defaults file that the invoker chose (a host input), through a
+    ///     host scope, while everything the project names is read through a content scope, with cancellation.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -347,7 +479,8 @@ public sealed class PrintMarkProject
     /// <param name="hostScope">The scope through which the project file is read. Must not be null; the caller owns it.</param>
     /// <param name="contentScope">The scope through which every file that the project names is read. Must not be null; the caller owns it.</param>
     /// <param name="path">The path of the project file, relative to the base folder of the host scope.</param>
-    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none. Required here (pass <see langword="null"/> for none), so that a call without a token keeps binding to the overload without one.</param>
+    /// <param name="cancellationToken">Cancels the load: an <see cref="OperationCanceledException"/> is thrown at the next part, file, or stage.</param>
     /// <returns>The project; check <see cref="HasErrors"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostScope"/> or <paramref name="contentScope"/> is null.</exception>
     /// <exception cref="ArgumentException">
@@ -355,7 +488,8 @@ public sealed class PrintMarkProject
     ///     when <paramref name="overrides"/> sets both <see cref="ProjectOverrides.Output"/> and <see cref="ProjectOverrides.OutputDirectory"/>
     ///     or an empty <see cref="ProjectOverrides.OutputDirectory"/>.
     /// </exception>
-    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides? overrides = null)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled; the load stops and no project is returned.</exception>
+    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides? overrides, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hostScope);
         ArgumentNullException.ThrowIfNull(contentScope);
@@ -369,6 +503,6 @@ public sealed class PrintMarkProject
 
         overrides = ProjectOverrides.Validated(overrides);
 
-        return ProjectLoader.Load(hostScope, contentScope, path, overrides);
+        return ProjectLoader.Load(hostScope, contentScope, path, overrides, cancellationToken);
     }
 }

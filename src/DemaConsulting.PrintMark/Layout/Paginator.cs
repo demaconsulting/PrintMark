@@ -119,6 +119,12 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
     ///     when it is not known.
     /// </summary>
     public SourcePlace? MetadataPlace { get; init; }
+
+    /// <summary>
+    ///     Gets the token and the progress sink of the compilation that the layout is part of; the default never cancels and
+    ///     reports nothing, which is what a layout run on its own uses.
+    /// </summary>
+    public CompileControl Control { get; init; } = CompileControl.None;
 }
 
 /// <summary>
@@ -385,7 +391,7 @@ internal static partial class Paginator
         ArgumentNullException.ThrowIfNull(metadata);
 
         options ??= LayoutOptions.Default;
-        var layouter = new BlockLayouter(theme, fonts, options.Images);
+        var layouter = new BlockLayouter(theme, fonts, options.Images, options.Control.Token);
 
         // A reference to a label further down, or to a page, needs the labels of the run before: the layout is repeated
         // (the same document, so the same numbers) until nothing changes, which for a document without such references
@@ -395,6 +401,8 @@ internal static partial class Paginator
         var run = 0;
         do
         {
+            // A run boundary: a cancelled compilation does not start another run of the layout
+            options.Control.Check();
             run++;
             layout = PaginateRun(parts, theme, fonts, metadata, strict, options, layouter, run >= limit);
         }
@@ -435,8 +443,11 @@ internal static partial class Paginator
         // Pass 1: the plan of each part (template, width, and the rows of content and cover parts, laid out once so that
         // section and caption numbers run once); the rows of generated parts follow from the labels of the pages
         var plans = new List<PartPlan>();
+        var partNumber = 0;
         foreach (var part in parts)
         {
+            // A part boundary: the part is announced (the progress callback may cancel here) before any block of it is laid out
+            options.Control.Advance(new CompileProgress(CompilePhase.Layout, part.Id, ++partNumber, parts.Count, 0, 0));
             var template = ChooseTemplate(part, theme, templates, diagnostics);
             var firstTemplate = part.FirstTemplate is null ? template : ChooseNamed(part, part.FirstTemplate, templates, diagnostics);
             var width = template.Margins.Frame(template.Geometry, PageSide.Recto).Width;
@@ -718,6 +729,8 @@ internal static partial class Paginator
             var blankReported = false;
             foreach (var split in pageEntries)
             {
+                // A page boundary of the first pass: no further page is split off once the compilation is cancelled
+                options.Control.Check();
                 var rows = split.Rows;
                 var head = rows[0];
                 if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
@@ -807,6 +820,8 @@ internal static partial class Paginator
         var pass = 0;
         while (true)
         {
+            // A settling pass boundary: another pass of the page layout is not started once the compilation is cancelled
+            options.Control.Check();
             pass++;
             builds = BuildPages(BuildEntries(settled));
             states = StatesOf(builds, options);
@@ -875,6 +890,15 @@ internal static partial class Paginator
             var template = build.Template;
             var state = states[index];
             var identity = state.Identity;
+
+            // A page boundary of the second pass: the page is announced (the progress callback may cancel here) before it is placed
+            options.Control.Advance(new CompileProgress(
+                CompilePhase.Pagination,
+                build.Part?.Id,
+                build.Part is null ? 0 : build.Part.Index + 1,
+                parts.Count,
+                identity.PhysicalIndex,
+                builds.Count));
             var spec = RunOf(options, build.Run);
             AddLabel(labels, index, build, spec);
 
@@ -934,7 +958,7 @@ internal static partial class Paginator
         var setup = theme.Templates.Count == 0
             ? theme.Page
             : new PageSetup(geometry.Width, geometry.Height, theme.Page.Margins);
-        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null, Outline = outline };
+        return new PageLayout(setup, pages, RemoveDuplicates(diagnostics)) { Labels = options.WriteLabels ? labels : null, Outline = outline, PartCount = parts.Count };
     }
 
     /// <summary>

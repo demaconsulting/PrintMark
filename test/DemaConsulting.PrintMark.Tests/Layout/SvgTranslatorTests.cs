@@ -644,7 +644,7 @@ public class SvgTranslatorTests
         var svg = Svg("<text x=\"100\" y=\"20\" font-family=\"Arial, sans-serif\" font-size=\"10\" text-anchor=\"end\">ab cd</text>");
 
         // Act
-        var translated = SvgTranslator.TryTranslate(svg, 200, 100, library, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason);
+        var translated = SvgTranslator.TryTranslate(svg, 200, 100, library, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: the theme face is the face of the run, the space is a stretch of its own in a chain face, and the width has it
         Assert.True(translated, reason);
@@ -1021,7 +1021,7 @@ public class SvgTranslatorTests
         var broken = Refused("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><rect");
         var empty = Refused(string.Empty);
         var large = Refused(new string(' ', SvgTranslator.MaxSvgLength + 1));
-        var noSize = SvgTranslator.TryTranslate(Svg(string.Empty), 0, 100, Fonts, 10, out var drawing, out var reason);
+        var noSize = SvgTranslator.TryTranslate(Svg(string.Empty), 0, 100, Fonts, 10, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains("XML", broken, StringComparison.Ordinal);
@@ -1079,7 +1079,7 @@ public class SvgTranslatorTests
     public void SvgTranslator_TryTranslate_GarbageValues_NeverThrow(string body)
     {
         // Act
-        var translated = SvgTranslator.TryTranslate(Svg(body), 200, 100, Fonts, 1000, out var drawing, out var reason);
+        var translated = SvgTranslator.TryTranslate(Svg(body), 200, 100, Fonts, 1000, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: either a drawing or a reason, never both and never an exception
         Assert.Equal(translated, drawing is not null);
@@ -1602,7 +1602,7 @@ public class SvgTranslatorTests
     public void SvgTranslator_TryTranslate_NullArguments_Throw()
     {
         // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate(null!, 1, 1, Fonts, 1, out _, out _));
-        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate("<svg/>", 1, 1, null!, 1, out _, out _));
+        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate(null!, 1, 1, Fonts, 1, out _, out _, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate("<svg/>", 1, 1, null!, 1, out _, out _, cancellationToken: TestContext.Current.CancellationToken));
     }
 }

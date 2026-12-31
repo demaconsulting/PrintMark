@@ -123,6 +123,26 @@ package PrintMarkLibrary_Compiler {
         attribute line : Integer [0..1];
     }
 
+    enum def CompilePhase {
+        doc /* The phase of a compilation that a progress report is about, in the order in which a compilation reports them: parsing once, the layout of each part, the pagination of each page (both repeat when the layout runs again), the rendering of each page, the checking of the finished file once, and the writing once (only by the overloads that write a file or a stream). */
+        enum Parsing;
+        enum Layout;
+        enum Pagination;
+        enum Rendering;
+        enum Checking;
+        enum Writing;
+    }
+
+    attribute def CompileProgress {
+        doc /* One report of the progress of a compilation, made synchronously on the thread that compiles, at the boundary that it describes, to the callback that the host passes to the call: the phase, and the identifier, number, and count of the part and the number and count of the pages that it is about. A field that does not apply is 0 (no identifier), and a count that is not known yet is 0. */
+        attribute phase : CompilePhase;
+        attribute partId : String [0..1];
+        attribute partNumber : Integer;
+        attribute partCount : Integer;
+        attribute pageNumber : Integer;
+        attribute pageCount : Integer;
+    }
+
     attribute def CompileResult {
         doc /* What a compilation reports besides the PDF file: the diagnostics in the order of the stages and the number of pages (at least 1). */
         attribute diagnostics : Diagnostic [0..*];
@@ -132,7 +152,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, CompilePhase, CompileProgress, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. The Compile overloads take an optional progress callback and a cancellation token (the loading of a project takes the token): a token that is cancelled before the call or while it runs ends the call with an OperationCanceledException (never a diagnostic) at the next boundary of a part, a page, a block, a file, or a picture, a callback that cancels takes effect at its own boundary when it is a synchronous IProgress implementation (a Progress of T posts its handler to the context that it captured, so its cancellation is cooperative, is seen at a later boundary, and after the writing report may be too late to stop the write), and a cancelled compilation writes nothing (no stream byte, no file, no temporary file, an existing file untouched; the last check is made when the writing is reported, and a write that has started is not interrupted). */
 
         attribute options : CompileOptions;
 
@@ -152,7 +172,10 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/PrintMarkProject.cs",
                 "src/DemaConsulting.PrintMark/ProjectOverrides.cs",
                 "src/DemaConsulting.PrintMark/FileReadLog.cs",
-                "src/DemaConsulting.PrintMark/GeneratedParts.cs");
+                "src/DemaConsulting.PrintMark/GeneratedParts.cs",
+                "src/DemaConsulting.PrintMark/CompilePhase.cs",
+                "src/DemaConsulting.PrintMark/CompileProgress.cs",
+                "src/DemaConsulting.PrintMark/CompileControl.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/FileReadLogTests.cs",
@@ -173,6 +196,10 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");

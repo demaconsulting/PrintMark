@@ -690,3 +690,64 @@ sections:
                 tests:
                   - BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder
                   - BlockLayouter_Paginate_RepeatedTableHeaderMath_IsDecorationInTheCopy
+
+              - id: PrintMark-Paginator-Cancellation-BeforeRun
+                title: >-
+                  The Paginator shall look at the cancellation token of the compilation before each run of the layout
+                  and end the layout with an OperationCanceledException, without a result and without a report, when the
+                  token is cancelled before the first run.
+                justification: |
+                  A host that cancels before the layout starts must pay for no part and no page of it.
+                tests:
+                  - Paginator_Paginate_CancelledBeforeTheFirstRun_ThrowsWithoutAReport
+
+              - id: PrintMark-Paginator-Cancellation-AtParts
+                title: >-
+                  The Paginator shall look at the cancellation token of the compilation at every part and end the layout
+                  with an OperationCanceledException at the next part, so that no further part is laid out.
+                justification: |
+                  Laying out a long document is most of the time of a compilation; a host that cancels must get the
+                  thread back at the next part and not after the last one.
+                tests:
+                  - Paginator_Paginate_CancelledAtTheFirstPart_Throws
+
+              - id: PrintMark-Paginator-Cancellation-AtPages
+                title: >-
+                  The Paginator shall look at the cancellation token of the compilation at every page of the second pass
+                  and end the layout with an OperationCanceledException at the next page, so that no further page is
+                  placed.
+                justification: |
+                  Placing the pages of a long document takes long; a host that cancels must get the thread back at the
+                  next page and not after the last one.
+                tests:
+                  - Paginator_Paginate_CancelledAtTheFirstPage_Throws
+
+              - id: PrintMark-Paginator-Progress-Parts
+                title: >-
+                  The Paginator shall report the start of the layout of each part (its identifier, its number, and the
+                  number of parts) to the progress callback of the compilation before the work of the part begins, in
+                  the order of the parts.
+                justification: |
+                  The layout of the parts is the first long stage of a compilation, so a host's progress display depends
+                  on its reports.
+                tests:
+                  - Paginator_Paginate_LiveControl_ReportsEveryPartAndPageAndChangesNothing
+
+              - id: PrintMark-Paginator-Progress-Pages
+                title: >-
+                  The Paginator shall report the placing of each page (the part and the number of the page, and the
+                  number of pages) to the progress callback of the compilation before the page is placed, in the order
+                  of the pages.
+                justification: |
+                  The pagination is the longest stage of a compilation, so a host's progress display depends on its
+                  reports.
+                tests:
+                  - Paginator_Paginate_LiveControl_ReportsEveryPartAndPageAndChangesNothing
+
+              - id: PrintMark-Paginator-Progress-NoEffect
+                title: >-
+                  The Paginator shall give the same layout whether it reports to a progress callback or not.
+                justification: |
+                  A report that changed the layout would make observing a compilation change the document.
+                tests:
+                  - Paginator_Paginate_LiveControl_ReportsEveryPartAndPageAndChangesNothing

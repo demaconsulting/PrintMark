@@ -89,7 +89,7 @@ public class ProjectLoaderReadLogTests
         var log = new FileReadLog();
 
         // Act
-        var project = PrintMarkProject.Load(scope, projectFile, new ProjectOverrides { ReadLog = log });
+        var project = PrintMarkProject.Load(scope, projectFile, new ProjectOverrides { ReadLog = log }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
@@ -111,7 +111,7 @@ public class ProjectLoaderReadLogTests
         var log = new FileReadLog();
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = log });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = log }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);

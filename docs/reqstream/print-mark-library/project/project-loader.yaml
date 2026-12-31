@@ -650,3 +650,79 @@ sections:
                   - ProjectLoader_Load_MissingTypedFile_IsAnErrorAtTheEntry
                   - ProjectLoader_Load_TypedFileOutsideTheRoots_IsRefusedAtTheEntry
                   - ProjectLoader_Load_LinesOutOfRange_IsAWarningAtTheEntryAndAnErrorWhenStrict
+
+              - id: PrintMark-ProjectLoader-Cancellation-Token
+                title: >-
+                  The ProjectLoader shall end a load whose cancellation token is cancelled, by each way of loading (a
+                  project file, a project file with separate host and content scopes, and a list of Markdown files),
+                  with an OperationCanceledException.
+                justification: |
+                  Loading reads every file of a document and the files of its theme; a host that cancels needs the same
+                  behavior from every way of loading.
+                tests:
+                  - ProjectLoader_Load_CancelledBeforeTheLoad_ThrowsWhereALiveTokenLoads
+                  - ProjectLoader_Load_CancelledByTheThemeStage_Throws
+
+              - id: PrintMark-ProjectLoader-Cancellation-BeforeRead
+                title: >-
+                  The ProjectLoader shall look at the cancellation token before it reads the first file, so that a token
+                  that is cancelled before the call reads nothing.
+                justification: |
+                  A host that cancels before the call has started must pay for no file read.
+                tests:
+                  - ProjectLoader_Load_CancelledBeforeTheLoad_ThrowsWhereALiveTokenLoads
+
+              - id: PrintMark-ProjectLoader-Cancellation-NotADiagnostic
+                title: >-
+                  The ProjectLoader shall not turn a cancellation into a diagnostic: a cancelled load throws the
+                  OperationCanceledException and returns no project, not a project with an error about the file that was
+                  being read.
+                justification: |
+                  A host needs to tell a cancellation from a missing file.
+                tests:
+                  - ProjectLoader_Load_CancelledByTheThemeStage_Throws
+                  - ProjectLoader_Load_CancelledByTheFontStage_Throws
+
+              - id: PrintMark-ProjectLoader-Cancellation-AtParts
+                title: >-
+                  The ProjectLoader shall look at the cancellation token before it expands and reads each part and end
+                  the load with an OperationCanceledException at the next part, so that no file of a further part is
+                  read.
+                justification: |
+                  A document can have many parts; stopping at the next part bounds the time that a cancellation takes to
+                  the time of one part.
+                tests:
+                  - ProjectLoader_Load_CancelledAtThePartCheck_ReadsNoFileOfTheNextPart
+
+              - id: PrintMark-ProjectLoader-Cancellation-AtFiles
+                title: >-
+                  The ProjectLoader shall look at the cancellation token before it reads each file of a part and end the
+                  load with an OperationCanceledException at the next file, so that no further file is read.
+                justification: |
+                  A part can name hundreds of files; stopping at the next file bounds the time that a cancellation takes
+                  to the time of one file.
+                tests:
+                  - ProjectLoader_Load_CancelledAtTheFileCheck_ReadsNoFurtherFile
+
+              - id: PrintMark-ProjectLoader-Cancellation-BetweenStages
+                title: >-
+                  The ProjectLoader shall look at the cancellation token between the stages that read the theme, the
+                  fonts, the images of the layers, the output, and the attachments, and end the load with an
+                  OperationCanceledException at the next stage.
+                justification: |
+                  A theme can name many font files and images; a host that cancels needs the load to stop at the next
+                  stage and not after the last one.
+                tests:
+                  - ProjectLoader_Load_CancelledByTheThemeStage_Throws
+                  - ProjectLoader_Load_CancelledByTheFontStage_Throws
+
+              - id: PrintMark-ProjectLoader-Cancellation-Metadata
+                title: >-
+                  The ProjectLoader shall give its cancellation token to the parse of the front matter that layers the
+                  metadata, so that a load that is cancelled while the parser is at one input file ends with an
+                  OperationCanceledException before the parser reaches the next file, by each way of loading.
+                justification: |
+                  The metadata stage parses every input file of the document, which can be hundreds; a parse that did
+                  not take the token would run through all of them for a load that was cancelled.
+                tests:
+                  - ProjectLoader_Load_CancelledAtTheParserCheckOfTheMetadata_ParsesNoFurtherFile

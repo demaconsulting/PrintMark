@@ -224,9 +224,9 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "book/printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "book/printmark.yaml", null, TestContext.Current.CancellationToken);
         var result = new PrintMarkCompiler().Compile(project, scope);
-        var bad = PrintMarkProject.Load(scope, "bad/printmark.yaml");
+        var bad = PrintMarkProject.Load(scope, "bad/printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: the file is named from the metadata, the parts follow each other, and the metadata is in the file
         Assert.False(project.HasErrors);
@@ -738,7 +738,7 @@ public class PrintMarkLibraryFeatureTests
 
         // Act
         using var pdf = Compile(sources, options, out var result);
-        var strictProject = PrintMarkProject.LoadFiles(scope, ["a.md", "b.md"], new ProjectOverrides { Strict = true });
+        var strictProject = PrintMarkProject.LoadFiles(scope, ["a.md", "b.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
         new PrintMarkCompiler(options).Compile(strictProject, out var strictResult);
 
         // Assert: one internal link to the heading, one external link on the base address, and the missing target warned
@@ -766,8 +766,8 @@ public class PrintMarkLibraryFeatureTests
         var compiler = new PrintMarkCompiler();
 
         // Act: the same file as a default project and as a strict project
-        var lenientBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"]), out var lenient);
-        var strictBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var strict);
+        var lenientBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], null, TestContext.Current.CancellationToken), out var lenient);
+        var strictBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var strict);
 
         // Assert: PM0024 is a warning with a successful result by default and an error with an unsuccessful result when strict,
         // and the document carries the placeholder line in both
@@ -854,7 +854,7 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: the unknown key is a warning with a hint, the invalid value is an error, both name file and line
         var unknown = Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
@@ -1393,8 +1393,8 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var missing = PrintMarkProject.Load(scope, "missing.yaml");
-        var duplicate = PrintMarkProject.Load(scope, "dup.yaml");
+        var missing = PrintMarkProject.Load(scope, "missing.yaml", null, TestContext.Current.CancellationToken);
+        var duplicate = PrintMarkProject.Load(scope, "dup.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(missing.HasErrors);
@@ -1550,7 +1550,7 @@ public class PrintMarkLibraryFeatureTests
 
         // Act
         using var pdf = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [themes/t.yaml]\n", out var result);
-        var bad = PrintMarkProject.Load(scope, "bad.yaml");
+        var bad = PrintMarkProject.Load(scope, "bad.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains("LiberationSerif", pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
@@ -1601,7 +1601,7 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Create(new ScopeOptions { BaseDirectory = Path.Join(scratch.Path, "p"), LinkMode = LinkMode.Within, Roots = ["."] });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -2674,8 +2674,8 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var plain = PrintMarkProject.Load(scope, "plain.yaml");
-        var changed = PrintMarkProject.Load(scope, "changed.yaml");
+        var plain = PrintMarkProject.Load(scope, "plain.yaml", null, TestContext.Current.CancellationToken);
+        var changed = PrintMarkProject.Load(scope, "changed.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.False(plain.HasErrors);
@@ -2837,7 +2837,7 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
         var result = new PrintMarkCompiler(Uncompressed).Compile(project, scope);
 
@@ -3999,15 +3999,15 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act: as written, with the first approver replaced, and with a second approver added
-        var bare = PrintMarkProject.Load(scope, "printmark.yaml");
+        var bare = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var replaced = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["approver.0.name"] = "Sam Reed", ["approver.0.role"] = "Manager" }
-        });
+        }, TestContext.Current.CancellationToken);
         var second = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["approver.1.name"] = "Kim Lee" }
-        });
+        }, TestContext.Current.CancellationToken);
         using var asWritten = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(bare, out var bareResult));
         using var withSigner = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(replaced, out var replacedResult));
         using var withSecond = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(second, out _));
@@ -4114,7 +4114,7 @@ public class PrintMarkLibraryFeatureTests
         Write(scratch, "printmark.yaml", "printmark: 1\nmetadata: {title: Guide}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: rev, kind: revisions, start: next, show-empty: false}\n  - {id: body, files: [a.md], start: next}\n");
         var options = new CompileOptions { PdfA = level, CreationDate = GivenDate };
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
 
         // Act
@@ -4146,11 +4146,11 @@ public class PrintMarkLibraryFeatureTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var plain = PrintMarkProject.Load(scope, "none.yaml");
+        var plain = PrintMarkProject.Load(scope, "none.yaml", null, TestContext.Current.CancellationToken);
         var created = PrintMarkProject.Load(scope, "none.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["revisions.0.version"] = "1.0", ["revisions.0.description"] = "Created from code." }
-        });
+        }, TestContext.Current.CancellationToken);
         using var plainPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(plain, out var plainResult));
         using var createdPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(created, out var createdResult));
 
@@ -4192,20 +4192,20 @@ public class PrintMarkLibraryFeatureTests
                 ["revisions.3.description"] = "Added by the host.",
                 ["revisions.3.author"] = "Di"
             }
-        });
+        }, TestContext.Current.CancellationToken);
         var pastEnd = PrintMarkProject.Load(scope, "history.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["revisions.7.description"] = "Never shown." }
-        });
+        }, TestContext.Current.CancellationToken);
         var created = PrintMarkProject.Load(scope, "none.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["revisions.0.version"] = "1.0", ["revisions.0.description"] = "Created from code." }
-        });
+        }, TestContext.Current.CancellationToken);
         var strict = PrintMarkProject.Load(scope, "history.yaml", new ProjectOverrides
         {
             Meta = new Dictionary<string, string> { ["revisions.7.description"] = "Never shown." },
             Strict = true
-        });
+        }, TestContext.Current.CancellationToken);
         using var changedPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(changed, out var changedResult));
         using var pastEndPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(pastEnd, out var pastEndResult));
         using var createdPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(created, out var createdResult));
@@ -4325,7 +4325,7 @@ public class PrintMarkLibraryFeatureTests
         using var content = Scope.Contained(scratch.Path, ["docs"]);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(Uncompressed).Compile(project, out var result);
 
         // Assert: the project loaded and compiled with the theme's font and logo
@@ -4363,9 +4363,9 @@ public class PrintMarkLibraryFeatureTests
         using var host = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { OutputDirectory = folder, Meta = meta });
+        var project = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { OutputDirectory = folder, Meta = meta }, TestContext.Current.CancellationToken);
         var result = new PrintMarkCompiler().Compile(project, host);
-        var beside = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { Meta = meta });
+        var beside = PrintMarkProject.Load(host, content, "docs/design/definition.yaml", new ProjectOverrides { Meta = meta }, TestContext.Current.CancellationToken);
 
         // Assert: the file is in the new folder under the name of the shared project, and says what its name says
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
@@ -4397,7 +4397,7 @@ public class PrintMarkLibraryFeatureTests
         using var host = Scope.Trusted(scratch.Path);
 
         // Act
-        var exception = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, content, "docs/design/printmark.yaml", new ProjectOverrides { OutputDirectory = folder, Output = "x.pdf" }));
+        var exception = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, content, "docs/design/printmark.yaml", new ProjectOverrides { OutputDirectory = folder, Output = "x.pdf" }, TestContext.Current.CancellationToken));
 
         // Assert
         Assert.Equal("overrides", exception.ParamName);
@@ -4419,8 +4419,8 @@ public class PrintMarkLibraryFeatureTests
         using var host = Scope.Trusted(scratch.Path);
 
         // Act
-        var empty = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, "printmark.yaml", new ProjectOverrides { OutputDirectory = "" }));
-        var blank = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(host, ["a.md"], new ProjectOverrides { OutputDirectory = "  " }));
+        var empty = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, "printmark.yaml", new ProjectOverrides { OutputDirectory = "" }, TestContext.Current.CancellationToken));
+        var blank = Assert.Throws<ArgumentException>(() => PrintMarkProject.LoadFiles(host, ["a.md"], new ProjectOverrides { OutputDirectory = "  " }, TestContext.Current.CancellationToken));
 
         // Assert
         Assert.Equal("overrides", empty.ParamName);
@@ -4447,8 +4447,8 @@ public class PrintMarkLibraryFeatureTests
         using var host = Scope.Trusted(scratch.Path);
 
         // Act
-        var defaults = PrintMarkProject.Load(host, "d/definition.yaml", overrides);
-        var files = PrintMarkProject.LoadFiles(host, ["d/a.md"], overrides);
+        var defaults = PrintMarkProject.Load(host, "d/definition.yaml", overrides, TestContext.Current.CancellationToken);
+        var files = PrintMarkProject.LoadFiles(host, ["d/a.md"], overrides, TestContext.Current.CancellationToken);
 
         // Assert
         foreach (var project in new[] { defaults, files })
@@ -4491,7 +4491,7 @@ public class PrintMarkLibraryFeatureTests
         var log = new FileReadLog();
 
         // Act: load and compile the project with one log, and compile the same Markdown as plain sources with another
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = log });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { ReadLog = log }, TestContext.Current.CancellationToken);
         _ = new PrintMarkCompiler(new CompileOptions { ReadLog = log }).Compile(project, out var result);
         var plainLog = new FileReadLog();
         _ = new PrintMarkCompiler(new CompileOptions { Resources = scope, ReadLog = plainLog }).Compile([MarkdownSource.FromFile(scope, "a.md")], out var plain);

@@ -196,7 +196,7 @@ public class MarkdownParserFootnoteTests
     public void MarkdownParser_Footnote_DefinitionsBelongToTheirFile()
     {
         // Act
-        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "Text[^1].\n"), new MarkdownSource("b.md", "More.\n\n[^1]: Defined in b.\n")]);
+        var result = MarkdownParser.Parse([new MarkdownSource("a.md", "Text[^1].\n"), new MarkdownSource("b.md", "More.\n\n[^1]: Defined in b.\n")], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal("Text[^1].", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[0]).Content));

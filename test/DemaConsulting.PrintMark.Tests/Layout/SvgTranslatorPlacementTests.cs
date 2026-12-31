@@ -167,7 +167,7 @@ public class SvgTranslatorPlacementTests
     public void SvgTranslator_TryTranslate_Background_CountsAsAnOperationAndIsRepeatable()
     {
         // Act
-        var tooMany = SvgTranslator.TryTranslate(Svg, 100, 50, Fonts, 1, out var none, out var reason, new SvgPlacement(100, 50, "red"));
+        var tooMany = SvgTranslator.TryTranslate(Svg, 100, 50, Fonts, 1, out var none, out var reason, new SvgPlacement(100, 50, "red"), cancellationToken: TestContext.Current.CancellationToken);
         Translate(Svg, new SvgPlacement(200, 100, "red"), out var first, out _);
         Translate(Svg, new SvgPlacement(200, 100, "red"), out var second, out _);
 

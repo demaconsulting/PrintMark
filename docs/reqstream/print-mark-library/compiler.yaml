@@ -1602,3 +1602,336 @@ sections:
               - PrintMarkCompiler_Compile_IncludeFence_IsReadThroughTheResolverAndItsLimits
               - PrintMarkCompiler_Compile_TypedSources_AreListingAndFigureBlocks
               - PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture
+
+          - id: PrintMark-Compiler-Cancellation-Token
+            title: >-
+              The Compiler shall end a call of any of its six overloads of `Compile` whose cancellation token is
+              cancelled before the call, or while it runs, with an OperationCanceledException.
+            justification: |
+              The choice of the overload (bytes, stream, file, project, sources) must not decide whether a compilation
+              can be stopped, and the standard .NET exception for cancellation is what hosts already handle.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledBeforeStart_ThrowsWithoutAReportAndWritesNothing
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+
+          - id: PrintMark-Compiler-Cancellation-NotADiagnostic
+            title: >-
+              The Compiler shall never turn a cancellation into a diagnostic: a cancelled compilation throws the
+              OperationCanceledException and returns no result, including when the token is cancelled while a picture
+              or a diagram is read.
+            justification: |
+              The pictures and diagrams are the stage where problems of the document are caught and reported; a
+              cancellation that was caught there would be reported as a problem of the picture and hidden from the host.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledWhileADiagramIsDrawn_StopsInsideAndIsNotADiagnostic
+              - PrintMarkCompiler_Compile_CancelledAfterAPicture_ReadsNoFurtherPicture
+
+          - id: PrintMark-Compiler-Cancellation-BeforeWork
+            title: >-
+              The Compiler shall look at the cancellation token before it does any work, after it has validated its
+              arguments, so that a token that is cancelled before the call, or by the time the check is reached, reports
+              nothing and runs no stage.
+            justification: |
+              A host that cancels before the call has started must pay for nothing, and a programming error of the
+              caller keeps its own exception, so the check follows the validation of the arguments.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledBeforeStart_ThrowsWithoutAReportAndWritesNothing
+              - PrintMarkCompiler_CompileCore_CancelledAtTheEntryCheck_RunsNothingAfterIt
+              - PrintMarkCompiler_CompileCore_LiveToken_ReachesTheEntryCheckBeforeAnyReport
+
+          - id: PrintMark-Compiler-Cancellation-AtParts
+            title: >-
+              The Compiler shall stop a compilation at the next part when the token is cancelled, so that no further
+              part is laid out and no page is placed or drawn.
+            justification: |
+              A document is made of parts that can each take long; stopping at the next part bounds the time that a
+              cancellation takes to the time of one part.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledAtTheFirstPart_LaysOutNoFurtherPart
+
+          - id: PrintMark-Compiler-Cancellation-AtPages
+            title: >-
+              The Compiler shall stop a compilation at the next page when the token is cancelled, so that no further
+              page is placed or drawn and the finished file is never checked or written.
+            justification: |
+              Placing and drawing the pages is most of the time of a compilation of a long document; stopping at the
+              next page bounds the time that a cancellation takes to the time of one page.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledAtASecondPage_DrawsNoFurtherPage
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+
+          - id: PrintMark-Compiler-Cancellation-AtBlocks
+            title: >-
+              The Compiler shall stop the layout at the next block when the token is cancelled, so that no further block
+              or picture is laid out and no further picture file is read.
+            justification: |
+              A part can hold thousands of blocks or many pictures; stopping at the next block bounds the time that a
+              cancellation takes to the time of one block.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledAfterAPicture_ReadsNoFurtherPicture
+
+          - id: PrintMark-Compiler-Cancellation-InDiagrams
+            title: >-
+              The Compiler shall let a cancellation stop the drawing of a diagram that is in progress, so that the data
+              of a later diagram is never read.
+            justification: |
+              A diagram can take long to draw and a document can hold many; checking only between pictures would make a
+              host wait for the picture that is being drawn.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledWhileADiagramIsDrawn_StopsInsideAndIsNotADiagnostic
+
+          - id: PrintMark-Compiler-Cancellation-BeforeWrite
+            title: >-
+              The Compiler shall look at the token when it reports the writing, immediately before it writes the stream
+              or the file, so that a token that is cancelled by that report stops the compilation before the write.
+            justification: |
+              The write of the finished file is one call that cannot be interrupted, so the last check comes before it
+              and the outcome is the complete file or nothing; a cancellation that arrives after the last check has no
+              effect, which is stated rather than hidden.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledAtTheWritingReport_LeavesAnExistingFileUntouched
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+
+          - id: PrintMark-Compiler-Cancellation-NoStreamBytes
+            title: >-
+              The Compiler shall write no byte to the output stream of a compilation that is cancelled.
+            justification: |
+              The bytes of the file are complete in memory before the first one is written, so a cancelled compilation
+              can leave the stream as it was.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledBeforeStart_ThrowsWithoutAReportAndWritesNothing
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+              - PrintMarkCompiler_Compile_CancelledAtTheWritingReport_LeavesAnExistingFileUntouched
+
+          - id: PrintMark-Compiler-Cancellation-NoFile
+            title: >-
+              The Compiler shall create no file and no temporary file at the output path of a compilation that is
+              cancelled.
+            justification: |
+              A cancelled compilation must never leave a partial document or a stray temporary file; the write of
+              FileScope is atomic, so checking just before it leaves only two outcomes: the finished file, or nothing.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledBeforeStart_ThrowsWithoutAReportAndWritesNothing
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+
+          - id: PrintMark-Compiler-Cancellation-ExistingFileUntouched
+            title: >-
+              The Compiler shall leave a file that already exists at the output path exactly as it was when the
+              compilation is cancelled.
+            justification: |
+              A host that rebuilds a document keeps the previous good file until a new one is complete.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledAtTheWritingReport_LeavesAnExistingFileUntouched
+
+          - id: PrintMark-Compiler-Cancellation-BeforeOutputRefusal
+            title: >-
+              The Compiler shall end a cancelled compilation with an OperationCanceledException, and not with the
+              refusal of an output path that is a file the compilation read, and leave that file as it was.
+            justification: |
+              Canceling and the protection of the files that a run read both end a compilation with nothing written; the
+              cancellation is what the host asked for and must be what it sees, and the file that the output named,
+              which is also an input, must survive both.
+            tests:
+              - PrintMarkCompiler_Compile_CancelledWhileTheOutputIsAFileThatWasRead_ThrowsCancellationAndLeavesTheFile
+
+          - id: PrintMark-Compiler-Progress-RefusedOutputNoWriting
+            title: >-
+              The Compiler shall refuse an output path that is a file the compilation read before it reports the Writing
+              phase, so that a Writing report always announces a write that is about to happen.
+            justification: |
+              A host that shows "saving" on the Writing report, or the staged output of the tool that commits after the
+              compilation, must not be told that a file is being written when the refusal then ends the call.
+            tests:
+              - PrintMarkCompiler_Compile_OutputThatWasRead_IsRefusedBeforeTheWritingReport
+
+          - id: PrintMark-Compiler-Cancellation-Independent
+            title: >-
+              The Compiler shall keep the cancellation of one compilation from affecting another compilation of the same
+              loaded project, which finishes with the bytes that it would have had alone.
+            justification: |
+              A host compiles one project for several previews or users at once; a token belongs to one call, so an
+              abandoned call must not spoil a call that is still wanted.
+            tests:
+              - PrintMarkCompiler_Compile_CancelingOneCompilation_LeavesAnotherOfTheSameProjectIntact
+
+          - id: PrintMark-Compiler-Progress-Phase
+            title: >-
+              The Compiler shall report the phase of the compilation (parsing, layout, pagination, rendering, checking,
+              or writing) in each progress report that it makes on each of its six overloads of `Compile`.
+            justification: |
+              The phase is what a host's status line shows.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ReportsPhasesPartsAndPagesInOrder
+              - PrintMarkCompiler_Compile_Progress_ReportsTheWritingOnlyWhenItWrites
+
+          - id: PrintMark-Compiler-Progress-Part
+            title: >-
+              The Compiler shall report the identifier, the number, and the number of parts of the part that it has
+              reached in the reports of the layout, the pagination, and the rendering (no identifier, and 0, where a
+              field does not apply).
+            justification: |
+              A document of several parts shows its progress by part.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ReportsPhasesPartsAndPagesInOrder
+
+          - id: PrintMark-Compiler-Progress-Page
+            title: >-
+              The Compiler shall report the number and the number of pages of the page that it has reached in the
+              reports of the pagination and the rendering.
+            justification: |
+              The page number and the page count are what a progress bar of a long compilation is drawn from.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ReportsPhasesPartsAndPagesInOrder
+
+          - id: PrintMark-Compiler-Progress-Order
+            title: >-
+              The Compiler shall make its progress reports in the order of the work: parsing once, the layout of each
+              part, the pagination of each page, the rendering of each page, and the checking once.
+            justification: |
+              The order of the reports is what a host builds a progress display on.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ReportsPhasesPartsAndPagesInOrder
+
+          - id: PrintMark-Compiler-Progress-Repeat
+            title: >-
+              The Compiler shall report the layout of each part and the pagination of each page again when the layout
+              runs again (a contents page, or a reference to a later page whose number moved), and report the parsing,
+              the rendering, and the checking once, with the pages drawn once, in order.
+            justification: |
+              A host must know that the first runs of the layout are not the end of the work, so a progress display must
+              not be taken for a measure that only moves forward; stating the repeat keeps the reports honest.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ForwardReference_RepeatsLayoutAndPaginationButNotRendering
+
+          - id: PrintMark-Compiler-Progress-WritingOnlyWhenWriting
+            title: >-
+              The Compiler shall report the writing once, as its last report, on the overloads that write a file or a
+              stream, and not on the overloads that return the bytes, whose last report is the checking.
+            justification: |
+              The overload that returns the bytes writes nothing, so it has no report of a writing that does not happen.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_ReportsTheWritingOnlyWhenItWrites
+
+          - id: PrintMark-Compiler-Progress-Synchronous
+            title: >-
+              The Compiler shall call the progress callback synchronously on the thread that compiles, at the boundary
+              that the report describes and before the work of that boundary, and shall start no thread of its own.
+            justification: |
+              Reporting on the compiling thread keeps the order of the reports certain and lets a callback that cancels
+              stop the compilation at exactly that boundary; the host chooses how to carry the reports to its thread.
+              A `Progress<T>` posts its handler to a context that it captured, so a host that needs the exact boundary
+              passes its own synchronous `IProgress<T>` implementation.
+            tests:
+              - PrintMarkCompiler_Compile_Progress_IsSynchronous_ReportsComeInStepWithTheWork
+              - PrintMarkCompiler_Compile_ProgressCallbackThrows_PropagatesAndWritesNothing
+
+          - id: PrintMark-Compiler-Progress-NoEffect
+            title: >-
+              The Compiler shall give the same bytes with a progress callback and a token that is not cancelled as
+              without them.
+            justification: |
+              Observing a compilation must not change it, which reproducible builds depend on.
+            tests:
+              - PrintMarkCompiler_Compile_ProgressAndToken_DoNotChangeTheBytes
+
+          - id: PrintMark-Compiler-Progress-CancelFromCallback
+            title: >-
+              The Compiler shall check the token before a progress report as well as after it, so that a synchronous
+              callback that cancels the token takes effect at the boundary of that report: no further part, page, or
+              picture is started after the report that cancelled, and a cancelled compilation reports no work that it
+              will not do.
+            justification: |
+              A host that lets the user press Cancel from the same code that shows the progress expects the compilation
+              to stop at once; checking before the report keeps a cancelled compilation from reporting work that it will
+              not do. The token is cooperative, so a callback that is posted to another context is seen at a later
+              boundary.
+            tests:
+              - CompileControl_None_ChecksAndAdvancesWithoutEffect
+              - CompileControl_Advance_LiveToken_ReportsInCallOrder
+              - CompileControl_Advance_CancelledBeforeTheReport_ThrowsWithoutReporting
+              - CompileControl_Advance_CancelledByTheReport_ThrowsAfterTheReport
+              - CompileControl_Check_ThrowsOnlyWhenCancelled
+              - PrintMarkCompiler_Compile_CancelledAtTheFirstPart_LaysOutNoFurtherPart
+              - PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing
+
+          - id: PrintMark-Compiler-Progress-CallbackFailure
+            title: >-
+              The Compiler shall end a compilation with the exception that the progress callback throws (not turned into
+              a diagnostic), writing nothing, on each of its six overloads of `Compile`.
+            justification: |
+              A callback that fails must not leave a document that was written while its host believed that the
+              compilation had failed.
+            tests:
+              - PrintMarkCompiler_Compile_ProgressCallbackThrows_PropagatesAndWritesNothing
+
+          - id: PrintMark-Compiler-BinaryCompatibility-CompileSignatures
+            title: >-
+              The Compiler shall keep each of the six public overloads of `PrintMarkCompiler.Compile` of the earlier
+              releases (0.1.x) with exactly the signature that it had: the same name, parameter types, parameter names,
+              order, default value, `out` modifier, and return type, so that the runtime finds it for a program that was
+              built against an earlier release.
+            justification: |
+              A parameter that is added to a public method, even an optional one, changes its signature in the
+              metadata of the program that calls it, and that program then fails with a MissingMethodException until it
+              is rebuilt. The cancellation token and the progress callback are added as new overloads instead.
+            tests:
+              - PrintMarkCompiler_Compile_EarlierSignatures_ExistWithTheirNamesTypesAndDefaults
+
+          - id: PrintMark-Compiler-BinaryCompatibility-CompileBehavior
+            title: >-
+              The Compiler shall give, from each of the six overloads of `Compile` of the earlier releases, the same
+              bytes, page count, and diagnostics as the overload that takes a progress callback and a cancellation token
+              gives with no callback and a token that is not cancelled, for sources and for a project, to a stream, to a
+              file, and as bytes.
+            justification: |
+              The overloads of the earlier releases forward to one implementation; a program that is not rebuilt must
+              get the document that a rebuilt one gets.
+            tests:
+              - PrintMarkCompiler_Compile_EarlierOverloads_GiveTheBytesAndTheResultOfTheNewOverloads
+
+          - id: PrintMark-Compiler-BinaryCompatibility-CompileBinding
+            title: >-
+              The Compiler shall bind every call of `Compile` that is written as it could be written for the earlier
+              releases (with or without the optional output path, with `null` for it, or with a value) to the overload
+              of the earlier release when the source is compiled again, never ambiguously, and shall bind a call that
+              passes a progress callback or a cancellation token to the new overload.
+            justification: |
+              A new overload that took over, or made ambiguous, a call that compiles today would break the source of
+              every caller; the progress parameter of the new overloads has no default for that reason.
+            tests:
+              - PrintMarkCompiler_Compile_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads
+
+          - id: PrintMark-Compiler-BinaryCompatibility-LoadSignatures
+            title: >-
+              The Compiler shall keep each of the three public overloads of `PrintMarkProject.Load` and `LoadFiles` of
+              the earlier releases (0.1.x) with exactly the signature that it had: the same name, parameter types,
+              parameter names, order, default value (`overrides` is optional, default `null`), and return type, so that
+              the runtime finds it for a program that was built against an earlier release.
+            justification: |
+              The same as for `Compile`: the cancellation token is added as a new overload, so that a program that was
+              built against an earlier release does not fail with a MissingMethodException.
+            tests:
+              - PrintMarkProject_Load_EarlierSignatures_ExistWithTheirNamesTypesAndDefaults
+
+          - id: PrintMark-Compiler-BinaryCompatibility-LoadBehavior
+            title: >-
+              The Compiler shall give, from each of the three overloads of `Load` and `LoadFiles` of the earlier
+              releases, the same project (input files, errors, and diagnostics, including the diagnostic for a file that
+              cannot be read) as the overload that takes a cancellation token gives with a token that is not cancelled.
+            justification: |
+              The overloads of the earlier releases forward to one implementation; a program that is not rebuilt must
+              load the project that a rebuilt one loads, and a file that cannot be read stays a diagnostic.
+            tests:
+              - PrintMarkProject_Load_EarlierOverloads_GiveTheProjectOfTheNewOverloads
+
+          - id: PrintMark-Compiler-BinaryCompatibility-LoadBinding
+            title: >-
+              The Compiler shall bind every call of `Load` and `LoadFiles` that is written as it could be written for
+              the earlier releases (with or without the optional overrides, with `null` for them, or with a value) to
+              the overload of the earlier release when the source is compiled again, never ambiguously, and shall bind a
+              call that passes a cancellation token to the new overload.
+            justification: |
+              A new overload that took over, or made ambiguous, a call that compiles today would break the source of
+              every caller; the overrides and the token of the new overloads are both required for that reason.
+            tests:
+              - PrintMarkProject_Load_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads

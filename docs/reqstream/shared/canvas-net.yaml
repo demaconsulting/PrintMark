@@ -354,3 +354,29 @@ sections:
               not reimplement, and the limits keep a hostile equation from using the time or the memory of the build.
             tests:
               - CanvasNet_ParseTex_RenderSvg_DrawsMathWithBaselineAndReportsProblems
+
+          - id: PrintMark-Shared-CanvasNet-Cancellation-Svg
+            title: >-
+              CanvasNet shall stop a render of a diagram to SVG text that is given a cancellation token that is
+              cancelled and end it with an OperationCanceledException, passed through as it is and not wrapped in the
+              exception of the viewer.
+            justification: |
+              A diagram can take long to draw, and the host that embeds PrintMark must be able to stop it inside the
+              drawing instead of after it; PrintMark decides by the type of the exception whether the author's source is
+              wrong or the compilation was cancelled, so a wrapped cancellation would be reported as a mistake in the
+              diagram.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_CancelledToken_ThrowsOperationCanceledException
+
+          - id: PrintMark-Shared-CanvasNet-Cancellation-Pixels
+            title: >-
+              CanvasNet shall stop a render of a picture to pixels that is given a cancellation token that is cancelled
+              and end it with an OperationCanceledException, passed through as it is and not wrapped in the exception of
+              the viewer.
+            justification: |
+              A raster of a large diagram can take long, and the host must be able to stop it; PrintMark decides by the
+              type of the exception whether the author's source is wrong or the compilation was cancelled.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_CancelledToken_ThrowsOperationCanceledException
