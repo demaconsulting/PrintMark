@@ -608,3 +608,20 @@ The tests are in `MarkdownParserIncludeTests.cs` and `LineSpecTests.cs`; they pa
   that runs past the end, and a range that chooses no line.
 - `MarkdownParser_Parse_IncludeFenceWithUnknownLanguage_IsReportedAndPlainFencesAreUnchanged`: `klingon` is reported and
   the lines are shown, `text` is not reported, and a fence of an unknown language with no `include` is not reported.
+
+#### Cancellation (`MarkdownParserCancellationTests.cs`)
+
+- `MarkdownParser_Parse_CancelledToken_ThrowsWhereALiveTokenParses`
+  (`PrintMark-MarkdownParser-Cancellation-BeforeEachSource`): a token that is cancelled before the call ends it with an
+  `OperationCanceledException` where a live token returns the document.
+- `MarkdownParser_Parse_CancelledAtThePerSourceCheck_ParsesNoFurtherSourceAndReadsNoInclude`
+  (`PrintMark-MarkdownParser-Cancellation-BeforeEachSource`): three sources that each include a file; the token is live
+  when the call starts, and an internal seam (the `checkpoint` parameter of `Parse`, a `null` in every real call)
+  cancels it when the check before the parse of the second source is reached. A parse with no cancellation reaches that
+  check three times, once for each source; the cancelled one stops at the second, reaches no other checkpoint (the log
+  of checkpoints is two entries), and asks the resolver for no include file, so only that check can have stopped it: the
+  loops that follow have their own checks, which the seam does not cancel at, and the test fails without it.
+- `MarkdownParser_Parse_CancelledWhileReadingAnInclude_StopsBeforeTheNextSource`
+  (`PrintMark-MarkdownParser-Cancellation-BeforeEachConversion`): two sources that each include a file; a resolver
+  cancels the token when the first file is opened, so the parse ends before the second source: the second file is never
+  asked for, while a live token reads both.

@@ -196,8 +196,8 @@ public class PrintMarkCompilerMathTests
         var compiler = new PrintMarkCompiler(Options());
 
         // Act
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var strict);
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides()), out var lax);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var strict);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides(), TestContext.Current.CancellationToken), out var lax);
 
         // Assert
         Assert.False(strict.Success, Describe(strict));
@@ -223,7 +223,7 @@ public class PrintMarkCompilerMathTests
         folder.WriteText("one.md", "# One\n\nSee @eq:two and $a_b$.\n\n$$a = b$$ {#eq:one}\n");
         folder.WriteText("two.md", "# Two\n\nAnd @eq:one.\n\n$$c = \\frac{d}{e}$$ {#eq:two}\n");
         using var scope = Scope.Trusted(folder.Path);
-        var project = PrintMarkProject.LoadFiles(scope, ["one.md", "two.md"], new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.LoadFiles(scope, ["one.md", "two.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Act
         var pdf = new PrintMarkCompiler(Options(level)).Compile(project, out var result);
@@ -299,11 +299,11 @@ public class PrintMarkCompilerMathTests
         var compiler = new PrintMarkCompiler(Options());
 
         // Act
-        var off = compiler.Compile(PrintMarkProject.Load(scope, "printmark.yaml"), out var offResult);
+        var off = compiler.Compile(PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken), out var offResult);
         var overridden = compiler.Compile(
-            PrintMarkProject.Load(scope, "plain.yaml", new ProjectOverrides { Meta = new Dictionary<string, string> { ["canvasnet-math"] = "false" } }),
+            PrintMarkProject.Load(scope, "plain.yaml", new ProjectOverrides { Meta = new Dictionary<string, string> { ["canvasnet-math"] = "false" } }, TestContext.Current.CancellationToken),
             out var overriddenResult);
-        compiler.Compile(PrintMarkProject.Load(scope, "plain.yaml"), out var onResult);
+        compiler.Compile(PrintMarkProject.Load(scope, "plain.yaml", null, TestContext.Current.CancellationToken), out var onResult);
 
         // Assert
         Assert.True(offResult.Success, Describe(offResult));

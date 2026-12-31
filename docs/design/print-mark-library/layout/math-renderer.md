@@ -53,6 +53,16 @@ TeX text of at most 20,000 characters, at most 20,000 elements, a nesting of 64 
 2,000,000 units of layout work, 20,000 painted glyphs, 50 diagnostics, and 2,000 table cells (`MathMlLimits`), and at
 most 50,000 drawing operations after the translation. An equation beyond a limit is a problem, never a hang.
 
+##### Cancellation
+
+The constructor takes an optional `CancellationToken` (the token of the compilation, given by the `BlockLayouter` that
+owns it). `Render` hands it to `MathMlDocument.RenderSvg(options, token)`, so CanvasNet stops inside the drawing of a
+long equation, and also to the `SvgTranslator` that turns the SVG of the equation into a drawing (an equation never
+embeds an image, so the translator does not read that token there; it is given so that the translator is never run
+without the token of the compilation). An `OperationCanceledException` is not one of the failures that become a problem
+of the equation: the
+equation is not drawn as its TeX source, and nothing is kept for it.
+
 #### Error Handling
 
 Nothing that the author writes makes the unit fail. A problem is an equation with no drawing and the reasons:

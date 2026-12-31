@@ -262,16 +262,24 @@ internal sealed partial class SvgTranslator
     private int _budget;
 
     /// <summary>
+    ///     The token of the compilation, which the decoding of an embedded image honors (CanvasNet decodes the pixels of some
+    ///     files).
+    /// </summary>
+    private readonly CancellationToken _cancellationToken;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="SvgTranslator"/> class.
     /// </summary>
     /// <param name="fonts">The fonts the text is drawn with.</param>
     /// <param name="maxOperations">The most operations the drawing may have.</param>
     /// <param name="rasterizer">Draws one element with a filter into pixels, or <see langword="null"/>.</param>
-    private SvgTranslator(FontLibrary fonts, int maxOperations, SvgElementRasterizer? rasterizer)
+    /// <param name="cancellationToken">The token of the compilation, handed to the decoding of an embedded image.</param>
+    private SvgTranslator(FontLibrary fonts, int maxOperations, SvgElementRasterizer? rasterizer, CancellationToken cancellationToken)
     {
         _fonts = fonts;
         _budget = maxOperations;
         _rasterizer = rasterizer;
+        _cancellationToken = cancellationToken;
     }
 
     /// <summary>
@@ -366,6 +374,7 @@ internal sealed partial class SvgTranslator
     /// <param name="reason">Receives why no drawing could be made, worded to complete "is drawn as pixels, not as vectors: ..." (empty on success).</param>
     /// <param name="placement">How the picture sits in the size it is given (the <c>background</c> of an SVG file, which CanvasNet does not apply to the text of a drawing), or <see langword="null"/> to draw it at its natural size on no background.</param>
     /// <param name="rasterizer">Draws one element into pixels, for an element that has a filter (the rest of the picture stays vector), or <see langword="null"/> when the caller has none: a filter on anything but text then returns a reason, and the whole picture is pixels.</param>
+    /// <param name="cancellationToken">The token of the compilation: the decoding of an embedded PNG or JPEG file observes it, and a cancellation is never a reason (<see cref="OperationCanceledException"/> passes through).</param>
     /// <returns><see langword="true"/> when <paramref name="drawing"/> is set.</returns>
     public static bool TryTranslate(
         string svg,
@@ -376,7 +385,8 @@ internal sealed partial class SvgTranslator
         [NotNullWhen(true)] out VectorDrawing? drawing,
         out string reason,
         SvgPlacement? placement = null,
-        SvgElementRasterizer? rasterizer = null)
+        SvgElementRasterizer? rasterizer = null,
+        CancellationToken cancellationToken = default)
     {
         drawing = null;
         reason = string.Empty;
@@ -396,7 +406,7 @@ internal sealed partial class SvgTranslator
 
         try
         {
-            drawing = new SvgTranslator(fonts, maxOperations, rasterizer).Run(svg, naturalWidth, naturalHeight, placement);
+            drawing = new SvgTranslator(fonts, maxOperations, rasterizer, cancellationToken).Run(svg, naturalWidth, naturalHeight, placement);
             return true;
         }
         catch (SvgUnsupportedException ex)

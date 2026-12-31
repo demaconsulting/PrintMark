@@ -956,4 +956,38 @@ public class CanvasNetTests
         Assert.True(syntax.Location.IsKnown);
         Assert.NotNull(tooLong);
     }
+
+    /// <summary>
+    ///     Proves that CanvasNet honors the cancellation token of <c>ViewerRenderOptions</c> and lets the cancellation through as
+    ///     an <see cref="OperationCanceledException"/> (never as a <see cref="ViewerException"/>), for the SVG text of a diagram
+    ///     and for its pixels, and that the same render with a live token works: PrintMark hands its token to CanvasNet and
+    ///     relies on this to stop inside a long diagram.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_CancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange: a Mermaid diagram, and a token that is cancelled
+        var diagram = Encoding.UTF8.GetBytes("flowchart LR\n  A[Start] --> B{Check}\n");
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancelled = new ViewerRenderOptions { Resources = new MemoryResources(), CancellationToken = source.Token };
+        var live = new ViewerRenderOptions { Resources = new MemoryResources(), CancellationToken = TestContext.Current.CancellationToken };
+
+        // Act
+        using var liveStream = new MemoryStream(diagram, false);
+        var svg = CanvasNetViewer.RenderSvg(liveStream, ContentLocation.Parse("diagram.mmd"), live);
+
+        // Assert: the live render draws, and the cancelled one throws the cancellation as it is, for both operations
+        Assert.Contains("<svg", svg.Text, StringComparison.Ordinal);
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+        {
+            using var stream = new MemoryStream(diagram, false);
+            CanvasNetViewer.RenderSvg(stream, ContentLocation.Parse("diagram.mmd"), cancelled);
+        });
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+        {
+            using var stream = new MemoryStream(diagram, false);
+            using var pixels = CanvasNetViewer.Render(stream, ContentLocation.Parse("diagram.mmd"), cancelled);
+        });
+    }
 }

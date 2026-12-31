@@ -152,8 +152,8 @@ public class PrintMarkLibraryTypedFilesTests
         Write(scratch, "secret.txt", "TOPSECRET\n");
         var folder = Path.Join(scratch.Path, "p");
         using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
-        var strictProject = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        var strictProject = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = FixedDate }).Compile(project, out var result);

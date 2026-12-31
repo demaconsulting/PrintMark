@@ -606,7 +606,7 @@ public class PrintMarkCompilerThemeTests
         WriteText(scratch, "a.md", "# Hello\n");
         WriteText(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler(new CompileOptions { Themes = [new ThemeSource("brand", A4Theme)] }).Compile(project, out var result);

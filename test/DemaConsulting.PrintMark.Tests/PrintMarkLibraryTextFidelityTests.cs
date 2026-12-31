@@ -987,7 +987,7 @@ public class PrintMarkLibraryTextFidelityTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(loaded.HasErrors);
@@ -1322,8 +1322,8 @@ public class PrintMarkLibraryTextFidelityTests
         Write(scratch, "printmark2.yaml", OneFile.Replace("THEME", "empty.yaml", StringComparison.Ordinal));
 
         // Act
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
-        var emptyList = PrintMarkProject.Load(scope, "printmark2.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        var emptyList = PrintMarkProject.Load(scope, "printmark2.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(loaded.HasErrors);
@@ -1537,7 +1537,7 @@ public class PrintMarkLibraryTextFidelityTests
     {
         // Arrange
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(RequireSamples(), "maintenance-procedure", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(RequireSamples(), "maintenance-procedure", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);

@@ -1336,7 +1336,7 @@ public class BlockLayouterTests
         var themed = TableTestSupport.BindTheme("styles:\n  inline-code: {background: \"#E8F0E0\"}\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out var diagnostics);
         var plain = TableTestSupport.BindTheme("styles:\n  spans:\n    ph: {background: \"#EEF3FB\"}\n", out _);
         var markdown = "# Use `lane`\n\nKeep `pear` low and [`fig` here]{.ph} now.\n\n- Item `plum`\n\n| Fruit |\n|---|\n| `kiwi` |\n\n```text\nlet code = 1\n```\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
 
         // Act
         var segments = TextsOf(Rows(document, themed)).SelectMany(text => text.Line.Segments).ToList();

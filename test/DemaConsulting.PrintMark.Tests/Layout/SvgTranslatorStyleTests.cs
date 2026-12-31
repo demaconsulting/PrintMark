@@ -330,7 +330,7 @@ public class SvgTranslatorStyleTests
         {
             // Act
             var svg = Svg($"<style><![CDATA[{css.Replace("]]>", "]] >", StringComparison.Ordinal).Replace("\0", string.Empty, StringComparison.Ordinal)}]]></style><rect class=\"a\" width=\"9\" height=\"9\"/>");
-            var translated = SvgTranslator.TryTranslate(svg, 200, 100, SvgTestKit.Fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason);
+            var translated = SvgTranslator.TryTranslate(svg, 200, 100, SvgTestKit.Fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
 
             // Assert: a drawing or a reason, never an exception; a drawing has the whole picture
             Assert.Equal(translated, drawing is not null);

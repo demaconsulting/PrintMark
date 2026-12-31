@@ -223,9 +223,10 @@ internal sealed class ImageLibrary
         ///     pictures that an SVG composition embeds.
         /// </summary>
         /// <param name="rasterScale">The scale of the embedded pixels (1 is 96 dpi).</param>
+        /// <param name="cancellationToken">The token of the compilation, which CanvasNet honors while it draws.</param>
         /// <returns>The request.</returns>
-        public PictureRequest Request(double rasterScale = 1) =>
-            new(Resources, Fragment, PictureOptions.WithoutDpi(Options, System.IO.Path.GetExtension(Location.Name)), rasterScale);
+        public PictureRequest Request(double rasterScale = 1, CancellationToken cancellationToken = default) =>
+            new(Resources, Fragment, PictureOptions.WithoutDpi(Options, System.IO.Path.GetExtension(Location.Name)), rasterScale, cancellationToken);
     }
 
     /// <summary>
@@ -284,6 +285,17 @@ internal sealed class ImageLibrary
     public static ImageLibrary None => new(null, []);
 
     /// <summary>
+    ///     Gets the token that cancels the drawing of this library: it is checked before every picture is looked up, and it is
+    ///     handed to CanvasNet, which stops inside a long render. The default token is never cancelled.
+    /// </summary>
+    /// <remarks>
+    ///     A cancelled drawing leaves nothing behind: every cache entry is written only after the work for it has finished, so
+    ///     an <see cref="OperationCanceledException"/> never leaves a half-filled entry, and a later use with a live token
+    ///     draws the picture as if it had not been asked for.
+    /// </remarks>
+    internal CancellationToken Cancellation { get; init; }
+
+    /// <summary>
     ///     Makes the library for one compilation of a loaded project: the same resolver, limits, folders, and renderer, the
     ///     images of the layers that were read when the project was loaded, and empty caches for everything else.
     /// </summary>
@@ -304,9 +316,10 @@ internal sealed class ImageLibrary
     ///     </para>
     /// </remarks>
     /// <returns>A new library for one compilation.</returns>
-    public ImageLibrary ForCompilation()
+    /// <param name="cancellationToken">The token of the compilation, which the copy checks and hands to CanvasNet.</param>
+    public ImageLibrary ForCompilation(CancellationToken cancellationToken = default)
     {
-        var copy = new ImageLibrary(_content, _folders, _limits, _renderer, _layerSource);
+        var copy = new ImageLibrary(_content, _folders, _limits, _renderer, _layerSource) { Cancellation = cancellationToken };
         foreach (var (source, entry) in _cache)
         {
             copy._cache[source] = entry;
@@ -322,8 +335,11 @@ internal sealed class ImageLibrary
     /// <param name="image">Receives the image.</param>
     /// <param name="problem">Receives the reason when the image cannot be used.</param>
     /// <returns><see langword="true"/> when the image is available.</returns>
+    /// <exception cref="OperationCanceledException">Thrown when <see cref="Cancellation"/> is cancelled.</exception>
     public bool TryGet(string source, out PdfImage image, out string problem)
     {
+        // Between two images: a cancelled library reads no further file
+        Cancellation.ThrowIfCancellationRequested();
         if (!_cache.TryGetValue(source, out var entry))
         {
             entry = Load(source);
@@ -367,6 +383,7 @@ internal sealed class ImageLibrary
     /// <param name="picture">Receives the picture.</param>
     /// <param name="problem">Receives the problem when the picture cannot be used.</param>
     /// <returns><see langword="true"/> when the picture is available.</returns>
+    /// <exception cref="OperationCanceledException">Thrown when <see cref="Cancellation"/> is cancelled.</exception>
     public bool TryGetPicture(
         PictureRef source,
         string sourceName,
@@ -380,6 +397,8 @@ internal sealed class ImageLibrary
         picture = null!;
         problem = null!;
 
+        // Between two pictures: once the compilation is cancelled, no further diagram is read or drawn
+        Cancellation.ThrowIfCancellationRequested();
         var key = KeyOf(source, sourceName);
         if (!_sources.TryGetValue(key, out var data))
         {
@@ -562,7 +581,7 @@ internal sealed class ImageLibrary
         // An element with a filter is drawn as pixels for that element alone (the rest of the picture is vector); the notes
         // about them belong to the picture only when it is a drawing after all
         var elementNotes = new List<string>();
-        return SvgTranslator.TryTranslate(rendered.Text, sizeWidth, sizeHeight, fonts, MaxVectorOperations, out var drawing, out var reason, placement, ElementRasterizer(elementNotes))
+        return SvgTranslator.TryTranslate(rendered.Text, sizeWidth, sizeHeight, fonts, MaxVectorOperations, out var drawing, out var reason, placement, ElementRasterizer(elementNotes, Cancellation), Cancellation)
             ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, [.. notes, .. elementNotes], drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason, naturalWidth, naturalHeight);
     }
@@ -578,11 +597,12 @@ internal sealed class ImageLibrary
     ///     the reason that the whole picture is pixels, as it was before elements were drawn one by one.
     /// </remarks>
     /// <param name="notes">Receives one note for each element that was drawn as pixels (the caller keeps them when the picture is a drawing).</param>
+    /// <param name="cancellationToken">The token of the compilation, which CanvasNet honors while it draws an element.</param>
     /// <returns>The rasterizer.</returns>
-    private static SvgElementRasterizer ElementRasterizer(List<string> notes) =>
+    private static SvgElementRasterizer ElementRasterizer(List<string> notes, CancellationToken cancellationToken) =>
         (SvgElementRaster request, out string problem) =>
         {
-            var options = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("background", "transparent")]);
+            var options = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("background", "transparent")], 1, cancellationToken);
             var (picture, failure) = PictureRenderer.Rasterize(
                 Encoding.UTF8.GetBytes(request.Svg),
                 ContentLocation.Parse("element.svg"),
@@ -630,7 +650,7 @@ internal sealed class ImageLibrary
     /// <exception cref="ViewerException">Thrown when CanvasNet refuses the source, or the natural size is beyond the sanity bound.</exception>
     private (ViewerSvg Rendered, int Width, int Height, bool Declared) RenderVector(Source data, double rasterScale)
     {
-        var request = data.Request(rasterScale);
+        var request = data.Request(rasterScale, Cancellation);
         ViewerSvg? natural = null;
         try
         {
@@ -1132,7 +1152,7 @@ internal sealed class ImageLibrary
             return known;
         }
 
-        var outcome = DecodeUncached(data, extension, width, height, rasterScale, isDiagram);
+        var outcome = DecodeUncached(data, extension, width, height, rasterScale, isDiagram, Cancellation);
         _pictures[(key, width, height)] = outcome;
         return outcome;
     }
@@ -1146,8 +1166,9 @@ internal sealed class ImageLibrary
     /// <param name="height">The pixel height to draw at, or 0 for the height that keeps the proportions of the picture.</param>
     /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels (1 is 96 dpi).</param>
     /// <param name="isDiagram">Whether the source is a vector source that could not be a drawing, which words a problem as a diagram.</param>
+    /// <param name="cancellationToken">The token of the compilation, which CanvasNet honors while it draws.</param>
     /// <returns>The picture, or the problem when it cannot be used.</returns>
-    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(Source data, string extension, int width, int height, double rasterScale, bool isDiagram)
+    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(Source data, string extension, int width, int height, double rasterScale, bool isDiagram, CancellationToken cancellationToken)
     {
         var bytes = data.Bytes!;
         var isRaster = RasterExtensions.Contains(extension);
@@ -1183,7 +1204,7 @@ internal sealed class ImageLibrary
         }
 
         // The pixels of a raster file are the picture; every other source can be drawn again at another resolution
-        return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale), width, height, !isRaster, isDiagram);
+        return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale, cancellationToken), width, height, !isRaster, isDiagram);
     }
 
     /// <summary>
@@ -1267,12 +1288,14 @@ internal sealed class ImageLibrary
     /// </remarks>
     /// <param name="bytes">The bytes of the file; the caller has checked that they start like the kind that <paramref name="extension"/> names.</param>
     /// <param name="extension">The extension that names the kind: <c>.png</c> or <c>.jpg</c>.</param>
+    /// <param name="cancellationToken">The token of the compilation, which CanvasNet honors while it decodes the pixels; a cancellation passes through as an <see cref="OperationCanceledException"/> and is never a reason. Required, so that no caller can leave it out by mistake.</param>
     /// <returns>The image, or the reason that it cannot be used (the image is <see langword="null"/> then).</returns>
-    internal static (PdfImage? Image, string Problem) DecodeEmbedded(byte[] bytes, string extension)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    internal static (PdfImage? Image, string Problem) DecodeEmbedded(byte[] bytes, string extension, CancellationToken cancellationToken)
     {
         try
         {
-            var (picture, problem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false);
+            var (picture, problem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false, cancellationToken);
             return picture?.Image is { } image ? (image, string.Empty) : (null, problem?.Message ?? "the image cannot be used");
         }
         catch (Exception ex) when (PictureRenderer.IsRendererFailure(ex))
@@ -1316,7 +1339,7 @@ internal sealed class ImageLibrary
             // The same decoding as the pictures of figures: a file that the PDF library embeds as it is stays exact,
             // and a PNG with an alpha channel or interlacing is decoded to pixels instead of being refused
             var extension = isPng ? ".png" : ".jpg";
-            var (picture, picProblem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false);
+            var (picture, picProblem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false, Cancellation);
             return picture is null
                 ? (null, $"The image '{source}' cannot be used: {picProblem!.Message}")
                 : (picture.Image, string.Empty);

@@ -579,3 +579,54 @@ sections:
                 tests:
                   - PdfRenderer_Render_BrokenToken_PiecesCarryTheWholeTokenAsReplacementText
                   - PdfRenderer_Render_WordContinues_AddsNoLineEndSpace
+
+              - id: PrintMark-PdfRenderer-Cancellation-AtPages
+                title: >-
+                  The PdfRenderer shall look at the cancellation token of the compilation before each page that it
+                  draws, and end the rendering with an OperationCanceledException and no bytes at the next page, so that
+                  no further page is drawn; a token that is cancelled before the first page ends the rendering without a
+                  report.
+                justification: |
+                  Drawing the pages is a long stage of a compilation; the check before each page bounds the time after a
+                  cancellation to one page, and a cancelled rendering must hand nothing on.
+                tests:
+                  - PdfRenderer_Render_CancelledAtThePage_Throws
+                  - PdfRenderer_Render_CancelledBeforeTheFirstPage_ThrowsWithoutAReport
+
+              - id: PrintMark-PdfRenderer-Cancellation-BeforeSave
+                title: >-
+                  The PdfRenderer shall look at the cancellation token of the compilation after the last page is drawn
+                  and before it saves the file, and end the rendering with an OperationCanceledException and no bytes.
+                justification: |
+                  Saving the file is one call that cannot be interrupted; a cancellation that arrives while the last
+                  page is drawn must stop the rendering before the file is saved, so that a cancelled rendering hands
+                  nothing on.
+                tests:
+                  - PdfRenderer_Render_CancelledAtTheCheckBeforeTheSave_ReturnsNoBytes
+
+              - id: PrintMark-PdfRenderer-Progress-Pages
+                title: >-
+                  The PdfRenderer shall report each page to the progress callback of the compilation before it draws it,
+                  in order, with the number of the page and the number of pages.
+                justification: |
+                  Drawing the pages is where a host's progress display ends, and the report of each page tells it how
+                  far the file is.
+                tests:
+                  - PdfRenderer_Render_LiveControl_ReportsEveryPageAndChangesNothing
+
+              - id: PrintMark-PdfRenderer-Progress-PagePart
+                title: >-
+                  The PdfRenderer shall report with each page the part of the page, and no part for a page without an
+                  identity.
+                justification: |
+                  A document of several parts shows its progress by part.
+                tests:
+                  - PdfRenderer_Render_LiveControl_ReportsEveryPageAndChangesNothing
+
+              - id: PrintMark-PdfRenderer-Progress-NoEffect
+                title: >-
+                  The PdfRenderer shall give the same bytes whether it reports to a progress callback or not.
+                justification: |
+                  Observing the rendering must not change the file.
+                tests:
+                  - PdfRenderer_Render_LiveControl_ReportsEveryPageAndChangesNothing

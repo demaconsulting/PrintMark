@@ -218,7 +218,7 @@ public class PrintMarkCompilerMathContextTests
         using var folder = ScratchDirectory.Create("printmark_test_");
         WriteProject(folder, Everywhere);
         using var scope = Scope.Trusted(folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Act
         var pdf = new PrintMarkCompiler(Options(level)).Compile(project, out var result);
@@ -256,9 +256,9 @@ public class PrintMarkCompilerMathContextTests
         using var plainScope = Scope.Trusted(plainFolder.Path);
 
         // Act
-        var first = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml"), out _);
-        var second = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml"), out _);
-        var plain = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(plainScope, "printmark.yaml"), out _);
+        var first = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken), out _);
+        var second = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken), out _);
+        var plain = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(plainScope, "printmark.yaml", null, TestContext.Current.CancellationToken), out _);
 
         // Assert
         Assert.Equal(first, second);
@@ -384,8 +384,8 @@ public class PrintMarkCompilerMathContextTests
         var compiler = new PrintMarkCompiler(Options());
 
         // Act
-        var pdf = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides()), out var lax);
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var strict);
+        var pdf = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides(), TestContext.Current.CancellationToken), out var lax);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var strict);
 
         // Assert
         var warning = Assert.Single(lax.Diagnostics, d => d.Code == DiagnosticCodes.MathProblem);
@@ -411,7 +411,7 @@ public class PrintMarkCompilerMathContextTests
         using var scope = Scope.Trusted(folder.Path);
 
         // Act
-        var pdf = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml"), out var result);
+        var pdf = new PrintMarkCompiler(Options()).Compile(PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken), out var result);
 
         // Assert
         Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.MathProblem);

@@ -485,3 +485,40 @@ memory, and memory over a contained scope.
   Visio page outside the roots (by an absolute path, a `file:` reference, or through `..`), and a model that includes a
   file outside the roots, never get the file opened under `within` and `block` (a recording resolver sees a refused
   access and no allowed access to it) and the link is a `PM0024` problem, while a trusted scope reads it.
+
+##### Cancellation (`Layout/ImageLibraryCancellationTests.cs`)
+
+The tests use the real CanvasNet where the point is that it stops (a Mermaid diagram and a TeX equation) and the test
+seam of the library for the renderer (`VectorRenderer`, which records the options of each render and cancels the token
+on its first call) where the point is what the library passes on and when it checks. The trigger is a token that is
+cancelled up front or by the double itself; no timer is used.
+
+- `ImageLibrary_TryGetPicture_CancelledInsideCanvasNet_ThrowsAndIsNotAProblem`
+  (`PrintMark-ImageLibrary-Cancellation-NotAProblem`): a real Mermaid diagram with a cancelled token ends with an
+  `OperationCanceledException`, not with a `PM0026` problem of the diagram, which a catch for the failures of the
+  renderer would have made of it.
+- `ImageLibrary_TryGetPicture_CancelledBetweenDiagrams_DrawsNoMoreAndHandsTheTokenToTheRenderer`
+  (`PrintMark-ImageLibrary-Cancellation-CanvasNetToken`, `-BeforeEachPicture`): the token of the library is the token
+  in the options of every render, and once the first diagram has cancelled it the second is not drawn (the renderer ran
+  once).
+- `ImageLibrary_TryGetPicture_AfterACancelledDraw_DrawsAgainAndCachesNothingOfTheAbortedAttempt`
+  (`PrintMark-ImageLibrary-Cancellation-KeepsNothing`): the same diagram, asked for again with a live token, is drawn
+  (the renderer ran again), not answered from a cache entry of the aborted attempt.
+- `ImageLibrary_TryGet_CancelledToken_ThrowsWithoutReadingAFile`
+  (`PrintMark-ImageLibrary-Cancellation-BeforeEachPicture`): a library with a cancelled token reads no file for an image
+  and ends with the cancellation, not with the reason that the image cannot be used.
+- `ImageLibrary_ForCompilation_TakesTheTokenOfTheCompilation` (`PrintMark-ImageLibrary-Cancellation-PerCompilation`):
+  the library of a compilation has the token of that compilation (a cancelled one refuses a picture) while the library
+  of the project is not affected.
+- `PictureRenderer_Options_CarryTheTokenOfTheRequest` (`PrintMark-ImageLibrary-Cancellation-CanvasNetToken`): the
+  options of every render carry the token of the request, which is how CanvasNet is told to stop.
+- `ImageLibrary_DecodeEmbedded_CancelledToken_ThrowsWhereALiveTokenDecodes`
+  (`PrintMark-ImageLibrary-Cancellation-EmbeddedImages`): a PNG with an alpha channel, which CanvasNet decodes to
+  pixels, is decoded with a live token and throws an `OperationCanceledException` (not a reason) with a cancelled one.
+- `ImageLibrary_TryGetPicture_CancelledBeforeAnEmbeddedImageIsDecoded_ThrowsInsteadOfDrawing`
+  (`PrintMark-ImageLibrary-Cancellation-EmbeddedImages`; for a PNG with an alpha channel and an interlaced PNG): an SVG
+  that embeds the PNG, drawn through a renderer double that cancels the token of the library as soon as it has returned
+  the SVG text, so the cancel lands after the check at the entry of `TryGetPicture` and before the translator reaches
+  the embedded image. The call throws the cancellation after one render (never a drawing and never a problem), where the
+  same SVG with a live token is a vector drawing that holds the decoded image. A library that did not give its token to
+  the translation, or a translator that did not give it to the decoding, would draw the picture, and the test fails.

@@ -4334,3 +4334,421 @@ sections:
           - PrintMark-CodeHighlighter-CCppVhdl
         tests:
           - PrintMarkLibrary_TypedFiles_Project_ComposesListingsAndFiguresStrictlyAndAccessibly
+
+      - id: PrintMark-Lib-Cancellation
+        title: >-
+          The library shall let a host that runs it in its own process cancel the loading of a project and a
+          compilation with a cancellation token that it passes to the call.
+        tags: [system]
+        justification: |
+          An application that embeds the library (an editor, a build service, a preview) must be able to stop a
+          compilation that the user has abandoned without waiting for the pages that are left and without leaving a
+          half-written or replaced document behind. This requirement is decomposed into the observable behaviors below;
+          each is proven by system tests.
+        children:
+          - PrintMark-Lib-Cancellation-LoadToken
+          - PrintMark-Lib-Cancellation-CompileToken
+          - PrintMark-Lib-Cancellation-NotADiagnostic
+          - PrintMark-Lib-Cancellation-NoStreamBytes
+          - PrintMark-Lib-Cancellation-NoFile
+          - PrintMark-Lib-Cancellation-ExistingFileUntouched
+          - PrintMark-Lib-Cancellation-BeforeWork
+          - PrintMark-Lib-Cancellation-AtParts
+          - PrintMark-Lib-Cancellation-AtPages
+          - PrintMark-Lib-Cancellation-AtBlocks
+          - PrintMark-Lib-Cancellation-AtFiles
+          - PrintMark-Lib-Cancellation-InDiagrams
+          - PrintMark-Lib-Cancellation-BeforeWrite
+          - PrintMark-Lib-Cancellation-Independent
+
+      - id: PrintMark-Lib-Cancellation-LoadToken
+        title: >-
+          The library shall end the loading of a project, by any of its three ways of loading, whose cancellation token
+          is cancelled before the call or while it runs, with an OperationCanceledException.
+        tags: [system]
+        justification: |
+          A project load reads the project file, every Markdown file, and the files of the theme; a host that
+          abandons the document must get its thread back from the load as well as from the compilation.
+        children:
+          - PrintMark-ProjectLoader-Cancellation-Token
+          - PrintMark-ProjectLoader-Cancellation-BetweenStages
+          - PrintMark-ProjectLoader-Cancellation-Metadata
+        tests:
+          - PrintMarkLibrary_Cancellation_LoadCancelledBeforeLoad_Throws
+          - PrintMarkLibrary_Cancellation_LoadCancelledDuringLoad_Throws
+
+      - id: PrintMark-Lib-Cancellation-CompileToken
+        title: >-
+          The library shall end a compilation, by any of its six overloads of `Compile`, whose cancellation token is
+          cancelled before the call or while it runs, with an OperationCanceledException.
+        tags: [system]
+        justification: |
+          The choice of the overload (sources or a loaded project, bytes, stream, or file) must not decide whether a
+          compilation can be stopped, and the standard .NET exception for cancellation is what hosts already handle.
+        children:
+          - PrintMark-Compiler-Cancellation-Token
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledBeforeCompile_WritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtEachPhase_ThrowsAndWritesNothing
+
+      - id: PrintMark-Lib-Cancellation-NotADiagnostic
+        title: >-
+          The library shall never report a cancellation as a diagnostic: a cancelled load or compilation throws the
+          OperationCanceledException and returns no project and no result.
+        tags: [system]
+        justification: |
+          A diagnostic would hide the cancellation as a problem of the document (a missing file, a diagram that cannot
+          be drawn) and the host could not tell the user's cancel from an error in the source.
+        children:
+          - PrintMark-ProjectLoader-Cancellation-NotADiagnostic
+          - PrintMark-Compiler-Cancellation-NotADiagnostic
+          - PrintMark-ImageLibrary-Cancellation-NotAProblem
+          - PrintMark-MathRenderer-Cancellation-NotAProblem
+        tests:
+          - PrintMarkLibrary_Cancellation_LoadCancelledDuringLoad_Throws
+          - PrintMarkLibrary_Cancellation_CompileCancelledDuringDiagramRendering_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-NoStreamBytes
+        title: >-
+          The library shall write no byte to the output stream of a compilation that is cancelled.
+        tags: [system]
+        justification: |
+          A stream that already holds a partial document cannot be used again by the host; the bytes of the file are
+          complete in memory before the first one is written, so a cancelled compilation can leave the stream as it was.
+        children:
+          - PrintMark-Compiler-Cancellation-NoStreamBytes
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledBeforeCompile_WritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtEachPhase_ThrowsAndWritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtWriting_LeavesTheDestinationUntouched
+
+      - id: PrintMark-Lib-Cancellation-NoFile
+        title: >-
+          The library shall create no file and no temporary file at the output path of a compilation that is cancelled.
+        tags: [system]
+        justification: |
+          A cancelled compilation must not leave a document that the user did not want, nor a stray temporary file
+          beside it.
+        children:
+          - PrintMark-Compiler-Cancellation-NoFile
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledBeforeCompile_WritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtEachPhase_ThrowsAndWritesNothing
+
+      - id: PrintMark-Lib-Cancellation-ExistingFileUntouched
+        title: >-
+          The library shall leave a file that already exists at the output path exactly as it was when the compilation
+          is cancelled.
+        tags: [system]
+        justification: |
+          A host that rebuilds a document keeps the previous good file until a new one is complete; a cancelled
+          rebuild must not replace it or damage it.
+        children:
+          - PrintMark-Compiler-Cancellation-ExistingFileUntouched
+          - PrintMark-Compiler-Cancellation-BeforeOutputRefusal
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtWriting_LeavesTheDestinationUntouched
+
+      - id: PrintMark-Lib-Cancellation-BeforeWork
+        title: >-
+          The library shall look at the cancellation token before it does any work of a load or a compilation, so that
+          a token that is cancelled before the call reads nothing and reports nothing.
+        tags: [system]
+        justification: |
+          A host that cancels before the call has started (a user who pressed Cancel twice, a build that was
+          superseded) must pay for nothing.
+        children:
+          - PrintMark-ProjectLoader-Cancellation-BeforeRead
+          - PrintMark-Paginator-Cancellation-BeforeRun
+          - PrintMark-Compiler-Cancellation-BeforeWork
+        tests:
+          - PrintMarkLibrary_Cancellation_LoadCancelledBeforeLoad_Throws
+          - PrintMarkLibrary_Cancellation_CompileCancelledBeforeCompile_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-AtParts
+        title: >-
+          The library shall look at the cancellation token at the start of every part, so that no further part is
+          loaded or laid out once the token is cancelled.
+        tags: [system]
+        justification: |
+          A document is made of parts that can each take long; stopping at the next part bounds the time that a
+          cancellation takes to the time of one part.
+        children:
+          - PrintMark-ProjectLoader-Cancellation-AtParts
+          - PrintMark-Paginator-Cancellation-AtParts
+          - PrintMark-Compiler-Cancellation-AtParts
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledBetweenParts_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-AtPages
+        title: >-
+          The library shall look at the cancellation token before every page that it places and before every page that
+          it draws, so that no further page is placed or drawn once the token is cancelled.
+        tags: [system]
+        justification: |
+          Placing and drawing the pages is most of the time of a compilation of a long document; stopping at the next
+          page bounds the time that a cancellation takes to the time of one page.
+        children:
+          - PrintMark-Paginator-Cancellation-AtPages
+          - PrintMark-PdfRenderer-Cancellation-AtPages
+          - PrintMark-PdfRenderer-Cancellation-BeforeSave
+          - PrintMark-Compiler-Cancellation-AtPages
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledMidPageLayout_WritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledDuringPageRendering_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-AtBlocks
+        title: >-
+          The library shall look at the cancellation token at the start of every block and picture that it lays out, so
+          that no further block or picture is laid out once the token is cancelled.
+        tags: [system]
+        justification: |
+          A part can hold thousands of blocks or many pictures; stopping at the next block bounds the time that a
+          cancellation takes to the time of one block.
+        children:
+          - PrintMark-BlockLayouter-Cancellation-AtBlocks
+          - PrintMark-ImageLibrary-Cancellation-BeforeEachPicture
+          - PrintMark-Compiler-Cancellation-AtBlocks
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledAfterFirstPicture_StopsBeforeTheNextBlock
+
+      - id: PrintMark-Lib-Cancellation-AtFiles
+        title: >-
+          The library shall look at the cancellation token before it reads each file of a project and each Markdown
+          source, so that no further file named by the next source is read once the token is cancelled.
+        tags: [system]
+        justification: |
+          A document of many files reads each of them (and the files that its code blocks include); stopping at the
+          next file keeps a cancelled compilation from reading the rest.
+        children:
+          - PrintMark-ProjectLoader-Cancellation-AtFiles
+          - PrintMark-MarkdownParser-Cancellation-BeforeEachSource
+          - PrintMark-MarkdownParser-Cancellation-BeforeEachConversion
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledWhileReadingAnInclude_StopsBeforeTheNextSource
+
+      - id: PrintMark-Lib-Cancellation-InDiagrams
+        title: >-
+          The library shall hand the cancellation token to the drawing of a diagram and of an equation, so that a long
+          drawing stops inside rather than after it.
+        tags: [system]
+        justification: |
+          A diagram can take long to draw and a document can hold many; checking only between pictures would make a
+          host wait for the picture that is being drawn.
+        children:
+          - PrintMark-ImageLibrary-Cancellation-CanvasNetToken
+          - PrintMark-ImageLibrary-Cancellation-EmbeddedImages
+          - PrintMark-SvgTranslator-Cancellation-EmbeddedImages
+          - PrintMark-MathRenderer-Cancellation-Token
+          - PrintMark-Compiler-Cancellation-InDiagrams
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledDuringDiagramRendering_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-BeforeWrite
+        title: >-
+          The library shall look at the cancellation token when it reports the writing, immediately before it writes
+          the finished file, so that a file that is written is complete.
+        tags: [system]
+        justification: |
+          The write of the finished file is one call that cannot be interrupted, so the last check comes before it and
+          the outcome is the complete file or nothing; a cancellation that arrives after the last check has no effect,
+          which the documentation states rather than hides.
+        children:
+          - PrintMark-Compiler-Cancellation-BeforeWrite
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtWriting_LeavesTheDestinationUntouched
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtChecking_WritesNothing
+
+      - id: PrintMark-Lib-Cancellation-Independent
+        title: >-
+          The library shall keep the cancellation of one compilation of a loaded project from affecting another
+          compilation of the same project, which finishes with the bytes that it would have had alone.
+        tags: [system]
+        justification: |
+          A host shares one loaded project among compilations (several previews, several users); a token belongs to one
+          call, so an abandoned call must not spoil one that is still wanted.
+        children:
+          - PrintMark-Compiler-Cancellation-Independent
+          - PrintMark-ImageLibrary-Cancellation-PerCompilation
+          - PrintMark-ImageLibrary-Cancellation-KeepsNothing
+        tests:
+          - PrintMarkLibrary_Cancellation_SharedProject_CancelingOneCompilationLeavesAnotherIntact
+
+      - id: PrintMark-Lib-Progress
+        title: >-
+          The library shall report the progress of a compilation to a callback that the host passes to the call.
+        tags: [system]
+        justification: |
+          A host that shows a progress bar or a status line needs to know where a long compilation is. This requirement
+          is decomposed into the observable behaviors below; each is proven by system tests.
+        children:
+          - PrintMark-Lib-Progress-Phase
+          - PrintMark-Lib-Progress-Part
+          - PrintMark-Lib-Progress-Page
+          - PrintMark-Lib-Progress-Order
+          - PrintMark-Lib-Progress-Repeat
+          - PrintMark-Lib-Progress-WritingOnlyWhenWriting
+          - PrintMark-Lib-Progress-Synchronous
+          - PrintMark-Lib-Progress-NoEffect
+          - PrintMark-Lib-Progress-CancelFromCallback
+          - PrintMark-Lib-Progress-CallbackFailure
+
+      - id: PrintMark-Lib-Progress-Phase
+        title: >-
+          The library shall report the phase of a compilation (parsing, layout, pagination, rendering, checking, or
+          writing) in each progress report.
+        tags: [system]
+        justification: |
+          The phase tells a host what the compilation is doing, which is what a status line shows.
+        children:
+          - PrintMark-Compiler-Progress-Phase
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressReportsPhasesPartsAndPagesInOrder
+
+      - id: PrintMark-Lib-Progress-Part
+        title: >-
+          The library shall report, with the progress of the layout, the pagination, and the rendering, the part that
+          the compilation has reached (its identifier, its number, and the number of parts).
+        tags: [system]
+        justification: |
+          A document of several parts (chapters, a cover, appendices) shows its progress by part.
+        children:
+          - PrintMark-Compiler-Progress-Part
+          - PrintMark-Paginator-Progress-Parts
+          - PrintMark-PdfRenderer-Progress-PagePart
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressReportsPhasesPartsAndPagesInOrder
+
+      - id: PrintMark-Lib-Progress-Page
+        title: >-
+          The library shall report, with the progress of the pagination and the rendering, the page that the
+          compilation has reached (its number and the number of pages).
+        tags: [system]
+        justification: |
+          The page number and the page count are what a progress bar of a long compilation is drawn from.
+        children:
+          - PrintMark-Compiler-Progress-Page
+          - PrintMark-Paginator-Progress-Pages
+          - PrintMark-PdfRenderer-Progress-Pages
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressReportsPhasesPartsAndPagesInOrder
+
+      - id: PrintMark-Lib-Progress-Order
+        title: >-
+          The library shall make the progress reports in the order of the work: parsing once, the layout of each part,
+          the pagination of each page, the rendering of each page, and the checking once.
+        tags: [system]
+        justification: |
+          A host builds a progress display on the order of the reports; a display that moved backwards would be
+          confusing.
+        children:
+          - PrintMark-Compiler-Progress-Order
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressReportsPhasesPartsAndPagesInOrder
+
+      - id: PrintMark-Lib-Progress-Repeat
+        title: >-
+          The library shall report the layout of each part and the pagination of each page again when the layout runs
+          again (for a contents page or a reference to a later page), and report the parsing, the rendering, and the
+          checking once.
+        tags: [system]
+        justification: |
+          A host must know that the first runs of the layout are not the end of the work, so that a progress display
+          is not taken for a measure that only moves forward.
+        children:
+          - PrintMark-Compiler-Progress-Repeat
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressWithAForwardReference_RepeatsLayoutAndPaginationButNotRendering
+
+      - id: PrintMark-Lib-Progress-WritingOnlyWhenWriting
+        title: >-
+          The library shall report the writing only from the overloads that write the file or the stream, and not from
+          the overloads that return the bytes.
+        tags: [system]
+        justification: |
+          The overload that returns the bytes writes nothing, so it has no report of a writing that does not happen.
+        children:
+          - PrintMark-Compiler-Progress-WritingOnlyWhenWriting
+          - PrintMark-Compiler-Progress-RefusedOutputNoWriting
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressWritingIsReportedOnlyByTheOverloadsThatWrite
+
+      - id: PrintMark-Lib-Progress-Synchronous
+        title: >-
+          The library shall make each progress report synchronously on the thread that compiles, at the boundary that
+          the report describes, before the work of that boundary.
+        tags: [system]
+        justification: |
+          Reporting on the compiling thread starts no thread of the library, keeps the order of the reports certain, and
+          lets a callback that cancels stop the compilation at exactly that boundary; the host chooses how to carry the
+          reports to its own thread. A `Progress<T>` posts its handler to its own context, so a host that needs the
+          exact boundary passes its own synchronous `IProgress<T>` implementation.
+        children:
+          - PrintMark-Compiler-Progress-Synchronous
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressIsSynchronous_ReportsComeInStepWithTheWork
+          - PrintMarkLibrary_Cancellation_ProgressCallbackThrows_PropagatesAndWritesNothing
+
+      - id: PrintMark-Lib-Progress-NoEffect
+        title: >-
+          The library shall give the same PDF file with a progress callback as without it.
+        tags: [system]
+        justification: |
+          Observing a compilation must not change it, which reproducible builds depend on.
+        children:
+          - PrintMark-Compiler-Progress-NoEffect
+          - PrintMark-Paginator-Progress-NoEffect
+          - PrintMark-PdfRenderer-Progress-NoEffect
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressAndToken_DoNotChangeTheBytes
+
+      - id: PrintMark-Lib-Progress-CancelFromCallback
+        title: >-
+          The library shall stop a compilation whose progress callback cancels the cancellation token of the
+          compilation, when the callback is a synchronous IProgress implementation, at the boundary of the report that
+          cancelled, so that no further part, page, or picture is started and nothing is written.
+        tags: [system]
+        justification: |
+          A host that lets the user press Cancel from the same code that shows the progress expects the compilation to
+          stop at once. The token is cooperative: a callback that the host posts to another context (a `Progress<T>`)
+          is seen at a later boundary, which the documentation states.
+        children:
+          - PrintMark-Compiler-Progress-CancelFromCallback
+        tests:
+          - PrintMarkLibrary_Cancellation_CompileCancelledBetweenParts_WritesNothing
+          - PrintMarkLibrary_Cancellation_CompileCancelledAtEachPhase_ThrowsAndWritesNothing
+
+      - id: PrintMark-Lib-Progress-CallbackFailure
+        title: >-
+          The library shall end a compilation with the exception that the progress callback throws (not turned into a
+          diagnostic), and write nothing.
+        tags: [system]
+        justification: |
+          A callback that fails must not leave a document that was written while its host believed that the compilation
+          had failed.
+        children:
+          - PrintMark-Compiler-Progress-CallbackFailure
+        tests:
+          - PrintMarkLibrary_Cancellation_ProgressCallbackThrows_PropagatesAndWritesNothing
+
+      - id: PrintMark-Lib-BinaryCompatibility
+        title: >-
+          The library shall keep every public overload of `PrintMarkProject.Load`, `PrintMarkProject.LoadFiles`, and
+          `PrintMarkCompiler.Compile` of the earlier releases (0.1.x) with exactly the signature that it had, so that a
+          program that was built against an earlier release keeps working, and loads and compiles the same document,
+          without being rebuilt, and shall offer the cancellation token and the progress callback as new overloads.
+        tags: [system]
+        justification: |
+          A host that embeds the library ships a binary that is built against one release; adding a parameter to a
+          public method, even an optional one, makes that binary fail with a MissingMethodException when a newer release
+          is dropped in. Keeping the signatures and adding overloads makes cancellation and progress available to a host
+          that is rebuilt, and costs a host that is not rebuilt nothing.
+        children:
+          - PrintMark-Compiler-BinaryCompatibility-CompileSignatures
+          - PrintMark-Compiler-BinaryCompatibility-CompileBehavior
+          - PrintMark-Compiler-BinaryCompatibility-CompileBinding
+          - PrintMark-Compiler-BinaryCompatibility-LoadSignatures
+          - PrintMark-Compiler-BinaryCompatibility-LoadBehavior
+          - PrintMark-Compiler-BinaryCompatibility-LoadBinding
+        tests:
+          - PrintMarkLibrary_BinaryCompatibility_EarlierOverloads_LoadAndCompileTheSameDocument

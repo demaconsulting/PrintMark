@@ -246,7 +246,7 @@ public class ImageLibraryWidePictureTests
         {
             // Act
             var found = Get(library, File("wide.svg"), 450, out var first, out var problem);
-            var again = Get(library.ForCompilation(), File("wide.svg"), 450, out var second, out _);
+            var again = Get(library.ForCompilation(cancellationToken: TestContext.Current.CancellationToken), File("wide.svg"), 450, out var second, out _);
 
             // Assert
             Assert.True(found, problem?.Message);

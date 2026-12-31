@@ -91,7 +91,7 @@ public class PrintMarkLibraryHelpTests
 
         // Act: load the project strictly and compile it to bytes
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
         var pdf = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert: nothing but information was reported, and the PDF file is made of at least a contents page and chapters
@@ -154,11 +154,11 @@ public class PrintMarkLibraryHelpTests
             var overrides = new ProjectOverrides { Strict = true };
             var entry = names.FirstOrDefault(n => n is "printmark.yaml" or "definition.yaml");
             var project = entry is not null
-                ? PrintMarkProject.Load(scope, entry, overrides)
+                ? PrintMarkProject.Load(scope, entry, overrides, TestContext.Current.CancellationToken)
                 : PrintMarkProject.LoadFiles(
                     scope,
                     [.. names.Where(n => n.EndsWith(".md", StringComparison.Ordinal) || n.EndsWith(".markdown", StringComparison.Ordinal))],
-                    overrides);
+                    overrides, TestContext.Current.CancellationToken);
             if (project.HasErrors)
             {
                 failures.Add($"{card.Id}: {string.Join("; ", project.Diagnostics.Select(d => d.Message))}");
@@ -192,7 +192,7 @@ public class PrintMarkLibraryHelpTests
 
         // Act: load and compile without strict mode, and collect the codes that were reported
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         new PrintMarkCompiler().Compile(project, out var result);
         var codes = project.Diagnostics.Concat(result.Diagnostics).Select(d => d.Code).Distinct().Order(StringComparer.Ordinal).ToList();
 

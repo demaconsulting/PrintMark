@@ -432,6 +432,20 @@ namespace DemaConsulting.PrintMark;
 ///         compilation that uses it has returned.
 ///     </para>
 ///     <para>
+///         Cancellation and progress. A host that runs the library in its own process can use the overloads of
+///         <c>PrintMarkProject.Load</c> and <c>LoadFiles</c> that end with a <c>CancellationToken</c> and every
+///         <c>PrintMarkCompiler.Compile</c> overload that ends with a token, and an <c>IProgress&lt;CompileProgress&gt;</c> to <c>Compile</c>. Every
+///         signature of the earlier versions is kept, so a program that was built against one keeps working without a
+///         rebuild. A
+///         token that is cancelled ends the call with an <c>OperationCanceledException</c> (never a diagnostic) at the next
+///         part, page, block, file, or picture, and a cancelled compilation writes nothing: no stream byte, no file, no
+///         temporary file, and an existing file stays as it was. The report names the <c>CompilePhase</c>, the part, and the
+///         page; <c>Report</c> is called synchronously on the thread that compiles, at the boundary that it describes. A
+///         <c>Progress&lt;T&gt;</c> posts its handler to the context that it captured, so a host that cancels from the
+///         callback and needs the cancellation to take effect at that exact boundary passes a synchronous
+///         <c>IProgress&lt;CompileProgress&gt;</c> implementation. See <c>CompileProgress</c>.
+///     </para>
+///     <para>
 ///         Help for people and AI tools. The embedded help cards in <c>DemaConsulting.PrintMark.Help</c> are the
 ///         authoritative reference for what this API reference leaves out: theme keys, Markdown extensions, the project
 ///         schema, the metadata keys, and the diagnostic codes. There is one <c>NamespaceDoc</c> class per public

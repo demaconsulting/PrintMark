@@ -538,7 +538,7 @@ public class TocLayoutTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
 
         // Assert: the key is parsed into the part (and only that part)

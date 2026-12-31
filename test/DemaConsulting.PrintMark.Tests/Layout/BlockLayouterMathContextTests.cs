@@ -106,7 +106,7 @@ public class BlockLayouterMathContextTests
         var layouter = new BlockLayouter(theme, FontLibrary.Default);
 
         // Act
-        var rows = layouter.Layout(MarkdownParser.Parse([new MarkdownSource("t.md", "# Head $" + deep + "$\n")]).Document);
+        var rows = layouter.Layout(MarkdownParser.Parse([new MarkdownSource("t.md", "# Head $" + deep + "$\n")], cancellationToken: TestContext.Current.CancellationToken).Document);
 
         // Assert
         var row = Assert.Single(rows);
@@ -275,7 +275,7 @@ public class BlockLayouterMathContextTests
         var markdown = "| a | b |\n|---|---|\n| " + LayoutTestSupport.Words(30) + " | $" + Tall + "$ |\n";
 
         // Act
-        var rows = layouter.Layout(MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document);
+        var rows = layouter.Layout(MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document);
 
         // Assert
         Assert.NotEmpty(Images(rows));
@@ -499,7 +499,7 @@ public class BlockLayouterMathContextTests
         var rows = string.Concat(Enumerable.Range(1, 120).Select(i => $"| row {i} | cell |\n"));
 
         // Act
-        var layout = LayoutTestSupport.Paginate(MarkdownParser.Parse([new MarkdownSource("t.md", "| Head $h$ | b |\n|---|---|\n" + rows)]).Document);
+        var layout = LayoutTestSupport.Paginate(MarkdownParser.Parse([new MarkdownSource("t.md", "| Head $h$ | b |\n|---|---|\n" + rows)], cancellationToken: TestContext.Current.CancellationToken).Document);
 
         // Assert
         Assert.True(layout.Pages.Count > 1);
@@ -518,7 +518,7 @@ public class BlockLayouterMathContextTests
     public void BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder()
     {
         // Act
-        var layout = LayoutTestSupport.Paginate(MarkdownParser.Parse([new MarkdownSource("t.md", "| a | b |\n|---|---|\n| one $x$ two | three $y$ four |\n")]).Document);
+        var layout = LayoutTestSupport.Paginate(MarkdownParser.Parse([new MarkdownSource("t.md", "| a | b |\n|---|---|\n| one $x$ two | three $y$ four |\n")], cancellationToken: TestContext.Current.CancellationToken).Document);
 
         // Assert
         var cells = layout.Pages[0].Items

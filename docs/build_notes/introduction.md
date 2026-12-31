@@ -125,6 +125,37 @@ the same.
   installed on the machine, a resolver of your own that reports no real path, a path that another process replaces
   between the check and the replacement, and a file system that reports no file identity.
 
+A compilation and a load can now be cancelled, and a compilation can report its progress (#105). Both are for a host
+that runs the library in its own process (an editor, a service, a preview); the pages of every document, the bytes of
+every file, and the diagnostics are unchanged, and the command-line tool is unchanged (it passes no token and no
+callback, and has no Ctrl+C handling of its own).
+
+- Every existing signature is kept exactly as it was in 0.1.x (the same names, parameter types, names, defaults, and
+  return types), so an assembly that was built against 0.1.x keeps working with 0.2.0 without a rebuild, and every call
+  that compiles today compiles unchanged and still binds to the same overload. New overloads add the token and the
+  progress callback: the three `PrintMarkProject.Load` and `LoadFiles` overloads have a twin that ends with
+  `ProjectOverrides? overrides, CancellationToken cancellationToken` (both required, so that no call without a token can
+  bind to it), and the six `PrintMarkCompiler.Compile` overloads have a twin that ends with
+  `IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default` (the progress is required, and
+  may be `null`). To cancel without progress, pass `null` for the progress: `Compile(sources, stream, null, token)`,
+  `Load(scope, path, null, token)`. The new types are `CompilePhase` and `CompileProgress`. The overloads without a
+  token do the same work as the new ones with no progress and no cancellation. There is no `PublicAPI` baseline and no
+  `CHANGELOG` in the repository; these notes are the record.
+- A token that is cancelled before the call or while it runs ends the call with an `OperationCanceledException`. It is
+  never a diagnostic. It is checked before any file is read and at every boundary of a part, a page, a block, a file,
+  and a picture, and it is passed to CanvasNet, so a long diagram stops inside the drawing.
+- A cancelled compilation writes nothing: no byte to a stream, no file and no temporary file at a path, and a file that
+  exists at the path is exactly as it was. The last check comes with the `Writing` report, just before the stream or
+  the file is written; a write that has started is not interrupted, so a file that is written is complete.
+- The progress callback is called synchronously on the compiling thread, at the boundary that the report describes, with
+  the phase (`Parsing`, `Layout`, `Pagination`, `Rendering`, `Checking`, `Writing`), the part, and the page. `Layout`
+  and `Pagination` repeat when the layout runs again (for a contents page or a reference to a later page); `Writing` is
+  reported only by the overloads that write. A callback that cancels the token takes effect at that boundary when the
+  callback is a synchronous `IProgress<T>` implementation; a `Progress<T>` posts its handler to the context that it
+  captured, so the cancellation is cooperative, seen at a later boundary, and one that arrives after the `Writing`
+  report may be too late to stop the write. A callback that throws ends the compilation with its exception and writes
+  nothing. See *Cancel a Compilation and Show Progress* in the user guide.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

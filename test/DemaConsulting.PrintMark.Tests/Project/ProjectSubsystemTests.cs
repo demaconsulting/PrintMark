@@ -169,9 +169,9 @@ public class ProjectSubsystemTests
         });
 
         // Act
-        var plain = PrintMarkProject.Load(scope, "docs/x/definition.yaml");
-        var byHost = PrintMarkProject.Load(scope, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true });
-        var outside = PrintMarkProject.Load(scope, "docs/x/outside.yaml");
+        var plain = PrintMarkProject.Load(scope, "docs/x/definition.yaml", null, TestContext.Current.CancellationToken);
+        var byHost = PrintMarkProject.Load(scope, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true }, TestContext.Current.CancellationToken);
+        var outside = PrintMarkProject.Load(scope, "docs/x/outside.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: the working folder is the base, so the names are not found there, and the hint says so
         Assert.True(plain.HasErrors);
@@ -384,7 +384,7 @@ public class ProjectSubsystemTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Meta = new Dictionary<string, string> { ["keywords.1"] = "beta", ["keywords.5"] = "x" } });
+        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Meta = new Dictionary<string, string> { ["keywords.1"] = "beta", ["keywords.5"] = "x" } }, TestContext.Current.CancellationToken);
 
         // Assert: one warning without a source, the valid entry applied, and the list not longer than it should be
         var report = Assert.Single(plain.Diagnostics);
@@ -408,7 +408,7 @@ public class ProjectSubsystemTests
 
         // Act
         var project = LoadIndexProject(true, ("revisions.9.version", "x"), ("title.1", "x"));
-        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = new Dictionary<string, string> { ["keywords.5"] = "x" } });
+        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = new Dictionary<string, string> { ["keywords.5"] = "x" } }, TestContext.Current.CancellationToken);
 
         // Assert: each refused value is an error, and the metadata is as written
         Assert.True(project.HasErrors);
@@ -724,7 +724,7 @@ public class ProjectSubsystemTests
         });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -928,8 +928,8 @@ public class ProjectSubsystemTests
         // Act
         using var wide = Scope.Trusted(scratch.Path);
         using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
-        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
-        var fromNarrow = PrintMarkProject.Load(narrow, "printmark.yaml");
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var fromNarrow = PrintMarkProject.Load(narrow, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         var expected = new[] { "printmark.yaml", "themes/t.yaml", "data/r.csv", "copy/a.md" };
@@ -1067,7 +1067,7 @@ public class ProjectSubsystemTests
         });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -1095,7 +1095,7 @@ public class ProjectSubsystemTests
         });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "../outside.yaml");
+        var project = PrintMarkProject.Load(scope, "../outside.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -1125,10 +1125,10 @@ public class ProjectSubsystemTests
         using var content = Scope.Contained(scratch.Path, ["docs"]);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml");
-        var markdown = PrintMarkProject.Load(host, content, "build/markdown.yaml");
-        var metadata = PrintMarkProject.Load(host, content, "build/metadata.yaml");
-        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml");
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var markdown = PrintMarkProject.Load(host, content, "build/markdown.yaml", null, TestContext.Current.CancellationToken);
+        var metadata = PrintMarkProject.Load(host, content, "build/metadata.yaml", null, TestContext.Current.CancellationToken);
+        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert: the host project loads and compiles
@@ -1161,10 +1161,10 @@ public class ProjectSubsystemTests
         using var elsewhere = Scope.Trusted(Path.Join(scratch.Path, "other"));
 
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml"));
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml"));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " "));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml"));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " ", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml", null, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -1187,8 +1187,8 @@ public class ProjectSubsystemTests
         using var content = Scope.Contained(scratch.Path, ["docs"]);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
-        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] });
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }, TestContext.Current.CancellationToken);
+        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Empty(project.Diagnostics);
@@ -1216,7 +1216,7 @@ public class ProjectSubsystemTests
         using var content = Scope.Contained(scratch.Path, ["docs", "themes"]);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] });
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] }, TestContext.Current.CancellationToken);
 
         // Assert: every file once, the chain files as the path that follows from the extends of the file that names them
         Assert.Empty(project.Diagnostics);
@@ -1253,7 +1253,7 @@ public class ProjectSubsystemTests
         var log = new FileReadLog();
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { ReadLog = log, Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] });
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { ReadLog = log, Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Empty(project.Diagnostics);

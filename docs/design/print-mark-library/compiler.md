@@ -7,7 +7,8 @@ runs the stages of the pipeline, and returns the PDF file together with the diag
 `PrintMarkCompiler.cs` (the entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result),
 `PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `FileReadLog.cs` (the set of the
 files that a load and a compilation read), `GeneratedParts.cs` (the parts
-that the project generates from its metadata), `PdfALevel.cs`, and the public supporting types that it accepts and
+that the project generates from its metadata), `PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and
+`CompileControl.cs` (the progress and cancellation types), and the public supporting types that it accepts and
 returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme given as text), `PageSize.cs` (the paper sizes),
 `Diagnostic.cs`, `DiagnosticSeverity.cs`, and
 `DiagnosticCodes.cs` (the report types and the stable codes of all stages).
@@ -27,7 +28,19 @@ All public types are immutable and safe to share between threads.
 
 - `PrintMarkCompiler` (sealed class): the constructor (options or none) and the `Compile` overloads that deliver the
   file as bytes, to a stream, or (through a caller-supplied FileScope scope) to a file; each exists for a list of
-  sources and for a loaded project.
+  sources and for a loaded project. Each `Compile` overload has a twin that ends with `progress`
+  (`IProgress<CompileProgress>?`, required, may be null) and `cancellationToken` (optional, last), see *Cancellation
+  and progress*; the overload without them is kept exactly as it was in 0.1.x and forwards to its twin (see *Binary
+  compatibility*).
+- `CompilePhase` (public enum): `Parsing`, `Layout`, `Pagination`, `Rendering`, `Checking`, and `Writing`, in the order
+  in which a compilation reports them.
+- `CompileProgress` (public readonly record struct): `Phase`, `PartId` (the identifier of the part, null when none),
+  `Part` (1-based, 0 when it does not apply), `PartCount` (0 until it is known), `Page` (1-based, 0 when it does not
+  apply), and `PageCount` (0 until it is known). A field that does not apply to a phase is 0 (null for `PartId`), so a
+  report never needs a nullable number.
+- `CompileControl` (internal sealed record): the token and the progress sink of one compilation, made by each `Compile`
+  overload and given to the stages. It has no other state, so compilations that run at the same time (also of one loaded
+  project) share nothing, and `CompileControl.None` is the inert control that a stage uses when it is run on its own.
 - `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
   the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
   `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default none),
@@ -341,7 +354,117 @@ Require a scope that is not null and a path or list that is not null, empty, or 
 (`ProjectOverrides.Validated`: an `OutputDirectory` that is empty or white space, or that is set together with `Output`,
 is an `ArgumentException` that names `overrides`), and delegate to
 `ProjectLoader`; everything that is wrong in a file is a diagnostic of the returned project (see *ProjectLoader
-Design*).
+Design*). Each of the three has a twin that ends with `ProjectOverrides? overrides, CancellationToken cancellationToken`
+(both required), which is given to the loader: a cancelled token ends the load with an `OperationCanceledException` (see
+*Cancellation and progress*). `Load` has no progress callback, because a load has no part or page to report. The
+overloads without the token are the signatures of 0.1.x and forward to the twin (see *Binary compatibility*).
+
+#### Binary compatibility
+
+A program that was built against 0.1.x names the methods it calls by their exact signatures in its metadata, so a
+parameter that is added to a public method, even an optional one, makes the runtime throw `MissingMethodException`
+for that program. The unit therefore keeps every public signature of 0.1.x exactly as it was (the nine of
+`PrintMarkCompiler.Compile` and `PrintMarkProject.Load`/`LoadFiles` that the cancellation changed): the same name,
+parameter types, parameter names, order, default values (`overrides = null`, `outputPath = null`), `out` modifiers, and
+return types. Each is a thin overload that forwards to its twin with `CancellationToken.None` and no progress callback,
+so there is one implementation, and the pages, the bytes, and the diagnostics of an overload and of its twin are the
+same. The twins carry the new parameters:
+
+- `Compile(…, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default)`: the progress has no
+  default, so that a call written for 0.1.x, which has no such argument, cannot bind to the twin and stays on the
+  overload that it was written against; the token is optional and last (the analyzers expect that).
+- `Load(…, ProjectOverrides? overrides, CancellationToken cancellationToken)`: both are required, for the same reason (a
+  call `Load(scope, path)` or `Load(scope, path, null)` binds to the 0.1.x overload, never to the twin).
+
+A host that wants only cancellation passes `null` for the progress, `Compile(sources, stream, null, token)`, or for the
+overrides, `Load(scope, path, null, token)`. The tests prove the existence and the exact shape of the nine signatures by
+reflection, that calling them gives the bytes and the diagnostics of the twins, and, by compiling a program of 0.1.x
+call shapes with Roslyn, that no such call is ambiguous or taken over by a twin (see *Compiler Verification*).
+
+#### Cancellation and progress
+
+Every `Compile` overload has a twin that ends with `IProgress<CompileProgress>? progress, CancellationToken
+cancellationToken = default` (the token last, as the analyzers expect), and every `Load` overload a twin with the token
+(see *Binary compatibility*). The token is per call and
+is not an option: a compiler and its options are immutable and shared between threads, while a token belongs to one
+operation. Each overload makes one `CompileControl(token, progress)` for the call and gives it to `CompileCore` (the
+project overloads go through a private `CompileProject`, which refuses a project with errors and merges the diagnostics
+of loading and compiling), and `CompileCore` hands the control to the stages: the parser gets the token, the layout
+gets the control in `LayoutOptions.Control`, the image library of the compilation gets the token
+(`ImageLibrary.Cancellation`, which `ForCompilation` copies from the library of the project), and the renderer gets the
+control.
+
+**Check discipline.** `CompileControl.Check` throws `OperationCanceledException` when the token is cancelled.
+`CompileControl.Advance(report)` is check, report, check: the first check keeps a cancelled compilation from reporting
+work that it will not do, and the second makes a callback that cancels from inside its report take effect at once, so
+that no further unit of work starts after the report that cancelled. `CompileCore` checks, after the arguments are
+validated (a programming error keeps its own exception type, so only then is a token that is cancelled already
+noticed), before any file is read; reports `Parsing` before the parse; checks after the parse, after the font files are
+read (reading them cannot be interrupted), and before the rendering; reports `Checking` before the accessibility and
+PDF/A checks; and checks once more after them, so that a compilation that is cancelled while the checkers run returns
+nothing. Cancellation is the `OperationCanceledException` that the token raises and is never turned into a diagnostic:
+every `catch` of the library names the exceptions it handles, and none of them is a cancellation.
+
+**Events and their order.** For one compilation the reports come in this order, on the compiling thread and
+synchronously: `CompileControl.Advance` calls `IProgress<T>.Report` itself, at the boundary that the report describes
+and before the work of that boundary, and starts no thread. (A `Progress<T>` captures the `SynchronizationContext` and
+posts its handler, so its handler runs later; see *The progress contract* below.)
+
+1. `Parsing`, once, before the first source is parsed (no part or page: `PartCount` and `PageCount` are 0).
+2. `Layout`, once for each part at the start of the part's layout (`PartId`, `Part`, `PartCount`; `Page` and
+   `PageCount` are 0), which is where the pictures and diagrams of the part are drawn.
+3. `Pagination`, once for each page of the second pass of the layout (`Page`, the page count of the run in progress, and
+   the part of the page).
+4. `Rendering`, once for each page that is drawn (`Page`, `PageCount`, and the part of the page).
+5. `Checking`, once, with the part and page counts of the document.
+6. `Writing`, once, only by the overloads that write the stream or the file, with the page count, after the last
+   cancellation check and immediately before the write. The overloads that return the bytes have no `Writing`.
+
+`Layout` and `Pagination` repeat in full when the layout needs another run (a contents page, or a cross-reference to a
+later page whose number moved, up to the limit of the passes of `Paginator`); `Parsing`, `Rendering`, `Checking`, and
+`Writing` never repeat, so the pages are drawn once, in order. A blank page reports the part of the page before it, and
+a page without an identity reports no part (`PartId` null, `Part` 0). A report is a small value, so reporting allocates
+nothing; a callback that throws ends the compilation with its exception, and nothing is written.
+
+**What is written on a cancellation.** Nothing: the PDF file is built completely in memory, and the stream or the file
+is touched only after the last check. The stream overloads write the finished buffer with one `Write` call after the
+check, so a cancelled compilation leaves the stream empty. The file overloads call `Scope.WriteFile` after the check,
+which creates the temporary file, flushes it, and renames it over the destination (see *Compile overloads*); a cancelled
+compilation therefore creates neither the destination nor a temporary file, and an existing destination is byte for byte
+as it was. The refusal of an output path that is a file the compilation read (the read set that records every file by
+identity) comes before the `Writing` report and before the write, so a `Writing` report always announces a write that is
+about to happen, and a cancellation wins over the refusal when both apply. The recording of the read set is a
+side-effect-free identity lookup on the files that the compilation reads, so a cancelled compilation leaves at most a
+partial record in a log that the host passed, which only protects more files. The check comes with the `Writing`
+report, which is the last cancellation point: once `Scope.WriteFile` has
+started it has no token and runs to completion, so a cancel that arrives then has no effect and the file is complete.
+`PdfDocument.ToArray` is one call that cannot be interrupted either, and the renderer checks before it (see *PdfRenderer
+Design*). The command-line tool passes no token and no callback and calls the overloads that return the bytes; it writes
+the PDF file, the log, and the results through its own staged output (a temporary file beside the target, committed at
+the end of the run against the read set), which no cancellation reaches, so it is not changed.
+
+**The progress contract.** The public parameter is an `IProgress<CompileProgress>`, which the host can implement or
+create with `Progress<T>`, and the contract is stated for both: (a) `Report` is called synchronously on the compiling
+thread, at the boundary that the report describes, so a class that does its work in `Report` runs between two units of
+work of the compilation; (b) a `Progress<T>` captures the `SynchronizationContext` and posts its handler, so that the
+handler runs later, and a host that cancels from the callback and needs the cancellation to take effect at that exact
+boundary passes its own synchronous `IProgress<T>` implementation; with a `Progress<T>` the cancellation still works but
+is cooperative, seen at a later boundary, and a cancel that arrives after the `Writing` report may be too late to stop
+the write; (c) cancellation is cooperative through the token in every case: nothing interrupts work in progress except
+what receives the token (the drawing of a diagram, the equation). The XML documentation of `CompileProgress`,
+`CompilePhase`, and the six overloads, the user guide, and the help card state the same.
+
+**Test seam (checkpoints).** Five checks have no report before or after them that could stand in for them: the check at
+the entry of `CompileCore` (the first `Advance` repeats it), the check of the parser before each source is parsed (the
+loops that follow repeat it), the checks of the loader before each part and before each file, and the check of the
+renderer before `ToArray` (after the last page). To let a test cancel at exactly one of them, `CompileControl` has an
+internal `Action<string>? Checkpoint { get; init; }`, which is `null` in every real compilation, and the five checks
+call it with their name (`CompileControl.Checkpoints.Entry`, `ParseSource`, `LoadPart`, `LoadFile`, `RenderSave`)
+immediately before they look at the token: `Check(string)` for the control, and the static
+`CompileControl.CheckAt(token, checkpoint, name)` for the parser and the loader, which take the token and an optional
+`Action<string>? checkpoint` parameter of their own (internal API, `null` in every real call; `CompileCore` is
+internal so that a test can pass a control with the seam). The seam holds no state, is not public, and costs one null
+check at each of the five checks, which are boundaries between units of work.
 
 #### MarkdownSource.FromFile(scope, path)
 

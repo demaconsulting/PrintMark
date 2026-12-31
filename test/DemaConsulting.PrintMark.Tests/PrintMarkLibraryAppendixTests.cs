@@ -194,7 +194,7 @@ public class PrintMarkLibraryAppendixTests
         File.WriteAllText(Path.Join(scratch.Path, "b.md"), Annex);
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), "printmark: 1\nstrict: true\nparts:\n  - {id: annex, files: [b.md], appendix: true}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CreationDate = Date }).Compile(project, out var result));

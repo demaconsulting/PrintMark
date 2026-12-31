@@ -146,6 +146,11 @@ internal sealed class PdfRenderer
     private readonly HashSet<string> _known;
 
     /// <summary>
+    ///     The token and the progress sink of the compilation, which the page loop reports to and checks.
+    /// </summary>
+    private readonly CompileControl _control;
+
+    /// <summary>
     ///     The destinations of the pages with the page they are on and the height of that page.
     /// </summary>
     private readonly List<(PdfPage Page, double PageHeight, PlacedDestination Destination)> _destinations = [];
@@ -155,10 +160,12 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="layout">The layout to draw.</param>
     /// <param name="document">The PDF document that receives the pages, already set up for tagging.</param>
-    private PdfRenderer(PageLayout layout, PdfDocument document)
+    /// <param name="control">The token and the progress sink of the compilation.</param>
+    private PdfRenderer(PageLayout layout, PdfDocument document, CompileControl control)
     {
         _layout = layout;
         _document = document;
+        _control = control;
         _tagger = new StructureTagger(document.StructureBuilder);
         _known = layout.Pages
             .SelectMany(page => page.Items.OfType<PlacedDestination>())
@@ -222,17 +229,24 @@ internal sealed class PdfRenderer
     /// </summary>
     /// <param name="layout">The layout to draw. Must not be null.</param>
     /// <param name="settings">The metadata and options. Must not be null.</param>
+    /// <param name="control">
+    ///     The token and the progress sink of the compilation, or <see langword="null"/> for a rendering that is never
+    ///     cancelled and reports nothing.
+    /// </param>
     /// <returns>The bytes of the PDF file, the diagnostics, and the tables whose rows differ in the file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> or <paramref name="settings"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when the title or the language of <paramref name="settings"/> is null, empty, or white space.
     /// </exception>
+    /// <exception cref="OperationCanceledException">Thrown when the token of <paramref name="control"/> is cancelled.</exception>
     /// <remarks>
     ///     A PDF/A level together with visible empty signature fields cannot give a conforming file: an empty field has
     ///     no appearance, which ISO 19005-3 (6.3.3) requires for every visible field. That combination is reported once
     ///     as an error, and the file then carries no PDF/A identification, so it makes no claim that it cannot keep.
+    ///     Every page is announced as a <see cref="CompilePhase.Rendering"/> report before it is drawn, and the token is
+    ///     checked again before the file is saved (<c>ToArray</c> cannot be interrupted), so a cancelled rendering returns no bytes.
     /// </remarks>
-    public static RenderedPdf Render(PageLayout layout, RenderSettings settings)
+    public static RenderedPdf Render(PageLayout layout, RenderSettings settings, CompileControl? control = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(settings);
@@ -245,7 +259,8 @@ internal sealed class PdfRenderer
         using var document = PdfDocument.Create();
         ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);
 
-        var renderer = new PdfRenderer(layout, document);
+        control ??= CompileControl.None;
+        var renderer = new PdfRenderer(layout, document, control);
         if (fieldsConflict)
         {
             renderer._diagnostics.Add(new Diagnostic(
@@ -259,6 +274,9 @@ internal sealed class PdfRenderer
         renderer.DrawPages();
         AddAttachments(document, settings);
 
+        // The last boundary before the file is saved: saving is one call that cannot be interrupted, so a cancelled
+        // compilation is stopped here and no bytes are returned
+        control.Check(CompileControl.Checkpoints.RenderSave);
         var bytes = document.ToArray(new PdfSaveOptions { CompressStreams = settings.CompressStreams });
         return new RenderedPdf(bytes, renderer._diagnostics, renderer._tagger.InconsistentTables());
     }
@@ -415,8 +433,18 @@ internal sealed class PdfRenderer
     /// </summary>
     private void DrawPages()
     {
-        foreach (var page in _layout.Pages)
+        for (var index = 0; index < _layout.Pages.Count; index++)
         {
+            // A page boundary: the page is announced (the progress callback may cancel here) before it is drawn
+            var page = _layout.Pages[index];
+            var identity = page.Identity;
+            _control.Advance(new CompileProgress(
+                CompilePhase.Rendering,
+                identity?.PartId,
+                identity is null ? 0 : identity.PartIndex + 1,
+                _layout.PartCount,
+                index + 1,
+                _layout.PageCount));
             _pageIndex = _document.PageCount;
             var width = page.Geometry?.Width ?? _layout.Setup.Width;
             _pageHeight = page.Geometry?.Height ?? _layout.Setup.Height;

@@ -510,3 +510,10 @@ argument is an argument exception).
 `SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings` (and the same-input tests of each feature above):
 translating the same text twice gives equal drawings (every field of every operation, clips and text included, is
 compared in a dump of the drawing).
+
+**Cancellation of an embedded image** (`PrintMark-SvgTranslator-Cancellation-EmbeddedImages`,
+`Layout/SvgTranslatorImageTests.cs`):
+`SvgTranslator_TryTranslate_ImageWithACancelledToken_ThrowsInsteadOfReturningAReason` translates an SVG that embeds a
+PNG with an alpha channel (which CanvasNet decodes to pixels): with a live token the result is a drawing with one
+image, and with a cancelled token `TryTranslate` throws an `OperationCanceledException` instead of returning `false`
+with a reason. A translator that did not give its token to the decoding would return the drawing, and the test fails.

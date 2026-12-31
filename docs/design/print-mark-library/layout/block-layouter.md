@@ -1016,6 +1016,15 @@ does not drop the author's hint; code blocks and the text of the header, footer,
 The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and the text of layers, so
 that a character is reported once for the whole document.
 
+##### Cancellation
+
+The constructor takes an optional `CancellationToken` (the token of the compilation; `Paginator` passes it from
+`LayoutOptions.Control`). `LayoutBlocks` checks it at the top of each iteration, which is a block boundary: a part of
+thousands of blocks, or of many diagrams, stops at the next block once the compilation is cancelled, and the
+`OperationCanceledException` leaves the layouter without a partial result. The token is also given to the
+`MathRenderer` of the layouter (see *MathRenderer Design*) and, through the `ImageLibrary` of the compilation, to the
+drawing of pictures (see *ImageLibrary Design*).
+
 #### Error Handling
 
 Null arguments raise `ArgumentNullException`. A block of a kind the unit does not know is skipped with a warning

@@ -199,7 +199,7 @@ public class PrintMarkLibraryFontWeightTests
         folder.WriteText("a.md", markdown);
         folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Weights, date: 2026-01-01}\ntheme: [theme.yaml]\nfiles: [a.md]\n");
         using var scope = Scope.Trusted(folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict }, TestContext.Current.CancellationToken);
 
         // Assert: a warning (an error in strict mode) naming the conflict
         var problem = Assert.Single(project.Diagnostics, d => d.Message.Contains("disagree", StringComparison.Ordinal));
@@ -337,7 +337,7 @@ public class PrintMarkLibraryFontWeightTests
         folder.WriteText("a.md", markdown);
         folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Custom weights, date: 2026-01-01}\ntheme: [theme.yaml]\nfiles: [a.md]\n");
         using var scope = OpenScope(kind, folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = false });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = false }, TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
 
         // Act
@@ -384,7 +384,7 @@ public class PrintMarkLibraryFontWeightTests
         folder.WriteText("a.md", "A picture.\n\n![Weights](weights.svg)\n");
         folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Svg weights, date: 2026-01-01}\nfiles: [a.md]\n");
         using var scope = OpenScope("within", folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
 
         // Act

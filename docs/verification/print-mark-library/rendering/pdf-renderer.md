@@ -229,3 +229,25 @@ failure.
   each starts at most 5 points after the end of the one before it and not before it, and the structure has one link
   element that holds the formula; a picture without a link has no annotation (the other tests of math in the file have
   none).
+
+#### Cancellation and progress (`Rendering/PdfRendererCancellationTests.cs`)
+
+The tests render a layout of three empty pages with a `CompileControl` whose sink records the reports and cancels the
+token at a chosen one; the renderer reports synchronously, so the cancel happens at a known page.
+
+- `PdfRenderer_Render_LiveControl_ReportsEveryPageAndChangesNothing` (`PrintMark-PdfRenderer-Progress-Pages`,
+  `-PagePart`, `-NoEffect`): every page is announced in order with the page count and, for pages without an identity, no
+  part, and the bytes are those of a rendering with no control.
+- `PdfRenderer_Render_CancelledAtThePage_Throws` (`PrintMark-PdfRenderer-Cancellation-AtPages`): the cancel at the
+  report of the first page ends the rendering with an `OperationCanceledException` and no bytes, before the second page
+  is announced.
+- `PdfRenderer_Render_CancelledBeforeTheFirstPage_ThrowsWithoutAReport` (`-AtPages`): a token that is cancelled before
+  the rendering ends it at the first page without a report.
+- `PdfRenderer_Render_CancelledAtTheCheckBeforeTheSave_ReturnsNoBytes`
+  (`PrintMark-PdfRenderer-Cancellation-BeforeSave`): the token is live while the three pages are announced and drawn,
+  and an internal seam (the `Checkpoint` of the `CompileControl`, `null` in every real compilation) cancels it when the
+  check after the last page is reached. The rendering ends with an `OperationCanceledException` and no bytes, all three
+  pages were announced, and the check is the only checkpoint reached; the same rendering with no cancellation reaches
+  the check once, after the report of the last page, and returns bytes. The check that follows the report of a page
+  cannot stand in for it, because the seam does not cancel before the last page is drawn, and without the check the
+  rendering returns bytes and the test fails.

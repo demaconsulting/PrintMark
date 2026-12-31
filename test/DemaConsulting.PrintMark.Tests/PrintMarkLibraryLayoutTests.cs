@@ -278,7 +278,7 @@ public class PrintMarkLibraryLayoutTests
 
         // Act
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result);
         using var pdf = PdfReadback.Open(bytes);
 
@@ -316,7 +316,7 @@ public class PrintMarkLibraryLayoutTests
         // Act
         using var pdf = Build(scratch, "printmark.yaml", out var result);
         using var scope = Scope.Trusted(scratch.Path);
-        var bad = PrintMarkProject.Load(scope, "bad.yaml");
+        var bad = PrintMarkProject.Load(scope, "bad.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains("LiberationSerif", pdf.Lines(0).First(l => l.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
@@ -341,7 +341,7 @@ public class PrintMarkLibraryLayoutTests
         using var scope = Scope.Create(new ScopeOptions { BaseDirectory = Path.Join(scratch.Path, "p"), LinkMode = LinkMode.Within, Roots = ["."] });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(project.HasErrors);
@@ -413,7 +413,7 @@ public class PrintMarkLibraryLayoutTests
         // Act: a plain compilation with the theme in the options, and a project loaded with the theme in the overrides
         var options = new CompileOptions { CompressStreams = false, Themes = [theme] };
         var plainBytes = new PrintMarkCompiler(options).Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "plain.pdf");
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] }, TestContext.Current.CancellationToken);
         var projectBytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var projectResult);
         using var plain = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "plain.pdf")));
         using var projectPdf = PdfReadback.Open(projectBytes);

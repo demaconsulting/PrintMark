@@ -424,7 +424,7 @@ public class PageLayerTests
 
         // Act
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result);
         using var pdf = PdfReadback.Open(bytes);
 
@@ -616,7 +616,7 @@ public class PageLayerTests
         Write(scratch, "t.yaml", "printmark-theme: 1\n" + theme);
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [t.yaml]\nmetadata: {title: G, subtitle: S}\nfiles: [b.md]\noverrides: {styles: {h2: {start: next}}}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out _));
@@ -760,7 +760,7 @@ public class PageLayerTests
         Write(scratch, "t.yaml", "printmark-theme: 1\n" + theme);
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [t.yaml]\nfiles: [many.md]\noverrides: {styles: {h2: {start: next}}}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out _));
@@ -835,7 +835,7 @@ public class PageLayerTests
         Write(scratch, "a.md", "# First\n\nBody.\n");
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [t.yaml]\nparts:\n  - {id: one, files: [a.md]}\n  - {id: two, files: [two.md], template: divider, start: next}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result));
@@ -1002,7 +1002,7 @@ public class PageLayerTests
         Write(scratch, "t.yaml", "printmark-theme: 1\n" + theme);
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [t.yaml]\nfiles: [b.md]\noverrides: {styles: {h2: {start: next}}}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out _));
@@ -1028,7 +1028,7 @@ public class PageLayerTests
         Write(scratch, "t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    layers: [{id: hero, kind: image, src: \"{part.hero}\", box: {left: 10, top: 10, width: 30, height: 30}}]\n");
         Write(scratch, "printmark.yaml", "printmark: 1\ntheme: [t.yaml]\nparts:\n  - {id: one, files: [one.md]}\n  - {id: two, files: [two.md], start: next}\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result));

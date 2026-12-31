@@ -1638,7 +1638,7 @@ public partial class LayoutSubsystemTests
             markdown.Append(System.Globalization.CultureInfo.InvariantCulture, $"# Chapter {i}\n\n{Words(260)}\n\nTable: Data {i}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {{caption=\"Flow {i}\"}}\ngraph LR\n  A --> B\n```\n\n");
         }
 
-        var body = MarkdownParser.Parse([new MarkdownSource("t.md", markdown.ToString())]).Document;
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", markdown.ToString())], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts =
         [
             new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Depth = 1 },
@@ -1996,7 +1996,7 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         const string caption = "The flow of fruit through the packing house and onward to the cold store for the winter months and the long road back to the orchard";
-        var body = MarkdownParser.Parse([new MarkdownSource("t.md", $"# Alpha\n\nText.\n\nTable: {caption}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {{caption=\"{caption}\"}}\ngraph LR\n  A --> B\n```\n")]).Document;
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", $"# Alpha\n\nText.\n\nTable: {caption}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {{caption=\"{caption}\"}}\ngraph LR\n  A --> B\n```\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() =>
         [
             new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
@@ -2082,7 +2082,7 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_TocPresentation_DefaultsRestated_LaysOutAsBefore()
     {
         // Arrange
-        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n## Beta\n\nText.\n\n### Gamma\n\nText.\n\nTable: Sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Flow\"}\ngraph LR\n  A --> B\n```\n")]).Document;
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n## Beta\n\nText.\n\n### Gamma\n\nText.\n\nTable: Sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Flow\"}\ngraph LR\n  A --> B\n```\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts =
         [
             new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },
@@ -2127,7 +2127,7 @@ public partial class LayoutSubsystemTests
                 layers:
                   - {id: quiet, kind: text, box: {left: 72, width: 200, top: 600, height: 20}, text: "Quiet Lane {title}"}
             """);
-        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nMixed *Case* body with `code Span` text.\n\n1. First Item\n\n```text\nlet Orchard = 1\n```\n\nTable: Apple sizes\n\n| Fruit | Weight |\n|---|---|\n| Pippin | 120 |\n")]).Document;
+        var body = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nMixed *Case* body with `code Span` text.\n\n1. First Item\n\n```text\nlet Orchard = 1\n```\n\nTable: Apple sizes\n\n| Fruit | Weight |\n|---|---|\n| Pippin | 120 |\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts =
         [
             new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Run = "front" },
@@ -2180,7 +2180,7 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_TocExclusion_PartNotInToc_KeepsTheEntriesOfItsTablesAndFigures()
     {
         // Arrange
-        var hidden = MarkdownParser.Parse([new MarkdownSource("t.md", "# Hidden Chapter\n\nText.\n\nTable: Hidden sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Hidden flow\"}\ngraph LR\n  A --> B\n```\n")]).Document;
+        var hidden = MarkdownParser.Parse([new MarkdownSource("t.md", "# Hidden Chapter\n\nText.\n\nTable: Hidden sizes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid {caption=\"Hidden flow\"}\ngraph LR\n  A --> B\n```\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts(bool inToc) =>
         [
             new("toc", 0, null, false, Doc()) { Kind = PartKind.Toc, Depth = 6 },
@@ -2430,7 +2430,7 @@ public partial class LayoutSubsystemTests
         // Arrange
         var gapped = TemplateTheme("heading-numbers: {enabled: true, gap: [30, 44]}\nnavigation: {toc: {number-gap: [34, 50]}}\n");
         var plain = TemplateTheme("heading-numbers: {enabled: true}\n");
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
 
         // Act
@@ -2574,7 +2574,7 @@ public partial class LayoutSubsystemTests
                   - {kind: text, box: {left: 72, width: 200, top: 300}, text: "Layer [text]{.ph} here"}
             """);
         const string markdown = "# Notes [on]{.caps} spans\n\nFill [the field]{.ph} in **bold [nested]{.ph}** now.\n\n| Fruit | Weight |\n|---|---|\n| [Pippin]{.label} | 120 |\n\nThen [a ghost]{.ghost} and [another ghost]{.ghost}.\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
 
         // Act
         var layout = PaginateParts([new PartInput("body", 0, null, false, document)], theme);

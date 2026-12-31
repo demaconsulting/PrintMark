@@ -61,3 +61,10 @@ exception for any TeX text, or a hang is a failure.
 - `MathRenderer_Render_BadArguments_Throw`: a null text throws `ArgumentNullException`, a font size of 0, of a negative
   number, of NaN, and of infinity throws `ArgumentOutOfRangeException`, and a null font library for the constructor
   throws `ArgumentNullException`.
+
+#### Cancellation (`Layout/ImageLibraryCancellationTests.cs`)
+
+- `MathRenderer_Render_CancelledToken_ThrowsAndIsNotAProblemOfTheEquation` (`PrintMark-MathRenderer-Cancellation-Token`,
+  `-NotAProblem`): a TeX equation that is drawn by the real CanvasNet with a cancelled token ends with an
+  `OperationCanceledException`, not with a problem of the equation (the TeX source is not written in its place), and a
+  renderer with a live token draws the same equation, so nothing is kept for the cancelled one.

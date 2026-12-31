@@ -274,7 +274,7 @@ public class BlockLayouterMathTests
     public void BlockLayouter_Layout_ReferenceToLaterEquation_ResolvesInTheSecondRun()
     {
         // Arrange
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", "See @eq:later and @eq:never.\n\n$$x$$ {#eq:later}\n")]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", "See @eq:later and @eq:never.\n\n$$x$$ {#eq:later}\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         var layouter = new BlockLayouter(Default, FontLibrary.Default);
 
         // Act
@@ -300,7 +300,7 @@ public class BlockLayouterMathTests
     public void BlockLayouter_Paginate_ForwardReferenceToEquation_IsALinkedNumber()
     {
         // Arrange
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", "Energy is in @eq:energy.\n\n$$E=mc^2$$ {#eq:energy}\n\nSee [@eq:energy].\n")]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", "Energy is in @eq:energy.\n\n$$E=mc^2$$ {#eq:energy}\n\nSee [@eq:energy].\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
 
         // Act
         var layout = LayoutTestSupport.Paginate(document);

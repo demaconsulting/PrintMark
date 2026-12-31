@@ -308,4 +308,29 @@ public class SvgTranslatorImageTests
         Assert.Equal(first.Ops.Count, second.Ops.Count);
         Assert.Equal(Matrix(first.Ops.OfType<VectorImage>().Single()), Matrix(second.Ops.OfType<VectorImage>().Single()));
     }
+
+    /// <summary>
+    ///     Proves that the translator hands its token to the decoding of an embedded image: a PNG with an alpha channel (which
+    ///     CanvasNet decodes to pixels, the work that observes the token) ends the translation with an
+    ///     <see cref="OperationCanceledException"/> when the token is cancelled, never with the reason that the SVG cannot be
+    ///     drawn as vectors, and is an image of the drawing when the token is not cancelled.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_ImageWithACancelledToken_ThrowsInsteadOfReturningAReason()
+    {
+        // Arrange: an SVG with a PNG that has to be decoded to pixels
+        var svg = Svg(Image(DataUri(TestImages.PngWithAlpha(8, 8), "image/png"), "width=\"16\" height=\"16\""));
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        // Act
+        var live = SvgTranslator.TryTranslate(svg, 200, 100, SvgTestKit.Fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
+        var thrown = Record.Exception(() => SvgTranslator.TryTranslate(svg, 200, 100, SvgTestKit.Fonts, SvgTranslator.DefaultMaxOperations, out _, out _, cancellationToken: source.Token));
+
+        // Assert
+        Assert.True(live, reason);
+        Assert.NotNull(drawing);
+        Assert.Single(drawing.Ops.OfType<VectorImage>());
+        Assert.IsAssignableFrom<OperationCanceledException>(thrown);
+    }
 }

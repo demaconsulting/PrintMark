@@ -181,7 +181,7 @@ public class FigureWideLayoutTests
         [
             new MarkdownSource("a.md", "![One](wide.svg)\n\nText.\n\n![Two](wide.svg){width=600px}\n"),
             new MarkdownSource("b.md", "![Three](wide.svg)\n")
-        ]);
+        ], cancellationToken: TestContext.Current.CancellationToken);
 
         // Act
         var layout = Paginator.Paginate(

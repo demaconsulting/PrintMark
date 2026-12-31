@@ -275,8 +275,8 @@ public class PrintMarkCompilerPictureOptionsTests
         var compiler = new PrintMarkCompiler(Options(null));
 
         // Act
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var strict);
-        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides()), out var lax);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken), out var strict);
+        compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides(), TestContext.Current.CancellationToken), out var lax);
 
         // Assert
         Assert.False(strict.Success, Describe(strict));

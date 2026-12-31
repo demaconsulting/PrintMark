@@ -129,7 +129,7 @@ public class MarkdownParserBraceDiagramTests
         var sources = new[] { new MarkdownSource("note.md", "Text[^1].\n\n[^1]: Note.\n\n    ```{.mermaid}\n    A --> B\n    ```\n") };
 
         // Act
-        var result = MarkdownParser.Parse(sources, LinkTargets.ForNames(sources, null, string.Empty, strict));
+        var result = MarkdownParser.Parse(sources, LinkTargets.ForNames(sources, null, string.Empty, strict), cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var problem = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);

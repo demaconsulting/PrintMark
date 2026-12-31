@@ -59,7 +59,7 @@ public partial class LayoutSubsystemTests
                   - {id: note, kind: text, box: {left: 72, width: 300, top: 500, height: 100}, text: "Layer words and more words"}
             """);
         const string markdown = "# Alpha Grove\n\n- First item\n- Second item\n\nTable: Stock of pears\n\n| Fruit |\n|---|\n| Pippin |\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
 
         // Act
@@ -148,7 +148,7 @@ public partial class LayoutSubsystemTests
         const string markdown = "# Use `lane` here\n\nKeep `pear` low.\n\n```text\nlet Orchard = 1\n```\n";
 
         // Act
-        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document)], theme);
+        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document)], theme);
 
         // Assert: the code block has no spacing and is as wide as its characters
         var texts = AllContent(layout);
@@ -175,7 +175,7 @@ public partial class LayoutSubsystemTests
         // Arrange
         var theme = TemplateTheme("heading-numbers: {enabled: true, gap: [30, 44]}\n");
         var markdown = $"# {Words(14)}\n\nText.\n\n## {Words(16)}\n\nMore text.\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
 
         // Act
         var layout = PaginateParts([new PartInput("body", 0, null, false, document)], theme);
@@ -205,7 +205,7 @@ public partial class LayoutSubsystemTests
         // Arrange
         var theme = TemplateTheme("heading-numbers: {enabled: true}\nnavigation: {toc: {number-gap: [34, 50]}}\n");
         var markdown = $"# {Words(30)}\n\nText.\n\n## {Words(30)}\n\nMore text.\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
 
         // Act
@@ -236,7 +236,7 @@ public partial class LayoutSubsystemTests
         const string markdown = "# Use `lane`\n\nKeep `pear` low.\n\n- Item `plum`\n";
 
         // Act
-        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document)], theme);
+        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document)], theme);
 
         // Assert
         var runs = AllContent(layout).SelectMany(text => text.Runs).ToList();
@@ -260,7 +260,7 @@ public partial class LayoutSubsystemTests
         var themed = TemplateTheme("styles:\n  inline-code: {background: \"#E8F0E0\"}\n  spans:\n    ph: {background: \"#EEF3FB\"}\n");
         var plain = TemplateTheme("styles:\n  spans:\n    ph: {background: \"#EEF3FB\"}\n");
         const string markdown = "# Use `lane`\n\nKeep `pear` low and [`fig` here]{.ph} now.\n\n- Item `plum`\n\n| Fruit |\n|---|\n| `kiwi` |\n\n```text\nlet code = 1\n```\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
 
         // Act
         var runs = AllContent(PaginateParts([new PartInput("body", 0, null, false, document)], themed)).SelectMany(text => text.Runs).ToList();
@@ -322,7 +322,7 @@ public partial class LayoutSubsystemTests
         const string markdown = "**bold [nested]{.ph} end** and [[inside]{.ph}](https://example.org) and [see [site](https://example.org) now]{.big}.\n\nLiteral [bracket] and {brace} and [x]{ghost} and \\[y\\]{.ph} stay.\n";
 
         // Act
-        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document)], theme);
+        var layout = PaginateParts([new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document)], theme);
 
         // Assert: the span in strong text is bold and italic in its color, the span in a link has its color, the link in a span has the link color at the size of the span
         var runs = AllContent(layout).SelectMany(text => text.Runs).ToList();
@@ -359,7 +359,7 @@ public partial class LayoutSubsystemTests
             """);
         var theme = bound with { Spans = new Dictionary<string, SpanStyle>() };
         const string markdown = "First paragraph.\n\nSecond [one]{.label} here.\n\nThird [two]{.label} and [three]{.caps}.\n";
-        PartInput[] parts = [new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document)];
+        PartInput[] parts = [new PartInput("body", 0, null, false, MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document)];
 
         // Act
         var layout = PaginateParts(parts, theme);
@@ -427,7 +427,7 @@ public partial class LayoutSubsystemTests
         var none = TemplateTheme("heading-numbers: {enabled: true}\n");
         var least = TemplateTheme("heading-numbers: {enabled: true, gap: 0}\n");
         var tight = TemplateTheme("heading-numbers: {enabled: true, gap: 0}\nnavigation: {toc: {number-gap: 0}}\n");
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
 
         // Act
@@ -467,7 +467,7 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         var none = TemplateTheme("heading-numbers: {enabled: true}\n");
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
         var before = PaginateParts(Parts(), none);
         var entries = ContentOf(before.Pages[0]).Skip(1).ToList();
@@ -499,7 +499,7 @@ public partial class LayoutSubsystemTests
         var none = TemplateTheme("heading-numbers: {enabled: true}\n");
         var restated = TemplateTheme("heading-numbers: {enabled: true}\nnavigation: {toc: {leader: \".\", indent: 14, page-gap: 6, connector: none}}\n");
         var changed = TemplateTheme("heading-numbers: {enabled: true}\nnavigation: {toc: {leader: \".\", indent: 20, page-gap: 6, connector: none}}\n");
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha Grove\n\nText.\n\n## Beta Row\n\nMore text.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
 
         // Act
@@ -571,7 +571,7 @@ public partial class LayoutSubsystemTests
               spans: {plain: {font-variant: normal}}
             """);
         const string markdown = "# Pear Grove\n\nHarbor rows, [fine]{.plain} pears.\n\n## Beta Row\n\nTable: Pear sizes\n\n| Pear | Weight |\n|---|---|\n| pip | kin |\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
 
         // Act
@@ -702,7 +702,7 @@ public partial class LayoutSubsystemTests
         // Arrange
         static Theme Themed(string h1, string body) => TemplateTheme($"styles:\n  h1: {{{h1}}}\n  body: {{{body}}}\n");
         var top = Themed("space-before: 36, start: next", "space-before: 12").Page.Margins.Top;
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n# Beta\n\nMore.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n# Beta\n\nMore.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] OnePart() => [new PartInput("body", 0, null, false, markdown)];
         static PartInput[] TwoParts() => [new PartInput("a", 0, null, false, Doc(Head(1, "Alpha"), Para("Text."))), new PartInput("b", 1, null, false, Doc(Head(1, "Beta"), Para("More."))) { Start = PartStart.Next }];
         static PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc(Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}")).ToArray()))];
@@ -750,7 +750,7 @@ public partial class LayoutSubsystemTests
                 leader: {glyph: ".", spacing: 0}
             """);
         var green = Rgb.FromHex("#2F6B3A");
-        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n## Beta\n\nMore.\n\n## Gamma\n\nLast.\n")]).Document;
+        var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n## Beta\n\nMore.\n\n## Gamma\n\nLast.\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, markdown) { Start = PartStart.Next }];
 
         // Act
@@ -811,7 +811,7 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         const string markdown = "# Alpha\n\nText.\n\n## Beta Row\n\nMore.\n\n## Gamma\n\nLast.\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
         static Theme Themed(string spacing) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation:\n  toc:\n    leader: {{glyph: \"-\", spacing: {spacing}}}\n");
         var spaced = Themed("5");
@@ -872,7 +872,7 @@ public partial class LayoutSubsystemTests
 
         var theme = TemplateTheme("navigation:\n  toc:\n    depth: 3\n    connector: {style: line, color: \"#2F6B3A\", width: 0.5, length: 8, levels: [2, 3]}\n");
         var green = Rgb.FromHex("#2F6B3A");
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
         const double Tolerance = 1e-6;
         var left = theme.Page.Margins.Left;
@@ -946,7 +946,7 @@ public partial class LayoutSubsystemTests
             text.Append(System.Globalization.CultureInfo.InvariantCulture, $"## Pear\n\nText {i}.\n\n");
         }
 
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
         static Theme Themed(string gaps) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: {gaps}}}}}\n");
 
@@ -1051,7 +1051,7 @@ public partial class LayoutSubsystemTests
         var changed = TemplateTheme(connector + "signatories:\n  layout: stacked\n  row-gap: 5\n  groups: [{id: g, key: g, heading: Signers}]\n");
         var caps = TemplateTheme(connector + "styles:\n  toc-2: {font-variant: small-caps}\n  body: {keep-space-at-top: true, space-before: 8}\n");
         const string markdown = "# Alpha Grove\n\nOrchard rows with trees.\n\n## Beta Row\n\nTable: Pear sizes\n\n| Plant | Height |\n|---|---:|\n| Apple | 4 m |\n";
-        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] Parts() =>
         [
             new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc },

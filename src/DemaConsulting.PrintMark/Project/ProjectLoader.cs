@@ -64,9 +64,12 @@ internal static class ProjectLoader
     /// <param name="scope">The file scope.</param>
     /// <param name="path">The path of the project file.</param>
     /// <param name="overrides">The command-line overrides.</param>
+    /// <param name="cancellationToken">Cancels the load; it is checked before each part, each file read, and each stage.</param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides) =>
-        Load(scope, scope, path, overrides);
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides, CancellationToken cancellationToken = default, Action<string>? checkpoint = null) =>
+        Load(scope, scope, path, overrides, cancellationToken, checkpoint);
 
     /// <summary>
     ///     Loads a project whose project file is a host input: the root file is read through the host scope, and everything
@@ -76,15 +79,21 @@ internal static class ProjectLoader
     /// <param name="contentScope">The scope through which every file that the project names is read.</param>
     /// <param name="path">The path of the project file, as a path of the host scope.</param>
     /// <param name="overrides">The command-line overrides.</param>
+    /// <param name="cancellationToken">Cancels the load; it is checked before each part, each file read, and each stage.</param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides, CancellationToken cancellationToken = default, Action<string>? checkpoint = null)
     {
+        // Check before the first read, so a token that is cancelled already reads nothing
+        cancellationToken.ThrowIfCancellationRequested();
         var diagnostics = new List<Diagnostic>();
 
         // Everything that the load reads is recorded in one log, which the project keeps for the compilation
         var reads = overrides.ReadLog ?? new FileReadLog();
         var model = ReadModel(hostScope, contentScope, path, overrides, diagnostics, out var rootStrict, reads);
-        return model is null ? Failed(overrides, diagnostics, rootStrict, reads) : Build(contentScope, model, overrides, diagnostics, hostScope, FsPathText(path), reads);
+        cancellationToken.ThrowIfCancellationRequested();
+        return model is null ? Failed(overrides, diagnostics, rootStrict, reads) : Build(contentScope, model, overrides, diagnostics, cancellationToken, checkpoint, hostScope, FsPathText(path), reads);
     }
 
     /// <summary>
@@ -93,14 +102,19 @@ internal static class ProjectLoader
     /// <param name="scope">The file scope.</param>
     /// <param name="files">The Markdown files in document order.</param>
     /// <param name="overrides">The command-line overrides.</param>
+    /// <param name="cancellationToken">Cancels the load; it is checked before each part, each file read, and each stage.</param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> files, ProjectOverrides overrides)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public static PrintMarkProject LoadFiles(Scope scope, IReadOnlyList<string> files, ProjectOverrides overrides, CancellationToken cancellationToken = default, Action<string>? checkpoint = null)
     {
+        // Check before the first read, so a token that is cancelled already reads nothing
+        cancellationToken.ThrowIfCancellationRequested();
         var part = new PartSpec(ProjectFile.ShorthandPartId, PartKind.Content, null, null, PartStart.Any, ProjectFile.DefaultRun, false, files.Select(FsPathText).ToList(), Entries: FileEntry.MarkdownEntries(files.Select(FsPathText)));
         var runs = new Dictionary<string, RunSpec> { [ProjectFile.DefaultRun] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count) };
         var model = new ProjectFile(
             string.Empty, string.Empty, null, null, [], MetaMap.Empty, [], null, [], false, runs, null, false, [part]);
-        return Build(scope, model, overrides, []);
+        return Build(scope, model, overrides, [], cancellationToken, checkpoint);
     }
 
     /// <summary>
@@ -121,6 +135,10 @@ internal static class ProjectLoader
     /// <param name="model">The model of the project file, or the synthetic model of a plain list of files.</param>
     /// <param name="overrides">The command-line overrides, which rank above the project.</param>
     /// <param name="diagnostics">The problems found while the model was read; more are added here.</param>
+    /// <param name="cancellationToken">
+    ///     Cancels the build: it is checked before each part, before each file is read, and between the stages.
+    /// </param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <param name="hostScope">
     ///     The scope through which the root project file is read when it is a host input (and is embedded as an attachment),
     ///     or <see langword="null"/> when it is read through <paramref name="scope"/> like everything else.
@@ -128,7 +146,7 @@ internal static class ProjectLoader
     /// <param name="rootPath">The path of the root project file as written, or <see langword="null"/> when there is none.</param>
     /// <param name="reads">The log that receives every file that is read, or <see langword="null"/> to use the log of the overrides (or a new one).</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, Scope? hostScope = null, string? rootPath = null, FileReadLog? reads = null)
+    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, CancellationToken cancellationToken, Action<string>? checkpoint, Scope? hostScope = null, string? rootPath = null, FileReadLog? reads = null)
     {
         var strict = model.Strict || overrides.Strict == true;
         reads ??= overrides.ReadLog ?? new FileReadLog();
@@ -139,6 +157,8 @@ internal static class ProjectLoader
         var seen = new HashSet<string>(PathIdentity.Comparer);
         foreach (var part in model.Parts)
         {
+            // A part boundary: no further part is expanded or read once the load is cancelled
+            CompileControl.CheckAt(cancellationToken, checkpoint, CompileControl.Checkpoints.LoadPart);
             if (part.Kind != PartKind.Content)
             {
                 // Not content: it holds no file to read, and the problems of its keys were reported when the project was read
@@ -150,6 +170,9 @@ internal static class ProjectLoader
             var accepted = new List<string>();
             foreach (var (file, entry) in files)
             {
+                // A file boundary: the next file is not read once the load is cancelled
+                CompileControl.CheckAt(cancellationToken, checkpoint, CompileControl.Checkpoints.LoadFile);
+
                 // The same file under another spelling (case on a case-insensitive platform, a link, a hard link) counts as listed twice
                 if (!seen.Add(IdentityKey(scope, file)))
                 {
@@ -183,7 +206,8 @@ internal static class ProjectLoader
             diagnostics.Add(Problem("The project has no input files.", SourceOf(model.Path)));
         }
 
-        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace, reads);
+        var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle, out var metadataPlace, reads, cancellationToken, checkpoint);
+        cancellationToken.ThrowIfCancellationRequested();
         var info = DocumentMetadata.ToPdfInfo(metadata);
         if (info.Language is not null && !PrintMarkCompiler.IsLanguageTag(info.Language))
         {
@@ -195,6 +219,7 @@ internal static class ProjectLoader
         var themeAssets = new ThemeAssets();
         var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
         var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree, reads);
+        cancellationToken.ThrowIfCancellationRequested();
 
         // The templates for the PDF information (pdf-title, pdf-author, pdf-subject, pdf-keywords) need the theme constants; a
         // title given on the command line (or in the overrides) is the title as is. --author is the metadata key author, so it
@@ -213,7 +238,8 @@ internal static class ProjectLoader
         var themeResolver = themeAssets.In(scope);
         var watchedTheme = FileReadLog.Watch(reads, themeResolver);
         var customFonts = CustomFonts.Load(theme.Fonts.Values, watchedTheme, diagnostics);
-        var images = new ImageLibrary(FileReadLog.Watch(reads, scope), model.ResourcePath, null, null, themeAssets.IsEmpty ? null : watchedTheme);
+        cancellationToken.ThrowIfCancellationRequested();
+        var images = new ImageLibrary(FileReadLog.Watch(reads, scope), model.ResourcePath, null, null, themeAssets.IsEmpty ? null : watchedTheme) { Cancellation = cancellationToken };
         foreach (var source in theme.Templates.Values
                      .SelectMany(template => template.Layers.OfType<ImageLayer>())
                      .Select(layer => layer.Src)
@@ -225,6 +251,7 @@ internal static class ProjectLoader
         }
 
         var outputPath = ResolveOutput(hostScope ?? scope, model, overrides, theme, metadata, fallbackTitle, sources, strict, diagnostics, metadataPlace);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var themeFiles = model.ThemeFiles.Concat(overrides.ThemeFiles).ToList();
         var spec = new DocumentSpec(
@@ -236,6 +263,7 @@ internal static class ProjectLoader
             strict);
 
         var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics, reads);
+        cancellationToken.ThrowIfCancellationRequested();
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
@@ -803,7 +831,10 @@ internal static class ProjectLoader
     /// <param name="fallbackTitle">Receives the title to use for fields when the metadata has none.</param>
     /// <param name="place">Receives the place of the metadata (file and line) that a report of a missing field names.</param>
     /// <param name="reads">The log that receives every metadata file that is read, or <see langword="null"/> to record none.</param>
+    /// <param name="cancellationToken">Cancels the layering: it is handed to the parser of the front matter, which checks it before each input file.</param>
+    /// <param name="checkpoint">The test seam of the named checkpoints (see <see cref="CompileControl.Checkpoint"/>), or <see langword="null"/>.</param>
     /// <returns>The metadata.</returns>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
     private static MetaMap LayerMetadata(
         Scope scope,
         ProjectFile model,
@@ -812,10 +843,12 @@ internal static class ProjectLoader
         List<Diagnostic> diagnostics,
         out string fallbackTitle,
         out SourcePlace? place,
-        FileReadLog? reads = null)
+        FileReadLog? reads,
+        CancellationToken cancellationToken,
+        Action<string>? checkpoint)
     {
         // Level 1: the front matter of the input files, in order; a broken block is a warning, the file still prints
-        var parsed = MarkdownParser.Parse(sources);
+        var parsed = MarkdownParser.Parse(sources, cancellationToken: cancellationToken, checkpoint: checkpoint);
         var levels = DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, diagnostics);
 
         // Level 2: the metadata files, in order; each key keeps the file and the line it was written at

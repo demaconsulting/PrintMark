@@ -50,16 +50,15 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 `ProjectOverrides` carry what a host sets above the project file:
 
 - `Title`, `Author`, and `Meta` (metadata values by dotted path such as `author.0.name`): the highest level of the
-  metadata, see [[metadata]]. A segment of digits is a list index; see *List indexes in Meta* below.
+  metadata, see [[metadata]]. A digit segment is a list index (see *List indexes in Meta*).
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
 - `Output`: the output path, used as written, without fields.
 - `OutputDirectory`: the folder for the file that the project's `output` names; see [[project/schema]].
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
-- `Themes`: themes that the host holds as text, a list of `ThemeSource` (`new ThemeSource(name, text)`, or
-  `FromStream`, `FromFile`, and `FromHostFile`). They apply after `ThemeFiles` and below the `overrides` of the
-  project. A theme source works as a theme file in its `BaseFolder`: its fonts and images are found there, then on the
-  resource path, through the scope (or its own `Resources` resolver, for assets held in memory). It can extend only
-  `default`. A bad theme is a `PM0012` error of the load.
+- `Themes`: themes that the host holds as text, a list of `ThemeSource` (`new ThemeSource(name, text)`, `FromStream`,
+  `FromFile`, `FromHostFile`). They apply after `ThemeFiles` and below the `overrides` of the project. Its fonts and
+  images are found in its `BaseFolder`, then on the resource path (or in its own `Resources` resolver, for assets held
+  in memory). It can extend only `default`. A bad theme is a `PM0012` error of the load.
   `FromHostFile(host, path)` is a theme that the invoker chose: read through a host scope, it may extend files and
   reads its assets from its own folder only; one it lacks is an error, never taken from the content.
 
@@ -77,34 +76,39 @@ justification, and numbering options; a project ignores them.
 
 A project reads every file through its own scope: `PrintMarkProject.Load` takes a `Scope`, or a host scope for the
 project file and a content scope for what it names. Plain Markdown sources read the files that the document names
-(pictures, chart data, SVG links, linked files) through `CompileOptions.Resources`, which is any resolver of
+through `CompileOptions.Resources`, which is any resolver of
 DemaConsulting.FileScope: a `Scope` with its roots and link mode as the policy, or a `MemoryResources` that holds files
-in memory. With the Markdown as `MarkdownSource` values (`MarkdownSource.FromResource` reads one through a
-resolver), the resources in memory, and the PDF as a stream or bytes, no file is read or written. A `MemoryResources`
+in memory. With the Markdown as `MarkdownSource` values, the resources in memory, and the PDF as a stream or bytes, no
+file is read or written. A `MemoryResources`
 on top of a scope (`memory.Overlay(scope)`) serves some files from memory and the rest from the scope.
 `CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default). See [[files]] for what a picture
 may read.
 
 ## List indexes in Meta
 
-The entries of `Meta` apply one by one in the order of the dictionary, so an entry sees the result of those before it:
+The entries of `Meta` apply in the order of the dictionary, so an entry sees the result of those before it:
 
 - An index inside an existing list sets that item or one of its fields: `revisions.1.version` is the version of the
   second revision.
 - An index equal to the length of the list appends an item: with three revisions, `revisions.3.version` adds a fourth.
   Add the item first, then set its other fields (`revisions.3.date`).
 - Index `0` where the key holds no list creates a list with one item, so `approver.0.name` needs no placeholder.
-- A number on a map that already has that key is just that map key and works as it always did
-  (`versions.1.name` where `versions` has the key `1`).
+- A number on a map that has that key is just that map key.
 - Any other index is refused: past the end of a list, into a text, a numeric key that a map does not have, a nonzero
   index where nothing exists, or a segment that is not a number on a list. The
-  entry is ignored, an existing list or map is never replaced or changed, and the warning `PM0037` names the path and
+  entry is ignored, an existing list or map is never changed, and the warning `PM0037` names the path and
   the reason. It is an error in strict mode. A path without an index sets or creates map keys.
 
 ## Results and errors
 
 `Load` and `LoadFiles` never throw for the contents of a file: every problem is a diagnostic of the project. Check
-`HasErrors` before compiling, because compiling a project that has errors throws `InvalidOperationException`. A blank
-path, an empty list of files, or a null argument throws `ArgumentException` or `ArgumentNullException`. The result
+`HasErrors` before compiling, because compiling a project that has errors throws `InvalidOperationException`. The result
 carries the diagnostics of the load first and then those of the compilation, see [[errors]]. Without a path
 argument, `Compile` writes to the resolved output path of the project, and fails when there is none.
+
+## Cancellation and progress
+
+Overloads add a `CancellationToken` (`Load(scope, path, null, token)`, `Compile(sources, stream, null, token)`) and an
+`IProgress<CompileProgress>`; the earlier signatures stay. A cancelled call throws `OperationCanceledException` and
+writes nothing. `Report` runs synchronously; a `Progress<T>` handler runs later, so pass a synchronous `IProgress<T>` to
+cancel at an exact boundary.

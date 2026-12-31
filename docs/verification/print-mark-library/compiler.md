@@ -30,6 +30,33 @@ a real trusted scope. Tests that touch the file system work in a scratch folder 
 of the destination are provoked with real conditions, not mocks: a destination that is an existing folder, and a stream
 whose write throws.
 
+The cancellation and the progress of the compiler are verified at unit level by `PrintMarkCompilerCancellationTests.cs`
+(the six overloads of `Compile` with the real stages and the real CanvasNet, and the entry check of the shared pipeline)
+and `CompileControlTests.cs` (the carrier of the token and the sink), with the helpers of `CancellationTestSupport.cs`;
+the same behavior through the public API is verified at system level by `PrintMarkLibraryCancellationTests.cs`, which is
+a review artifact of the system and is not evidence of this unit. Every trigger is deterministic and uses no timer: a
+token that is cancelled before the call; a progress callback that cancels the token at a chosen report (the compiler
+reports on its own thread, so the cancel happens at a known point, and the check after the report makes it take effect
+at the next boundary); a content resolver that cancels the token when a chosen file is opened (the data file of a chart,
+a picture, the image of a theme); and, for the checks that no report precedes or repeats, an internal seam of the
+`CompileControl` (see below). The progress callbacks of the tests are classes that implement
+`IProgress<CompileProgress>` and do their work in `Report` (`RecordingProgress`), because that is what makes the cancel
+land at the boundary of the report: a `Progress<T>` posts its handler to the context that it captured, so the handler of
+one runs later and the cancellation is seen at a later boundary, which the documentation states and the tests do not
+depend on. A test that cancels proves "writes nothing" with the real file system of a scratch folder
+(`ScratchDirectory`): the destination does not exist, or exists with its old content, and the output folder holds no
+other entry (so no temporary file), and a stream has length 0.
+
+The seam for the checks that nothing else repeats is `CompileControl.Checkpoint` (an internal `Action<string>?` that is
+`null` in every real compilation): the check at the entry of the pipeline, the check before the parse of each source,
+the checks of the loader before each part and before each file, and the check before the file is saved each call it with
+their name (`CompileControl.Checkpoints`) immediately before they look at the token, at the cost of one null check. A
+test passes a token that is live when the call starts and cancels it from the seam when, and only when, the named
+checkpoint is reached, and then asserts that the call throws and that the log of the checkpoints that were reached (or
+the next report, or the next file that was read) stops there, so that no later check that repeats the one under test can
+be what stopped the work. The seam is reached through the `InternalsVisibleTo` of the tests, adds no public API, and
+keeps no state.
+
 ### Test Environment
 
 No setup beyond the standard test runner. The tests need no network and no installed fonts.
@@ -39,11 +66,17 @@ No setup beyond the standard test runner. The tests need no network and no insta
 All scenarios below pass on every target framework. Misuse that is not rejected with the documented exception, output
 that differs between two runs on the same runtime, a date in the file that nobody asked for (the only date without a
 request is the fixed 1970-01-01 of PDF/A and attachments, reported as `PM0033`; a value of the clock is always a
-failure), a file that is replaced or damaged after a failed compilation or write, a temporary file left behind, a
-closed stream, a project with errors that compiles, an option that does not win over the project, a link problem that
-is not an error in a strict project, a PDF/A claim or an attachment that is missing or wrong, a file that a picture
-names that is read or drawn, a compilation of a loaded project that gives other bytes or diagnostics when it runs beside
-others, or a diagnostic out of the order of the stages is a failure.
+failure), a file that is replaced or damaged after a failed compilation or write, a temporary file left behind, a closed
+stream, a project with errors that compiles, an option that does not win over the project, a link problem that is not an
+error in a strict project, a PDF/A claim or an attachment that is missing or wrong, a file that a picture names that is
+read or drawn, a compilation of a loaded project that gives other bytes or diagnostics when it runs beside others, or a
+diagnostic out of the order of the stages is a failure. A cancelled compilation that returns bytes, writes a byte to a
+stream, creates or changes a file or a temporary file, or reports a diagnostic instead of throwing an
+`OperationCanceledException`, a progress report that is out of the order of the phases, one that starts a part, a page,
+or a picture after the report that cancelled (for a synchronous callback; a `Progress<T>` runs its handler later, so the
+cancellation is seen at a later boundary and a cancellation after the `Writing` report may be too late, which the
+documentation states), and a progress callback or token that changes the bytes are failures. A checkpoint that can be
+removed without a named test failing is a failure of the verification.
 
 ### Test Scenarios
 
@@ -792,3 +825,124 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
+
+#### Cancellation and progress (`PrintMarkCompilerCancellationTests.cs` and `CompileControlTests.cs`)
+
+Cancellation (the requirements `PrintMark-Compiler-Cancellation-*`):
+
+- `PrintMarkCompiler_Compile_CancelledBeforeStart_ThrowsWithoutAReportAndWritesNothing` (`-Token`, `-BeforeWork`,
+  `-NoStreamBytes`, `-NoFile`; one case for each of the six overloads): a token that is cancelled before the call ends
+  it with an `OperationCanceledException` before a single report; the stream has length 0, the destination does not
+  exist, and the output folder is empty (no temporary file).
+- `PrintMarkCompiler_Compile_CancelledAtEachPhase_ThrowsAndWritesNothing` (`-Token`, `-AtPages`, `-BeforeWrite`,
+  `-NoStreamBytes`, `-NoFile`, and `PrintMark-Compiler-Progress-CancelFromCallback`; every overload with every phase
+  that it reports): a synchronous sink cancels at the first report of `Parsing`, `Layout`, `Pagination`, `Rendering`,
+  `Checking`, and (for the four overloads that write) `Writing`; the call throws, the canceling report is the last one,
+  no later phase is reported, the stream has length 0, and the destination and any temporary file are absent.
+- `PrintMarkCompiler_CompileCore_CancelledAtTheEntryCheck_RunsNothingAfterIt` (`-BeforeWork`; the entry checkpoint): the
+  token is live when the call starts and the seam cancels it when the entry check is reached; the call throws and the
+  log of checkpoints and reports holds only the entry check, so no report of the parsing and no check of the parser was
+  reached. Without the entry check the seam is never called, the token stays live, and the compilation completes.
+- `PrintMarkCompiler_CompileCore_LiveToken_ReachesTheEntryCheckBeforeAnyReport` (`-BeforeWork`): the same call with a
+  token that is not cancelled logs the entry check first, then the report of the parsing, then the check of the parser
+  for its first source, which shows what the canceling test stops.
+- `PrintMarkCompiler_Compile_CancelledAtTheFirstPart_LaysOutNoFurtherPart` (`-AtParts`, `-Progress-CancelFromCallback`):
+  a project of three parts; the callback cancels at the `Layout` report of part 1; the last report is that one, part 2
+  is never announced, and no `Pagination` or `Rendering` report is made.
+- `PrintMarkCompiler_Compile_CancelledAtASecondPage_DrawsNoFurtherPage` (`-AtPages`): the callback cancels at the
+  `Rendering` report of page 2; two pages were announced and there is no `Checking` or `Writing` report.
+- `PrintMarkCompiler_Compile_CancelledWhileADiagramIsDrawn_StopsInsideAndIsNotADiagnostic` (`-NotADiagnostic`,
+  `-InDiagrams`): two real Vega-Lite charts through the real CanvasNet whose data files come from a resolver that
+  cancels when the first is opened; the compilation ends with the cancellation (not with a `PM0026` diagnostic), the
+  second file is never asked for, and no page is placed.
+- `PrintMarkCompiler_Compile_CancelledAfterAPicture_ReadsNoFurtherPicture` (`-NotADiagnostic`, `-AtBlocks`): two SVG
+  pictures with a paragraph between them; the resolver cancels when the first is read; the second is never read (the
+  check at the block boundary) and no page is placed.
+- `PrintMarkCompiler_Compile_CancelledAtTheWritingReport_LeavesAnExistingFileUntouched` (`-BeforeWrite`,
+  `-NoStreamBytes`, `-ExistingFileUntouched`; the four overloads that write): the callback cancels at the `Writing`
+  report, the last point at which the compilation can stop; an existing file holds its old text, is the only entry of
+  its folder, and the stream has length 0. That a write which has started completes is a property of the design (the
+  write has no token) and is not provoked by a test, because no trigger can land inside the call of the scope.
+- `PrintMarkCompiler_Compile_CancelledWhileTheOutputIsAFileThatWasRead_ThrowsCancellationAndLeavesTheFile`
+  (`-BeforeOutputRefusal`): the one source file is also the output path; the callback cancels at the first `Layout`
+  report; the call ends with the cancellation (not with the `ArgumentException` that the refusal of an output that was
+  read throws), no page is placed, the file holds its text, and it is the only entry of its folder.
+- `PrintMarkCompiler_Compile_CancelingOneCompilation_LeavesAnotherOfTheSameProjectIntact` (`-Independent`): two
+  compilations of one loaded project, one cancelled while the other runs; the cancelled one throws, the other has the
+  bytes of an undisturbed compilation, and the project compiles again with the same bytes.
+
+Progress (the requirements `PrintMark-Compiler-Progress-*`):
+
+- `PrintMarkCompiler_Compile_OutputThatWasRead_IsRefusedBeforeTheWritingReport` (`-RefusedOutputNoWriting`): the one
+  source file is also the output path; the pipeline runs to the `Checking` report, the call throws
+  `ArgumentException`, no `Writing` report is made, and the file is as it was with no other entry in its folder.
+- `PrintMarkCompiler_Compile_Progress_ReportsPhasesPartsAndPagesInOrder` (`-Phase`, `-Part`, `-Page`, `-Order`): three
+  parts to a file give `Parsing` once, `Layout` for each part with its identifier, number, and count, `Pagination` and
+  `Rendering` for each page once and in order with the part of the page and the count of the document, `Checking` once,
+  and `Writing` last, with the phases in the order of the enumeration.
+- `PrintMarkCompiler_Compile_Progress_ReportsTheWritingOnlyWhenItWrites` (`-Phase`, `-WritingOnlyWhenWriting`; the six
+  overloads): the overloads that write end with `Writing`, the byte overloads end with `Checking` and have none.
+- `PrintMarkCompiler_Compile_Progress_ForwardReference_RepeatsLayoutAndPaginationButNotRendering` (`-Repeat`): a
+  reference to an equation that stands below it makes the layout run again; `Layout` is reported at least twice and
+  `Pagination` at least twice for each page, while `Parsing` and `Checking` are reported once and the pages are drawn
+  once, in order.
+- `PrintMarkCompiler_Compile_Progress_IsSynchronous_ReportsComeInStepWithTheWork` (`-Synchronous`): the sink and the
+  resolver write to one log; the `Layout` report comes before the read of the picture, the read comes before the first
+  `Pagination` report, and the last report (`Writing`) is already made when the call returns, which a handler that is
+  posted to another context could not guarantee. No test asserts the identity of a thread.
+- `PrintMarkCompiler_Compile_ProgressAndToken_DoNotChangeTheBytes` (`-NoEffect`): every overload gives the bytes of the
+  call without a callback and token.
+- `PrintMarkCompiler_Compile_ProgressCallbackThrows_PropagatesAndWritesNothing` (`-CallbackFailure`, `-Synchronous`; the
+  six overloads): an exception of the callback ends the compilation as that exception on the calling thread, not as a
+  diagnostic, and nothing is written.
+- `CompileControl_Advance_CancelledBeforeTheReport_ThrowsWithoutReporting`,
+  `CompileControl_Advance_CancelledByTheReport_ThrowsAfterTheReport`,
+  `CompileControl_Advance_LiveToken_ReportsInCallOrder`, `CompileControl_Check_ThrowsOnlyWhenCancelled`, and
+  `CompileControl_None_ChecksAndAdvancesWithoutEffect` (`-Progress-CancelFromCallback`): the check-report-check
+  discipline: a token that is cancelled already stops `Advance` before the report, a callback that cancels is the last
+  report that is made and stops it after, a live token reports in call order, and the inert control does nothing.
+
+#### Binary compatibility (`PrintMarkCompilerBinaryCompatibilityTests.cs`)
+
+The requirements `PrintMark-Compiler-BinaryCompatibility-*` are verified without a program that was built against 0.1.x:
+the metadata of the library is what such a program binds to, so the tests find each earlier signature by reflection with
+the exact types of its parameters (`GetMethod(name, types)`, which is how the runtime finds a method for a call in an
+assembly that was built before) and call it through the runtime, and a program of the call shapes of 0.1.x is compiled
+with Roslyn against the library to see which overload each call binds to. Nothing is mocked, and every trigger is
+deterministic.
+
+- `PrintMarkCompiler_Compile_EarlierSignatures_ExistWithTheirNamesTypesAndDefaults`
+  (`-CompileSignatures`): each of the six `Compile` signatures of 0.1.x exists with the return type, the parameter
+  names in order, the `out` modifier, and the default (only `outputPath` of `Compile(project, scope, outputPath)` has
+  one, `null`) that it had.
+- `PrintMarkCompiler_Compile_EarlierOverloads_GiveTheBytesAndTheResultOfTheNewOverloads` (`-CompileBehavior`): the six
+  earlier overloads, called through the runtime for a three-part project and for long sources, to a stream, to a file,
+  and as bytes, give the bytes of the new overloads with no callback and a live token, and the same page count and
+  diagnostics.
+- `PrintMarkCompiler_Compile_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads` (`-CompileBinding`): a program
+  that holds the call shapes of 0.1.x (`Compile(sources, stream)`, `Compile(project, scope)`,
+  `Compile(project, scope, null)`, `Compile(sources, out var bytes)`, and the rest) compiles with no error, so none is
+  ambiguous, and each call is bound to the overload of 0.1.x (the parameters of the bound method are compared by name);
+  the calls with a callback or a token (`Compile(sources, stream, null, token)`,
+  `Compile(project, scope, null, null, token)`) are bound to the new overloads.
+- `PrintMarkProject_Load_EarlierSignatures_ExistWithTheirNamesTypesAndDefaults` (`-LoadSignatures`),
+  `PrintMarkProject_Load_EarlierOverloads_GiveTheProjectOfTheNewOverloads` (`-LoadBehavior`; for a project that names a
+  file that does not exist, so that the diagnostic is compared too), and
+  `PrintMarkProject_Load_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads` (`-LoadBinding`): the same three
+  proofs for the three overloads of `Load` and `LoadFiles`.
+
+The system test `PrintMarkLibrary_BinaryCompatibility_EarlierOverloads_LoadAndCompileTheSameDocument` is verified in
+*PrintMarkLibrary System Verification*. Removing an earlier overload, or changing the name, the type, or the default of
+one of its parameters, makes a named test fail (a missing method, a changed default, or a call that no longer binds);
+the analyzers of the build also refuse a new overload whose default parameters overlap an earlier one.
+
+Checkpoints were removed one at a time to prove that the named tests depend on them: the report and the check before
+each part and before each page of the pagination and of the rendering, the report of the writing in the file overload,
+the token that is handed to the options of CanvasNet, the check before each picture and before each image, the check at
+the start of every block, the check before the conversion of a source, the group of checks of the loader that follow the
+font files, and the five checks that nothing else repeats each make a named test fail: the entry check of the pipeline
+(`PrintMarkCompiler_CompileCore_CancelledAtTheEntryCheck_RunsNothingAfterIt`), the check before the parse of each source
+(`MarkdownParser_Parse_CancelledAtThePerSourceCheck_ParsesNoFurtherSourceAndReadsNoInclude`), the loader's check before
+each part (`ProjectLoader_Load_CancelledAtThePartCheck_ReadsNoFileOfTheNextPart`) and before each file
+(`ProjectLoader_Load_CancelledAtTheFileCheck_ReadsNoFurtherFile`), and the check before the document is saved
+(`PdfRenderer_Render_CancelledAtTheCheckBeforeTheSave_ReturnsNoBytes`). No checkpoint rests on design review alone.

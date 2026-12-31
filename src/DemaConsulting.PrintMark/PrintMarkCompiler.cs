@@ -64,6 +64,31 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="CompileOptions.CompressStreams"/>.
 ///     </para>
 ///     <para>
+///         <b>Cancellation and progress.</b> Every <c>Compile</c> overload has a twin that takes an
+///         <see cref="IProgress{T}"/> of <see cref="CompileProgress"/> (or <see langword="null"/>) and a
+///         <see cref="CancellationToken"/> after the other parameters (and the <c>Load</c> overloads of
+///         <see cref="PrintMarkProject"/> have a twin that takes a token), for a host that runs the compiler in its own
+///         process. The overloads without them are unchanged from earlier versions, so a program built against an earlier
+///         version keeps working without a rebuild. To pass only a token, pass <see langword="null"/> for the progress:
+///         <c>Compile(sources, stream, null, token)</c>. Canceling the token throws <see cref="OperationCanceledException"/> at the next boundary (before any
+///         work, at each part, page, block, file, and diagram, and before the output is written), and CanvasNet stops inside
+///         a long diagram too. A cancelled compilation is never a diagnostic and writes nothing: no stream bytes, no file,
+///         and no temporary file, and a file that already exists is left as it was. The output bytes are the same with and
+///         without a token and a progress callback. The token belongs to one call, not to the compiler, so one compiler
+///         (and one loaded project) serves compilations that are cancelled independently.
+///     </para>
+///     <para>
+///         <b>The progress contract.</b> <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling
+///         thread, at the boundary that the report describes, in the order of <see cref="CompilePhase"/>, and the library
+///         starts no thread of its own. A <see cref="Progress{T}"/> captures the <see cref="SynchronizationContext"/> and
+///         posts its handler, so the handler runs later, not at that boundary. A host that cancels from the callback and
+///         needs the cancellation to take effect at that exact boundary must pass a synchronous
+///         <see cref="IProgress{T}"/> implementation (a class that does its work in <c>Report</c>). With a
+///         <see cref="Progress{T}"/> the cancellation still works, but it is cooperative: the token is seen at a later
+///         boundary, and a cancellation that arrives after the <see cref="CompilePhase.Writing"/> report may be too late to
+///         stop the write. In every case the cancellation is cooperative through the <see cref="CancellationToken"/>.
+///     </para>
+///     <para>
 ///         A compiler is immutable and safe to use from several threads at once; every compilation works on its own data.
 ///     </para>
 /// </remarks>
@@ -170,6 +195,46 @@ public sealed class PrintMarkCompiler
     ///     Compiles Markdown sources into a PDF file and writes it to a stream.
     /// </summary>
     /// <remarks>
+    ///     The same as <see cref="Compile(IReadOnlyList{MarkdownSource}, Stream, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). Use the other
+    ///     overload to observe the progress or to cancel; it holds the full description and the examples of the options,
+    ///     the resolver, and the files.
+    /// </remarks>
+    /// <example>
+    ///     Compile in-memory Markdown to a stream.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = new PrintMarkCompiler().Compile([new MarkdownSource("note.md", "# Note\n\nHello.\n")], output);
+    /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
+    /// <param name="output">
+    ///     The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when
+    ///     the compilation throws.
+    /// </param>
+    /// <returns>The diagnostics and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
+    ///     when <paramref name="output"/> cannot be written to.
+    /// </exception>
+    /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
+    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Stream output) =>
+        Compile(sources, output, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles Markdown sources into a PDF file with progress reports and cancellation, and writes it to a stream.
+    /// </summary>
+    /// <remarks>
     ///     No file is written. The whole PDF file is built in memory first and then written to the stream in one piece, so
     ///     a compilation that throws leaves the stream as it was. Use it for a response body, a network stream, or a file
     ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the resolver
@@ -231,13 +296,56 @@ public sealed class PrintMarkCompiler
     /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s), success: {result.Success}");
     /// </code>
     /// </example>
+    /// <example>
+    ///     Compile with a progress callback and a time limit: the compilation reports each page that it draws, and throws
+    ///     <see cref="OperationCanceledException"/> (writing nothing to the stream) when the token is cancelled first.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using System.Threading;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    /// var progress = new Progress&lt;CompileProgress&gt;(report =>
+    /// {
+    ///     if (report.Phase == CompilePhase.Rendering)
+    ///     {
+    ///         Console.WriteLine($"page {report.Page} of {report.PageCount}");
+    ///     }
+    /// });
+    ///
+    /// using var output = new MemoryStream();
+    /// try
+    /// {
+    ///     new PrintMarkCompiler().Compile([new MarkdownSource("note.md", "# Note\n\nHello.\n")], output, progress, limit.Token);
+    /// }
+    /// catch (OperationCanceledException)
+    /// {
+    ///     Console.WriteLine($"cancelled, {output.Length} bytes written"); // 0
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="sources">
     ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
     ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
     /// </param>
     /// <param name="output">
     ///     The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when
-    ///     the compilation throws.
+    ///     the compilation throws, and so nothing is written when it is cancelled.
+    /// </param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page (see
+    ///     <see cref="CompilePhase"/> for the order), or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation and nothing is written. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary, and one that arrives after the <see cref="CompilePhase.Writing"/> report may be too late to stop the write).
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     Cancels the compilation; it is checked before any work, at every part, page, block, file, and diagram, and
+    ///     before the stream is written.
     /// </param>
     /// <returns>The diagnostics and the page count.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="output"/> is null.</exception>
@@ -246,7 +354,11 @@ public sealed class PrintMarkCompiler
     ///     when <paramref name="output"/> cannot be written to.
     /// </exception>
     /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
-    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Stream output)
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and nothing
+    ///     is written to <paramref name="output"/>. Once the write to the stream has started it runs to the end.
+    /// </exception>
+    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Stream output, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(output);
         if (!output.CanWrite)
@@ -255,7 +367,11 @@ public sealed class PrintMarkCompiler
         }
 
         // Build the whole file in memory first, so a failure never leaves a partial file in the stream
-        var bytes = Compile(sources, out var result);
+        var control = new CompileControl(cancellationToken, progress);
+        var bytes = CompileCore(sources, null, null, control, out var result);
+
+        // The last check, which is also the report: after it, nothing stops the write
+        control.Advance(new CompileProgress(CompilePhase.Writing, null, 0, 0, 0, result.PageCount));
         output.Write(bytes, 0, bytes.Length);
         return result;
     }
@@ -264,15 +380,10 @@ public sealed class PrintMarkCompiler
     ///     Compiles Markdown sources into a PDF file and writes it to a file path through a file scope.
     /// </summary>
     /// <remarks>
-    ///     The scope decides everything about the path: a relative path is resolved against the base folder of the
-    ///     scope, and the link mode and roots of the scope govern where the file may be written. The file is written
-    ///     atomically by the scope: to a temporary file in the folder of <paramref name="outputPath"/>, which then
-    ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
-    ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
-    ///     file untouched and leaves no temporary file. The scope is also the scope through which the image files of the
-    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read, unless
-    ///     <see cref="CompileOptions.Resources"/> is set: that resolver then reads the content and the scope only writes the
-    ///     PDF file (set it to <c>memory.Overlay(scope)</c> to serve some files from memory and the rest from the scope).
+    ///     The same as <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). Use the other
+    ///     overload to observe the progress or to cancel; it holds the full description of the scope and the file.
     /// </remarks>
     /// <example>
     ///     Compile two Markdown files to one PDF file inside a contained folder.
@@ -310,7 +421,79 @@ public sealed class PrintMarkCompiler
     ///     file.
     /// </exception>
     /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at <paramref name="outputPath"/> and its identity cannot be found.</exception>
-    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Scope scope, string outputPath)
+    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Scope scope, string outputPath) =>
+        Compile(sources, scope, outputPath, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles Markdown sources into a PDF file with progress reports and cancellation, and writes it to a file path through a file scope.
+    /// </summary>
+    /// <remarks>
+    ///     The scope decides everything about the path: a relative path is resolved against the base folder of the
+    ///     scope, and the link mode and roots of the scope govern where the file may be written. The file is written
+    ///     atomically by the scope: to a temporary file in the folder of <paramref name="outputPath"/>, which then
+    ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
+    ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
+    ///     file untouched and leaves no temporary file. The scope is also the scope through which the image files of the
+    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read, unless
+    ///     <see cref="CompileOptions.Resources"/> is set: that resolver then reads the content and the scope only writes the
+    ///     PDF file (set it to <c>memory.Overlay(scope)</c> to serve some files from memory and the rest from the scope).
+    /// </remarks>
+    /// <example>
+    ///     Compile two Markdown files to one PDF file inside a contained folder.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
+    /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
+    /// var sources = new[] { MarkdownSource.FromFile(scope, "intro.md"), MarkdownSource.FromFile(scope, "usage.md") };
+    /// var result = new PrintMarkCompiler().Compile(sources, scope, "out/manual.pdf");
+    /// Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
+    /// <param name="scope">The file scope through which the file is written. Must not be null; the caller owns it.</param>
+    /// <param name="outputPath">The path of the PDF file to write; an existing file is replaced.</param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page, ending with
+    ///     <see cref="CompilePhase.Writing"/>, or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation and nothing is written. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary, and one that arrives after the <see cref="CompilePhase.Writing"/> report may be too late to stop the write).
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     Cancels the compilation; it is checked before any work, at every part, page, block, file, and diagram, and
+    ///     before the file is written.
+    /// </param>
+    /// <returns>The diagnostics and the page count.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="sources"/>, <paramref name="scope"/>, or <paramref name="outputPath"/> is null.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name, or
+    ///     when <paramref name="outputPath"/> is empty, white space, or malformed (<see cref="PathException"/>), or when it is
+    ///     a file that the compilation read (a source, an include, a picture, diagram data, a font, by file identity, also
+    ///     through links and hard links); nothing is written.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the caller may not write the
+    ///     file.
+    /// </exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at <paramref name="outputPath"/> and its identity cannot be found.</exception>
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and no file
+    ///     and no temporary file is created, and an existing file at <paramref name="outputPath"/> is left as it was. Once the
+    ///     scope has started to write the file it runs to the end, and the file is then complete.
+    /// </exception>
+    public CompileResult Compile(IReadOnlyList<MarkdownSource> sources, Scope scope, string outputPath, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -326,18 +509,61 @@ public sealed class PrintMarkCompiler
         }
 
         // The scope that writes the PDF file also reads the images of the Markdown (next to the Markdown file)
-        var bytes = CompileCore(sources, null, scope, out var result, reads);
+        var control = new CompileControl(cancellationToken, progress);
+        var bytes = CompileCore(sources, null, scope, control, out var result, reads);
         if (reads.Contains(scope, outputPath))
         {
             throw new ArgumentException($"The output path '{outputPath}' is a file that the compilation read; nothing was written.", nameof(outputPath));
         }
 
+        // The last check, which is also the report: after it, nothing stops the write
+        control.Advance(new CompileProgress(CompilePhase.Writing, null, 0, 0, 0, result.PageCount));
         scope.WriteFile(outputPath, bytes);
         return result;
     }
 
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and returns its bytes.
+    /// </summary>
+    /// <remarks>
+    ///     The same as <see cref="Compile(IReadOnlyList{MarkdownSource}, out CompileResult, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). It is the simplest
+    ///     overload: it writes no file and takes no scope, and it can still read files when
+    ///     <see cref="CompileOptions.Resources"/> (or <see cref="CompileOptions.ImageScope"/>) is set. The result reports the
+    ///     problems found; a compilation of sources returns the file also when it reports an error, so check
+    ///     <see cref="CompileResult.Success"/> before publishing it.
+    /// </remarks>
+    /// <example>
+    ///     Compile Markdown text to bytes and stop when the compilation reports an error.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// byte[] pdf = new PrintMarkCompiler().Compile([new MarkdownSource("a.md", "# A")], out var result);
+    /// if (!result.Success)
+    /// {
+    ///     throw new InvalidOperationException($"The document has errors: {result.Diagnostics.Count} diagnostics.");
+    /// }
+    ///
+    /// Console.WriteLine($"{pdf.Length} bytes");
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
+    /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name.
+    /// </exception>
+    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result) =>
+        Compile(sources, out result, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles Markdown sources into a PDF file with progress reports and cancellation, and returns its bytes.
     /// </summary>
     /// <remarks>
     ///     The simplest overload: it writes no file and takes no scope. It can still read files when
@@ -369,13 +595,29 @@ public sealed class PrintMarkCompiler
     ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
     /// </param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page, ending with
+    ///     <see cref="CompilePhase.Checking"/> (this overload writes nothing, so there is no
+    ///     <see cref="CompilePhase.Writing"/> report), or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary).
+    /// </param>
+    /// <param name="cancellationToken">Cancels the compilation; it is checked before any work and at every part, page, block, file, and diagram.</param>
     /// <returns>The bytes of the PDF file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="sources"/> is empty, contains null, or contains two sources with the same name.
     /// </exception>
-    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result) =>
-        CompileCore(sources, null, null, out result);
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and no bytes
+    ///     are returned.
+    /// </exception>
+    public byte[] Compile(IReadOnlyList<MarkdownSource> sources, out CompileResult result, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default) =>
+        CompileCore(sources, null, null, new CompileControl(cancellationToken, progress), out result);
 
     /// <summary>
     ///     Runs the pipeline for sources, optionally with the settings of a loaded project.
@@ -383,10 +625,15 @@ public sealed class PrintMarkCompiler
     /// <param name="sources">The sources in document order.</param>
     /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
     /// <param name="scope">The scope that the PDF file is written through (and that image files of the Markdown are read through when <see cref="CompileOptions.Resources"/> is not set) when there is no project, or <see langword="null"/> for none.</param>
+    /// <param name="control">The token and the progress sink of this compilation: checked at every boundary of every stage.</param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <param name="reads">The log that receives every file read, or <see langword="null"/> for the log of the project, else that of the options.</param>
     /// <returns>The bytes of the PDF file.</returns>
-    private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result, FileReadLog? reads = null)
+    /// <exception cref="OperationCanceledException">Thrown when the token of <paramref name="control"/> is cancelled; nothing is returned or written.</exception>
+    /// <remarks>
+    ///     Internal (not private) so that a test can pass a control with the checkpoint seam; the public overloads never do.
+    /// </remarks>
+    internal byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, CompileControl control, out CompileResult result, FileReadLog? reads = null)
     {
         ValidateSources(sources);
         reads ??= project?.ReadLog ?? _options.ReadLog;
@@ -399,6 +646,10 @@ public sealed class PrintMarkCompiler
                 FileReadLog.Note(reads, source.Origin);
             }
         }
+
+        // Programming errors keep their own exception type, so a token that is cancelled already is only noticed after the
+        // arguments are known to be good, and before any file is read
+        control.Check(CompileControl.Checkpoints.Entry);
 
         // The content resolver reads every file that the content names (pictures, diagram data, includes, theme assets): the
         // scope of a project; else the resolver of the options (which wins over the scope that writes the file); else that
@@ -417,15 +668,17 @@ public sealed class PrintMarkCompiler
             ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor)
             : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor);
         var includes = new IncludeReader(FileReadLog.Watch(reads, content), _options.ResourceLimits);
-        var parsed = MarkdownParser.Parse(sources, links, includes: includes);
+        control.Advance(new CompileProgress(CompilePhase.Parsing, null, 0, 0, 0, 0));
+        var parsed = MarkdownParser.Parse(sources, links, includes: includes, cancellationToken: control.Token, checkpoint: control.Checkpoint);
 
         // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
         // document that has math and switched it off is parsed again with the dollar signs as plain text
         if (parsed.HasMath && !IsMathEnabled(project, parsed))
         {
-            parsed = MarkdownParser.Parse(sources, links, math: false, includes: includes);
+            parsed = MarkdownParser.Parse(sources, links, math: false, includes: includes, cancellationToken: control.Token, checkpoint: control.Checkpoint);
         }
 
+        control.Check();
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
 
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
@@ -501,19 +754,27 @@ public sealed class PrintMarkCompiler
         var themeResolver = FileReadLog.Watch(reads, themeAssets.In(assets));
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
+
+        // A boundary after the font files are read (reading them cannot be interrupted): the layout does not start once cancelled
+        control.Check();
         var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts(), theme.Typography.FallbackFonts, faceOrigins);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
-        var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(FileReadLog.Watch(reads, assets), [], _options.ResourceLimits, null, layerResolver);
+
+        // The library of this compilation carries its token, so a diagram stops inside CanvasNet and no picture is read once cancelled
+        var images = themeResolver is null
+            ? new ImageLibrary(null, []) { Cancellation = control.Token }
+            : new ImageLibrary(FileReadLog.Watch(reads, assets), [], _options.ResourceLimits, null, layerResolver) { Cancellation = control.Token };
         var layoutOptions = project is null
-            ? LayoutOptions.Default with { Images = images, MetadataPlace = plainPlace }
-            : CreateLayoutOptions(project);
+            ? LayoutOptions.Default with { Images = images, MetadataPlace = plainPlace, Control = control }
+            : CreateLayoutOptions(project, control);
         var layout = Paginator.Paginate(CreateParts(parsed, project, theme, metadata), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
         diagnostics.AddRange(ApplyStrictToLayout(layout.Diagnostics, project?.Spec.Strict ?? false));
 
         // Stage 3: pages to the PDF file
         var pdfa = options.PdfA ?? project?.Model?.PdfA ?? PdfALevel.None;
         var attachments = CollectAttachments(sources, project, options, linkScope, diagnostics);
+        control.Check();
         var documentDate = options.CreationDate;
         if (documentDate is null && (pdfa != PdfALevel.None || attachments.Count > 0))
         {
@@ -532,7 +793,7 @@ public sealed class PrintMarkCompiler
             attachments,
             attachments.Count > 0 ? documentDate : null,
             options.ProducerOverride);
-        var rendered = PdfRenderer.Render(layout, settings);
+        var rendered = PdfRenderer.Render(layout, settings, control);
         diagnostics.AddRange(rendered.Diagnostics);
 
         // The installed fonts that were used (only with UseSystemFonts), reported once each now that every face has been asked for
@@ -545,12 +806,15 @@ public sealed class PrintMarkCompiler
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
         // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
         // would only repeat the error that was reported with its own findings
+        control.Advance(new CompileProgress(CompilePhase.Checking, null, 0, layout.PartCount, 0, layout.PageCount));
         diagnostics.AddRange(CheckAccessibility(rendered.Bytes, rendered.InconsistentTables));
         if (pdfa != PdfALevel.None && !PdfRenderer.RefusesPdfA(layout))
         {
             diagnostics.AddRange(CheckPdfA(rendered.Bytes, project?.Spec.Strict ?? false));
         }
 
+        // The last boundary of the pipeline: a compilation that was cancelled while the checkers ran returns nothing
+        control.Check();
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
     }
@@ -609,8 +873,9 @@ public sealed class PrintMarkCompiler
     ///     Derives the page runs, the side of the first page, and the page label switch from a project.
     /// </summary>
     /// <param name="project">The project.</param>
+    /// <param name="control">The token and the progress sink of the compilation, which the layout checks and reports to.</param>
     /// <returns>The layout options.</returns>
-    private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
+    private static LayoutOptions CreateLayoutOptions(PrintMarkProject project, CompileControl control)
     {
         var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
 
@@ -618,8 +883,9 @@ public sealed class PrintMarkCompiler
         // threads at once, so every compilation lays out with a library of its own (the layer images read at load are shared)
         return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true)
         {
-            Images = project.Images.ForCompilation(),
-            MetadataPlace = project.MetadataPlace
+            Images = project.Images.ForCompilation(control.Token),
+            MetadataPlace = project.MetadataPlace,
+            Control = control
         };
     }
 
@@ -721,6 +987,47 @@ public sealed class PrintMarkCompiler
     ///     Compiles a loaded project into a PDF file and writes it to a stream.
     /// </summary>
     /// <remarks>
+    ///     The same as <see cref="Compile(PrintMarkProject, Stream, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). The project has
+    ///     read its project file, metadata files, fonts, and Markdown files already, so no file is written and the only
+    ///     files that the compilation can still read are the pictures that the Markdown names, through the scope that
+    ///     loaded the project. The result lists the diagnostics of loading the project first and then those of the
+    ///     compilation. The <see cref="CompileOptions.Themes"/> of this compiler are not used: give the themes of a
+    ///     project to <see cref="ProjectOverrides.Themes"/> when it is loaded.
+    /// </remarks>
+    /// <example>
+    ///     Load a project, and compile it to a stream.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml");
+    /// if (!project.HasErrors)
+    /// {
+    ///     using var output = new MemoryStream();
+    ///     var result = new PrintMarkCompiler().Compile(project, output);
+    ///     Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when the compilation throws.</param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> cannot be written to.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
+    public CompileResult Compile(PrintMarkProject project, Stream output) =>
+        Compile(project, output, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file with progress reports and cancellation, and writes it to a stream.
+    /// </summary>
+    /// <remarks>
     ///     The project has read its project file, metadata files, fonts, and Markdown files already, so no file is written
     ///     and the only files that the compilation can still read are the pictures that the Markdown names, through the
     ///     scope that loaded the project. The result lists the diagnostics of loading the
@@ -746,13 +1053,32 @@ public sealed class PrintMarkCompiler
     /// </code>
     /// </example>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
-    /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed.</param>
+    /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when the compilation throws or is cancelled.</param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page, ending with
+    ///     <see cref="CompilePhase.Writing"/>, or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation and nothing is written. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary, and one that arrives after the <see cref="CompilePhase.Writing"/> report may be too late to stop the write).
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     Cancels the compilation; it is checked before any work, at every part, page, block, file, and diagram, and
+    ///     before the stream is written. Canceling it stops only this compilation: the project and other compilations of it
+    ///     are not affected.
+    /// </param>
     /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="output"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="output"/> cannot be written to.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
     /// <exception cref="IOException">Thrown when writing to <paramref name="output"/> fails.</exception>
-    public CompileResult Compile(PrintMarkProject project, Stream output)
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and nothing
+    ///     is written to <paramref name="output"/>. Once the write to the stream has started it runs to the end.
+    /// </exception>
+    public CompileResult Compile(PrintMarkProject project, Stream output, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(output);
         if (!output.CanWrite)
@@ -760,7 +1086,11 @@ public sealed class PrintMarkCompiler
             throw new ArgumentException("The output stream cannot be written to.", nameof(output));
         }
 
-        var bytes = Compile(project, out var result);
+        var control = new CompileControl(cancellationToken, progress);
+        var bytes = CompileProject(project, control, out var result);
+
+        // The last check, which is also the report: after it, nothing stops the write
+        control.Advance(new CompileProgress(CompilePhase.Writing, null, 0, 0, 0, result.PageCount));
         output.Write(bytes, 0, bytes.Length);
         return result;
     }
@@ -769,10 +1099,13 @@ public sealed class PrintMarkCompiler
     ///     Compiles a loaded project into a PDF file and writes it through a file scope.
     /// </summary>
     /// <remarks>
-    ///     With no <paramref name="outputPath"/> the file is written to <see cref="PrintMarkProject.ResolvedOutputPath"/>,
-    ///     the <c>output</c> of the project file or <see cref="ProjectOverrides.Output"/>. The file is written atomically,
-    ///     as by the overload for sources. The scope should be the one that loaded the project, so that the output lies
-    ///     where the project expects it.
+    ///     The same as <see cref="Compile(PrintMarkProject, Scope, string, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). With no
+    ///     <paramref name="outputPath"/> the file is written to <see cref="PrintMarkProject.ResolvedOutputPath"/>, the
+    ///     <c>output</c> of the project file or <see cref="ProjectOverrides.Output"/>. The file is written atomically, as by
+    ///     the overload for sources. The scope should be the one that loaded the project, so that the output lies where the
+    ///     project expects it.
     /// </remarks>
     /// <example>
     ///     Compile a project to the output path that it names.
@@ -805,7 +1138,70 @@ public sealed class PrintMarkCompiler
     /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
     /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
     /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at the path and its identity cannot be found.</exception>
-    public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath = null)
+    public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath = null) =>
+        Compile(project, scope, outputPath, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file with progress reports and cancellation, and writes it through a file scope.
+    /// </summary>
+    /// <remarks>
+    ///     With no <paramref name="outputPath"/> the file is written to <see cref="PrintMarkProject.ResolvedOutputPath"/>,
+    ///     the <c>output</c> of the project file or <see cref="ProjectOverrides.Output"/>. The file is written atomically,
+    ///     as by the overload for sources. The scope should be the one that loaded the project, so that the output lies
+    ///     where the project expects it.
+    /// </remarks>
+    /// <example>
+    ///     Compile a project to the output path that it names.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml");
+    /// if (!project.HasErrors)
+    /// {
+    ///     var result = new PrintMarkCompiler().Compile(project, scope);
+    ///     Console.WriteLine($"{project.ResolvedOutputPath}: {result.PageCount} pages");
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="scope">The file scope through which the file is written. The caller owns it.</param>
+    /// <param name="outputPath">
+    ///     The path of the PDF file, or <see langword="null"/> to use <see cref="PrintMarkProject.ResolvedOutputPath"/>.
+    /// </param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page, ending with
+    ///     <see cref="CompilePhase.Writing"/>, or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation and nothing is written. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary, and one that arrives after the <see cref="CompilePhase.Writing"/> report may be too late to stop the write).
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     Cancels the compilation; it is checked before any work, at every part, page, block, file, and diagram, and
+    ///     before the file is written. Canceling it stops only this compilation: the project and other compilations of it
+    ///     are not affected.
+    /// </param>
+    /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> or <paramref name="scope"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when there is no output path or it is malformed, or when it is a file that the project read (an input
+    ///     file, a theme, a metadata file, an attachment, a picture, an include, diagram data, a font, by file identity, also
+    ///     through links and hard links); nothing is written.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the scope refuses the path.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written, or when a file exists at the path and its identity cannot be found.</exception>
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and no file
+    ///     and no temporary file is created, and an existing file at the output path is left as it was. Once the scope has
+    ///     started to write the file it runs to the end, and the file is then complete.
+    /// </exception>
+    public CompileResult Compile(PrintMarkProject project, Scope scope, string? outputPath, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(scope);
@@ -818,18 +1214,58 @@ public sealed class PrintMarkCompiler
 
         // The output replaces whatever is at its path, so it must not be a file that the run read: the load and the
         // compilation recorded every file by identity, and the output is compared with them just before it is written
-        var bytes = Compile(project, out var result);
+        var control = new CompileControl(cancellationToken, progress);
+        var bytes = CompileProject(project, control, out var result);
         if ((project.ReadLog?.Contains(scope, path) ?? false) || (_options.ReadLog?.Contains(scope, path) ?? false))
         {
             throw new ArgumentException($"The output path '{path}' is a file that the project read; nothing was written.", nameof(outputPath));
         }
 
+        // The last check, which is also the report: after it, nothing stops the write
+        control.Advance(new CompileProgress(CompilePhase.Writing, null, 0, 0, 0, result.PageCount));
         scope.WriteFile(path, bytes);
         return result;
     }
 
     /// <summary>
     ///     Compiles a loaded project into a PDF file and returns its bytes.
+    /// </summary>
+    /// <remarks>
+    ///     The same as <see cref="Compile(PrintMarkProject, out CompileResult, IProgress{CompileProgress}, CancellationToken)"/>
+    ///     with no progress callback and no cancellation, which is the signature that a program built against an earlier
+    ///     version of the library calls (it is kept, so such a program keeps working without a rebuild). The metadata of the
+    ///     project supplies the title, author, subject, keywords, and language wherever this compiler's options leave them
+    ///     unset, and heading numbers are on when either the options or the project ask for them. The
+    ///     <see cref="CompileOptions.Themes"/> of the options are not used: the themes of a project are layered when it is
+    ///     loaded (see <see cref="ProjectOverrides.Themes"/>).
+    /// </remarks>
+    /// <example>
+    ///     Compile a project of plain Markdown files to bytes, with options of the compiler on top of the project.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.LoadFiles(scope, ["intro.md", "usage.md"]);
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { PageSize = PageSize.A4, NumberHeadings = true });
+    /// if (!project.HasErrors)
+    /// {
+    ///     byte[] pdf = compiler.Compile(project, out var result);
+    ///     Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} pages");
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
+    /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    public byte[] Compile(PrintMarkProject project, out CompileResult result) =>
+        Compile(project, out result, null, CancellationToken.None);
+
+    /// <summary>
+    ///     Compiles a loaded project into a PDF file with progress reports and cancellation, and returns its bytes.
     /// </summary>
     /// <remarks>
     ///     The metadata of the project supplies the title, author, subject, keywords, and language wherever this
@@ -856,10 +1292,42 @@ public sealed class PrintMarkCompiler
     /// </example>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
     /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
+    /// <param name="progress">
+    ///     Receives a <see cref="CompileProgress"/> report at the start of each phase, part, and page, ending with
+    ///     <see cref="CompilePhase.Checking"/> (this overload writes nothing, so there is no
+    ///     <see cref="CompilePhase.Writing"/> report), or <see langword="null"/> for none.
+    ///     <see cref="IProgress{T}.Report(T)"/> is called synchronously on the compiling thread, at the boundary that the report
+    ///     describes; an exception that it throws ends the compilation. A <see cref="Progress{T}"/> captures the
+    ///     <see cref="SynchronizationContext"/> and posts its handler, so the handler runs later: a host that cancels from the
+    ///     callback and needs the cancellation to take effect at that exact boundary passes its own synchronous
+    ///     <see cref="IProgress{T}"/> implementation (with <see cref="Progress{T}"/> the cancellation still works, but it is
+    ///     cooperative and is seen at a later boundary).
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     Cancels the compilation; it is checked before any work and at every part, page, block, file, and diagram.
+    ///     Canceling it stops only this compilation: the project and other compilations of it are not affected.
+    /// </param>
     /// <returns>The bytes of the PDF file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> is null.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
-    public byte[] Compile(PrintMarkProject project, out CompileResult result)
+    /// <exception cref="OperationCanceledException">
+    ///     Thrown when <paramref name="cancellationToken"/> is cancelled; it is never turned into a diagnostic, and no bytes
+    ///     are returned.
+    /// </exception>
+    public byte[] Compile(PrintMarkProject project, out CompileResult result, IProgress<CompileProgress>? progress, CancellationToken cancellationToken = default) =>
+        CompileProject(project, new CompileControl(cancellationToken, progress), out result);
+
+    /// <summary>
+    ///     Runs the pipeline for a loaded project and puts the diagnostics of loading in front of those of the compilation.
+    /// </summary>
+    /// <param name="project">The project; must have no errors.</param>
+    /// <param name="control">The token and the progress sink of this compilation.</param>
+    /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
+    /// <returns>The bytes of the PDF file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="project"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the project has errors.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when the token of <paramref name="control"/> is cancelled.</exception>
+    private byte[] CompileProject(PrintMarkProject project, CompileControl control, out CompileResult result)
     {
         ArgumentNullException.ThrowIfNull(project);
         if (project.HasErrors)
@@ -867,7 +1335,7 @@ public sealed class PrintMarkCompiler
             throw new InvalidOperationException("The project has errors and cannot be compiled; see PrintMarkProject.Diagnostics.");
         }
 
-        var bytes = CompileCore(project.Sources, project, null, out var compiled);
+        var bytes = CompileCore(project.Sources, project, null, control, out var compiled);
         result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
         return bytes;
     }

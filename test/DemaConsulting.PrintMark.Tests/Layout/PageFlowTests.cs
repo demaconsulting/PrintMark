@@ -473,7 +473,7 @@ public class PageFlowTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(loaded.HasErrors);

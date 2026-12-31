@@ -455,7 +455,7 @@ public class PrintMarkLibraryFaceFallbackTests
             "printmark.yaml",
             "printmark: 1\nmetadata: {title: Faces, date: 2026-01-01}\ntheme: [theme.yaml]\nparts: [{id: cover, kind: cover, template: splash}, {id: a, files: [a.md], start: next}]\n");
         using var scope = Scope.Trusted(folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides());
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides(), TestContext.Current.CancellationToken);
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
         _ = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date }).Compile(project, out var result);
 

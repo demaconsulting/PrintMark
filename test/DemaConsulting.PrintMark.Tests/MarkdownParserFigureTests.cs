@@ -237,7 +237,7 @@ public class MarkdownParserFigureTests
         var sources = new List<MarkdownSource> { new("test.md", text) };
 
         // Act
-        var result = MarkdownParser.Parse(sources, DemaConsulting.PrintMark.Navigation.LinkTargets.ForNames(sources, null, string.Empty, strict));
+        var result = MarkdownParser.Parse(sources, DemaConsulting.PrintMark.Navigation.LinkTargets.ForNames(sources, null, string.Empty, strict), cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var reports = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.UnsupportedImage).ToList();

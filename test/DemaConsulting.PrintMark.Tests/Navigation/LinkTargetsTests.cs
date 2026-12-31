@@ -94,7 +94,7 @@ public class LinkTargetsTests
         var sources = new[] { MarkdownSource.FromFile(scope, "p/a/one.md"), MarkdownSource.FromFile(scope, "p/b/two.md") };
 
         // Act
-        var result = MarkdownParser.Parse(sources, LinkTargets.ForScope(sources, scope, null, "p", false));
+        var result = MarkdownParser.Parse(sources, LinkTargets.ForScope(sources, scope, null, "p", false), cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var link = result.Document.Blocks.OfType<Paragraph>().SelectMany(p => p.Content).OfType<Link>().Single();
@@ -306,7 +306,7 @@ public class LinkTargetsTests
         var targets = LinkTargets.ForScope(sources, scope, "https://example.com/repo/docs/proj/", contained ? string.Empty : "proj", true);
 
         // Act
-        var result = MarkdownParser.Parse(sources, targets);
+        var result = MarkdownParser.Parse(sources, targets, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var link = result.Document.Blocks.OfType<Paragraph>().SelectMany(p => p.Content).OfType<Link>().Single();

@@ -59,6 +59,11 @@ internal sealed partial class BlockLayouter
     private readonly ImageLibrary _images;
 
     /// <summary>
+    ///     The token of the compilation, checked at the start of every block.
+    /// </summary>
+    private readonly CancellationToken _cancellationToken;
+
+    /// <summary>
     ///     The height of the content area that a figure is limited by, in points.
     /// </summary>
     private double _contentHeight;
@@ -118,8 +123,10 @@ internal sealed partial class BlockLayouter
     /// <param name="theme">The theme that styles the blocks. Must not be null.</param>
     /// <param name="fonts">The fonts to measure with. Must not be null.</param>
     /// <param name="images">The images that figures draw, or <see langword="null"/> for none (every figure then falls back to text).</param>
+    /// <param name="cancellationToken">The token of the compilation; the layout stops at the next block once it is cancelled.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="theme"/> or <paramref name="fonts"/> is null.</exception>
-    public BlockLayouter(Theme theme, FontLibrary fonts, ImageLibrary? images = null)
+    /// <exception cref="OperationCanceledException">Thrown, by the layout methods, when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public BlockLayouter(Theme theme, FontLibrary fonts, ImageLibrary? images = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(fonts);
@@ -127,6 +134,7 @@ internal sealed partial class BlockLayouter
         _theme = theme;
         _fonts = fonts;
         _images = images ?? ImageLibrary.None;
+        _cancellationToken = cancellationToken;
     }
 
     /// <summary>
@@ -331,6 +339,9 @@ internal sealed partial class BlockLayouter
     {
         for (var i = 0; i < blocks.Count; i++)
         {
+            // A block boundary: a part of thousands of blocks, or of many diagrams, stops at the next block once cancelled
+            _cancellationToken.ThrowIfCancellationRequested();
+
             // Inside a tight list item, blocks are separated by the compact item spacing instead of paragraph spacing
             if (i > 0 && frame.Tight)
             {

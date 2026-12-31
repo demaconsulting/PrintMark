@@ -72,7 +72,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, sample, "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, sample, "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -106,7 +106,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "formal-report", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "formal-report", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -159,7 +159,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -199,7 +199,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -231,7 +231,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -287,7 +287,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -312,7 +312,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out _);
@@ -349,7 +349,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "maintenance-procedure", "printmark.yaml"));
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "maintenance-procedure", "printmark.yaml"), null, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -477,7 +477,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "typeset-handbook", "printmark.yaml"), new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "typeset-handbook", "printmark.yaml"), new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
@@ -566,7 +566,7 @@ public class SampleProjectTests
         // Arrange
         var samples = RequireSamples();
         using var scope = Scope.Trusted();
-        var project = PrintMarkProject.Load(scope, Path.Join(samples, "controlled-form", "printmark.yaml"), new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "controlled-form", "printmark.yaml"), new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
 
         // Act
         var bytes = new PrintMarkCompiler().Compile(project, out var result);

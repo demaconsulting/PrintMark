@@ -309,7 +309,7 @@ public class ProjectLoaderTests
         });
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "docs/a/definition.yaml");
+        var project = PrintMarkProject.Load(host, content, "docs/a/definition.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         var twin = Assert.Single(project.Diagnostics, d => d.Message.Contains("'twin.md'", StringComparison.Ordinal));
@@ -1005,9 +1005,9 @@ public class ProjectLoaderTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var lax = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("keywords.1", "beta"), ("keywords.4", "x"), ("approver.0.name", "Sam Reed")));
-        var strict = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = MetaOf(("title.0", "x")).Meta });
-        var malformed = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("a..b", "x")));
+        var lax = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("keywords.1", "beta"), ("keywords.4", "x"), ("approver.0.name", "Sam Reed")), TestContext.Current.CancellationToken);
+        var strict = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = MetaOf(("title.0", "x")).Meta }, TestContext.Current.CancellationToken);
+        var malformed = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("a..b", "x")), TestContext.Current.CancellationToken);
 
         // Assert: the warning has no source, the valid entries applied, and the refused one changed nothing
         var warning = Assert.Single(lax.Diagnostics);
@@ -1042,10 +1042,10 @@ public class ProjectLoaderTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var repeated = PrintMarkProject.LoadFiles(scope, ["a.md", "./a.md"]);
-        var emptyPattern = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"]);
-        var emptyPatternStrict = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"], new ProjectOverrides { Strict = true });
-        var badLanguage = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("language", "not a tag")));
+        var repeated = PrintMarkProject.LoadFiles(scope, ["a.md", "./a.md"], null, TestContext.Current.CancellationToken);
+        var emptyPattern = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"], null, TestContext.Current.CancellationToken);
+        var emptyPatternStrict = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"], new ProjectOverrides { Strict = true }, TestContext.Current.CancellationToken);
+        var badLanguage = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("language", "not a tag")), TestContext.Current.CancellationToken);
 
         // Assert: a file listed twice is a PM0012 error with no source
         var repeat = Assert.Single(repeated.Diagnostics);
@@ -1086,7 +1086,7 @@ public class ProjectLoaderTests
         });
 
         // Act
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: refused with a diagnostic; the permitted file is still loaded
         Assert.True(project.HasErrors);
@@ -1261,8 +1261,8 @@ public class ProjectLoaderTests
         // Act
         using var wide = Scope.Trusted(scratch.Path);
         using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w"));
-        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
-        var fromNarrow = PrintMarkProject.Load(narrow, "p/printmark.yaml");
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var fromNarrow = PrintMarkProject.Load(narrow, "p/printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: names relative to the project folder; a file outside it keeps only its file name
         var expected = new[] { "printmark.yaml", "t.yaml", "data/r.csv", "outside.txt" };
@@ -1290,9 +1290,9 @@ public class ProjectLoaderTests
         using var wide = Scope.Trusted(scratch.Path);
         using var middle = Scope.Trusted(Path.Join(scratch.Path, "w"));
         using var inside = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
-        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml");
-        var fromMiddle = PrintMarkProject.Load(middle, "p/printmark.yaml");
-        var fromInside = PrintMarkProject.Load(inside, "printmark.yaml");
+        var fromWide = PrintMarkProject.Load(wide, "w/p/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var fromMiddle = PrintMarkProject.Load(middle, "p/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var fromInside = PrintMarkProject.Load(inside, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: below the project folder by the path below it, anything else by its file name
         var expected = new[] { "n.txt", "sub/back.txt", "deep.txt" };
@@ -1365,8 +1365,8 @@ public class ProjectLoaderTests
         // Act
         using var wide = Scope.Trusted(scratch.Path);
         using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w"));
-        var fromWide = compiler.Compile(PrintMarkProject.LoadFiles(wide, ["w/docs/a.md", "w/docs/sub/b.md"]), out _);
-        var fromNarrow = compiler.Compile(PrintMarkProject.LoadFiles(narrow, ["docs/a.md", "docs/sub/b.md"]), out _);
+        var fromWide = compiler.Compile(PrintMarkProject.LoadFiles(wide, ["w/docs/a.md", "w/docs/sub/b.md"], null, TestContext.Current.CancellationToken), out _);
+        var fromNarrow = compiler.Compile(PrintMarkProject.LoadFiles(narrow, ["docs/a.md", "docs/sub/b.md"], null, TestContext.Current.CancellationToken), out _);
 
         // Assert: identical bytes, and the names are relative to the folder the inputs share
         Assert.Equal(fromWide, fromNarrow);
@@ -1392,8 +1392,8 @@ public class ProjectLoaderTests
         // Act
         using var wide = Scope.Trusted(scratch.Path);
         using var narrow = Scope.Trusted(Path.Join(scratch.Path, "w", "p"));
-        var fromWide = compiler.Compile(PrintMarkProject.Load(wide, "w/p/printmark.yaml"), out _);
-        var fromNarrow = compiler.Compile(PrintMarkProject.Load(narrow, "printmark.yaml"), out _);
+        var fromWide = compiler.Compile(PrintMarkProject.Load(wide, "w/p/printmark.yaml", null, TestContext.Current.CancellationToken), out _);
+        var fromNarrow = compiler.Compile(PrintMarkProject.Load(narrow, "printmark.yaml", null, TestContext.Current.CancellationToken), out _);
 
         // Assert
         Assert.Equal(fromWide, fromNarrow);
@@ -1468,8 +1468,8 @@ public class ProjectLoaderTests
         using var scope = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Follow, AllowHardLinks = true });
 
         // Act
-        var twice = PrintMarkProject.Load(scope, "twice.yaml");
-        var output = PrintMarkProject.Load(scope, "out.yaml");
+        var twice = PrintMarkProject.Load(scope, "twice.yaml", null, TestContext.Current.CancellationToken);
+        var output = PrintMarkProject.Load(scope, "out.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains(twice.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("listed more than once", StringComparison.Ordinal));
@@ -1639,7 +1639,7 @@ public class ProjectLoaderTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] }, TestContext.Current.CancellationToken);
 
         // Assert: loaded without a problem, the font path names the base folder, and the font is loaded
         Assert.Empty(project.Diagnostics);
@@ -1665,7 +1665,7 @@ public class ProjectLoaderTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] }, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
 
         // Assert: the path names the base folder of the theme (not the file beside the Markdown), and the image is drawn
@@ -1726,7 +1726,7 @@ public class ProjectLoaderTests
         });
 
         // Act
-        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] }, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
 
         // Assert: no exception, the problem is the image problem that names the refused file, and nothing is drawn
@@ -1821,7 +1821,7 @@ public class ProjectLoaderTests
         var source = MarkdownSource.FromFile(scope, $"docs/{set}/title.txt");
 
         // Act: parse it and read its front matter like the loader does
-        var parsed = MarkdownParser.Parse([source]);
+        var parsed = MarkdownParser.Parse([source], cancellationToken: TestContext.Current.CancellationToken);
         var front = Assert.Single(parsed.FrontMatter);
         var diagnostics = new List<Diagnostic>();
         var meta = DocumentMetadata.FromRoot(
@@ -1860,12 +1860,12 @@ public class ProjectLoaderTests
         using var content = Scope.Contained(scratch.Path, ["docs"]);
 
         // Act
-        var ok = PrintMarkProject.Load(host, content, "build/printmark.yaml");
-        var outside = PrintMarkProject.Load(host, content, "build/outside.yaml");
-        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml");
-        var pandoc = PrintMarkProject.Load(host, content, "build/defaults.yaml");
-        var sameScope = PrintMarkProject.Load(host, "build/printmark.yaml");
-        var confined = PrintMarkProject.Load(content, "build/printmark.yaml");
+        var ok = PrintMarkProject.Load(host, content, "build/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var outside = PrintMarkProject.Load(host, content, "build/outside.yaml", null, TestContext.Current.CancellationToken);
+        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml", null, TestContext.Current.CancellationToken);
+        var pandoc = PrintMarkProject.Load(host, content, "build/defaults.yaml", null, TestContext.Current.CancellationToken);
+        var sameScope = PrintMarkProject.Load(host, "build/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var confined = PrintMarkProject.Load(content, "build/printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: the host project loads its content
         Assert.Empty(ok.Diagnostics);
@@ -1900,10 +1900,10 @@ public class ProjectLoaderTests
         using var elsewhere = Scope.Trusted(Path.Join(scratch.Path, "other"));
 
         // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml"));
-        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml"));
-        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " "));
-        var mismatch = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml"));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml", null, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " ", null, TestContext.Current.CancellationToken));
+        var mismatch = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml", null, TestContext.Current.CancellationToken));
         Assert.Equal("contentScope", mismatch.ParamName);
         Assert.Contains("same base folder", mismatch.Message, StringComparison.Ordinal);
     }
@@ -1928,8 +1928,8 @@ public class ProjectLoaderTests
         using var content = Scope.Contained(scratch.Path, ["docs"]);
 
         // Act
-        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
-        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] });
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }, TestContext.Current.CancellationToken);
+        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] }, TestContext.Current.CancellationToken);
 
         // Assert: the font and the image were read at load; both files are embedded, named relative to the project
         Assert.Empty(project.Diagnostics);
@@ -1961,9 +1961,9 @@ public class ProjectLoaderTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var project = PrintMarkProject.Load(scope, scope, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/host.yaml")] });
-        var plain = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml");
-        var unreadable = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/missing.yaml"), new ThemeSource("themes/text.yaml", "printmark-theme: 1\n")] });
+        var project = PrintMarkProject.Load(scope, scope, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/host.yaml")] }, TestContext.Current.CancellationToken);
+        var plain = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml", null, TestContext.Current.CancellationToken);
+        var unreadable = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/missing.yaml"), new ThemeSource("themes/text.yaml", "printmark-theme: 1\n")] }, TestContext.Current.CancellationToken);
 
         // Assert: every file once, in the order they were read (the file that both chains extend is listed where it was first read)
         Assert.Empty(project.Diagnostics);

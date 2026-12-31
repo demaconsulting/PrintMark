@@ -232,7 +232,7 @@ public class SvgTranslatorFontWeightTests
             """;
 
         // Act
-        var translated = SvgTranslator.TryTranslate(svg, 200, 100, fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason);
+        var translated = SvgTranslator.TryTranslate(svg, 200, 100, fonts, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: four runs in the nearest faces, and nothing reported by the library
         Assert.True(translated, reason);

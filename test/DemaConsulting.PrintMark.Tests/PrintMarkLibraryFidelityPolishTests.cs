@@ -650,7 +650,7 @@ public class PrintMarkLibraryFidelityPolishTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var bad = PrintMarkProject.Load(scope, "printmark.yaml");
+        var bad = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert: six wrong values, each an error PM0012 of the theme file at the line of the value
         Assert.True(bad.HasErrors);
@@ -672,7 +672,7 @@ public class PrintMarkLibraryFidelityPolishTests
         Assert.All(unknown, warning => Assert.Equal(DiagnosticSeverity.Warning, warning.Severity));
 
         // Assert: the same keys with valid values compile without a finding
-        var good = PrintMarkProject.Load(scope, "good-project.yaml");
+        var good = PrintMarkProject.Load(scope, "good-project.yaml", null, TestContext.Current.CancellationToken);
         Assert.False(good.HasErrors, string.Join("; ", good.Diagnostics.Select(d => d.Message)));
         var bytes = new PrintMarkCompiler().Compile(good, out var result);
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);

@@ -193,7 +193,7 @@ public class FieldTemplateLocationTests
     {
         // Arrange
         var theme = Bind("page-templates:\n  default:\n    header:\n      all: {left: \"Doc {docnumber}\"}\n");
-        var document = MarkdownParser.Parse([new MarkdownSource("a.md", "# Intro\n\ntext\n")]).Document;
+        var document = MarkdownParser.Parse([new MarkdownSource("a.md", "# Intro\n\ntext\n")], cancellationToken: TestContext.Current.CancellationToken).Document;
         PartInput[] parts = [new PartInput("body", 0, null, false, document)];
 
         // Act
@@ -266,7 +266,7 @@ public class FieldTemplateLocationTests
         File.WriteAllText(Path.Join(scratch.Path, "t.yaml"), "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all: {left: \"Doc {docnumber}\"}\n");
         File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), $"printmark: 1\nstrict: {(strict ? "true" : "false")}\ntheme: [t.yaml]\nfiles: [a.md]\nmetadata:\n  title: T\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         _ = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
@@ -303,7 +303,7 @@ public class FieldTemplateLocationTests
             Path.Join(scratch.Path, "printmark.yaml"),
             $"printmark: 1\nstrict: {(strict ? "true" : "false")}\ntheme: [t.yaml]\nmetadata:\n  title: T\n  author: [{{name: Ann}}]\n  approver: []\nparts: [{{id: body, files: [a.md]}}, {{id: sign, kind: signatories}}]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act
         _ = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);

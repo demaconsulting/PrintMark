@@ -614,7 +614,7 @@ public class FigureLayoutTests
     public void LayoutSubsystem_FigureFallback_NoLibrary_FilesFallBackDiagramsWork()
     {
         // Arrange
-        var parsed = MarkdownParser.Parse([new MarkdownSource("doc.md", "![A file](pic.png)\n\n```mermaid\ngraph LR\n  A --> B\n```\n")]);
+        var parsed = MarkdownParser.Parse([new MarkdownSource("doc.md", "![A file](pic.png)\n\n```mermaid\ngraph LR\n  A --> B\n```\n")], cancellationToken: TestContext.Current.CancellationToken);
 
         // Act
         var layout = Paginator.Paginate(parsed.Document, Default, FontLibrary.Default, "Test");

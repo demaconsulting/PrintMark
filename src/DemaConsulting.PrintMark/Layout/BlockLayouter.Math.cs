@@ -73,7 +73,7 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     Gets the renderer of the equations of this layout.
     /// </summary>
-    private MathRenderer Equations => _equations ??= new MathRenderer(_fonts);
+    private MathRenderer Equations => _equations ??= new MathRenderer(_fonts, _cancellationToken);
 
     /// <summary>
     ///     Adds an inline equation to the items of a paragraph, or its TeX source when it cannot be drawn.

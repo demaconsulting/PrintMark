@@ -93,3 +93,24 @@ sections:
                   These are programming errors of the caller, not problems of a document; they must surface at once.
                 tests:
                   - MathRenderer_Render_BadArguments_Throw
+
+              - id: PrintMark-MathRenderer-Cancellation-Token
+                title: >-
+                  The MathRenderer shall end a call whose cancellation token is cancelled with an
+                  OperationCanceledException before it draws the equation, where the same call with a live token draws
+                  it.
+                justification: |
+                  An equation is drawn through CanvasNet, which can take long for a large formula; a document can hold
+                  many, so the token that the layouter gives must stop the drawing of the next one.
+                tests:
+                  - MathRenderer_Render_CancelledToken_ThrowsAndIsNotAProblemOfTheEquation
+
+              - id: PrintMark-MathRenderer-Cancellation-NotAProblem
+                title: >-
+                  The MathRenderer shall not report a cancellation as a problem of the equation: it throws the
+                  OperationCanceledException and keeps nothing for the cancelled equation.
+                justification: |
+                  A cancellation that was reported as a problem of the TeX would show the author an error that is not
+                  theirs, write the TeX source in place of the equation, and hide the cancellation from the host.
+                tests:
+                  - MathRenderer_Render_CancelledToken_ThrowsAndIsNotAProblemOfTheEquation

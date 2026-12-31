@@ -783,3 +783,15 @@ sections:
                 tests:
                   - SvgTranslator_TryTranslate_SameInput_SameDrawing
                   - SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings
+
+              - id: PrintMark-SvgTranslator-Cancellation-EmbeddedImages
+                title: >-
+                  The SvgTranslator shall give the cancellation token that it is given to the decoding of a PNG or JPEG
+                  file that the SVG embeds, and shall end the translation with an OperationCanceledException when that
+                  token is cancelled, never with a reason that the SVG cannot be drawn as vectors.
+                justification: |
+                  The decoding of an embedded image is the work of the translation that can take long (CanvasNet decodes
+                  the pixels), and a cancellation that became a reason would send the picture to the pixel fallback and
+                  hide the cancellation from the host.
+                tests:
+                  - SvgTranslator_TryTranslate_ImageWithACancelledToken_ThrowsInsteadOfReturningAReason

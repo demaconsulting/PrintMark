@@ -123,7 +123,7 @@ public class PrintMarkCompilerReadLogTests
         var log = new FileReadLog();
 
         // Act
-        var project = PrintMarkProject.Load(scope, projectFile, new ProjectOverrides { ReadLog = log });
+        var project = PrintMarkProject.Load(scope, projectFile, new ProjectOverrides { ReadLog = log }, TestContext.Current.CancellationToken);
         var pdf = new PrintMarkCompiler(new CompileOptions { ReadLog = log }).Compile(project, out var result);
 
         // Assert: the compilation succeeded, and the file of the kind is a read file
@@ -148,7 +148,7 @@ public class PrintMarkCompilerReadLogTests
         var path = Path.Join(scratch.Path, readFile);
         var before = File.ReadAllBytes(path);
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, projectFile);
+        var project = PrintMarkProject.Load(scope, projectFile, null, TestContext.Current.CancellationToken);
 
         // Act & Assert: the output path is that file, so nothing is written
         var exception = Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, readFile));
@@ -169,7 +169,7 @@ public class PrintMarkCompilerReadLogTests
         var linked = scratch.CanCreateLink(LinkKind.HardLink, out var reason) && scratch.TryCreateLink(LinkKind.HardLink, "link.pdf", "inc.cs", out _, out reason);
         Assert.True(linked, reason);
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, projectFile);
+        var project = PrintMarkProject.Load(scope, projectFile, null, TestContext.Current.CancellationToken);
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "link.pdf"));
@@ -241,7 +241,7 @@ public class PrintMarkCompilerReadLogTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         WriteProject(scratch, "image");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
 
         // Act & Assert: the project kept its own log, which the overload that writes a file asks
         Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "pic.svg"));
@@ -285,7 +285,7 @@ public class PrintMarkCompilerReadLogTests
         var path = Path.Join(scratch.Path, "override.yaml");
         var before = File.ReadAllBytes(path);
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromFile(scope, "override.yaml")] });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromFile(scope, "override.yaml")] }, TestContext.Current.CancellationToken);
 
         // Act & Assert
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
@@ -339,7 +339,7 @@ public class PrintMarkCompilerReadLogTests
         // Act & Assert
         if (inProject)
         {
-            var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] });
+            var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] }, TestContext.Current.CancellationToken);
             Assert.Throws<ArgumentException>(() => new PrintMarkCompiler().Compile(project, scope, "host.yaml"));
         }
         else

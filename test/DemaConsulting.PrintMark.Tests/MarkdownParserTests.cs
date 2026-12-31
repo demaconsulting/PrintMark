@@ -29,7 +29,7 @@ public class MarkdownParserTests
     public void MarkdownParser_Parse_NullSources_ThrowsArgumentNullException()
     {
         // Act / Assert: null is a programming error
-        Assert.Throws<ArgumentNullException>(() => MarkdownParser.Parse(null!));
+        Assert.Throws<ArgumentNullException>(() => MarkdownParser.Parse(null!, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public class MarkdownParserTests
         MarkdownSource[] sources = [null!];
 
         // Act / Assert: the null element is rejected
-        Assert.Throws<ArgumentException>(() => MarkdownParser.Parse(sources));
+        Assert.Throws<ArgumentException>(() => MarkdownParser.Parse(sources, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public class MarkdownParserTests
     public void MarkdownParser_Parse_NoSources_ReturnsEmptyDocument()
     {
         // Act: parse an empty list
-        var result = MarkdownParser.Parse([]);
+        var result = MarkdownParser.Parse([], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: nothing in, nothing out
         Assert.Empty(result.Document.SourceNames);
@@ -784,7 +784,7 @@ public class MarkdownParserTests
         var source = new MarkdownSource("a.md", "---\ntitle: T\nsubtitle: S\n---\n# Head\n");
 
         // Act
-        var result = MarkdownParser.Parse([source, new MarkdownSource("b.md", "No front matter.\n")]);
+        var result = MarkdownParser.Parse([source, new MarkdownSource("b.md", "No front matter.\n")], cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: one block, offset 1 (line 1 of the text is line 2 of the file), document has only the heading and text
         var front = Assert.Single(result.FrontMatter);
@@ -1201,7 +1201,7 @@ public class MarkdownParserTests
         ];
 
         // Act
-        var result = MarkdownParser.Parse(sources);
+        var result = MarkdownParser.Parse(sources, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: every identifier is non-empty and no two are equal
         var ids = result.Document.Blocks.Cast<Heading>().Select(h => h.Id).ToList();
@@ -1223,7 +1223,7 @@ public class MarkdownParserTests
         ];
 
         // Act
-        var result = MarkdownParser.Parse(sources);
+        var result = MarkdownParser.Parse(sources, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: blocks follow source order with their own names and lines, and the ids differ
         Assert.Equal(["a.md", "b.md"], result.Document.SourceNames);
@@ -1242,7 +1242,7 @@ public class MarkdownParserTests
         MarkdownSource[] sources = [new("a.md", "plain\n"), new("b.md", "x\n\n<div>h</div>\n")];
 
         // Act
-        var result = MarkdownParser.Parse(sources);
+        var result = MarkdownParser.Parse(sources, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert: the warning names b.md and the line of the table
         var diagnostic = Assert.Single(result.Diagnostics);

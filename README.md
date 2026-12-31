@@ -277,6 +277,12 @@ if (!project.HasErrors)
 }
 ```
 
+To stop a load or a compilation that nobody waits for any more, or to show where a long one is, use the overloads that
+take a `CancellationToken` (`PrintMarkProject.Load(scope, path, null, token)`, `Compile(sources, stream, null, token)`)
+and, for `Compile`, an `IProgress<CompileProgress>` (the phase, the part, and the page). The signatures of earlier
+versions are kept, so existing binaries keep working. A cancelled call throws an `OperationCanceledException` and writes
+nothing; see [Library usage][link-guide-library].
+
 To style a document from code, give the compiler a theme as text (a `ThemeSource` can also be read from a stream or a
 file; `ProjectOverrides.Themes` does the same for a project):
 

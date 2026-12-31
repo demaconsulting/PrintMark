@@ -153,9 +153,9 @@ public class PrintMarkCompilerPdfPropertiesTests
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
-        var lenient = PrintMarkProject.Load(scope, "lenient.yaml");
-        var strict = PrintMarkProject.Load(scope, "strict.yaml");
-        var late = PrintMarkProject.Load(scope, "late.yaml");
+        var lenient = PrintMarkProject.Load(scope, "lenient.yaml", null, TestContext.Current.CancellationToken);
+        var strict = PrintMarkProject.Load(scope, "strict.yaml", null, TestContext.Current.CancellationToken);
+        var late = PrintMarkProject.Load(scope, "late.yaml", null, TestContext.Current.CancellationToken);
 
         // Assert
         var note = Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Message.Contains("{who}", StringComparison.Ordinal));

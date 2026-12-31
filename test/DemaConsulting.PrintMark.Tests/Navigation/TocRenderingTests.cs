@@ -140,7 +140,7 @@ public class TocRenderingTests
             "printmark: 1\nheading-numbers: {enabled: true}\ntoc: {depth: 2}\nparts:\n  - {id: toc, kind: toc}\n  - {id: lot, kind: list-of-tables}\n  - {id: body, files: [a.md, b.md]}\n");
 
         // Act
-        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml");
+        var project = PrintMarkProject.Load(folder.Scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
         var bytes = new PrintMarkCompiler().Compile(project, out var result);
 
         // Assert

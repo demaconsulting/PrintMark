@@ -389,3 +389,20 @@ The repeated runs for cross-references are in `Layout/PaginatorCrossReferenceTes
   once), and a table with a repeated header whose header has an equation has the picture of the header in the structure
   on the first page and, on every page that continues the table, a copy that is decoration (no element), one picture on
   each page, with nothing reported.
+
+#### Cancellation and progress (`Layout/PaginatorCancellationTests.cs`)
+
+The tests lay out parts of several pages with a `CompileControl` whose sink records the reports and cancels the token at
+a chosen one (`RecordingProgress`): the paginator reports synchronously, so the cancel happens at a known report.
+
+- `Paginator_Paginate_LiveControl_ReportsEveryPartAndPageAndChangesNothing` (`PrintMark-Paginator-Progress-Parts`,
+  `-Pages`, `-NoEffect`): a layout with a control that is never cancelled has the page count of a layout without one,
+  reports each part once and each page once in order with the part of the page (`part0` first, `part1` last), and has
+  `PartCount` 2. The repeat of the reports when the layout runs again is observed through the whole pipeline (the
+  Compiler scenario `PrintMarkCompiler_Compile_Progress_ForwardReference_RepeatsLayoutAndPaginationButNotRendering`).
+- `Paginator_Paginate_CancelledAtTheFirstPart_Throws` (`PrintMark-Paginator-Cancellation-AtParts`): the cancel at the
+  `Layout` report of part 1 ends the layout, and part 2 is never announced.
+- `Paginator_Paginate_CancelledAtTheFirstPage_Throws` (`PrintMark-Paginator-Cancellation-AtPages`): the cancel at the
+  `Pagination` report of page 1 ends the second pass; every part was announced and no second page.
+- `Paginator_Paginate_CancelledBeforeTheFirstRun_ThrowsWithoutAReport` (`PrintMark-Paginator-Cancellation-BeforeRun`): a
+  token that is cancelled before the layout ends it before the first run with no report.
