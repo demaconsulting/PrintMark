@@ -357,6 +357,31 @@ the exit code is 1, and no PDF file is written. This scenario is tested by
 compiled twice in one process, on one runtime, into two output files; the two files are identical byte for byte. The
 test makes no claim across runtimes. This scenario is tested by `CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes`.
 
+**CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile**: The command is run on one Markdown file with
+`--creation-date 2026-03-01T12:00:00+01:00`, `--modification-date 2026-03-02T08:30:00Z`, and `--document-id` with 32
+hexadecimal digits; the PDF file has the creation date with its offset, the modification date, and the identifier as the
+first part of the `/ID` of the trailer. This scenario is tested by
+`CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile`.
+
+**CompileCommand_Run_DeterminismOptionsWithProjectAndStrict_AreWrittenToTheFile**: A native project, and the Markdown
+file of it with `--strict` (which goes through the project machinery), are compiled with `--creation-date 2026-03-01`
+and `--document-id`; both files have midnight UTC as the creation date and as the modification date (which was not
+given), and the identifier. This scenario is tested by
+`CompileCommand_Run_DeterminismOptionsWithProjectAndStrict_AreWrittenToTheFile`.
+
+**CompileCommand_Run_ModificationDateAlone_IsTheOnlyDate**: With `--modification-date` only, the file has no creation
+date and the modification date. This scenario is tested by `CompileCommand_Run_ModificationDateAlone_IsTheOnlyDate`.
+
+**CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails**: With
+`SOURCE_DATE_EPOCH=1700000000` and `--creation-date 2026-03-01T00:00:00Z` the file has the date of the option; with the
+variable alone it has the date of the variable; with `SOURCE_DATE_EPOCH=soon` and the option the run exits with code 1
+with the error of the variable and writes no file. This scenario is tested by
+`CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails`.
+
+**CompileCommand_Run_DeterminismOptions_GiveIdenticalBytesOnRepeat**: The same input with the three options compiled
+twice, with compressed streams, gives two files that are identical byte for byte. This scenario is tested by
+`CompileCommand_Run_DeterminismOptions_GiveIdenticalBytesOnRepeat`.
+
 **CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven**: Plain Markdown files are compiled with a `--theme`
 file that sets A5 pages, with and without `--page-size letter`; with the option the pages are US Letter and without it
 they are A5, confirming that the page size counts only when it was given. This scenario is tested by

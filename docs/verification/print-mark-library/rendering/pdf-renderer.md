@@ -56,6 +56,13 @@ failure.
   the information dictionary producer (PDF/A requires the two to agree), next to the identification and the checkers.
 - `PdfRenderer_Render_CreationDate_IsWrittenToTheSecondWithOffset`: the date is in both places to the whole second with
   its offset, and the modification date is the same.
+- `PdfRenderer_Render_ModificationDate_IsItsOwnValueDefaultsToCreationAndCanStandAlone`
+  (`PrintMark-PdfRenderer-ModificationDate`): a modification date with another offset than the creation date is in both
+  places with its own value; without one the creation date is the modification date in both places; a modification date
+  alone is written alone.
+- `PdfRenderer_Render_DocumentId_IsThePermanentPartOfTheFileIdentifier` (`PrintMark-PdfRenderer-DocumentId`): the first
+  part of the `/ID` of the trailer is the identifier for one page and for two pages, the second part differs with the
+  content, and without an identifier the first part is not the identifier while the second is unchanged by setting it.
 - `PdfRenderer_Render_Metadata_EscapesUserTextAndKeepsValidCharacters`: markup characters stay as text in a well-formed
   packet, a control character, an unpaired surrogate, and U+FFFE are dropped, and U+FFFD and an emoji are kept.
 - `PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields`: without author, subject, keywords, and date

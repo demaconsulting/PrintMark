@@ -92,6 +92,19 @@ converted by a switch on the lower-cased text, else the message is
 an `ArgumentException` that `Program` reports as one `Error:` line before any file is read. The property is a copy of
 the parser's map.
 
+**CreationDate**, **ModificationDate**: `DateTimeOffset?` — the `--creation-date` and `--modification-date` options;
+`null` by default. The parser accepts exactly `yyyy-MM-ddTHH:mm:ssZ`, `yyyy-MM-ddTHH:mm:ss±hh:mm` (the offset is
+kept), and `yyyy-MM-dd` (midnight UTC), after trimming, with the invariant culture and no local time zone, so that no
+value depends on the machine; any other value (including a time without an offset and a fraction of a second) is
+`--creation-date requires a date such as 2026-03-01T12:00:00Z, 2026-03-01T12:00:00+01:00, or 2026-03-01, not 'x'`. A
+later option replaces the earlier one. `CompileCommand` takes the creation date from the context before
+`SOURCE_DATE_EPOCH`.
+
+**DocumentId**: `string?` — the `--document-id` option, exactly 32 hexadecimal digits of either case (trimmed, kept as
+written); `null` by default; any other value is `--document-id requires exactly 32 hexadecimal digits, not 'x'`. A
+missing value is `--{name} requires a date argument` (or `a 32-digit hexadecimal argument`). Every failure is an
+`ArgumentException` that `Program` reports as one `Error:` line before any file is read.
+
 **ThemeFiles**: `IReadOnlyList<string>` — the values of the `--theme` options in the order given; empty by default. They
 apply after the theme files of a project and below its overrides.
 

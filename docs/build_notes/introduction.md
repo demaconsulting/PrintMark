@@ -44,6 +44,17 @@ This build notes report covers:
   library and the command line refuse a code that is not in `DiagnosticCatalog`, and a project file only warns about
   one (`PM0012`). Without an override nothing changes: no diagnostic, severity, exit code, or PDF is different. The new
   help card `errors/severity` describes it.
+- Determinism is documented and the fields that vary can be fixed (issue #122). `CompileOptions.ModificationDate`
+  (default: the creation date, as before) and `CompileOptions.DocumentId` (exactly 32 hexadecimal digits; it sets the
+  first part of the file identifier, and the second part stays derived from the content) join `CreationDate`, and the
+  tool has `--creation-date`, `--modification-date`, and `--document-id` (a date is `2026-03-01T12:00:00Z`, with an
+  offset, or `2026-03-01`; `--creation-date` beats `SOURCE_DATE_EPOCH`). A project file has no key for them. The
+  guarantee is now stated exactly, in the new help card `project/determinism` and in the user guide: the same bytes on
+  any machine and operating system for one PrintMark version (with the package versions it was built with) on one .NET
+  runtime, and across .NET runtimes when the streams are not compressed (`CompressStreams = false`); not across
+  PrintMark versions (the producer text carries the version), and not with `UseSystemFonts`. The tests pin the SHA-256
+  digest of an uncompressed file. Without the new options nothing changes: every document that was built with the
+  previous version is byte for byte the same.
 
 ## Behavior Changes in 0.2.0
 

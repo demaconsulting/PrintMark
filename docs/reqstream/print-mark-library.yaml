@@ -946,22 +946,29 @@ sections:
 
       - id: PrintMark-Lib-Deterministic
         title: >-
-          The library shall produce byte-identical output for identical sources and options on the same .NET runtime
-          and the same library version (the version is written to the file as the producer), without reading the
-          clock, the machine, the user, or random values (a creation date is recorded only when the
+          The library shall produce byte-identical output for identical sources and options on every machine and
+          operating system, for one library version (the version is written to the file as the producer) with the
+          package versions it was built with, on the same .NET runtime, and on different .NET runtimes when the streams
+          are not compressed (`CompressStreams` false), without reading the clock, the machine, the user, the time zone,
+          the culture, or random values (a creation date is recorded only when the
           options supply one, with the single exception that PDF/A and attachments need a date: then the date of the
           metadata, else the fixed date 1970-01-01 with an information, PM0033, is recorded), and shall produce
           equivalent output, with the same decoded content, but not necessarily the same bytes, on different .NET
-          runtimes.
+          runtimes when the streams are compressed, and shall not promise identical bytes across library versions or
+          with `UseSystemFonts`.
         tags: [system]
         justification: |
-          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
+          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on, and a host
+          that stores and seals documents needs to know exactly what it can rely on. The output
           records a creation date only when the caller supplies one, so no clock reading can make two runs differ; a
           PDF/A file and embedded files cannot do without a date, so a fixed date stands in, reported to the author,
           instead of the clock. The producer names the library version, which is fixed for one build, so it never
-          makes two runs of the same build differ; a new version of the library changes it on purpose.
-          Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
-          the same content, so the library promises identical bytes per runtime and identical content across runtimes.
+          makes two runs of the same build differ; a new version of the library changes it on purpose. Two .NET
+          runtimes can compress the streams of a file differently while both results are valid and decode to
+          the same content, so the library promises identical bytes per runtime, identical bytes across runtimes
+          without compression (which one pinned digest of an uncompressed file, checked on every operating system and
+          both runtimes, demonstrates), and identical content across runtimes with it. The fonts of the machine are
+          outside the promise because they are the one input that the library does not bundle.
         children:
           - PrintMark-Layout-Determinism
           - PrintMark-Rendering-Determinism
@@ -974,6 +981,32 @@ sections:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
           - PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
+          - PrintMarkLibrary_Determinism_FixedInputs_TwoCompilesGiveIdenticalBytes
+          - PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes
+          - PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes
+          - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
+
+      - id: PrintMark-Lib-DeterminismOptions
+        title: >-
+          The library shall let a host fix the modification date and the document identifier of the PDF file
+          (`CompileOptions.ModificationDate` and `CompileOptions.DocumentId`) next to the creation date: the
+          modification date defaults to the effective creation date and is written to the information dictionary and
+          the XMP metadata, the document identifier is exactly 32 hexadecimal digits that become the permanent part of
+          the file identifier while its changing part stays derived from the content, a value that is not 32
+          hexadecimal digits is refused with an ArgumentException, and a host that sets neither gets the bytes that it
+          got before.
+        tags: [system]
+        justification: |
+          A host that stores and seals documents needs the fields that would otherwise vary under its control: a
+          modification date that differs from the creation date, and an identifier that is stable across revisions of
+          one document. The permanent part of the file identifier is what a PDF file offers for that, and keeping the
+          changing part derived from the content means that two files with one identifier are still told apart.
+        children:
+          - PrintMark-Compiler-ModificationDate
+          - PrintMark-Compiler-DocumentId
+          - PrintMark-Rendering-ModificationDateAndId
+        tests:
+          - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
 
       - id: PrintMark-Lib-Metadata
         title: >-

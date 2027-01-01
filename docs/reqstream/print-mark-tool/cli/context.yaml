@@ -157,6 +157,28 @@ sections:
                   - Context_Create_SeverityOption_BadValue_ThrowsArgumentException
                   - Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException
 
+              - id: PrintMark-Context-DeterminismOptions
+                title: >-
+                  The Context class shall take `--creation-date` and `--modification-date` as dates
+                  (`yyyy-MM-ddTHH:mm:ssZ`, `yyyy-MM-ddTHH:mm:ss+hh:mm` with the offset kept, or `yyyy-MM-dd` as midnight
+                  UTC, to the whole second, surrounding white space ignored) and `--document-id` as exactly 32
+                  hexadecimal digits in either case, keep the last value of a repeated option, leave all three unset
+                  without the options, and reject a time without an offset, a fraction of a second, a date that does not
+                  exist, text, a number of seconds, an identifier of another length or with another character, and a
+                  missing value, each with a message that names the option and the value.
+                justification: |
+                  A date without an offset would depend on the time zone of the machine, and an identifier of the wrong
+                  length would be written wrongly; both are refused before any file is read, so that a build never
+                  silently differs.
+                tests:
+                  - Context_Create_NoDeterminismOptions_HasNoValues
+                  - Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset
+                  - Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue
+                  - Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException
+                  - Context_Create_DocumentId_AcceptsThirtyTwoHexDigits
+                  - Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue
+                  - Context_Create_RepeatedDeterminismOptions_KeepTheLastValue
+
               - id: PrintMark-Context-Theme
                 title: >-
                   The Context class shall take every `--theme` option as a theme file, keep the theme files in

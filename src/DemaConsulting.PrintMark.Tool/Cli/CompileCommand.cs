@@ -457,11 +457,15 @@ internal static class CompileCommand
     }
 
     /// <summary>
-    ///     Reads the creation date from the <c>SOURCE_DATE_EPOCH</c> environment variable.
+    ///     Reads the creation date: the <c>--creation-date</c> option when given, else the <c>SOURCE_DATE_EPOCH</c>
+    ///     environment variable.
     /// </summary>
     /// <param name="context">The context for error output.</param>
-    /// <param name="creationDate">Receives the date, or <see langword="null"/> when the variable is not set.</param>
+    /// <param name="creationDate">Receives the date, or <see langword="null"/> when neither is given.</param>
     /// <returns><see langword="false"/> when the variable is set to something other than a date; an error was reported.</returns>
+    /// <remarks>
+    ///     The variable is checked even when the option overrides it, so a bad value of the environment is never hidden.
+    /// </remarks>
     private static bool TryGetCreationDate(Context context, out DateTimeOffset? creationDate)
     {
         creationDate = null;
@@ -470,6 +474,7 @@ internal static class CompileCommand
         var value = Environment.GetEnvironmentVariable(SourceDateEpochVariable);
         if (string.IsNullOrWhiteSpace(value))
         {
+            creationDate = context.CreationDate;
             return true;
         }
 
@@ -479,7 +484,7 @@ internal static class CompileCommand
         if (long.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             && seconds <= maxSeconds)
         {
-            creationDate = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            creationDate = context.CreationDate ?? DateTimeOffset.FromUnixTimeSeconds(seconds);
             return true;
         }
 
@@ -508,6 +513,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
+            ModificationDate = context.ModificationDate,
+            DocumentId = context.DocumentId,
             SeverityOverrides = context.SeverityOverrides,
             Resources = context.Files,
             UseSystemFonts = context.SystemFonts,
@@ -532,6 +539,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
+            ModificationDate = context.ModificationDate,
+            DocumentId = context.DocumentId,
             Resources = context.Files,
             UseSystemFonts = context.SystemFonts,
             ReadLog = context.Reads

@@ -350,10 +350,12 @@ namespace DemaConsulting.PrintMark;
 /// Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} pages, success: {result.Success}");
 /// </code>
 ///     <para>
-///         Reproducible output. PrintMark never reads the clock, the machine, the user, or a random value: the same
-///         sources, themes, and options give the same bytes on the same .NET runtime. A creation date is recorded only
+///         Reproducible output. PrintMark never reads the clock, the machine, the user, the time zone, the culture, or a
+///         random value: the same sources, themes, and options give the same bytes for one PrintMark version on any
+///         machine and operating system, on the same .NET runtime. A creation date is recorded only
 ///         when <c>CompileOptions.CreationDate</c> (or, for PDF/A and attachments, the <c>date</c> metadata) supplies one;
 ///         a host that wants the date of the source, as reproducible builds do, reads <c>SOURCE_DATE_EPOCH</c> itself.
+///         <c>ModificationDate</c> and <c>DocumentId</c> fix the modification date and the file identifier.
 ///         Two .NET runtimes can compress the streams of the file differently: for a file that is identical on every
 ///         runtime set <c>CompressStreams</c> to <c>false</c> (a larger file).
 ///     </para>

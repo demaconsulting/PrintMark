@@ -475,6 +475,25 @@ with an independent reader.
   reports `PM0033` as an information, two compilations are identical (so no clock value is used), and a file without
   PDF/A and without a date has no date and no `PM0033` (`PrintMark-Lib-Deterministic`, and `PrintMark-Lib-Metadata` for
   the date that the file records).
+- `PrintMarkLibrary_Determinism_FixedInputs_TwoCompilesGiveIdenticalBytes` (`PrintMark-Lib-Deterministic`): the fixed
+  document compiled twice by separate compilers is identical for four option sets: compressed with both dates and an
+  identifier, uncompressed with a creation date, PDF/A-3b with attached sources, a date, and an identifier, and PDF/A-3u
+  with attached sources and no date at all.
+- `PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes` (`PrintMark-Lib-Deterministic`): the pinned fixture
+  compiled under the cultures `tr-TR`, `de-DE`, and `ar-SA` is identical to the invariant-culture file; a host without
+  the culture data has nothing to vary and the scenario returns.
+- `PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes` (`PrintMark-Lib-Deterministic`): the same
+  project (PDF/A-3b, attached sources) in a folder three levels deep and in a folder of another name compiles to the
+  same bytes.
+- `PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest` (`PrintMark-Lib-Deterministic`,
+  `PrintMark-Lib-DeterminismOptions`): a fixed document (headings, inline formatting, lists, a table, a highlighted code
+  block, a footnote, and a quotation) compiled without compression, with a creation date, a modification date, a
+  document identifier, and a fixed producer text (the version of the build is not fixed) has the SHA-256 digest that the
+  test pins. The test project targets .NET 10 and .NET 11 and the continuous integration runs it on Windows, Linux, and
+  macOS, so the one constant is the evidence that an uncompressed file does not depend on the runtime or the operating
+  system; the message of a failure prints the new digest and says that a difference across runtimes is a defect, while a
+  difference after a change of the output (a new PrintMark, PdfKit, Fonts, or Markdig version) is expected and the
+  constant is replaced. The digest was checked on .NET 10 and .NET 11 on Windows when it was set.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.

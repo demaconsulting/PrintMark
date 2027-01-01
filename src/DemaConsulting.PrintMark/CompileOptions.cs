@@ -13,12 +13,19 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="NumberHeadings"/>) decide how the pages look.
 ///     </para>
 ///     <para>
-///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
-///         <see cref="CreationDate"/> is set, with one exception: PDF/A and embedded files need a date, so with
-///         <see cref="PdfA"/> or <see cref="AttachSources"/> and no date from the options or the <c>date</c> metadata the
-///         fixed date 1970-01-01 is recorded (and reported as PM0033). Either way the same input and options give the
-///         same bytes on every run on the same .NET runtime. Two runtimes can compress the streams of the file
-///         differently: the output is then equivalent (the same decoded content) but not necessarily byte-identical.
+///         <b>Reproducible output.</b> PrintMark never reads the clock, the machine, the user, the time zone, the
+///         culture, or the working folder, and uses no random numbers. The same input and options give the same bytes on
+///         every run of one PrintMark version (with the package versions it was built with) on the same .NET runtime, on
+///         any operating system. Across .NET runtimes the bytes are identical only with
+///         <see cref="CompressStreams"/> set to <see langword="false"/>, because the runtimes can compress the same
+///         streams differently. Across PrintMark versions they are not promised to be identical (the producer text
+///         carries the version), and they are not with <see cref="UseSystemFonts"/>, which reads the fonts of the
+///         machine. The PDF file records a creation date only when <see cref="CreationDate"/> is set, with one
+///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/> or <see cref="AttachSources"/> and
+///         no date from the options or the <c>date</c> metadata the fixed date 1970-01-01 is recorded (and reported as
+///         PM0033). <see cref="ModificationDate"/> and <see cref="DocumentId"/> fix the other two values that a host
+///         that stores and seals documents usually wants to control. The help card <c>project/determinism</c> states
+///         the guarantees in full.
 ///     </para>
 ///     <para>
 ///         <b>Defaults and precedence.</b> Every option has a default that is documented on its property. Of the
@@ -204,9 +211,35 @@ public sealed class CompileOptions
     /// <remarks>
     ///     The date, or <see langword="null"/> (the default) to record no date, which keeps the output identical from run to
     ///     run. A caller that wants a date can pass a fixed one, for example from the <c>SOURCE_DATE_EPOCH</c>
-    ///     environment variable. The date is stored to the whole second.
+    ///     environment variable. The date is stored to the whole second and with its offset from UTC: the same instant
+    ///     with another offset is a different file. It is also the default of <see cref="ModificationDate"/>.
     /// </remarks>
     public DateTimeOffset? CreationDate { get; init; }
+
+    /// <summary>
+    ///     Gets the modification date to record in the PDF file.
+    /// </summary>
+    /// <remarks>
+    ///     The date, or <see langword="null"/> (the default) to record the effective creation date as the modification
+    ///     date (<see cref="CreationDate"/>, or the date that PDF/A and embedded files need), or none when the file has no
+    ///     creation date. The date is written to the information dictionary and to the XMP packet, to the whole second and
+    ///     with its offset from UTC. It does not change the date of the embedded files.
+    /// </remarks>
+    public DateTimeOffset? ModificationDate { get; init; }
+
+    /// <summary>
+    ///     Gets the permanent part of the file identifier of the PDF file, as exactly 32 hexadecimal digits (16 bytes; upper
+    ///     or lower case).
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> (the default) leaves the identifier to the PDF library, which derives it from the content
+    ///     of the file: the same content gives the same identifier and any change gives a new one. A value sets the first
+    ///     element of the <c>/ID</c> array of the file, the permanent part, which a host can use as a stable identity of a
+    ///     document across revisions; the second element stays derived from the content, so it still tells two
+    ///     different files with the same identifier apart. The compiler rejects a value that is not 32 hexadecimal digits
+    ///     with an <see cref="ArgumentException"/>.
+    /// </remarks>
+    public string? DocumentId { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether the streams of the PDF file are compressed.

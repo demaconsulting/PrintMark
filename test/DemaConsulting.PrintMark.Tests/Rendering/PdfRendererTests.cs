@@ -155,6 +155,75 @@ public class PdfRendererTests
     }
 
     /// <summary>
+    ///     Proves that a modification date of its own is written to the information dictionary and the XMP packet with its
+    ///     offset, that without one the creation date is written as the modification date, and that a modification date
+    ///     without a creation date is written alone.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_ModificationDate_IsItsOwnValueDefaultsToCreationAndCanStandAlone()
+    {
+        // Arrange
+        var created = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.FromHours(2));
+        var modified = new DateTimeOffset(2026, 3, 9, 10, 11, 12, TimeSpan.FromHours(-7));
+        var both = new RenderSettings("T", null, null, [], "en-US", created, ModificationDate: modified);
+        var creationOnly = new RenderSettings("T", null, null, [], "en-US", created);
+        var modificationOnly = new RenderSettings("T", null, null, [], "en-US", null, ModificationDate: modified);
+
+        // Act
+        using var bothPdf = Render(Layout([[]]), out _, both);
+        using var creationOnlyPdf = Render(Layout([[]]), out _, creationOnly);
+        using var modificationOnlyPdf = Render(Layout([[]]), out _, modificationOnly);
+
+        // Assert: its own value, in both places
+        Assert.Equal((created, modified), (bothPdf.Document.Info.CreationDate, bothPdf.Document.Info.ModificationDate));
+        Assert.Equal((created, modified), (bothPdf.Document.GetXmpInfo()?.CreationDate, bothPdf.Document.GetXmpInfo()?.ModificationDate));
+
+        // Assert: by default the creation date
+        Assert.Equal(created, creationOnlyPdf.Document.Info.ModificationDate);
+        Assert.Equal(created, creationOnlyPdf.Document.GetXmpInfo()?.ModificationDate);
+
+        // Assert: alone
+        Assert.Null(modificationOnlyPdf.Document.Info.CreationDate);
+        Assert.Equal(modified, modificationOnlyPdf.Document.Info.ModificationDate);
+        Assert.Null(modificationOnlyPdf.Document.GetXmpInfo()?.CreationDate);
+        Assert.Equal(modified, modificationOnlyPdf.Document.GetXmpInfo()?.ModificationDate);
+    }
+
+    /// <summary>
+    ///     Proves that a document identifier is the permanent part of the file identifier in the trailer, that the changing
+    ///     part is derived from the content by the PDF library (another layout gives another one), and that without an
+    ///     identifier the permanent part is derived from the content too.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_DocumentId_IsThePermanentPartOfTheFileIdentifier()
+    {
+        // Arrange
+        const string Id = "00112233445566778899AABBCCDDEEFF";
+        var with = new RenderSettings("T", null, null, [], "en-US", null, DocumentId: Id);
+        var without = new RenderSettings("T", null, null, [], "en-US", null);
+
+        static (string Permanent, string Changing) ReadId(PdfReadback pdf)
+        {
+            var id = Assert.IsType<DemaConsulting.PdfKit.Objects.PdfArray>(pdf.Document.Trailer[new DemaConsulting.PdfKit.Objects.PdfName("ID")]);
+            return (
+                Convert.ToHexString(Assert.IsType<DemaConsulting.PdfKit.Objects.PdfString>(id[0]).Bytes.Span),
+                Convert.ToHexString(Assert.IsType<DemaConsulting.PdfKit.Objects.PdfString>(id[1]).Bytes.Span));
+        }
+
+        // Act
+        using var set = Render(Layout([[]]), out _, with);
+        using var setOther = Render(Layout([[], []]), out _, with);
+        using var derived = Render(Layout([[]]), out _, without);
+
+        // Assert
+        Assert.Equal(Id, ReadId(set).Permanent);
+        Assert.Equal(Id, ReadId(setOther).Permanent);
+        Assert.NotEqual(ReadId(set).Changing, ReadId(setOther).Changing);
+        Assert.NotEqual(Id, ReadId(derived).Permanent);
+        Assert.Equal(ReadId(set).Changing, ReadId(derived).Changing);
+    }
+
+    /// <summary>
     ///     Proves that the producer text is the name of the library followed by its version without build metadata, and
     ///     that the information dictionary and the XMP packet carry exactly the same text (PDF/A requires them to agree).
     /// </summary>

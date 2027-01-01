@@ -91,8 +91,9 @@ PrintMark provides:
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use; paths can
   start at the defaults file (`--pandoc-base`), and an `x-printmark` key can carry a cover, signatories, revisions, and
   a theme
-- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
-  PrintMark version, and
+- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on any machine and operating
+  system, on one .NET runtime (on any runtime with uncompressed streams) and one PrintMark version, with a fixed
+  creation date, modification date, and document ID, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem, never renumbered or reused, as public
   `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text; set the level of one
@@ -196,15 +197,17 @@ printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 printmark printmark.yaml --meta docnumber=GW-0042 --output-dir build/documents
 ```
 
-PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime and the
-same PrintMark version (which the file records as its producer). The PDF
-file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata (PDF/A and
-attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent files that are not necessarily
-byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
-files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
-Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
-reported. Its paths are relative to the working folder as in Pandoc, or to the defaults file with `--pandoc-base
-defaults-file`, and its `x-printmark` key can hold the project settings of a full document.
+PrintMark never reads the clock, so the same sources and options give the same bytes on any machine and operating
+system, on the same .NET runtime, and with the same PrintMark version (which the file records as its producer). The PDF
+file gets a creation date only from `--creation-date`, the `SOURCE_DATE_EPOCH` environment variable, or a `date` in the
+metadata (PDF/A and attachments record 1970-01-01 without one); `--modification-date` and `--document-id` fix the
+modification date and the first part of the file identifier. .NET 10 and .NET 11 give equivalent files that are
+byte-identical only with uncompressed streams (`CompressStreams = false` in the library). The names of attachments are
+paths relative to the project folder (or the common folder of the input files), so they do not depend on the folder in
+which you build (see [Reproducible output][link-guide-reproducible]). A Pandoc `definition.yaml` defaults file can be
+given in place of a `printmark.yaml`; keys that PrintMark cannot use are reported. Its paths are relative to the working
+folder as in Pandoc, or to the defaults file with `--pandoc-base defaults-file`, and its `x-printmark` key can hold the
+project settings of a full document.
 
 The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.

@@ -10,6 +10,7 @@ children:
   - typed-files
   - pandoc
   - api
+  - determinism
 see-also:
   - metadata
   - markdown
@@ -63,17 +64,16 @@ examples:
       |---|---|
       | Beans | 2 |
 ---
-A project file turns a list of files into one document. It names the Markdown files, the parts of the document (a
-cover, a contents page, chapters, signatures), the metadata, the themes, and the output settings. Without a project,
-a list of Markdown files is joined in order, and the metadata comes from their front matter and the host.
+A project file names the Markdown files, the parts of the document (a cover, a contents page, chapters,
+signatures), the metadata, the themes, and the output settings. Without a project, a list of Markdown files is joined
+in order, and the metadata comes from their front matter and the host.
 
 **Detection.** A YAML file with the top-level key `printmark: 1` (on any line, not only the first) is a native
-project; any other YAML file is read as Pandoc defaults (see [[project/pandoc]]). Without that key a native
-project is misread: `PM0013` for `parts`, `PM0012` for the missing `input-files`.
-The example [[#project-file]] compiles without any diagnostic, with the chapters
-[[#soil]] and [[#water]]. A Markdown file may have any extension; the examples end in `.markdown` only
-because a card cannot save a file that ends in `.md`.
+project; any other YAML file is read as Pandoc defaults (see [[project/pandoc]]). Without it a native project is
+misread (`PM0013` for `parts`, `PM0012` for the missing `input-files`). The example [[#project-file]]
+compiles cleanly, with the chapters [[#soil]] and [[#water]]. A Markdown file may have any
+extension; the examples use `.markdown` because a card cannot save a file that ends in `.md`.
 
 **Where things are.** The keys are in [[project/schema]], the kinds of parts in [[project/parts]], and the
-loading and compiling from code in [[project/api]]. Paths are relative to the folder of the project file, and
-files are read only through the file scope of the host (for plain sources, a resolver), see [[files]].
+loading and compiling from code in [[project/api]]. Paths are relative to the folder of the project file; files
+are read only through the file scope of the host (for plain sources, a resolver), see [[files]].

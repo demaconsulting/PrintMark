@@ -55,6 +55,11 @@ package PrintMarkLibrary_Compiler {
         attribute numberHeadings : Boolean [0..1];
         // The creation date as an ISO 8601 date and time; absent by default so that the output is reproducible
         attribute creationDate : String [0..1];
+        // The modification date as an ISO 8601 date and time; absent by default, which writes the effective creation date
+        attribute modificationDate : String [0..1];
+        // The permanent part of the file identifier, exactly 32 hexadecimal digits; absent by default, which leaves both
+        // parts to the PDF library (derived from the content); checked when a compiler is created
+        attribute documentId : String [0..1];
         attribute compressStreams : Boolean;
         attribute pdfA : PdfALevel [0..1];
         attribute attachSources : Boolean [0..1];
@@ -229,6 +234,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/DiagnosticCatalogTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/SeverityPolicyTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSeverityTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerDeterminismTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");

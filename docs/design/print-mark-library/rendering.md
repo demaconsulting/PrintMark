@@ -33,7 +33,8 @@ untagged content.
 ### Interfaces
 
 Exposed (internal to the assembly): `PdfRenderer.Render(layout, settings)` returning `RenderedPdf` (the bytes and the
-diagnostics), `RenderSettings` (title, author, subject, keywords, language, creation date, stream compression, the PDF/A
+diagnostics), `RenderSettings` (title, author, subject, keywords, language, creation and modification date, document
+identifier, stream compression, the PDF/A
 level, and the files to attach with their date), and `StructureTagger` for the renderer and the tests.
 
 Consumed: `PageLayout` and its items and structure nodes (Layout), the `VectorDrawing` of a placed picture (Layout), the

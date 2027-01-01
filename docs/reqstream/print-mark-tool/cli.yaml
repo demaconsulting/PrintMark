@@ -335,6 +335,24 @@ sections:
               - CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly
               - CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey
 
+          - id: PrintMark-Cli-DeterminismOptions
+            title: >-
+              The Cli subsystem shall take `--creation-date`, `--modification-date`, and `--document-id` from the
+              command line (a date as `yyyy-MM-ddTHH:mm:ssZ`, with an offset that is kept, or `yyyy-MM-dd`; the
+              identifier as 32 hexadecimal digits), refuse any other form with an error before any file is read, and
+              pass the values to the compilation of Markdown files and of a project, so that `--creation-date` beats
+              `SOURCE_DATE_EPOCH` and the file records what was given.
+            justification: |
+              The command line is where a build states the dates and the identifier that it wants to keep stable; one
+              rule for plain files and projects, and an error for a value that cannot be read, keep the build honest.
+            children:
+              - PrintMark-Context-DeterminismOptions
+              - PrintMark-CompileCommand-DeterminismOptions
+            tests:
+              - CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile
+              - CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails
+              - Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue
+
           - id: PrintMark-Cli-PdfA
             title: >-
               The Cli subsystem shall apply the PDF/A level of the command line (`--pdfa none|a3a|a3b|a3u`) to the

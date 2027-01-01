@@ -302,6 +302,31 @@ is the option at the end of the arguments. These scenarios are tested by
 `Context_Create_SeverityOption_BadValue_ThrowsArgumentException` and
 `Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException`.
 
+**Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset**: `Context.Create` is called with `--creation-date` and
+`--modification-date` and a date in UTC with `Z`, with a positive and a negative offset, as a plain date, and with
+blanks around it; both properties are that instant with the offset that was written (the plain date is midnight UTC),
+and not converted to the local time zone. `Context_Create_NoDeterminismOptions_HasNoValues` proves that without the
+options the dates and the identifier are null, and `Context_Create_RepeatedDeterminismOptions_KeepTheLastValue` that a
+later option replaces an earlier one. These scenarios are tested by
+`Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset`, `Context_Create_NoDeterminismOptions_HasNoValues`, and
+`Context_Create_RepeatedDeterminismOptions_KeepTheLastValue`.
+
+**Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue**: `Context.Create` is called with a date with
+no offset, with a fraction of a second, as a number of seconds, that does not exist (`2026-02-30`, month 13), with a
+space instead of the `T`, in words, with no seconds, and empty; an `ArgumentException` is thrown whose message starts
+with `{option} requires a date such as 2026-03-01T12:00:00Z` and ends with the value in quotes.
+`Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException` is each of the three options at the end of the
+arguments. These scenarios are tested by `Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue` and
+`Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException`.
+
+**Context_Create_DocumentId_AcceptsThirtyTwoHexDigits**: `Context.Create` is called with `--document-id` and 32
+hexadecimal digits in mixed case, in zeros, and in upper case with blanks around them; the property is the value as
+written without the blanks. `Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue` is a value
+that is empty, too short, too long, has a non-hexadecimal digit, braces, or hyphens (a GUID); the message is
+`--document-id requires exactly 32 hexadecimal digits, not '...'`. These scenarios are tested by
+`Context_Create_DocumentId_AcceptsThirtyTwoHexDigits` and
+`Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue`.
+
 **Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder**: `Context.Create` is called with two `--theme` options
 around a Markdown file; the theme files are in command-line order, the Markdown file is the one input file, and no
 project file exists, so a YAML theme file is never taken for a project. This scenario is tested by

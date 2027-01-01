@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Text;
 using DemaConsulting.FileScope;
 
@@ -126,6 +127,26 @@ internal sealed class Context : IDisposable
     ///     <see cref="Strict"/> for its code in both directions; the other codes follow strict mode.
     /// </remarks>
     public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides { get; private init; } = new Dictionary<string, DiagnosticSeverity>();
+
+    /// <summary>
+    ///     Gets the <c>--creation-date</c> value, or <see langword="null"/> when it was not given.
+    /// </summary>
+    /// <remarks>
+    ///     The value was checked when the command line was parsed: whole seconds, with an offset or <c>Z</c>, or a plain
+    ///     date that means midnight UTC. It takes precedence over the <c>SOURCE_DATE_EPOCH</c> environment variable.
+    /// </remarks>
+    public DateTimeOffset? CreationDate { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--modification-date</c> value, or <see langword="null"/> when it was not given (the PDF file then
+    ///     carries its creation date as the modification date).
+    /// </summary>
+    public DateTimeOffset? ModificationDate { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--document-id</c> value (32 hexadecimal digits), or <see langword="null"/> when it was not given.
+    /// </summary>
+    public string? DocumentId { get; private init; }
 
     /// <summary>
     ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to when <c>--pandoc-base</c> was
@@ -334,6 +355,9 @@ internal sealed class Context : IDisposable
             Meta = [.. parser.Meta],
             Strict = parser.Strict,
             SeverityOverrides = new Dictionary<string, DiagnosticSeverity>(parser.SeverityOverrides, StringComparer.Ordinal),
+            CreationDate = parser.CreationDate,
+            ModificationDate = parser.ModificationDate,
+            DocumentId = parser.DocumentId,
             PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
@@ -705,6 +729,9 @@ internal sealed class Context : IDisposable
             "--meta",
             "--strict",
             "--severity",
+            "--creation-date",
+            "--modification-date",
+            "--document-id",
             "--pandoc-base",
             "--theme",
             FileAccessCommandLine.ModeOption,
@@ -800,6 +827,21 @@ internal sealed class Context : IDisposable
         ///     Gets the <c>--severity</c> overrides by code; a repeated code keeps the last level.
         /// </summary>
         public Dictionary<string, DiagnosticSeverity> SeverityOverrides { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     Gets the date given with <c>--creation-date</c>, or <see langword="null"/>.
+        /// </summary>
+        public DateTimeOffset? CreationDate { get; private set; }
+
+        /// <summary>
+        ///     Gets the date given with <c>--modification-date</c>, or <see langword="null"/>.
+        /// </summary>
+        public DateTimeOffset? ModificationDate { get; private set; }
+
+        /// <summary>
+        ///     Gets the identifier given with <c>--document-id</c>, or <see langword="null"/>.
+        /// </summary>
+        public string? DocumentId { get; private set; }
 
         /// <summary>
         ///     Gets the base of the paths of a Pandoc defaults file given with <c>--pandoc-base</c>: <see langword="true"/>
@@ -989,6 +1031,18 @@ internal sealed class Context : IDisposable
                     PandocBaseDefaultsFile = ParsePandocBase(arg, GetRequiredStringArgument(arg, args, index, "a base argument"));
                     return index + 1;
 
+                case "--creation-date":
+                    CreationDate = ParseDate(arg, GetRequiredStringArgument(arg, args, index, "a date argument"));
+                    return index + 1;
+
+                case "--modification-date":
+                    ModificationDate = ParseDate(arg, GetRequiredStringArgument(arg, args, index, "a date argument"));
+                    return index + 1;
+
+                case "--document-id":
+                    DocumentId = ParseDocumentId(arg, GetRequiredStringArgument(arg, args, index, "a 32-digit hexadecimal argument"));
+                    return index + 1;
+
                 case "--theme":
                     ThemeFiles.Add(GetRequiredStringArgument(arg, args, index, "a theme file argument"));
                     return index + 1;
@@ -1095,6 +1149,49 @@ internal sealed class Context : IDisposable
         /// <returns>The trimmed entries that are not empty.</returns>
         private static IEnumerable<string> SplitKeywords(string value) =>
             value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>
+        ///     Converts the value of <c>--creation-date</c> or <c>--modification-date</c> to a date.
+        /// </summary>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">
+        ///     The option value: <c>yyyy-MM-ddTHH:mm:ssZ</c>, <c>yyyy-MM-ddTHH:mm:ss+hh:mm</c> (whole seconds, with the
+        ///     offset from UTC), or <c>yyyy-MM-dd</c> for midnight UTC.
+        /// </param>
+        /// <returns>The date.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is none of those forms or is not a real date.</exception>
+        private static DateTimeOffset ParseDate(string arg, string value)
+        {
+            // Exact formats only: no culture, no fraction, no date without an offset (which would mean the local time zone)
+            const string Seconds = "yyyy-MM-dd'T'HH:mm:ss";
+            string[] formats = [Seconds + "'Z'", Seconds + "zzz", "yyyy-MM-dd"];
+            if (DateTimeOffset.TryParseExact(
+                    value.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+            {
+                return date;
+            }
+
+            throw new ArgumentException(
+                $"{arg} requires a date such as 2026-03-01T12:00:00Z, 2026-03-01T12:00:00+01:00, or 2026-03-01, not '{value}'");
+        }
+
+        /// <summary>
+        ///     Checks the value of <c>--document-id</c>.
+        /// </summary>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">The option value: 32 hexadecimal digits.</param>
+        /// <returns>The identifier as given, without surrounding white space.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is not exactly 32 hexadecimal digits.</exception>
+        private static string ParseDocumentId(string arg, string value)
+        {
+            var id = value.Trim();
+            if (id.Length != 32 || !id.All(char.IsAsciiHexDigit))
+            {
+                throw new ArgumentException($"{arg} requires exactly 32 hexadecimal digits, not '{value}'");
+            }
+
+            return id;
+        }
 
         /// <summary>
         ///     Converts the value of <c>--page-size</c> to a page size.

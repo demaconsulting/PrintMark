@@ -19,7 +19,9 @@ without knowing anything about how the layout came to be.
   `Attachments` (the files to embed), and `AttachmentDate` (the creation and modification date recorded for the embedded
   files; they carry none when null), and `Producer` (the text written as the producer and creator tool; null for the
   default, which names the library and its version, and which a test sets to a fixed text so that its output does not
-  change with the build).
+  change with the build), `ModificationDate` (null for the creation date, and for none when there is no creation date),
+  and `DocumentId` (32 hexadecimal digits for the first part of the file identifier, null to leave it to the PDF
+  library).
 - **`RenderedPdf`** (record): the bytes of the file, the diagnostics found while rendering, and the tables whose rows
   span different numbers of columns in the file (`InconsistentTables`: file name and line of each, in the order of the
   file, from the table audit of the `StructureTagger`; empty for a well-formed file).
@@ -54,8 +56,14 @@ The text is inspected as UTF-16 (a valid surrogate pair is kept as one character
 genuine U+FFFD replacement character, which XML allows, is kept like every other valid character. The document language
 is set, `EnablePdfUa(title)` records the title (information dictionary and XMP), the PDF/UA identification, and the
 preference to show the title. The information dictionary gets the producer, the author, the subject, the keywords joined
-with a comma and a space, and, when given, the creation and modification dates (both the same whole second, with the
-offset of the given date). No date is written otherwise, which is what keeps the output reproducible. When the settings
+with a comma and a space, and, when given, the creation date and the modification date (the whole second, with the
+offset of the given date; the modification date of the settings, else the creation date, so a modification date alone is
+written alone and the two are equal by default). No date is written otherwise, which is what keeps the output
+reproducible. When the settings give a document identifier, the renderer replaces the `/ID` of the trailer with an array
+of the 16 bytes of the identifier as the permanent part (a hexadecimal string) and a placeholder second part; the PDF
+library persists the permanent part of `/ID` when it saves and derives the changing part from the content, so the
+identifier tells two files with the same document identifier apart and the second part is never settable. When the
+settings
 name a PDF/A-3 level the document is identified as PDF/A at that level after the information dictionary and the XMP
 packet are complete, because PDF/A synchronizes the two (PdfKit then rebuilds the packet from the information
 dictionary, so a PDF/A file keeps the producer in both places and no separate creator tool); the PDF/UA identification

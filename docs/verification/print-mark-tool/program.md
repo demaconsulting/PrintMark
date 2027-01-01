@@ -141,6 +141,14 @@ exactly `Error: Unknown diagnostic code 'PM9999'; see help errors/codes`,
 `--severity <CODE=level>` with the sentence that it beats `--strict` for the code. These scenarios are tested by
 `Program_Main_SeverityBadValue_ReportsTheErrorAndExitsOne` and `Program_Main_Help_ListsTheSeverityOption`.
 
+**Program_Main_DeterminismBadValue_ReportsTheErrorAndExitsOne**: `Program.Main` is invoked with
+`--creation-date tomorrow`, with `--modification-date 2026-03-01T12:00:00` (no offset), or with `--document-id 1234`,
+and a Markdown file and an output; the exit code is 1 and standard error is exactly the `Error:` line that names the
+option, the accepted form, and the value, with no parameter name, before any file is read.
+`Program_Main_Help_ListsTheDeterminismOptions` proves that `--help` lists `--creation-date <date>` with the sentence
+that it beats `SOURCE_DATE_EPOCH`, `--modification-date <date>`, and `--document-id <hex>`. These scenarios are tested
+by `Program_Main_DeterminismBadValue_ReportsTheErrorAndExitsOne` and `Program_Main_Help_ListsTheDeterminismOptions`.
+
 **Program_Run_WithShortVersionFlag_DisplaysVersion**: `Program.Run` is called with a context from `["-v"]`; the output
 contains the version string and exit code is 0. This scenario is tested by
 `Program_Run_WithShortVersionFlag_DisplaysVersion`.

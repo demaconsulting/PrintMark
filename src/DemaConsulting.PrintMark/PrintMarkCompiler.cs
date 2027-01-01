@@ -55,13 +55,18 @@ namespace DemaConsulting.PrintMark;
 ///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
-///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
-///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
+///         <b>Reproducible output.</b> The same sources and options always give the same bytes for one PrintMark version
+///         on any machine and operating system, and on the same .NET runtime: nothing depends on the clock, the machine,
+///         the user, the time zone, the culture, or random values, and a creation date is recorded only
 ///         when the options supply one (or the <c>date</c> metadata does, for PDF/A and attachments). PDF/A and embedded
 ///         files need a date: without any, the fixed date 1970-01-01 is recorded and reported as PM0033; the clock is
-///         never used. Two runtimes can compress the streams of the file differently, so the output of
-///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical; see
-///         <see cref="CompileOptions.CompressStreams"/>.
+///         never used. <see cref="CompileOptions.ModificationDate"/> and <see cref="CompileOptions.DocumentId"/> fix the
+///         modification date and the first part of the file identifier. Two runtimes can compress the streams of the file
+///         differently, so with compressed streams the output of
+///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical, while with
+///         <c>CompressStreams</c> <see langword="false"/> it is the same; see
+///         <see cref="CompileOptions.CompressStreams"/>. Identical bytes are not promised across PrintMark versions, or
+///         with <see cref="CompileOptions.UseSystemFonts"/>. The help card <c>project/determinism</c> has the full statement.
 ///     </para>
 ///     <para>
 ///         <b>Cancellation and progress.</b> Every <c>Compile</c> overload has a twin that takes an
@@ -140,7 +145,8 @@ public sealed class PrintMarkCompiler
     /// </param>
     /// <exception cref="ArgumentException">
     ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, the
-    ///     link base address is not an absolute http or https address, or <see cref="CompileOptions.SeverityOverrides"/>
+    ///     link base address is not an absolute http or https address, the document identifier is not 32 hexadecimal digits,
+    ///     or <see cref="CompileOptions.SeverityOverrides"/>
     ///     names a code that <see cref="DiagnosticCatalog"/> does not define or a severity that is not defined.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value, or a resource limit is negative.</exception>
@@ -191,7 +197,21 @@ public sealed class PrintMarkCompiler
         {
             throw new ArgumentException("The keywords must be a list without null entries.", nameof(options));
         }
+
+        if (_options.DocumentId is not null && !IsDocumentId(_options.DocumentId))
+        {
+            throw new ArgumentException(
+                $"The document identifier must be exactly 32 hexadecimal digits, not '{_options.DocumentId}'.",
+                nameof(options));
+        }
     }
+
+    /// <summary>
+    ///     Tests whether a text is a document identifier: exactly 32 hexadecimal digits (16 bytes), in either case.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns><see langword="true"/> for 32 ASCII hexadecimal digits.</returns>
+    internal static bool IsDocumentId(string value) => value.Length == 32 && value.All(char.IsAsciiHexDigit);
 
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and writes it to a stream.
@@ -794,7 +814,9 @@ public sealed class PrintMarkCompiler
             ToConformance(pdfa),
             attachments,
             attachments.Count > 0 ? documentDate : null,
-            options.ProducerOverride);
+            options.ProducerOverride,
+            options.ModificationDate,
+            options.DocumentId);
         var rendered = PdfRenderer.Render(layout, settings, control);
         diagnostics.AddRange(rendered.Diagnostics);
 
@@ -1378,6 +1400,8 @@ public sealed class PrintMarkCompiler
             Justify = _options.Justify,
             NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
+            ModificationDate = _options.ModificationDate,
+            DocumentId = _options.DocumentId,
             PdfA = _options.PdfA,
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,

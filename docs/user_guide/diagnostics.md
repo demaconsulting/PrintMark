@@ -443,7 +443,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without
   `strict`, because none of its signers could be printed: widen the box or reduce the padding.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
-  given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
+  given. Set `--creation-date`, `SOURCE_DATE_EPOCH`, or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
 - `PM0011` reports a finding of the PDF/UA checker, which makes some checks but does not certify the file. A finding
   about a table (rows that span different numbers of columns) names the source file and the line where the table starts,

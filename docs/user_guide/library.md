@@ -455,8 +455,10 @@ readable document:
 | `PageSize` | the theme (US Letter) | `PageSize.Letter` or `PageSize.A4`; replaces the size of every theme |
 | `Justify` | the theme (off) | `true` or `false` overrides every theme |
 | `NumberHeadings` | the project and theme (off) | `true` or `false` overrides them |
-| `CreationDate` | none | Creation date to record; none keeps the output identical |
-| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
+| `CreationDate` | none | Creation date to record, to the whole second, with its offset; none leaves it undated |
+| `ModificationDate` | the creation date | Modification date to record; needs no creation date |
+| `DocumentId` | from the content | First part of the file identifier: 32 hexadecimal digits |
+| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file, the same on every .NET runtime |
 | `Resources` | none | The resolver (a `Scope` or `MemoryResources`) for the files that the content names |
 | `ResourceLimits` | 16 MiB for each resource | Limits for every resource read through `Resources` |
 | `ImageScope` | none | Superseded by `Resources`: the scope for picture files |
@@ -479,6 +481,35 @@ change later has no effect. The PDF title is the `Title` option, else (and also 
 `ProjectOverrides`, which wins too) the `pdf-title` template of the metadata, else the title above; see *Metadata and
 Fields*. The `Author`, `Subject`, and `Keywords` options likewise win over the `pdf-author`, `pdf-subject`, and
 `pdf-keywords` templates of the metadata, which win over the `author`, `subject`, and `keywords` keys.
+
+### Reproducible Output
+
+PrintMark reads no clock, machine, user, time zone, culture, working folder, or random value, and writes the file in a
+fixed order, so one PrintMark version (with the package versions it was built with) gives the same bytes for the same
+sources and options on every run, machine, and operating system, and on one .NET runtime. Across .NET runtimes the bytes
+are the same only with `CompressStreams = false`, because runtimes can compress the same streams differently. Across
+PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. `CreationDate`,
+`ModificationDate`, and `DocumentId` fix the fields that a host that stores and seals documents wants to control; the
+tests pin the SHA-256 digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var options = new CompileOptions
+{
+    CreationDate = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero),
+    ModificationDate = new DateTimeOffset(2026, 3, 2, 8, 30, 0, TimeSpan.Zero),
+    DocumentId = "0123456789ABCDEF0123456789ABCDEF",
+    CompressStreams = false
+};
+var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("note.md", "# Note\n\nText.\n")], out _);
+```
+
+A date keeps its offset, so the same instant with another offset is another file. Without `DocumentId` both parts of the
+file identifier come from the content; with it the first part is yours and the second still comes from the content.
+`DocumentId` is checked when the compiler is created. A project file has no key for these values and `ProjectOverrides`
+no counterpart: they belong to one build, and every compilation of a loaded project follows the options of its compiler.
+See *Reproducible Output* in *PDF Output* for the full statement, and the help card `project/determinism`.
 
 ### Installed Fonts
 

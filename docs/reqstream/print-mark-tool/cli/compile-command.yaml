@@ -382,10 +382,28 @@ sections:
                 tests:
                   - CompileCommand_Run_InvalidSourceDateEpoch_ReportsError
 
+              - id: PrintMark-CompileCommand-DeterminismOptions
+                title: >-
+                  The CompileCommand class shall pass the creation date (`--creation-date`, else `SOURCE_DATE_EPOCH`),
+                  the modification date, and the document identifier of the context to the compile options of Markdown
+                  files and of a project, so that they reach the PDF file, the creation date of the option wins over
+                  the variable, a modification date needs no creation date, the modification date is the creation date
+                  when not given, and an invalid `SOURCE_DATE_EPOCH` is still an error when the option is given.
+                justification: |
+                  The values must reach the file in every way a document is compiled (plain files, a project, and files
+                  that go through a project because of `--strict`), and a bad environment must never be hidden by an
+                  option that overrides it.
+                tests:
+                  - CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile
+                  - CompileCommand_Run_DeterminismOptionsWithProjectAndStrict_AreWrittenToTheFile
+                  - CompileCommand_Run_ModificationDateAlone_IsTheOnlyDate
+                  - CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails
+                  - CompileCommand_Run_DeterminismOptions_GiveIdenticalBytesOnRepeat
+
               - id: PrintMark-CompileCommand-Deterministic
                 title: >-
                   The CompileCommand class shall add no clock, machine, or random value to the document, so that
-                  running it twice on the same inputs, options, and `SOURCE_DATE_EPOCH` on the same .NET runtime
+                  running it twice on the same inputs, options, dates, and identifier on the same .NET runtime
                   gives byte-identical files.
                 justification: |
                   Automated and regulated builds compare files byte for byte. A different .NET runtime may

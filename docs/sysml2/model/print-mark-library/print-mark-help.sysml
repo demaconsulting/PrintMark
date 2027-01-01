@@ -15,6 +15,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/project/parts.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/project/pandoc.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/project/api.md",
+                "src/DemaConsulting.PrintMark/Help/Cards/project/determinism.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata/fields.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata/constants.md",

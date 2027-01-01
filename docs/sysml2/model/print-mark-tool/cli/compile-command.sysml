@@ -9,6 +9,7 @@ package PrintMarkTool_CompileCommand {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs",
 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandSeverityTests.cs",
+"test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandDeterminismTests.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandOutputDirectoryTests.cs");
             designFiles = ("docs/design/print-mark-tool/cli/compile-command.md");

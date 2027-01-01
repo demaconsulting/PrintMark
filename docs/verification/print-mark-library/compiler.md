@@ -898,8 +898,33 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
   file when given. The one exception is the fixed date of PDF/A and attachments, a constant and never a value of the
   clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).
-  Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
-  runtime proves its own identity (see the system verification for the cross-runtime position).
+  Identical bytes are promised per runtime, and across runtimes without compression: the scenarios run on each target
+  framework, so each runtime proves its own identity, and the pinned digest of the system verification
+  (`PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest`) proves the identity across runtimes and operating
+  systems for an uncompressed file.
+
+#### Modification date and document identifier (`PrintMarkCompilerDeterminismTests.cs`)
+
+- `PrintMarkCompiler_Compile_ModificationDate_IsWrittenToInfoAndXmp` (`PrintMark-Compiler-ModificationDate`): a creation
+  date with a positive offset and a modification date with a negative offset are in the information dictionary and the
+  XMP metadata with their own values and offsets.
+- `PrintMarkCompiler_Compile_ModificationDate_DefaultsToCreationAndCanStandAlone`: without a modification date the
+  creation date is written as the modification date in both places; a modification date without a creation date is
+  written alone, and the file has no creation date.
+- `PrintMarkCompiler_Compile_PdfAWithBothDatesAndId_HasNoPdfAFinding`: with PDF/A-3b, both dates (the modification date
+  with a fraction of a second, which is cut to the whole second), and an identifier, the PDF/A checker has no finding
+  and the two places agree.
+- `PrintMarkCompiler_Compile_DocumentId_SetsThePermanentPartAndLeavesTheChangingPart` (`PrintMark-Compiler-DocumentId`):
+  the first part of the `/ID` of the trailer is the identifier (upper and lower case give the same file); the second
+  part is the same for the same content and another for other content.
+- `PrintMarkCompiler_Compile_NoDocumentId_IsDerivedFromTheContent`: without the option both parts come from the content
+  (the same content gives the same identifier, other content another), and setting the option changes the first part
+  only.
+- `PrintMarkCompiler_New_InvalidDocumentId_ThrowsArgumentException`: an empty text, too short, too long, a
+  non-hexadecimal digit, an inner space, and a leading space are refused when the compiler is created, with the
+  parameter name `options` and a message with "32 hexadecimal digits".
+- `PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable`: a loaded project compiled twice by a
+  compiler with both dates and an identifier gives the same bytes and has all three values.
 
 #### Typed sources (`PrintMarkCompilerTypedSourcesTests.cs`)
 

@@ -6,15 +6,15 @@
 
 `CompileCommand` compiles the Markdown files, or the project file, named on the command line into one PDF file with the
 PrintMark library. It is the unit between the command line and the library: it checks the inputs, builds the compile
-options and the project overrides from the `Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the
-compilation, reports every diagnostic, and writes the PDF file only when there is no error. It decides nothing about the
-appearance of the document; that is the library's work, and nothing about which files it may touch; that is the two file
-scopes of the `Context`: the content scope, which holds the link mode and the roots that the user chose, and the trusted
-host scope for the files that the user chose for the run (the theme, the root project file, the output, the output
-folder, the log file, and the results file), which those options do not confine (the one deliberate relaxation of
-confinement; a document cannot name a host input). It also decides nothing about the content of a project, its parts, or
-its theme layers: the library loads and layers them, and this unit only names the files and passes the command-line
-values as the highest level.
+options and the project overrides from the `Context` and the `--creation-date` option or the `SOURCE_DATE_EPOCH`
+environment variable, runs the compilation, reports every diagnostic, and writes the PDF file only when there is no
+error. It decides nothing about the appearance of the document; that is the library's work, and nothing about which
+files it may touch; that is the two file scopes of the `Context`: the content scope, which holds the link mode and the
+roots that the user chose, and the trusted host scope for the files that the user chose for the run (the theme, the root
+project file, the output, the output folder, the log file, and the results file), which those options do not confine
+(the one deliberate relaxation of confinement; a document cannot name a host input). It also decides nothing about the
+content of a project, its parts, or its theme layers: the library loads and layers them, and this unit only names the
+files and passes the command-line values as the highest level.
 
 #### Data Model
 
@@ -202,17 +202,20 @@ names and recognizes hard links, and it is the one that `Context` uses for the l
 folder there is no output file yet at this point; the file that the name resolves to is compared with the read set when
 it is written, once the project has worked out the name.
 
-**TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
+**TryGetCreationDate**: Reads the creation date: `--creation-date` of the context, else `SOURCE_DATE_EPOCH`.
 
-- *Parameters*: `Context context` — for error output; `out DateTimeOffset? creationDate`.
+- *Parameters*: `Context context` — for the date option and for error output; `out DateTimeOffset? creationDate`.
 - *Returns*: `bool` — `false` when the variable is set to something that is not a date; an error was reported.
 
-An unset, empty, or white-space variable asks for nothing: the result is `true` and the date is `null`, so the file
-carries no date. Otherwise the trimmed value must be decimal digits only (`NumberStyles.None`: no sign, fraction,
-exponent, or inner space; leading zeros are fine) and not greater than 253402300799, the Unix time of
-9999-12-31T23:59:59Z, which is the last second that `DateTimeOffset` can represent; the date is that Unix time in UTC.
-Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799,
-not '{value}'`.
+An unset, empty, or white-space variable asks for nothing: the result is `true` and the date is the `--creation-date` of
+the context, or `null` when there is none, so the file carries no date. Otherwise the trimmed value must be decimal
+digits only (`NumberStyles.None`: no sign, fraction, exponent, or inner space; leading zeros are fine) and not greater
+than 253402300799, the Unix time of 9999-12-31T23:59:59Z, which is the last second that `DateTimeOffset` can represent;
+the date is `--creation-date` when given, else that Unix time in UTC. The variable is checked even when the option wins,
+so a bad environment is never hidden. Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since
+1970-01-01, from 0 to 253402300799, not '{value}'`. The modification date and the document identifier need no
+reading: `CreateOptions` and `CreateProjectOptions` copy `ModificationDate` and `DocumentId` from the context, which
+checked them when the command line was parsed.
 
 **Output writing**: Writes the PDF file without ever exposing a partial file and without replacing a file that the run
 read.
@@ -245,7 +248,8 @@ output, or a failed write never touches an existing file. The unit has no writer
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `CompileOptions` — the title, author, subject, keywords, language, page size, justification, heading
-  numbering, PDF/A level, attach-sources choice, creation date, and the content resolver (`Resources`, the file scope of
+  numbering, PDF/A level, attach-sources choice, creation date, modification date, document identifier, and the content
+  resolver (`Resources`, the file scope of
   the context, through which pictures, the files that they name, and theme fonts and images are read). Each of the page
   size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds it: an
   option that the user did not give stays `null`, so the project and the theme decide, and one that was given beats
@@ -294,8 +298,9 @@ removed its temporary file and left an existing output file untouched by then. A
 not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
-the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;
-the compressed streams of another runtime may differ while the decoded content is the same.
+the output), so the same inputs and options (`--creation-date`, `--modification-date`, `--document-id`, and
+`SOURCE_DATE_EPOCH`) give byte-identical files on the same .NET runtime; the compressed streams of another runtime may
+differ while the decoded content is the same (the tool does not turn the compression off).
 
 #### Dependencies
 

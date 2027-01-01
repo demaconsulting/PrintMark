@@ -52,6 +52,7 @@ public class HelpCommandTests
     [
         "--project", "-o", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
         "--strict", "--severity", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources", "--system-fonts",
+        "--creation-date", "--modification-date", "--document-id",
         "-v", "--version", "-?", "-h", "--help", "--silent", "--log", "--file-access", "--allow-root",
         "--validate", "--results", "--result", "--depth"
     ];

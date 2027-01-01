@@ -2,7 +2,7 @@ package PrintMarkTool_Context {
     private import SoftwareItemMetadata::*;
 
     part def Context {
-        doc /* Command-line argument parser and I/O owner for one tool invocation: holds the files to compile (Markdown files or project files), the output file or the output folder, the document, layout, theme, PDF/A, attachment, installed fonts, strict, severity override (diagnostic codes with a level, each code checked against the catalog), and Pandoc path base options (unset when not given; the installed fonts switch is off when not given), the two file scopes of the run (the content scope, created by FileScope's command-line helper with the link mode and roots of the options, and the trusted host scope for the files that the invoker chose), the set of the files that the run reads (by file identity, which the library also fills), the output channels, and the exit code. The PDF file, the log, and the results file are staged in a temporary file beside the target and replace it only when the run ends and the target is not a file that the run read; the log is opened without replacing anything and refused when it names a file of the command line. */
+        doc /* Command-line argument parser and I/O owner for one tool invocation: holds the files to compile (Markdown files or project files), the output file or the output folder, the document, layout, theme, PDF/A, attachment, installed fonts, strict, severity override (diagnostic codes with a level, each code checked against the catalog), creation date, modification date, document identifier (32 hexadecimal digits), and Pandoc path base options (unset when not given; the installed fonts switch is off when not given), the two file scopes of the run (the content scope, created by FileScope's command-line helper with the link mode and roots of the options, and the trusted host scope for the files that the invoker chose), the set of the files that the run reads (by file identity, which the library also fills), the output channels, and the exit code. The PDF file, the log, and the results file are staged in a temporary file beside the target and replace it only when the run ends and the target is not a file that the run read; the log is opened without replacing anything and refused when it names a file of the command line. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -11,6 +11,7 @@ package PrintMarkTool_Context {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextTests.cs",
 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextSeverityTests.cs",
+"test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextDeterminismTests.cs",
                 "test/DemaConsulting.PrintMark.Tool.Tests/Cli/StagedOutputTests.cs");
             designFiles = ("docs/design/print-mark-tool/cli/context.md");
             verificationFiles = ("docs/verification/print-mark-tool/cli/context.md");

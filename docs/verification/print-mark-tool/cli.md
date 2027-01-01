@@ -28,10 +28,10 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 - Invalid arguments produce exit code 1 and an error message.
 - Log files and results files are created at the specified paths when the corresponding flags are used.
 - The `help` command prints a requested topic from the built-in help cards.
-- A compilation that is started from the command-line arguments writes the PDF file, with every document, page size,
-  and layout option of the command line applied; warnings go to standard error without changing the exit code of 0,
-  and errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`) go to standard error with exit code
-  1 and no PDF file.
+- A compilation that is started from the command-line arguments writes the PDF file, with every document, page size, and
+  layout option of the command line applied; warnings go to standard error without changing the exit code of 0, and
+  errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`, a date or identifier option that is not
+  in its form) go to standard error with exit code 1 and no PDF file.
 - A project file given with `--project` or as a YAML argument is compiled, and the output, title, author, subject,
   keywords, language, and `--meta` values of the command line win over the project.
 - A `--theme` file is applied, and a page size given with `--page-size` beats the theme only when it is given.
@@ -278,6 +278,14 @@ option of the command line reaches the compilation of plain Markdown files and o
 compile command, so that the report, the exit code, and whether the file is written follow the final severity; the
 scenarios are described in *Context Verification* and *CompileCommand Verification*, and the test names are those of the
 scenarios, so the subsystem requirement is traced to the tests that run the two units together on real files.
+
+**CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile**,
+**CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails**, and
+**Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue** (`PrintMark-Cli-DeterminismOptions`): the
+`--creation-date`, `--modification-date`, and `--document-id` options reach the file through the context and the compile
+command, the creation date of the option beats `SOURCE_DATE_EPOCH` while an invalid variable is still an error, and a
+value in another form is refused before any file is read; the scenarios are described in *Context Verification* and
+*CompileCommand Verification*, and the test names are those of the scenarios.
 
 **CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput**: `Program.Main` is run with a file
 named twice and with an unknown page size, an unknown PDF/A level, a `--depth` of 9, a `--meta` without a value, an

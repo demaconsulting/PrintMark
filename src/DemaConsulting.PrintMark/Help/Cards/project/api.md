@@ -67,8 +67,9 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog`, and
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
-`CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
-the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts for characters that no
+`CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the dates and the
+document ID ([[project/determinism]]), the PDF/A level, attached sources, and `UseSystemFonts`
+(installed fonts for characters that no
 other font has; off by default; see [[theme/typography]]). They win over the project and the
 themes. Plain Markdown compiled without a project takes its themes in `CompileOptions.Themes`, below the page size,
 justification, and numbering options; a project ignores them.
@@ -80,8 +81,7 @@ project file and a content scope for what it names. Plain Markdown sources read 
 through `CompileOptions.Resources`, which is any resolver of
 DemaConsulting.FileScope: a `Scope` with its roots and link mode as the policy, or a `MemoryResources` that holds files
 in memory. With the Markdown as `MarkdownSource` values, the resources in memory, and the PDF as a stream or bytes, no
-file is read or written. A `MemoryResources`
-on top of a scope (`memory.Overlay(scope)`) serves some files from memory and the rest from the scope.
+file is read or written. `memory.Overlay(scope)` serves some files from memory and the rest from the scope.
 `CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default). See [[files]] for what a picture
 may read.
 

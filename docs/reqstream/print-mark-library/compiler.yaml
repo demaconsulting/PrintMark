@@ -1622,14 +1622,21 @@ sections:
 
           - id: PrintMark-Compiler-Deterministic
             title: >-
-              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime; the
-              output of different runtimes has the same decoded content but not necessarily the same bytes.
+              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime and the
+              same library version, on every machine and operating system, and on different runtimes when the streams
+              are not compressed; with compressed streams the output of different runtimes has the same decoded content
+              but not necessarily the same bytes, and across library versions and with installed fonts no identical
+              bytes are promised.
             justification: |
               Reproducible output lets documents be rebuilt and compared. Runtimes can compress streams differently, so
-              only the content, not the compressed bytes, can be promised across runtimes.
+              with compression only the content, not the compressed bytes, can be promised across runtimes; without
+              compression nothing of the runtime is in the file, which a pinned digest of an uncompressed file checks.
             tests:
               - PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+              - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
+              - PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes
+              - PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes
 
           - id: PrintMark-Compiler-DeterministicThreads
             title: >-
@@ -1674,6 +1681,39 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven
               - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock
+
+          - id: PrintMark-Compiler-ModificationDate
+            title: >-
+              The Compiler shall record `CompileOptions.ModificationDate` as the modification date in the information
+              dictionary and in the XMP metadata, to the whole second and with its offset, record the effective
+              creation date as the modification date when none is given, record a modification date without a creation
+              date alone, keep the file free of any PDF/A finding when the PDF/A level is set, and carry the option into
+              the compilation of a project.
+            justification: |
+              A host that seals documents may need a modification date that differs from the creation date; the default
+              keeps every file that was built before the option unchanged, and PDF/A requires the two places to agree.
+            tests:
+              - PrintMarkCompiler_Compile_ModificationDate_IsWrittenToInfoAndXmp
+              - PrintMarkCompiler_Compile_ModificationDate_DefaultsToCreationAndCanStandAlone
+              - PrintMarkCompiler_Compile_PdfAWithBothDatesAndId_HasNoPdfAFinding
+              - PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable
+
+          - id: PrintMark-Compiler-DocumentId
+            title: >-
+              The Compiler shall write `CompileOptions.DocumentId` (32 hexadecimal digits in either case) as the
+              permanent part of the file identifier and leave the changing part derived from the content, derive both
+              parts from the content when none is given, refuse a value that is not exactly 32 hexadecimal digits with
+              an ArgumentException that names the options when the compiler is created, and carry the option into the
+              compilation of a project.
+            justification: |
+              A stable identity across revisions of one document is what the permanent part of the file identifier is
+              for; exact hexadecimal digits involve no hidden transformation, and the check at creation reports the
+              mistake where it is made.
+            tests:
+              - PrintMarkCompiler_Compile_DocumentId_SetsThePermanentPartAndLeavesTheChangingPart
+              - PrintMarkCompiler_Compile_NoDocumentId_IsDerivedFromTheContent
+              - PrintMarkCompiler_New_InvalidDocumentId_ThrowsArgumentException
+              - PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable
 
           - id: PrintMark-Compiler-GeneratedTitleStyle
             title: >-

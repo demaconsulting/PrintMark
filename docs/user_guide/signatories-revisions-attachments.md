@@ -715,6 +715,6 @@ description "Markdown source". `--attach-sources` on the command line embeds the
 plain Markdown files, and overrides `sources` of the project; `project-files` and `files` are set in the project only.
 
 Every attachment carries the same fixed date as the PDF file, so the output stays reproducible: the date is
-`SOURCE_DATE_EPOCH`, else the `date` metadata, else 1970-01-01 (`PM0033`), see *PDF Output*. Because the names of the
-attachments do not depend on the folder in which the build runs, the same project gives the same PDF file from any
-folder.
+`--creation-date`, else `SOURCE_DATE_EPOCH`, else the `date` metadata, else 1970-01-01 (`PM0033`), see *PDF Output*.
+Because the names of the attachments do not depend on the folder in which the build runs, the same project gives the
+same PDF file from any folder.

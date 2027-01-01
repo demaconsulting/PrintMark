@@ -238,6 +238,10 @@ internal static class Program
         PrintOption(context, "--attach-sources", "Embed the Markdown sources in the PDF as associated files; overrides the project");
         PrintOption(context, "--system-fonts", "Draw characters that no bundled or theme font has with an installed font that",
             "may be embedded; the output then depends on this machine (default: off)");
+        PrintOption(context, "--creation-date <date>", "Creation date: 2026-03-01T12:00:00Z, with an offset, or 2026-03-01 (UTC);",
+            "beats SOURCE_DATE_EPOCH (default: none)");
+        PrintOption(context, "--modification-date <date>", "Modification date, same forms (default: the creation date)");
+        PrintOption(context, "--document-id <hex>", "The 32 hexadecimal digits of the permanent file identifier (default: from content)");
         context.WriteLine("");
         context.WriteLine("General options:");
         PrintOption(context, "-v, --version", "Display version information");

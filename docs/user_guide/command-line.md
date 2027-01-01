@@ -204,6 +204,20 @@ that is none of the three words, or a value without `=` is an `Error:` before an
 Without `--pdfa`, the file follows the `pdfa` key of the project, and has no PDF/A identification when the project says
 nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, Revisions, and Attachments*.
 
+## Options That Fix the Dates and the Identifier
+
+| Option | Meaning |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `--creation-date <date>` | The creation date of the PDF file; beats `SOURCE_DATE_EPOCH` |
+| `--modification-date <date>` | The modification date; the creation date when not given |
+| `--document-id <hex>` | First part of the file identifier: 32 hexadecimal digits; from the content when not given |
+
+A date is `2026-03-01T12:00:00Z` (UTC), `2026-03-01T12:00:00+01:00` (with an offset, which is kept), or `2026-03-01`
+(midnight UTC), to the whole second; any other form, including a time without an offset and a fraction of a second, is
+an `Error:` before any file is read. The identifier is exactly 32 hexadecimal digits in either case. A modification date
+needs no creation date. The options work for Markdown files and for a project alike; a project has no key for them,
+because they belong to one build, not to the document. See *Reproducible Output*.
+
 ## Option That Uses Installed Fonts
 
 | Option | Meaning |
@@ -295,16 +309,22 @@ a mistake that you can correct.
 
 ## Reproducible Output
 
-The environment variable `SOURCE_DATE_EPOCH`, in whole seconds since 1970-01-01 UTC from 0 to 253402300799, sets the
-creation date of the PDF file, so that a rebuild of a documentation set gives the same files:
+The same input files and options give the same file on one PrintMark version and .NET runtime, on any machine. Three
+options fix what would otherwise vary, and the environment variable `SOURCE_DATE_EPOCH` is the older way to set the
+creation date:
 
 ```bash
+printmark guide.md --output guide.pdf --creation-date 2026-03-01T12:00:00Z --document-id 0123456789abcdef0123456789abcdef
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
 
-Without the variable, or when it is empty, the file has no creation date, and the same input always gives the same
-bytes on one .NET runtime. Any other value is an error. With PDF/A or attachments, the date comes from the
-variable, else from the `date` metadata, else it is 1970-01-01 (`PM0033`). See *PDF Output*.
+The variable, in whole seconds since 1970-01-01 UTC from 0 to 253402300799, sets the creation date of the PDF file, so
+that a rebuild of a documentation set gives the same files. `--creation-date` beats it, but an invalid value of the
+variable is still an error. Without either, or when the variable is empty, the file has no creation date, and the same
+input always gives the same bytes on one .NET runtime. Any other value of the variable is an error. With PDF/A or
+attachments, the date comes from `--creation-date`, else the variable, else the `date` metadata, else it is 1970-01-01
+(`PM0033`). The guarantee across .NET runtimes, PrintMark versions, and fonts is in *PDF Output*, and the help topic
+`project/determinism` says the same.
 
 ## Built-in Help
 

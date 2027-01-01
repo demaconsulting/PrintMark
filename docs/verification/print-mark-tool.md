@@ -203,6 +203,12 @@ two files are identical byte for byte. This scenario is tested by
 with the same `SOURCE_DATE_EPOCH`, in two processes of one runtime; both files are identical byte for byte and carry the
 creation date. This scenario is tested by `PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles`.
 
+**PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes**: The same Markdown file, in two folders
+of different names, is compiled by two processes with `--creation-date`, `--modification-date` (with an offset), and
+`--document-id` (in lower case); the first process runs with `TZ=UTC`, the second with `TZ=Asia/Tokyo` and a
+`SOURCE_DATE_EPOCH` that the option overrides; both exit with code 0 and the two files are identical byte for byte. This
+scenario is tested by `PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes`.
+
 **PrintMarkTool_OutputFolder_Missing_CreatesFolder**: The `--output` path lies below a folder that does not exist; the
 tool exits with code 0, the folder is created, and the PDF file is written into it. This scenario is tested by
 `PrintMarkTool_OutputFolder_Missing_CreatesFolder`.

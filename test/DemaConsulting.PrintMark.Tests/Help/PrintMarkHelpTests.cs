@@ -22,7 +22,7 @@ public class PrintMarkHelpTests
     /// <summary>
     ///     The cards that have no complete file to show: the tables of codes and limits are explained in the card itself.
     /// </summary>
-    private static readonly string[] CardsWithoutSourceExamples = ["errors/codes", "limits"];
+    private static readonly string[] CardsWithoutSourceExamples = ["errors/codes", "limits", "project/determinism"];
 
     /// <summary>
     ///     Gets the validation options that the shipped cards must pass: limits for the size of cards, summaries, and lines,

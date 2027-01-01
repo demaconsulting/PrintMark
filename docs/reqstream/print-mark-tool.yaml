@@ -762,9 +762,9 @@ sections:
 
       - id: PrintMark-Tool-Deterministic
         title: >-
-          The tool shall write a creation date only when `SOURCE_DATE_EPOCH` gives one, so that compiling the same
-          files with the same options and the same `SOURCE_DATE_EPOCH` twice on the same .NET runtime gives
-          byte-identical PDF files.
+          The tool shall write a creation date only when `--creation-date` or `SOURCE_DATE_EPOCH` gives one, so that
+          compiling the same files with the same options and the same dates and identifier twice on the same .NET
+          runtime gives byte-identical PDF files, whatever the time zone, the working folder, and the process.
         tags: [system]
         justification: |
           Regulated and automated documentation builds compare files byte for byte. The tool adds no clock, machine,
@@ -775,6 +775,24 @@ sections:
         tests:
           - PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles
           - PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles
+          - PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes
+
+      - id: PrintMark-Tool-DeterminismOptions
+        title: >-
+          The tool shall, with `--creation-date`, `--modification-date`, and `--document-id`, fix the creation date, the
+          modification date, and the permanent part of the file identifier of the PDF file for Markdown files and for a
+          project, a date being `2026-03-01T12:00:00Z`, with an offset, or `2026-03-01` (midnight UTC), to the whole
+          second, and the identifier 32 hexadecimal digits, so that `--creation-date` beats `SOURCE_DATE_EPOCH` and a
+          value in another form is an error with exit code 1 before any file is read.
+        tags: [system]
+        justification: |
+          A build that stores and seals documents needs to fix every value that would otherwise vary, and the command
+          line is where it says so; an environment variable cannot carry a second date or an identifier, and a value
+          that is silently ignored would make the build not reproducible without a sign.
+        children:
+          - PrintMark-Cli-DeterminismOptions
+        tests:
+          - PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes
 
       - id: PrintMark-Tool-Version
         title: The tool shall display version information when the version flag is provided.

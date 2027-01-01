@@ -676,6 +676,36 @@ public partial class RenderingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a modification date of its own and a document identifier reach the information dictionary, the XMP
+    ///     packet, and the trailer through the subsystem, and that the file is the same when rendered twice.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Render_ModificationDateAndDocumentId_ReachTheFile()
+    {
+        // Arrange
+        var layout = LayOut(Doc(Para("text")));
+        var created = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.FromHours(2));
+        var modified = new DateTimeOffset(2026, 3, 9, 10, 11, 12, TimeSpan.Zero);
+        var settings = RenderingTestSupport.Settings() with
+        {
+            CreationDate = created,
+            ModificationDate = modified,
+            DocumentId = "FFEEDDCCBBAA99887766554433221100"
+        };
+
+        // Act
+        using var first = Open(layout, settings);
+        using var second = Open(layout, settings);
+
+        // Assert
+        Assert.Equal((created, modified), (first.Document.Info.CreationDate, first.Document.Info.ModificationDate));
+        Assert.Equal(modified, first.Document.GetXmpInfo()?.ModificationDate);
+        var id = Assert.IsType<DemaConsulting.PdfKit.Objects.PdfArray>(first.Document.Trailer[new DemaConsulting.PdfKit.Objects.PdfName("ID")]);
+        Assert.Equal("FFEEDDCCBBAA99887766554433221100", Convert.ToHexString(Assert.IsType<DemaConsulting.PdfKit.Objects.PdfString>(id[0]).Bytes.Span));
+        Assert.Equal(first.Bytes, second.Bytes);
+    }
+
+    /// <summary>
     ///     Proves that text with markup characters, control characters, and unpaired surrogates in the metadata cannot make
     ///     the XMP packet invalid, while valid characters are kept.
     /// </summary>

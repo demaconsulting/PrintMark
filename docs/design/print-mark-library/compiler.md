@@ -44,21 +44,23 @@ All public types are immutable and safe to share between threads.
 - `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
   the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
   `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default none),
-  `CompressStreams` (default on), `Resources` (the content resolver through which pictures, the files that pictures
-  name, and the fonts and images of themes are read, default none), `ResourceLimits` (the limits that apply to every
-  resource read through it, default 16 MiB for each resource and no limit on the number; a negative limit makes the
-  constructor of the compiler throw `ArgumentOutOfRangeException`), `ImageScope` (superseded by `Resources`: the scope
-  through which pictures are read, default none, used only when `Resources` is not set), and `LinkBaseUrl` (default
-  none), and `Themes` (the themes given as text for a compilation of Markdown sources, a read-only copy, default empty,
-  null entries rejected), and `UseSystemFonts` (default off: installed fonts are the last resort for a character that no
-  bundled and no theme font has; read from the options of the compiler, not from the merged options, because the project
-  file has no key for it and the project merge does not copy it, so it applies to a project and to sources alike; the
-  internal `SystemFaceSource` replaces the catalog of the machine in tests), and `ReadLog` (a `FileReadLog` that
-  receives every file that the compilation reads, default none; a loaded project records into the log of its own
-  overrides; the merged options do not copy it, the compiler reads it from its own options). The options remember
-  whether `Language` and `Keywords` were set (the internal `LanguageSet` and `KeywordsSet`): a value that is set, also
-  `en-US` or an empty list, counts as given and takes the place of the project's value, while an option that is not set
-  leaves the project's value alone.
+  `ModificationDate` (default none: the effective creation date is written as the modification date, and a value is
+  written alone without a creation date), `DocumentId` (default none: the PDF library derives the file identifier from
+  the content; a value is the first part of it), `CompressStreams` (default on), `Resources` (the content resolver
+  through which pictures, the files that pictures name, and the fonts and images of themes are read, default none),
+  `ResourceLimits` (the limits that apply to every resource read through it, default 16 MiB for each resource and no
+  limit on the number; a negative limit makes the constructor of the compiler throw `ArgumentOutOfRangeException`),
+  `ImageScope` (superseded by `Resources`: the scope through which pictures are read, default none, used only when
+  `Resources` is not set), and `LinkBaseUrl` (default none), and `Themes` (the themes given as text for a compilation of
+  Markdown sources, a read-only copy, default empty, null entries rejected), and `UseSystemFonts` (default off:
+  installed fonts are the last resort for a character that no bundled and no theme font has; read from the options of
+  the compiler, not from the merged options, because the project file has no key for it and the project merge does not
+  copy it, so it applies to a project and to sources alike; the internal `SystemFaceSource` replaces the catalog of the
+  machine in tests), and `ReadLog` (a `FileReadLog` that receives every file that the compilation reads, default none; a
+  loaded project records into the log of its own overrides; the merged options do not copy it, the compiler reads it
+  from its own options). The options remember whether `Language` and `Keywords` were set (the internal `LanguageSet` and
+  `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the place of the
+  project's value, while an option that is not set leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
@@ -250,10 +252,14 @@ The private core that every `Compile` overload calls, for sources with or withou
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
 clock, user, or random value is read, and the machine is read only for `UseSystemFonts`, which is off by default), so
-one runtime and one library version give identical bytes for identical input (the version is written to the file as the
-producer); two runtimes can compress the streams differently and give equivalent but not byte-identical files. A
+one library version (with the package versions it was built with) gives identical bytes for identical input on every
+machine and operating system and on one runtime (the version is written to the file as the producer); two runtimes can
+compress the streams differently, so across runtimes the files are byte-identical only with `CompressStreams` off, and
+otherwise equivalent. A
 creation date is recorded only when the options give one, with the single exception of PDF/A and attachments (see *PDF/A
-and attachments*), which need a date and take a fixed one instead of the clock. The internal
+and attachments*), which need a date and take a fixed one instead of the clock. The modification date is
+`ModificationDate`, else the effective creation date; `DocumentId` is checked when the compiler is created (see
+*Constructor*). The internal
 `CompileOptions.ProducerOverride` (not public API; the project merge carries it) replaces the producer text, so that a
 test which stores the hash of a file does not depend on the version of the build.
 
@@ -520,7 +526,8 @@ that is not a defined value; a PDF/A level that is not a defined value; a link b
 `http` or `https` address (checked with `LinkTargets.IsValidBaseUrl`, so that a base such as a script or file address
 can never make a link to another file an active link to an unintended target); a keyword that is null; a severity
 override of a code that `DiagnosticCatalog` does not define or of a severity that is not a defined value (checked with
-`SeverityPolicy.Validated`). A problem raises an `ArgumentException` (or `ArgumentOutOfRangeException` for the paper
+`SeverityPolicy.Validated`); a document identifier that is not exactly 32 ASCII hexadecimal digits (checked with
+`IsDocumentId`). A problem raises an `ArgumentException` (or `ArgumentOutOfRangeException` for the paper
 size and the PDF/A level) that names the options parameter.
 
 #### Title
