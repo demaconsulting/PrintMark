@@ -31,9 +31,11 @@ a dependency of a package. The projects set no SBOM identity or supplier propert
 from the nuspec of the package, and its supplier defaults to the package authors. `src/Directory.Build.props` sets
 `SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate, and
 lists the reviewed license conclusions (`SbomMarkConclude`) of the third-party and DEMA Consulting packages that the
-library and the tool ship, so that each of them carries a concluded license in the SBOM. Each item names the version
-range that was reviewed and the license that the package declared at review; the conclusion applies only while the
-package still declares it. The tool project lists the one conclusion that only the tool needs (TestResults). A stale
+library and the tool ship, so that each of them carries a concluded license in the SBOM. An item names the package and
+the license that it declared at review, and no version: it covers every resolved version of the package (the CanvasNet
+packages, for one, carry an older FileScope in their own SBOMs), and it applies only while the package still declares
+that license, so a package that declares another one is reported (`SBM3049`) and reviewed again. The tool project lists
+the one conclusion that only the tool needs (TestResults). A stale
 review (`SBM3046`, `SBM3049`) is a warning that does not fail the pack.
 
 The tool project references the library project, so its SBOM lists the library and every package that the library

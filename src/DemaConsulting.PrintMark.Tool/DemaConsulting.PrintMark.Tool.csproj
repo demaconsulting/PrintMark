@@ -68,7 +68,7 @@
 
   <!-- Reviewed license conclusion of the package that only the tool ships; the shared ones are in ..\Directory.Build.props -->
   <ItemGroup Label="Reviewed license conclusions (2026-12-23)">
-    <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.TestResults" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text); DEMA Consulting's own library, reviewed 2026-12-23" />
   </ItemGroup>
 

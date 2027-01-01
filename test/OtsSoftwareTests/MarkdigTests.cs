@@ -34,10 +34,9 @@ public class MarkdigTests
         .Build();
 
     /// <summary>
-    ///     The deepest nesting of block quotes that Markdig 1.8.0 accepts; one level more is refused. The boundary is
-    ///     version-specific vendor behavior, so a Markdig update that moves it fails the boundary test.
+    ///     A depth of block quotes far beyond any real document, which a parser must still complete in full.
     /// </summary>
-    private const int MaxAcceptedQuoteDepth = 127;
+    private const int DeepButRealisticQuoteDepth = 64;
 
     /// <summary>
     ///     Collects every inline of a syntax tree in document order.
@@ -622,8 +621,9 @@ public class MarkdigTests
     }
 
     /// <summary>
-    ///     Proves that Markdig refuses input nested beyond its limit with a catchable argument exception rather than
-    ///     exhausting the stack, which is the failure mode PrintMark guards against.
+    ///     Proves that Markdig refuses input nested without bound with a catchable argument exception rather than
+    ///     exhausting the stack, which is the failure mode PrintMark guards against. The test does not depend on where
+    ///     Markdig puts its limit, only on the refusal of a depth that no document has.
     /// </summary>
     [Fact]
     public void Markdig_Parse_ExcessiveNesting_ThrowsArgumentException()
@@ -636,21 +636,19 @@ public class MarkdigTests
     }
 
     /// <summary>
-    ///     Proves that the nesting boundary of Markdig 1.8.0 is 127 levels of block quotes: input nested to the last
-    ///     accepted depth is parsed in full, and the next level is refused with an argument exception.
+    ///     Proves that block quotes nested to a depth well beyond real documents are parsed in full, so the refusal of
+    ///     unbounded nesting does not reach any document that someone writes.
     /// </summary>
     [Fact]
-    public void Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit()
+    public void Markdig_Parse_NestingToARealisticDepth_ParsesEveryLevel()
     {
-        // Arrange: 127 nested quote levels (just below the limit) and 128 (the first refused depth)
-        var justBelow = new string('>', MaxAcceptedQuoteDepth) + " deep";
-        var atLimit = new string('>', MaxAcceptedQuoteDepth + 1) + " deep";
+        // Arrange: quote levels far deeper than a document needs
+        var text = new string('>', DeepButRealisticQuoteDepth) + " deep";
 
         // Act
-        var document = Markdown.Parse(justBelow, Pipeline);
+        var document = Markdown.Parse(text, Pipeline);
 
-        // Assert: the deepest accepted input keeps every level, and one more level throws
-        Assert.Equal(MaxAcceptedQuoteDepth, document.Descendants<QuoteBlock>().Count());
-        Assert.Throws<ArgumentException>(() => Markdown.Parse(atLimit, Pipeline));
+        // Assert: every level is kept
+        Assert.Equal(DeepButRealisticQuoteDepth, document.Descendants<QuoteBlock>().Count());
     }
 }

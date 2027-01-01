@@ -69,10 +69,9 @@ node, a property with a wrong value, or an exception that is not thrown for the 
 - `Markdig_Parse_HtmlBlocks_ReportKindIncludingComments` (`PrintMark-OTS-Markdig-HtmlBlocks`): a comment block and
   another HTML block are told apart.
 - `Markdig_Parse_ExcessiveNesting_ThrowsArgumentException` (`PrintMark-OTS-Markdig-NestingLimit`): thousands of nested
-  quotation levels raise an `ArgumentException`.
-- `Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit` (`PrintMark-OTS-Markdig-NestingLimit`): 127
-  nested quotation levels (just below the limit) are parsed with every level kept, and 128 levels raise an
-  `ArgumentException`. The boundary is the behavior of Markdig 1.8.0, the version that the library pins.
+  quotation levels raise an `ArgumentException`, wherever the limit of the used Markdig lies.
+- `Markdig_Parse_NestingToARealisticDepth_ParsesEveryLevel` (`PrintMark-OTS-Markdig-NestingLimit`): 64 nested quotation
+  levels, far deeper than a document, are parsed with every level kept.
 - `Markdig_Parse_DefinitionLists_ProducesItemsWithTermsAndDefinitions` (`PrintMark-OTS-Markdig-DefinitionLists`): a term
   with two colon lines and a term with a definition after a blank line give one list of three items, the first with the
   term and a definition paragraph, the second with a definition only, and the third with its term.

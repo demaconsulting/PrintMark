@@ -209,6 +209,11 @@ same as in the other tools of the program; the error envelope (`Error: ...`, exi
 - The usage text prints the two lines of FileScope, so the option column is wider (30 characters) and the lines of
   the table moved accordingly.
 
+The license conclusions of the SBOM no longer name package versions. Each conclusion of the packed SBOMs covers every
+resolved version of its package and applies only while the package still declares the license that was reviewed
+(`Declared`); a package that declares another license is reported (`SBM3049`) and needs a new review. The concluded
+licenses in the SBOMs are unchanged, and a dependency update no longer leaves a component without a conclusion.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

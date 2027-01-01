@@ -30,8 +30,8 @@ hand-written parser, would have to reproduce the CommonMark rules, which are lon
   and it reads two footnote references side by side as a reference link that loses the first one, so PrintMark adds an
   inline parser for the closing bracket that hands the first bracket to the link parser of the pipeline on its own.
 - **Source positions**: the zero-based line of each block, nested blocks and the blocks of the extensions included.
-- **Depth limit**: block quotes nested up to 127 levels are parsed, and input nested to 128 levels or deeper is refused
-  with an `ArgumentException` (the boundary of the pinned Markdig 1.8.0).
+- **Depth limit**: block quotes nested to a depth well beyond real documents are parsed completely, and input nested
+  without bound is refused with a catchable `ArgumentException` instead of crashing the process.
 
 Features that PrintMark does not use are not enabled: Markdig is used only to parse, never to render HTML.
 
