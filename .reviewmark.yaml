@@ -177,6 +177,8 @@ reviews:
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                             # unit source
+      - "src/DemaConsulting.PrintMark/DiagnosticInfo.cs"                              # unit source (code catalog)
+      - "src/DemaConsulting.PrintMark/DiagnosticCatalog.cs"                           # unit source (code catalog)
       - "src/DemaConsulting.PrintMark/PdfALevel.cs"                                   # unit source
       - "src/DemaConsulting.PrintMark/PrintMarkProject.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
@@ -209,6 +211,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
+      - "test/DemaConsulting.PrintMark.Tests/DiagnosticCatalogTests.cs"               # unit tests (code catalog)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support

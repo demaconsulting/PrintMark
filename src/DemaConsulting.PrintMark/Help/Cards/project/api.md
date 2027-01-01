@@ -62,7 +62,7 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   `FromHostFile(host, path)` is a theme that the invoker chose: read through a host scope, it may extend files and
   reads its assets from its own folder only; one it lacks is an error, never taken from the content.
 
-`ConfigurationFiles` lists the project and theme files that were read, for information. To keep an output from
+`ConfigurationFiles` lists the project and theme files that were read. To keep an output from
 replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog`, and
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
@@ -101,10 +101,10 @@ The entries of `Meta` apply in the order of the dictionary, so an entry sees the
 
 ## Results and errors
 
-`Load` and `LoadFiles` never throw for the contents of a file: every problem is a diagnostic of the project. Check
-`HasErrors` before compiling, because compiling a project that has errors throws `InvalidOperationException`. The result
-carries the diagnostics of the load first and then those of the compilation, see [[errors]]. Without a path
-argument, `Compile` writes to the resolved output path of the project, and fails when there is none.
+`Load` and `LoadFiles` never throw for the contents of a file: every problem is a diagnostic. Check `HasErrors` before
+compiling, which throws `InvalidOperationException` otherwise. The result has the diagnostics of the load, then those
+of the compilation, see [[errors]]; match on `Code` with the `DiagnosticCodes` constants (`DiagnosticCatalog`
+describes each). Without a path, `Compile` writes to the project's resolved output path, and fails when it has none.
 
 ## Cancellation and progress
 

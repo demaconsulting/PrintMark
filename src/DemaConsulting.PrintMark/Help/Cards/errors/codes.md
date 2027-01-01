@@ -8,8 +8,8 @@ see-also:
   - errors/strict
   - limits
 ---
-Every diagnostic has a code `PM` plus four digits, a severity (Info, Warning, or Error), a message, and the file and
-line when a file is involved. Strict mode changes some severities, see [[errors/strict]].
+Every diagnostic has a code `PM` plus four digits (never renumbered or reused), a severity (Info, Warning, or Error),
+a message, and the file and line if any. Strict mode changes some severities, see [[errors/strict]].
 
 ## Markdown and links
 
@@ -18,7 +18,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0001 | Info | A row span or block in a table cell is written as plain text. |
 | PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
 | PM0003 | Warning | An HTML block: only its text is kept. |
-| PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks; `<wbr>` is a hint); others show. |
+| PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks), others show. |
 | PM0005 | Warning | A footnote that cannot be placed: a note in a note, an unused definition. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
 | PM0007 | Warning | An unknown construct or too deep nesting: text is kept. Simplify. |
@@ -38,7 +38,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0014 | Info | A Pandoc defaults key has no equivalent (such as `template`) and is ignored. |
 | PM0015 | Info, Warning in strict | A field has no value or is unknown in a signatory row; an error only in `output`. |
 | PM0016 | Error, some Warning | A bad field, group, or page field; a Warning for a hidden key or a bad row width. |
-| PM0017 | Warning | A theme key of a later release is ignored. |
+| PM0017 | Warning, Error in strict | A theme key of a later release is ignored. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole, not subset (Info). |
 | PM0020 | Error | A theme or a page template extends itself, or is nested too deep. |
 | PM0021 | Error | A part's first-page template has another content width than its template. |

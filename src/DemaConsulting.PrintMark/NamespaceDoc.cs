@@ -242,8 +242,9 @@ namespace DemaConsulting.PrintMark;
 ///         <c>strict: true</c> stays strict; <c>false</c> does not switch it off). Strict mode is a property of a
 ///         project, so a compilation of plain sources has none; a host that must fail on warnings checks the result.
 ///         Programming mistakes (a null argument, an empty list of sources, two sources with one name, invalid options)
-///         are exceptions. The full list of codes, with what each means and how to fix it, is not part of this API
-///         reference: it is the help card <c>errors/codes</c>, served by <c>PrintMarkHelp</c> and by
+///         are exceptions. The codes are the constants of <c>DiagnosticCodes</c>, which are never renumbered or reused,
+///         and <c>DiagnosticCatalog</c> lists each with its usual severity and a one-line meaning; what each code
+///         means in full and how to fix it is the help card <c>errors/codes</c>, served by <c>PrintMarkHelp</c> and by
 ///         <c>printmark help errors/codes</c>.
 ///     </para>
 ///     <code language="csharp">
@@ -261,7 +262,7 @@ namespace DemaConsulting.PrintMark;
 /// }
 ///
 /// // Decide by code, and by Success whether the file may be published
-/// bool brokenLink = result.Diagnostics.Any(d => d.Code == "PM0006");
+/// bool brokenLink = result.Diagnostics.Any(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
 /// Console.WriteLine($"broken link: {brokenLink}, publishable: {result.Success}, {pdf.Length} bytes");
 /// </code>
 ///     <para>

@@ -514,6 +514,23 @@ sections:
           - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
           - PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct
 
+      - id: PrintMark-Lib-DiagnosticCatalog
+        title: >-
+          The library shall publish its diagnostic codes as public constants that are never renumbered or reused, and a
+          catalog that describes each code with its usual severity and a one-line meaning.
+        tags: [system]
+        justification: |
+          A host that acts on a kind of problem (a broken link fails the build, a remote image does not) must name the
+          code without writing its text and must be able to rely on it across releases; a tool that lists or filters
+          diagnostics needs the table of the codes, its severities, and its strict mode without keeping a copy.
+        children:
+          - PrintMark-Compiler-DiagnosticCodesPublic
+          - PrintMark-Compiler-DiagnosticCatalog
+          - PrintMark-Compiler-DiagnosticCodesEmitted
+          - PrintMark-PrintMarkHelp-ErrorCodesCatalog
+        tests:
+          - PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed
+
       - id: PrintMark-Lib-PageSize
         title: The library shall lay a document out on US Letter or ISO A4 pages.
         tags: [system]

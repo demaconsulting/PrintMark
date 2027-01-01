@@ -12,9 +12,10 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         The <see cref="Code"/> is a stable identifier (<c>PM</c> followed by four digits) that callers can match
 ///         on; the <see cref="Message"/> is human-readable text that may change between releases. Instances are
-///         immutable and safe to share between threads. The full list of codes, with what raises each and how to fix it,
-///         is the help card <c>errors/codes</c> (<c>PrintMarkHelp.Catalog.Find("errors/codes")</c>, or
-///         <c>printmark help errors/codes</c>).
+///         immutable and safe to share between threads. The codes are the constants of <see cref="DiagnosticCodes"/>,
+///         which are never renumbered or reused, and <see cref="DiagnosticCatalog"/> lists each with its usual severity
+///         and a one-line meaning. What raises each code and how to fix it is the help card <c>errors/codes</c>
+///         (<c>PrintMarkHelp.Catalog.Find("errors/codes")</c>, or <c>printmark help errors/codes</c>).
 ///     </para>
 /// </remarks>
 /// <example>

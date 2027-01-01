@@ -2,13 +2,26 @@ namespace DemaConsulting.PrintMark;
 
 /// <summary>
 ///     The stable <see cref="Diagnostic.Code"/> values that PrintMark reports, in one place so that the producing
-///     units and the documentation of the codes cannot drift apart.
+///     units, the documentation of the codes, and the programs that match on a code cannot drift apart.
 /// </summary>
 /// <remarks>
-///     Codes are never reused or renumbered once released. This class lists the codes of all stages (parsing, layout,
-///     rendering, and the compiler itself); a new code is added at the end of the sequence.
+///     <para>
+///         This class lists the codes of all stages (parsing, layout, rendering, and the compiler itself). Compare a
+///         <see cref="Diagnostic.Code"/> with these constants (<c>d.Code == DiagnosticCodes.UnsupportedLinkTarget</c>)
+///         instead of writing the text of a code.
+///     </para>
+///     <para>
+///         The promise for every release: a code is never renumbered, never reused for another kind of problem, and
+///         never removed. A code that is no longer reported is retired: its constant stays defined, marked
+///         <see cref="ObsoleteAttribute"/> (as <see cref="UnencodableCharacter"/> is), so a program that names it still
+///         compiles. A new code is added at the end of the sequence, and the meaning of a code is never widened in an
+///         incompatible way. The message of a diagnostic is not part of the promise and may be reworded; the code is.
+///     </para>
+///     <para>
+///         <see cref="DiagnosticCatalog"/> describes every code here with its usual severity and a one-line meaning.
+///     </para>
 /// </remarks>
-internal static class DiagnosticCodes
+public static class DiagnosticCodes
 {
     /// <summary>
     ///     A part of a table that PrintMark cannot render was written in a simpler form (Info): a row span is ignored, so the

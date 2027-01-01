@@ -94,7 +94,8 @@ PrintMark provides:
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
-- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem, never renumbered or reused, as public
+  `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
 - 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,

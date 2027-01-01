@@ -10,8 +10,8 @@ files that a load and a compilation read), `GeneratedParts.cs` (the parts
 that the project generates from its metadata), `PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and
 `CompileControl.cs` (the progress and cancellation types), and the public supporting types that it accepts and
 returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme given as text), `PageSize.cs` (the paper sizes),
-`Diagnostic.cs`, `DiagnosticSeverity.cs`, and
-`DiagnosticCodes.cs` (the report types and the stable codes of all stages).
+`Diagnostic.cs` and `DiagnosticSeverity.cs` (the report types), `DiagnosticCodes.cs` (the stable codes of all stages),
+and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the description of each code).
 
 ### Purpose
 
@@ -95,7 +95,23 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0042`.
+- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0053`.
+  The promise for every release is that a code is never renumbered, never reused for another kind of problem, and never
+  removed; a retired code (`PM0008`, `UnencodableCharacter`) stays defined and is marked `[Obsolete]`, a new code is
+  added at the end, and the message of a diagnostic, unlike its code, may be reworded. Every producing unit names a code
+  through a constant (no unit writes the text of a code), and a program that matches on a code does the same.
+- `DiagnosticInfo` (public sealed record): the description of one code: `Code`, `Name` (the name of the constant),
+  `DefaultSeverity` (the severity that a diagnostic of the code usually has), `EscalatesInStrict` (a warning of the
+  code is an error in strict mode), `Summary` (one line of at most 100 characters), and `IsRetired`.
+- `DiagnosticCatalog` (public static class): `All` (an immutable list with one `DiagnosticInfo` for each constant of
+  `DiagnosticCodes`, retired codes included, in ordinal order of the code), `Find(code)` (the entry, or null for an
+  unknown code or null; ordinal comparison, never throws), and `Contains(code)`. The table is written out explicitly,
+  each row naming its constant (so the text of a code stays in `DiagnosticCodes.cs`, and the table needs no reflection
+  and is safe for trimming and ahead-of-time compilation); tests prove that the table equals the constants, that the
+  released codes, names, and default severities are unchanged, that the flag of strict mode agrees with the strict step
+  of the layout stage, and that the card `errors/codes` agrees with it. The catalog only describes: no stage reads it,
+  and it changes no behavior (the three places that apply strict mode keep their own rules, which the tests check it
+  against).
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is

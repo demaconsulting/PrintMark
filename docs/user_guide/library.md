@@ -518,6 +518,42 @@ diagnostic has the severity `Error`. A `Diagnostic` has a `Severity` (`Info`, `W
 such as `PM0013`, a `Message`, and, where it applies, the `Source` name and the `Line` of the text that caused it. Match
 on the `Code` rather than on the message text, see *Diagnostics*.
 
+### Match on the Code Constants and Read the Catalog
+
+`DiagnosticCodes` has one public constant for each code (`DiagnosticCodes.UnsupportedLinkTarget` is `"PM0006"`), so a
+host compares a code without writing its text. The promise is that a code is never renumbered, never reused for another
+kind of problem, and never removed; a retired code (`PM0008`, `DiagnosticCodes.UnencodableCharacter`) stays defined and
+is marked `[Obsolete]`, and a new code is added at the end. `DiagnosticCatalog.All` lists every code as a
+`DiagnosticInfo`, in ordinal order, with the `Name` of its constant, its `DefaultSeverity` (the severity that a
+diagnostic of the code usually has), `EscalatesInStrict` (a warning of the code is an error in a strict project), a
+one-line `Summary`, and `IsRetired`. `DiagnosticCatalog.Find(code)` returns the entry, or `null` for a code that
+PrintMark does not define, and `Contains(code)` tells whether it exists. The catalog only describes; it changes no
+behavior. What raises each code and how to fix it is the help card `errors/codes`.
+
+```csharp
+using System;
+using System.Linq;
+using DemaConsulting.PrintMark;
+
+var compiler = new PrintMarkCompiler();
+compiler.Compile([new MarkdownSource("doc.md", "See [other](other.md).\n")], out var result);
+
+// Decide by the constant, and describe by the catalog
+foreach (var diagnostic in result.Diagnostics)
+{
+    var info = DiagnosticCatalog.Find(diagnostic.Code);
+    Console.WriteLine($"{diagnostic.Code} {info?.Name}: {info?.Summary}");
+}
+
+bool brokenLink = result.Diagnostics.Any(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+
+// The codes that a strict build turns from warnings into errors
+foreach (var info in DiagnosticCatalog.All.Where(i => i.EscalatesInStrict))
+{
+    Console.WriteLine($"{info.Code} {info.Name}");
+}
+```
+
 A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
 PrintMark cannot render are replaced by readable text and reported as diagnostics. The file is still produced when
 `Success` is `true`; when it is `false` the caller decides what to do with the bytes, and the tool writes nothing.

@@ -139,6 +139,23 @@ sections:
               - PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode
               - PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode
 
+          - id: PrintMark-PrintMarkHelp-ErrorCodesCatalog
+            title: >-
+              The PrintMarkHelp unit shall give every code of the DiagnosticCatalog exactly one row in the card
+              `errors/codes`, whose level starts with the default severity of the code (or says that a retired code is
+              not raised) and says "Error in strict" for a code whose default severity is Warning exactly when the
+              catalog says that strict mode escalates it, and shall state that codes are never renumbered or reused;
+              and every code that the examples of the cards report shall be in the catalog.
+            justification: |
+              The card and the catalog describe the same codes to two audiences, a person and a program; comparing them
+              row by row keeps the severity and the strict mode of each code the same in both, and keeps a code that
+              an example reports from being undefined.
+            tests:
+              - PrintMarkHelp_ErrorCodes_CardMatchesTheDiagnosticCatalog
+              - PrintMarkHelp_ErrorCodes_CatalogCheckFindsARowThatDisagrees
+              - PrintMarkHelp_SourceExamples_CompileWithoutErrorsOrWarnings
+              - PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported
+
           - id: PrintMark-PrintMarkHelp-StrictSeverity
             title: >-
               The PrintMarkHelp unit shall name in the card `errors/strict`, under what becomes an error, every code

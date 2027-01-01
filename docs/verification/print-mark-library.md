@@ -113,6 +113,14 @@ Constructs sources with a null name, an empty name, and a null text and asserts 
 Creates a located diagnostic and one that applies to the whole document and asserts that severity, code, message, source
 name, and line are readable, that location is optional, and that the severities are ordered from `Info` to `Error`.
 
+### Diagnostics: A Code Is Found By Its Constant And Described By The Catalog
+
+**Test**: `PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed`
+
+Compiles a document with a relative link to a file that is not part of the document, picks the one diagnostic by
+`DiagnosticCodes.UnsupportedLinkTarget`, and asserts that `DiagnosticCatalog.Find` returns an entry with the severity of
+the diagnostic, the name of the constant, and the strict-mode flag, and that the entry is in `DiagnosticCatalog.All`.
+
 ### Compile: Markdown Becomes A PDF File In Every Form
 
 **Test**: `PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes`

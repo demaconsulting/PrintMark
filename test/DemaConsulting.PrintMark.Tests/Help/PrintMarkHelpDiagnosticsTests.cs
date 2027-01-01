@@ -140,6 +140,74 @@ public partial class PrintMarkHelpDiagnosticsTests
     }
 
     /// <summary>
+    ///     Gets the cells of the row of a code in the card of the codes.
+    /// </summary>
+    /// <param name="lines">The lines of the card of the codes.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>The trimmed cells of the row, without the empty cells at both ends.</returns>
+    internal static string[] RowOf(string[] lines, string code)
+    {
+        var row = lines.Where(line => line.StartsWith($"| {code} |", StringComparison.Ordinal)).ToList();
+        Assert.True(row.Count == 1, $"The card of the codes has {row.Count} rows for {code}, not one.");
+        return [.. row[0].Split('|', StringSplitOptions.TrimEntries).Skip(1).SkipLast(1)];
+    }
+
+    /// <summary>
+    ///     Test that the card of the codes agrees with the catalog of the library: one row for each code, the level of the
+    ///     row starts with the default severity of the code (a retired code is "Not raised"), and a code whose default
+    ///     severity is Warning says "Error in strict" exactly when the catalog says that strict mode escalates it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_ErrorCodes_CardMatchesTheDiagnosticCatalog()
+    {
+        // Arrange: the lines of the card
+        var lines = PrintMarkHelp.Catalog.Find("errors/codes")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var problems = new List<string>();
+
+        // Act: compare each catalog entry with its row
+        foreach (var info in DiagnosticCatalog.All)
+        {
+            var level = RowOf(lines, info.Code)[1];
+            var expected = info.IsRetired ? "Not raised" : info.DefaultSeverity.ToString();
+            if (!level.StartsWith(expected, StringComparison.Ordinal))
+            {
+                problems.Add($"{info.Code}: the level '{level}' does not start with '{expected}'");
+            }
+
+            if (info.DefaultSeverity == DiagnosticSeverity.Warning && !info.IsRetired
+                && level.Contains("Error in strict", StringComparison.Ordinal) != info.EscalatesInStrict)
+            {
+                problems.Add($"{info.Code}: the level '{level}' disagrees with EscalatesInStrict = {info.EscalatesInStrict}");
+            }
+        }
+
+        // Assert: the card and the catalog agree, and the card promises that codes are stable
+        Assert.Empty(problems);
+        Assert.Equal(DiagnosticCatalog.All.Count, lines.Count(line => line.StartsWith("| PM", StringComparison.Ordinal)));
+        Assert.Contains("never renumbered or reused", PrintMarkHelp.Catalog.Find("errors/codes")!.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the comparison of the card with the catalog finds a row whose level is wrong (the negative control of
+    ///     the test above): with the strict marker removed from the row of <c>PM0006</c>, the row no longer agrees.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_ErrorCodes_CatalogCheckFindsARowThatDisagrees()
+    {
+        // Arrange: the row of PM0006 as the card has it, and the same row without the strict marker
+        var lines = PrintMarkHelp.Catalog.Find("errors/codes")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var level = RowOf(lines, "PM0006")[1];
+        var changed = level.Replace(", Error in strict", string.Empty, StringComparison.Ordinal);
+
+        // Act: read the catalog entry
+        var info = DiagnosticCatalog.Find("PM0006")!;
+
+        // Assert: the real row agrees with the entry and the changed row does not
+        Assert.Equal(info.EscalatesInStrict, level.Contains("Error in strict", StringComparison.Ordinal));
+        Assert.NotEqual(info.EscalatesInStrict, changed.Contains("Error in strict", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Test that the card of the codes names every diagnostic code of the compiler, and only those.
     /// </summary>
     [Fact]
@@ -154,6 +222,7 @@ public partial class PrintMarkHelpDiagnosticsTests
 
         // Assert: PM0001 to PM0046 and PM0050 to PM0053 are all defined and all documented, and the card invents none
         Assert.Equal(50, defined.Count);
+        Assert.Equal(DiagnosticCatalog.All.Select(info => info.Code), defined);
         Assert.Equal("PM0001", defined[0]);
         Assert.Equal("PM0053", defined[^1]);
         Assert.Empty(missing);

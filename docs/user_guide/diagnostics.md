@@ -41,6 +41,14 @@ Reference*.
 
 ## The Codes
 
+The codes are stable: a code is never renumbered, never reused for another kind of problem, and never removed, so a
+script or a program can rely on it from release to release. A code that is no longer reported is retired (`PM0008`):
+its number stays taken, and the library keeps its constant, marked obsolete. A new code gets the next free number. The
+message of a diagnostic is not part of the promise and can be reworded, and so is the severity of one diagnostic (for
+example, strict mode turns a warning into an error), but the code of a kind of problem and its usual severity are not
+changed. A library host reads the codes from the constants of `DiagnosticCodes` (for example
+`DiagnosticCodes.UnsupportedLinkTarget` is `PM0006`) and the table below from `DiagnosticCatalog`, see *Library Usage*.
+
 | Code | Severity | Meaning |
 | -------- | ------------------ | ------------------------------------------------------------------------------- |
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
@@ -59,7 +67,7 @@ Reference*.
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value or is unknown in a signatory row; an error only in `output` |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
-| `PM0017` | Warning | A key belongs to a later release; it is ignored |
+| `PM0017` | Warning (Error, strict) | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
 | `PM0020` | Error | A theme or a page template extends itself, or too many themes deep |

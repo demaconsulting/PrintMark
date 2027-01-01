@@ -151,6 +151,7 @@ public class PrintMarkHelpExampleTests
         Assert.True(string.IsNullOrEmpty(problems), $"Card '{cardId}' reports problems: {problems}");
         Assert.True(build.PageCount >= 1, $"Card '{cardId}' made no page.");
         Assert.True(build.Pdf.Length > 0);
+        Assert.All(build.Diagnostics, d => Assert.True(DiagnosticCatalog.Contains(d.Code), $"Card '{cardId}' reports {d.Code}, which is not in the catalog."));
     }
 
     /// <summary>
@@ -224,6 +225,9 @@ public class PrintMarkHelpExampleTests
         Assert.Contains(htmlBuild.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Code == DiagnosticCodes.UnsupportedHtmlBlock);
         Assert.True(spanBuild.Compiled);
         Assert.Contains(spanBuild.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Code == DiagnosticCodes.SpanClassUnknown);
+        Assert.All(
+            versionBuild.Diagnostics.Concat(htmlBuild.Diagnostics).Concat(spanBuild.Diagnostics),
+            d => Assert.True(DiagnosticCatalog.Contains(d.Code), $"{d.Code} is not in the catalog."));
     }
 
     /// <summary>

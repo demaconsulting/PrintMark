@@ -774,6 +774,35 @@ removed without a named test failing is a failure of the verification.
   beyond the limit, an unencodable character, and no content) is compiled; each reports exactly its own code, every code
   has the shape `PM` and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused
   through the public API; the renderer's and the accessibility check's own tests cover them.)
+- `DiagnosticCatalog_PublicSurface_IsPublic` (`PrintMark-Compiler-DiagnosticCodesPublic`): `DiagnosticCodes`,
+  `DiagnosticInfo`, and `DiagnosticCatalog` are public, the two static classes are abstract and sealed, and no constant
+  of `DiagnosticCodes` is hidden from callers (the public constants are all the constants, and as many as the catalog
+  entries).
+- `DiagnosticCatalog_ReleasedCodes_AreNeverRenumberedRenamedOrReclassified`
+  (`PrintMark-Compiler-DiagnosticCodesPublic`): a table written out in the test lists every code released through 0.2.0
+  with the name of its constant and its default severity; the catalog starts with exactly those entries, and a code that
+  a later release adds sorts after them. A renumbered, renamed, reclassified, or removed code fails the test; a new code
+  is appended to the table on purpose.
+- `DiagnosticCatalog_All_EntriesAreWellFormed` (`PrintMark-Compiler-DiagnosticCodesPublic`): each entry names the
+  constant that holds its code, has a one-line summary of at most 100 characters and a defined severity, and is
+  retired exactly when its constant is marked obsolete (only `PM0008`).
+- `DiagnosticCatalog_All_ListsExactlyTheConstantsOfDiagnosticCodes` (`PrintMark-Compiler-DiagnosticCatalog`): the pairs
+  of name and code of the entries equal those of the constants read by reflection, in both directions, each code
+  appears once, and every code has the shape `PM` and four digits.
+- `DiagnosticCatalog_All_IsOrderedAndReadOnly` (`PrintMark-Compiler-DiagnosticCatalog`): the entries are in ordinal
+  order of the code, the list is read-only (adding to it through the collection interface throws
+  `NotSupportedException`), and every read returns the same list.
+- `DiagnosticCatalog_Find_KnownAndUnknownCodes` (`PrintMark-Compiler-DiagnosticCatalog`): a known code gives its entry
+  (the same object that the list holds); an unknown code, a code in lower case, an empty code, and null give nothing and
+  never throw; `Contains` agrees.
+- `DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep` (`PrintMark-Compiler-DiagnosticCatalog`): a
+  warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
+  the flag in its entry; no note has the flag.
+- `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
+  `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
+  twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
+  a strict project with an unknown key and a field that has no value, are compiled; at least eight kinds of problem
+  are reported, and every code that is reported, in the load and in the compilation, is in the catalog.
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
 - `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the

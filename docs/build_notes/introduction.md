@@ -17,6 +17,22 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Changes in 0.3.0
+
+- The diagnostic codes are now a public, stable part of the library (issue #121). `DiagnosticCodes` was an internal
+  class, so a program had to write the text of a code. It is now a public static class with one constant for each code
+  (`DiagnosticCodes.UnsupportedLinkTarget` is `"PM0006"`), under a promise that a code is never renumbered, never
+  reused for another kind of problem, and never removed: a retired code (`PM0008`) stays defined and is marked
+  `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
+- New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
+  whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 50 codes in ordinal order. The catalog only
+  describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
+- The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
+  "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
+  strict project). Tests keep the card, the constants, and the catalog in agreement.
+- No PDF changes: every document that was built with 0.2.0 is byte for byte the same.
+
 ## Behavior Changes in 0.2.0
 
 PrintMark now reads every YAML input with SharpYaml instead of YamlDotNet: project files (`printmark.yaml`), themes,

@@ -346,6 +346,30 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a host can act on a diagnostic by its public constant and look the code up in the catalog: a document
+    ///     with a link that cannot be followed gives a diagnostic whose code is <see cref="DiagnosticCodes.UnsupportedLinkTarget"/>,
+    ///     and the catalog describes that code with the severity that the diagnostic has and says that strict mode escalates it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed()
+    {
+        // Arrange: a document with a relative link to a file that is not part of the document
+        var compiler = new PrintMarkCompiler();
+
+        // Act: compile it, pick the diagnostic by the constant, and look the code up
+        compiler.Compile([new MarkdownSource("doc.md", "See [other](other.md).\n")], out var result);
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        var info = DiagnosticCatalog.Find(diagnostic.Code);
+
+        // Assert: the catalog knows the code, agrees with the severity, names the constant, and knows it is strict
+        Assert.NotNull(info);
+        Assert.Equal(diagnostic.Severity, info.DefaultSeverity);
+        Assert.Equal(nameof(DiagnosticCodes.UnsupportedLinkTarget), info.Name);
+        Assert.True(info.EscalatesInStrict);
+        Assert.Contains(DiagnosticCatalog.All, entry => entry.Code == diagnostic.Code);
+    }
+
+    /// <summary>
     ///     Proves the main use of the library: Markdown goes in and a PDF file comes out, through the stream, file, and
     ///     byte array forms of the compile method, with the same page count and the same bytes.
     /// </summary>

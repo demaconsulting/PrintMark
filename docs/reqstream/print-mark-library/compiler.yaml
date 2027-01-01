@@ -1450,6 +1450,47 @@ sections:
             tests:
               - PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique
 
+          - id: PrintMark-Compiler-DiagnosticCodesPublic
+            title: >-
+              The Compiler shall publish every diagnostic code as a public constant of DiagnosticCodes, and shall never
+              renumber a released code, reuse it for another kind of problem, or remove it; a code that is no longer
+              reported stays defined and is marked obsolete.
+            justification: |
+              A host that matches on a code must name it without writing its text, and must be able to rely on the code
+              keeping its meaning from release to release. A test that pins the released codes, their names, and their
+              default severities makes the promise executable: a renumbered, renamed, or reclassified code fails it.
+            tests:
+              - DiagnosticCatalog_PublicSurface_IsPublic
+              - DiagnosticCatalog_ReleasedCodes_AreNeverRenumberedRenamedOrReclassified
+              - DiagnosticCatalog_All_EntriesAreWellFormed
+
+          - id: PrintMark-Compiler-DiagnosticCatalog
+            title: >-
+              The Compiler shall list every diagnostic code, retired codes included, in an immutable DiagnosticCatalog,
+              in ordinal order, with the name of its constant, its usual severity, whether strict mode makes its
+              warnings errors, and a one-line meaning, and shall find the entry of a code by ordinal comparison without
+              throwing for an unknown code.
+            justification: |
+              Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
+              catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
+              strict mode that disagrees with the strict step of the layout stage fails a test.
+            tests:
+              - DiagnosticCatalog_All_ListsExactlyTheConstantsOfDiagnosticCodes
+              - DiagnosticCatalog_All_IsOrderedAndReadOnly
+              - DiagnosticCatalog_Find_KnownAndUnknownCodes
+              - DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep
+
+          - id: PrintMark-Compiler-DiagnosticCodesEmitted
+            title: >-
+              The Compiler shall report only diagnostic codes that are in the DiagnosticCatalog, in every stage.
+            justification: |
+              A code that is reported but not defined is a code that a host cannot name and that the help does not
+              explain; compiling documents and projects that cause many kinds of problem proves that every stage uses
+              the defined codes.
+            tests:
+              - DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog
+              - DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog
+
           - id: PrintMark-Compiler-DiagnosticsOrder
             title: >-
               The Compiler shall report diagnostics in the order of the stages that found them.
