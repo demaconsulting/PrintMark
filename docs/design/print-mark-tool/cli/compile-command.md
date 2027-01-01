@@ -210,20 +210,26 @@ read.
 - *Postconditions*: Either the output file holds exactly the bytes of the PDF file or, when it was refused or an
   exception propagated, the output file is as it was before and no temporary file remains.
 
-The unit calls `context.WriteOutputFile(context.Host, outputFile, pdf)` for the `--output` file and for the file
-that the project resolved inside the `--output-dir` folder (the folder is chosen by the invoker, like the output file,
-so the roots of the content do not apply, and a path that leaves it is not possible: the project refuses a name with
-`..`), and `context.WriteOutputFile(context.Files, ...)` for the output that a project names without a folder (content).
-The context stages the bytes in a temporary file beside the target (FileScope creates the missing folders, names the
+The unit calls `context.WriteOutputFile(context.Host, outputFile, pdf)` for the `--output` file and for the file that
+the project resolved inside the `--output-dir` folder (the folder is chosen by the invoker, like the output file, so the
+roots of the content do not apply, and a path that leaves it is not possible: the project refuses a name with `..`), and
+`context.WriteOutputFile(context.Files, ...)` for the output that a project names without a folder (content). The
+context stages the bytes in a temporary file beside the target (FileScope creates the missing folders, names the
 temporary file by a stable pattern, and, for the content scope in the `within` and `block` modes, refuses a path outside
 the roots before it creates anything; the host scope has no roots), compares the target with the files that the run read
-(by file identity), and replaces the target in one step only when it is not one of them; it replaces a symbolic link or
-hard link at the output path as a name instead of writing through it. If the target is a file that the run read, the
-temporary file is removed, the target is untouched, and the unit reports `Error: '{output}' was not written because it
-is a file that the run read` (exit code 1, no "Wrote" line). If the write fails (a full disk, no permission, an output
-path that is an existing folder), the temporary file is removed and the exception propagates. The output file is reached
-only by the final replacement, so a failed compilation, a refused output, or a failed write never touches an existing
-file. The unit has no writer of its own.
+(by file identity), and replaces the target in one step only when it is not one of them. Through the host scope it
+replaces a symbolic link or hard link at the output path as a name instead of writing through it; through the content
+scope the mode decides: `follow` replaces the name, `block` refuses a link (`LinkRefused`), `within` writes through a
+symbolic link to a file under a folder root (the link stays, and the temporary file is made beside that file; a link to
+a file outside the roots is refused), both contained modes refuse a hard-linked name (`HardLinkRefused`) and the file of
+a file root (`Denied`), and a file name that is too long or not valid is refused (`TooLong`, `InvalidName`) in every
+mode; the read-set comparison follows links by file identity, so a link to a file that the run read is refused before
+anything is written. The refusals of FileScope are exceptions that propagate as expected errors. If the target is a file
+that the run read, the temporary file is removed, the target is untouched, and the unit reports
+`Error: '{output}' was not written because it is a file that the run read` (exit code 1, no "Wrote" line). If the write
+fails (a full disk, no permission, an output path that is an existing folder), the temporary file is removed and the
+exception propagates. The output file is reached only by the final replacement, so a failed compilation, a refused
+output, or a failed write never touches an existing file. The unit has no writer of its own.
 
 **CreateOptions**: Builds the `CompileOptions` from the context.
 

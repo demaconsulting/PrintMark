@@ -300,6 +300,23 @@ with one `Error:` line about the option (the two messages of the shared contract
 the missing input, which shows that the options are checked before any input is read, and no file is written. This
 scenario is tested by `PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs`.
 
+**PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope**: The value `no-symlinks` of the
+earlier tool, and a root `build/out` that does not exist, each end the run with exit code 1 and exactly the one line of
+FileScope (the replacement to write, and `pass an existing regular file or folder as a root`), with no file written.
+This scenario is tested by `PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope`.
+
+**PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder**: The layout of
+issue 75 (a repository README included by a defaults file in `docs/overview`): with `--allow-root docs` the run fails
+with `PM0012` for the README and writes nothing; with `--allow-root docs --allow-root README.md` it succeeds and the
+PDF file has the README text; a second included file beside the README (`NOTES.md`) is still refused. This scenario is
+tested by `PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder`.
+
+**PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot**: Run from a
+folder beside the project folder, with `--file-access within` and no `--allow-root`, a project compiles with `--strict`
+(its folder is a default root), and a project that also names a file in a third folder is refused with exit code 1
+and no PDF file. This scenario is tested by
+`PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot`.
+
 **PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles**: The PDF file and the log file are
 written through a link to a folder with the default mode, and the results file with `--file-access follow`; all runs
 exit with code 0 and the three files are in the real folder. This scenario is tested by

@@ -70,8 +70,9 @@ options and project overrides and library diagnostics into messages.
   relative paths of a Pandoc defaults file are relative to; the default is the file's `x-printmark: {base: ...}`, else
   the working folder); and the general options `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
   `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and `--log <file>`; and the file
-  access options `--file-access follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable; implies
-  `within`), which are the shared command-line contract of FileScope. An argument that does not start with a dash and
+  access options `--file-access follow|within|block` (default `follow`) and `--allow-root <folder or file>` (repeatable;
+  implies `within`), which are the shared command-line contract of FileScope, parsed and worded by its
+  `FileAccessCommandLine`. An argument that does not start with a dash and
   does not end with `.yaml` or `.yml` is an input file. *Exit codes*: 0 for success and 1 for every expected failure (an
   argument error, a failed compilation, a failed self-validation, a file that cannot be written, and a `help` command
   that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
@@ -86,12 +87,13 @@ options and project overrides and library diagnostics into messages.
   cannot be read, and the warnings found while a project or theme is loaded errors, for plain Markdown files as well as
   for a project; any other warning found while the pages are laid out stays a warning. A theme file that cannot be read
   or is not valid is an error, and an unknown key in a theme is a warning (an error with `--strict`). A mistake in
-  `--file-access` or `--allow-root` (an unknown mode, `--allow-root` with `follow`, or a root that does not exist) is an
-  argument error, found before any input is read. *Error reporting and `--silent`/`--log`*: argument errors, and a log
-  file that cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take effect,
-  so they are always printed to stderr and never logged. Every error found after that is reported through
-  `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way. An
-  exception that escapes to `Program.Main` is printed to stderr like an argument error.
+  `--file-access` or `--allow-root` (an unknown mode, a value of the earlier tool, `--allow-root` with `follow`, or a
+  root that is not an existing regular file or folder, each with the message of FileScope) is an argument error, found
+  before any input is read. *Error reporting and `--silent`/`--log`*: argument errors, and a log file that cannot be
+  opened, are found while the `Context` is being created, before `--silent` and `--log` take effect, so they are always
+  printed to stderr and never logged. Every error found after that is reported through `Context.WriteError`: `--silent`
+  hides it from the console, `--log` records it, and the exit code is 1 either way. An exception that escapes to
+  `Program.Main` is printed to stderr like an argument error.
 
 **Markdown Files and Project Files** (inbound): the input files named on the command line.
 
@@ -122,7 +124,9 @@ options and project overrides and library diagnostics into messages.
   replaces an input file. The file scope writes the bytes to a temporary file in the folder of the output file, and
   that file replaces the output file only after the last byte was written; when the compilation or the write fails, an
   output file that existed before is left untouched and the temporary file is removed. A link or hard link at the output
-  path is replaced and never written through, so the file it points to keeps its content. A reader of the folder
+  path that the user chose is replaced as a name and never written through, so the file it points to keeps its content.
+  (The `output` that a project names is content and is written through the content scope, which decides a link by its
+  mode: see *Context*.) A reader of the folder
   therefore never sees a half-written file.
 - *Constraints*: The path must be writable (it is a host output, so `--file-access` and `--allow-root` do not apply to
   it); a folder that cannot be created, a file that cannot be written or replaced (for example a path that is an
@@ -237,7 +241,9 @@ after an error, and produces the same bytes for the same inputs on the same runt
    first argument returns at once without building the catalog.
 3. `Program.Main` calls `Context.Create(args)`, which parses the arguments (input files, project files, output file,
    document options, metadata values, theme files, page size, layout flags, PDF/A level, and the general options),
-   creates the content scope from `--file-access` and `--allow-root` and the trusted host scope, and opens the log file
+   creates the trusted host scope and the content scope from `--file-access` and `--allow-root` (through
+   `FileAccessCommandLine`, with the project files and Markdown inputs as the source files of the default roots), and
+   opens the log file
    if `--log` was specified. An `ArgumentException` or `InvalidOperationException` at this point is caught, written to
    stderr, and causes exit code 1.
 4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
@@ -280,13 +286,16 @@ after an error, and produces the same bytes for the same inputs on the same runt
   installed on the machine, the files that a library caller's own resolver reads without reporting a real path, a
   replacement by another process between the check and the rename, and file systems that report no file identity.
 - File access policy: the user chooses with `--file-access` how links are treated and with `--allow-root` which folders
-  files may be in; the tool offers the choice and the content scope enforces it for every read of the content of a
-  document, so no unit of the tool decides about a link. The files that the user chose for the run (the theme, the
-  project file, and the output, log, and results files) are read and written through the trusted host scope, which the
-  choice does not apply to. The default (`follow`) is how the tool always behaved.
+  files may be in (folders or single files; the roots default to the working folder and the folder of the project file
+  and of each Markdown input); the tool offers the choice and the content scope enforces it for every read of the
+  content of a document, so no unit of the tool decides about a link. The files that the user chose for the run (the
+  theme, the project file, and the output, log, and results files) are read and written through the trusted host scope,
+  which the choice does not apply to. The default (`follow`) is how the tool always behaved. The tool never sets
+  `AcceptReducedGuarantees` or `AllowHardLinks`, so a contained run refuses a network share and a hard-linked file.
 - Output folders and commit: the scope (the host scope for the `--output` file and for the file in the `--output-dir`
   folder) creates the missing folder of every
   output (the PDF file, the log file, the results file) and every output is staged in a temporary file beside its target
+  (beside the file that a `within` write goes through to, for the project's `output` at a symbolic link)
   and replaces it in one step (the log when the run ends, the PDF file and the results file when they are written), so a
   failure never leaves a partial file and never destroys an earlier good file; a run that is killed leaves the previous
   files untouched and a temporary file beside the log. Each caller reports the failures of the

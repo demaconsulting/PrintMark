@@ -218,13 +218,16 @@ internal sealed class Context : IDisposable
     ///     files, attachments, pictures, and diagram data) and the Markdown files given on the command line.
     /// </summary>
     /// <remarks>
-    ///     This is the content scope that <c>--file-access</c> and <c>--allow-root</c> configure. The files that the
+    ///     This is the content scope that <c>--file-access</c> and <c>--allow-root</c> configure, created by the
+    ///     <see cref="FileAccessCommandLine"/> of FileScope. The files that the
     ///     invoker chose (<c>--theme</c>, <c>--output</c>, <c>--project</c>, <c>--log</c>, and <c>--results</c>) are
     ///     read and written through <see cref="Host"/> instead.
-    ///     Without <c>--file-access</c> and <c>--allow-root</c> the scope is trusted (<see cref="Scope.Trusted()"/>:
+    ///     Without <c>--file-access</c> and <c>--allow-root</c> the scope is trusted (<see cref="Scope.Trusted(string)"/>:
     ///     links are followed and no roots are enforced, which is how the tool behaves for the person who runs it).
     ///     <c>--file-access within</c> or <c>block</c>, or <c>--allow-root</c>, makes it a contained scope over the
-    ///     allowed roots (by default the working directory). The base folder is the working directory at the time the
+    ///     allowed roots: the roots that were given (folders or single files), or by default the working directory and
+    ///     the folder of each project file and Markdown input of the command line. The base folder is the working
+    ///     directory at the time the
     ///     context was created (<see cref="Scope.Trusted()"/> is the one place the tool reads it), so every relative
     ///     path of the command line is resolved against that folder and never against hidden process state. The
     ///     context owns the scope and disposes it.
@@ -278,7 +281,11 @@ internal sealed class Context : IDisposable
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when arguments are invalid, including a mistake in <c>--file-access</c> or <c>--allow-root</c>, which
-    ///     is reported before any input is read.
+    ///     is reported before any input is read with the message of FileScope (<see cref="PathException"/>).
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">
+    ///     Thrown when FileScope refuses the roots (<see cref="PathAccessException"/>, for example a root on a network
+    ///     share or a nested root that is reached through a link).
     /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when the specified log file cannot be opened.</exception>
     public static Context Create(string[] args)
@@ -289,16 +296,17 @@ internal sealed class Context : IDisposable
         var parser = new ArgumentParser();
         parser.ParseArguments(args);
 
-        var files = CreateScope(parser);
-        Scope host;
+        // The host scope reads the working directory once; the content scope takes that base folder, so a relative path
+        // names one file for both. The content scope is created from the command line before anything is read
+        var host = Scope.Trusted();
+        Scope files;
         try
         {
-            // The host scope has the base folder of the content scope, so a relative path names one file for both
-            host = Scope.Trusted(files.BaseDirectory);
+            files = parser.Access.CreateContentScope(host.BaseDirectory, SourceFiles(parser));
         }
         catch
         {
-            files.Dispose();
+            host.Dispose();
             throw;
         }
 
@@ -362,50 +370,17 @@ internal sealed class Context : IDisposable
     }
 
     /// <summary>
-    ///     Creates the file scope of the run from the <c>--file-access</c> and <c>--allow-root</c> options.
+    ///     Lists the documents and configuration files that the command line names: the project or Pandoc defaults files
+    ///     (given with <c>--project</c> or as an argument) and the Markdown input files.
     /// </summary>
     /// <param name="parser">The parsed arguments.</param>
-    /// <returns>The scope: trusted for <c>follow</c> (the default), contained for <c>within</c> and <c>block</c>.</returns>
-    /// <remarks>
-    ///     The options follow the command-line contract of FileScope. <c>--allow-root</c> alone implies <c>within</c>,
-    ///     and it is refused with an explicit <c>--file-access follow</c>. A relative root is resolved against the
-    ///     working directory, and without a root the one root of a contained scope is the working directory.
-    /// </remarks>
-    /// <exception cref="ArgumentException">
-    ///     Thrown when <c>--allow-root</c> is combined with <c>--file-access follow</c>, or when FileScope refuses a
-    ///     root (<see cref="PathException"/>, for example a root that does not exist).
-    /// </exception>
-    private static Scope CreateScope(ArgumentParser parser)
-    {
-        // The roots only mean something to a contained scope
-        if (parser.FileAccess == LinkMode.Follow && parser.AllowRoots.Count > 0)
-        {
-            throw new ArgumentException(
-                "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.");
-        }
-
-        // A trusted scope reads the working directory once; a contained scope takes the same base folder from it
-        var trusted = Scope.Trusted();
-        var mode = parser.FileAccess ?? (parser.AllowRoots.Count > 0 ? LinkMode.Within : LinkMode.Follow);
-        if (mode == LinkMode.Follow)
-        {
-            return trusted;
-        }
-
-        try
-        {
-            return Scope.Create(new ScopeOptions
-            {
-                BaseDirectory = trusted.BaseDirectory,
-                LinkMode = mode,
-                Roots = parser.AllowRoots.Count > 0 ? [.. parser.AllowRoots] : ["."]
-            });
-        }
-        finally
-        {
-            trusted.Dispose();
-        }
-    }
+    /// <returns>
+    ///     The files whose folders are the default roots of a contained run, as written (no path is compared or
+    ///     de-duplicated here). The theme files, the outputs, the log, and the results file are not among them. An
+    ///     empty argument is left out: it keeps its own diagnostic when the file is read.
+    /// </returns>
+    private static List<string> SourceFiles(ArgumentParser parser) =>
+        [.. parser.ProjectFiles.Concat(parser.InputFiles).Where(file => file.Length > 0)];
 
     /// <summary>
     ///     Decides whether two paths name the same file, also through links, hard links, and letter-case variants.
@@ -719,8 +694,8 @@ internal sealed class Context : IDisposable
             "--strict",
             "--pandoc-base",
             "--theme",
-            "--file-access",
-            "--allow-root"
+            FileAccessCommandLine.ModeOption,
+            FileAccessCommandLine.RootOption
         };
 
         /// <summary>
@@ -855,14 +830,10 @@ internal sealed class Context : IDisposable
         public bool SystemFonts { get; private set; }
 
         /// <summary>
-        ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
+        ///     Gets the file access options of the command line (<c>--file-access</c> and <c>--allow-root</c>), which
+        ///     FileScope parses and validates.
         /// </summary>
-        public LinkMode? FileAccess { get; private set; }
-
-        /// <summary>
-        ///     Gets the roots given with <c>--allow-root</c>, in command-line order.
-        /// </summary>
-        public List<string> AllowRoots { get; } = [];
+        public FileAccessCommandLine Access { get; } = new();
 
         /// <summary>
         ///     Parses command-line arguments
@@ -997,13 +968,11 @@ internal sealed class Context : IDisposable
                     ThemeFiles.Add(GetRequiredStringArgument(arg, args, index, "a theme file argument"));
                     return index + 1;
 
-                case "--file-access":
-                    FileAccess = ParseFileAccess(GetRequiredStringArgument(arg, args, index, "a mode argument"));
-                    return index + 1;
-
-                case "--allow-root":
-                    AllowRoots.Add(GetRequiredStringArgument(arg, args, index, "a folder argument"));
-                    return index + 1;
+                case FileAccessCommandLine.ModeOption:
+                case FileAccessCommandLine.RootOption:
+                    // FileScope owns the values, the messages, and the missing-value text of the two options; the value
+                    // is the next argument as it was written, whatever it looks like (index already passed the option)
+                    return Access.Consume(args, index - 1);
 
                 default:
                     // An argument that starts with a dash is an option the tool does not know; anything else is
@@ -1105,22 +1074,6 @@ internal sealed class Context : IDisposable
                 "working" => false,
                 "defaults-file" => true,
                 _ => throw new ArgumentException($"{arg} requires 'working' or 'defaults-file', not '{value}'")
-            };
-
-        /// <summary>
-        ///     Converts the value of <c>--file-access</c> to a link mode.
-        /// </summary>
-        /// <param name="value">The option value; the case does not matter.</param>
-        /// <returns>The link mode.</returns>
-        /// <exception cref="ArgumentException">Thrown when the value is not <c>follow</c>, <c>within</c>, or <c>block</c>.</exception>
-        private static LinkMode ParseFileAccess(string value) =>
-            value.ToLowerInvariant() switch
-            {
-                "follow" => LinkMode.Follow,
-                "within" => LinkMode.Within,
-                "block" => LinkMode.Block,
-                _ => throw new ArgumentException(
-                    $"Option value '{value}' is not valid; --file-access takes follow, within, or block.")
             };
 
         /// <summary>

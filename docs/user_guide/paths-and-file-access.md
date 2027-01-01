@@ -98,12 +98,29 @@ see *Host Inputs and Content* below.
 | `within` | A link is followed only when its final target is inside an allowed root; every path must be in a root |
 | `block` | Every link is refused; every path must be in a root |
 
-`--allow-root <folder>` names a folder that the content may be in. Repeat it for several folders. These rules apply:
+`--allow-root <folder or file>` names a folder, or one file, that the content may be in. Repeat it for several roots.
+The options are read by FileScope, the file access library of DEMA Consulting, so their messages are the ones that every
+tool of the program gives (see the
+[command-line contract of FileScope](https://github.com/demaconsulting/FileScope/blob/0.4.0/docs/user_guide/cli-contract.md)).
+These rules apply:
 
-- A relative root is relative to the working folder, and a root must exist.
-- `--allow-root` alone implies `within`. It cannot be combined with `--file-access follow`.
-- With `within` or `block` and no `--allow-root`, the only root is the working folder.
-- The values are not case-sensitive, and if you give `--file-access` twice, the last value wins.
+- A relative root is relative to the working folder, and a root must exist and be a regular file or a folder.
+- `--allow-root` alone implies `within`. It cannot be combined with `--file-access follow`, in either order.
+- With `within` or `block` and no `--allow-root`, the roots are the working folder and the folder of each document or
+  configuration file that you name: the project file or Pandoc defaults file (given with `--project` or as an
+  argument) and each Markdown input. The `--theme` files, the outputs, the log, and the results file do not give a root.
+  An input in a folder that does not exist is refused at the start, naming the file. Giving any `--allow-root` replaces
+  these defaults with exactly the roots that you give.
+- A root that is a file allows exactly that file, read-only (see *One File as a Root* below).
+- A root inside another root is accepted, in either order. A nested root that is reached through a link that the mode
+  does not allow, such as `--allow-root docs --allow-root docs/shared` where `docs/shared` is a link, is refused when
+  the run starts: name the real path of the folder.
+- With `within` or `block`, a network share or a file system that FileScope does not know to be local is refused, and so
+  is a file with more than one hard link. There is no switch for either: use local files, or `--file-access follow`.
+- The values are not case-sensitive, and if you give `--file-access` twice, the last value wins. The values `any`,
+  `roots`, and `no-symlinks` of an earlier version are refused with the value to write instead (`follow`, `within`,
+  and `block`). The next argument is always the value of the option, so `--file-access --silent` reports `--silent` as
+  an invalid mode.
 
 ```bash
 # Read the content only below the working folder, and follow only links that stay inside it
@@ -120,6 +137,20 @@ is read:
 ```text
 Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
 ```
+
+### One File as a Root
+
+A document set can include one file from outside its content folder, such as the `README.md` of the repository, without
+opening the folder that holds it. Name the file with `--allow-root`:
+
+```bash
+# docs/overview/definition.yaml lists ../../README.md; allow that file and the docs folder, nothing else
+printmark docs/overview/definition.yaml --allow-root docs --allow-root README.md --strict -o out.pdf
+```
+
+A file root allows exactly that file, by its identity, and it is read-only: its folder, its siblings, and a file that
+replaced it are refused, a pattern that names it selects it but a wildcard pattern needs a folder root, and a picture
+that the file names needs its own folder as a root. It is never written, so an `output` that names it is refused.
 
 When the content is a Pandoc defaults file whose bare input names are meant to be relative to the defaults file, the
 working folder can put such a name outside the allowed roots. The error is then the one that names the file found
@@ -145,7 +176,15 @@ front; the other files are found when the output is written, with the error
 `'...' was not written because it is a file that the run read` (and `The log file '...' was not written because ...` for
 the log), exit code 1, and the file left as it was. The results file must not be the output file or the log file either.
 The files are written as a whole, to a temporary file that replaces the old file, so a link or hard link at an output
-path is replaced and never written through.
+path that you chose is replaced as a name and never written through. The one exception is the `output` that a project
+names (when you give neither `--output` nor `--output-dir`), which is content and is written through the content scope,
+so the mode decides what a link at its name means: with `follow` the link is replaced as a name; with `within` a
+symbolic link is written through to the file it names when that file is under a folder root (the link stays, and the
+temporary file is made in the folder of that file, so you need to be able to write there), and a link to a file outside
+the roots is refused; with `block` a link is refused. In both contained modes a file with more than one hard link is
+refused, and the file of a file root is never written. A file name that is too long (more than 255 characters) or not
+valid is refused with one message in every mode, for example when the `title` that the `output` template uses is very
+long.
 
 The guarantee has documented limits. The fonts that are installed on the machine (`--system-fonts`) are read from the
 operating system, outside the files that the run records, so an output named like an installed font is not refused (do
@@ -166,6 +205,10 @@ the policy:
 | Content | Markdown files, files that a project names, pictures, diagram data | Yes |
 | Host input | `--theme` files with their fonts and images, the `--project` file | No |
 | Host output | The `--output` file, the `--output-dir` folder, and the `--log` and `--results` files | No |
+
+The command-line paths are trusted and the files that the documents name are confined. The folders of the project file
+and of the Markdown inputs are still default roots (see above), so the content beside them can be read, but the
+project file itself and the theme files are read through the trusted scope.
 
 It is safe because only the person who runs the tool can name a host file, so a document cannot reach it: a picture,
 a link, or a `files` entry that names the folder of a theme is still content, and is refused outside the roots. A theme

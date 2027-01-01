@@ -443,8 +443,9 @@ sections:
                 title: >-
                   The CompileCommand class shall write the output file to a temporary file beside it that replaces the
                   output in one step, so that a reader never sees a half-written file, a failed write leaves an existing
-                  output file untouched and leaves no temporary file, and an output path that is a link or hard link is
-                  replaced as a name and never written through.
+                  output file untouched and leaves no temporary file, and an output path that the user chose
+                  (`--output`, `--output-dir`, `--log`, `--results`) that is a link or hard link is replaced as a name
+                  and never written through.
                 justification: |
                   A reader of the output folder never sees a half-written file, a failed run never destroys the last
                   good document, and an output that is a link to another file never changes that file. How the file
@@ -509,6 +510,39 @@ sections:
                   the user allows; a refusal must leave nothing behind.
                 tests:
                   - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent
+
+              - id: PrintMark-CompileCommand-FileAccessOutputLinks
+                title: >-
+                  The CompileCommand class shall let the file access mode decide what a link at the name of the output
+                  that a project names means: `follow` replaces the name, `within` writes through a symbolic link to a
+                  file under a folder root and refuses one to a file outside the roots, `block` refuses a link, both
+                  contained modes refuse a hard-linked name and the file of a file root, a link to a file that the run
+                  read is refused (by file identity), and the file that a refusal names keeps its content.
+                justification: |
+                  A project's output is content. A link planted in a tree that cannot be trusted must not make the
+                  build change a file that the user did not allow, and the documents that the run read must never be
+                  overwritten.
+                children:
+                  - PrintMark-Shared-FileScope-AtomicWrite-Links
+                tests:
+                  - CompileCommand_Run_ProjectOutputIsHardLinkedFile_WithinIsRefusedAndFollowReplacesTheName
+                  - CompileCommand_Run_ProjectOutputIsSymbolicLink_BlockIsRefusedWithLinkRefused
+                  - CompileCommand_Run_ProjectOutputIsSymbolicLinkInsideTheRoots_WithinWritesThroughAndKeepsTheLink
+                  - CompileCommand_Run_ProjectOutputIsSymbolicLinkOutsideTheRoots_WithinIsRefused
+                  - CompileCommand_Run_ProjectOutputIsSymbolicLinkToAnInput_WithinIsRefusedAndTheInputKeepsItsContent
+                  - CompileCommand_Run_ProjectOutputNamesTheFileOfAFileRoot_IsDeniedAndNothingIsChanged
+
+              - id: PrintMark-CompileCommand-OutputNameValid
+                title: >-
+                  The CompileCommand class shall report an output file name that is too long or not valid as one error
+                  with the message of FileScope and write nothing, with every file access mode.
+                justification: |
+                  The name of the file comes from the title of a project; the operating systems refuse a long name
+                  differently, so the user gets one message and no partial file.
+                children:
+                  - PrintMark-Shared-FileScope-NameValidation
+                tests:
+                  - CompileCommand_Run_ProjectOutputNameOver255Characters_ReportsTooLongAndWritesNothing
 
               - id: PrintMark-CompileCommand-HostInputs
                 title: >-

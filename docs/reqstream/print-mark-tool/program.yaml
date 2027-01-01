@@ -55,10 +55,14 @@ sections:
               The Program class shall support -?, -h, and --help flags to display usage information that lists
               every option of the tool (the Markdown and project file arguments, and the compile, project, theme,
               PDF/A, attachment, strict, and file access options), stating what `--strict` makes an error, and
-              including the legacy `--result` alias and the range of `--depth`.
+              including the legacy `--result` alias and the range of `--depth`. The two file access options shall be
+              described by the help lines of FileScope, word for word.
             justification: |
               Users need access to command-line usage documentation without requiring
-              external resources, and the usage must match the options the tool accepts.
+              external resources, and the usage must match the options the tool accepts. The file access options read
+              the same way in every tool of the program.
+            children:
+              - PrintMark-Shared-FileScope-CommandLineContract
             tests:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
               - Program_Run_WithShortHelpFlag_DisplaysUsage
@@ -66,6 +70,7 @@ sections:
               - Program_Run_WithHelpFlag_ListsResultAliasAndDepthRange
               - Program_Run_WithHelpFlag_ListsEveryCompileOption
               - Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias
+              - Program_Run_WithHelpFlag_PrintsTheFileAccessHelpLinesVerbatim
 
           - id: PrintMark-Program-Validate
             title: The Program class shall support --validate flag to invoke the self-validation framework.

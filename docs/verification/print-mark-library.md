@@ -140,6 +140,13 @@ Compiles through a contained scope whose root holds a hard link to a file outsid
 outside the root is refused (an `UnauthorizedAccessException`) and creates nothing, and that compiling onto the hard
 link inside the root replaces the name with the PDF file while the file that it shared content with keeps its content.
 
+**Test**: `PrintMarkLibrary_Compile_FilePath_ContainedScope_DecidesLinksAtTheDestinationByTheMode`
+
+Compiles through contained scopes onto a hard-linked name (both `Within` and `Block` refuse it with `HardLinkRefused`
+and change neither name) and onto a symbolic link to a file in the root (`Block` refuses it with `LinkRefused`; `Within`
+writes through to the file it names and keeps the link; the symbolic-link part is skipped where links cannot be
+created).
+
 ### Host Inputs: Host Project And Theme Outside The Content Roots
 
 **Test**: `PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined`

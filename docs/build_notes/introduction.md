@@ -182,6 +182,33 @@ last item of this list.
   the operating system reported it (a very long `title` in the name template of `output` ended in an operating-system
   error that differed by platform).
 
+The tool now reads `--file-access` and `--allow-root` with the command-line helper of FileScope (#110), and
+`--allow-root` accepts a single file (#75). The help text and every message of the two options are FileScope's, the
+same as in the other tools of the program; the error envelope (`Error: ...`, exit code 1) is unchanged. The default
+`--file-access follow` and every run without these options behave as in 0.1.x.
+
+- `--allow-root <folder or file>`: a file root allows exactly that file, read-only (its folder, its siblings, and a
+  file that replaced it are refused; a wildcard pattern needs a folder root; a picture that the file names needs its own
+  folder as a root; an `output` that names it is refused). Before, only a folder was accepted
+  (`Path 'README.md' does not exist; pass an existing folder as a root.`). Example for a document set that includes
+  the README of the repository: `--allow-root docs --allow-root README.md`.
+- The default roots of `within` and `block` without `--allow-root` are now the working folder plus the folder of the
+  project file or Pandoc defaults file and of each Markdown input that the command line names (before: the working
+  folder only). A build that relied on a file outside the working folder being refused, because its project lived in
+  another folder, now reads beside the project; name the roots with `--allow-root` (an explicit root replaces the
+  defaults) to keep it closed. The folders of the `--theme` files, the outputs, the log, and the results file are
+  not roots. An input in a folder that does not exist is refused up front, with a message that names the input.
+- Messages: the values `any`, `roots`, `no-symlinks`, and `roots,no-symlinks` of earlier tools are refused with the
+  value to write instead, a missing value is
+  `Option value '--file-access' is not valid; it needs a mode: follow, within, or block.` (and
+  `... '--allow-root' is not valid; it needs a folder or file.`), and a root that does not exist is
+  `Path '...' does not exist; pass an existing regular file or folder as a root.`. The next argument is always the value
+  of the option: `--file-access --silent` now reports `--silent` as an invalid mode (before, the tool said the mode was
+  missing), and `--allow-root --silent` reports the root `--silent` as missing. `--log --file-access` is still a missing
+  `--log` value.
+- The usage text prints the two lines of FileScope, so the option column is wider (30 characters) and the lines of
+  the table moved accordingly.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

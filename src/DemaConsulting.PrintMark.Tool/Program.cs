@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Reflection;
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Tool.Cli;
 using DemaConsulting.PrintMark.Tool.SelfTest;
 
@@ -211,42 +212,68 @@ internal static class Program
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Compile options:");
-        context.WriteLine("  <input.md>...              Markdown files, in document order (one or more)");
-        context.WriteLine("  <project.yaml>             A printmark.yaml project or a Pandoc defaults file (replaces the Markdown files)");
-        context.WriteLine("  --project <file>           The same as a positional project file");
-        context.WriteLine("  -o, --output <file>        PDF file to write, used as written (required unless the project sets 'output')");
-        context.WriteLine("  --output-dir <folder>      Folder for the PDF file, named by the project's 'output' with its fields expanded (the");
-        context.WriteLine("                             project must set 'output'); created if missing; not with --output");
-        context.WriteLine("  --title <text>             Document title (default: first heading or file name)");
-        context.WriteLine("  --author <text>            Document author");
-        context.WriteLine("  --subject <text>           Document subject");
-        context.WriteLine("  --keywords <list>          Comma-separated keywords");
-        context.WriteLine("  --language <tag>           Document language tag (default: en-US)");
-        context.WriteLine("  --meta <key=value>         Set a metadata value, key may be a path such as author.0.name (repeatable)");
-        context.WriteLine("  --strict                   Broken links, missing images, project and theme warnings, and PDF/A findings become errors");
-        context.WriteLine("  --pandoc-base <base>       Paths of a Pandoc defaults file: working (the default) or defaults-file; beats x-printmark.base");
-        context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable)");
-        context.WriteLine("  --page-size <size>         Page size: letter or a4; overrides every theme (default: the theme, letter)");
-        context.WriteLine("  --justify                  Justify body text; overrides every theme");
-        context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
-        context.WriteLine("  --pdfa <level>             PDF/A-3 level: a3a, a3b, a3u, or none; overrides the project (default: the project, none)");
-        context.WriteLine("  --attach-sources           Embed the Markdown sources in the PDF as associated files; overrides the project");
-        context.WriteLine("  --system-fonts             Draw characters that no bundled or theme font has with an installed font that may be");
-        context.WriteLine("                             embedded; the output then depends on this machine (default: off)");
+        PrintOption(context, "<input.md>...", "Markdown files, in document order (one or more)");
+        PrintOption(context, "<project.yaml>", "A printmark.yaml project or a Pandoc defaults file (replaces the Markdown files)");
+        PrintOption(context, "--project <file>", "The same as a positional project file");
+        PrintOption(context, "-o, --output <file>", "PDF file to write, used as written (required unless the project sets 'output')");
+        PrintOption(context, "--output-dir <folder>", "Folder for the PDF file, named by the project's 'output' with its fields",
+            "expanded (the project must set 'output'); created if missing; not with --output");
+        PrintOption(context, "--title <text>", "Document title (default: first heading or file name)");
+        PrintOption(context, "--author <text>", "Document author");
+        PrintOption(context, "--subject <text>", "Document subject");
+        PrintOption(context, "--keywords <list>", "Comma-separated keywords");
+        PrintOption(context, "--language <tag>", "Document language tag (default: en-US)");
+        PrintOption(context, "--meta <key=value>", "Set a metadata value, key may be a path such as author.0.name (repeatable)");
+        PrintOption(context, "--strict", "Broken links, missing images, project and theme warnings, PDF/A findings become errors");
+        PrintOption(context, "--pandoc-base <base>", "Paths of a Pandoc defaults file: working (the default) or defaults-file;",
+            "beats x-printmark.base");
+        PrintOption(context, "--theme <file>", "A theme file, applied after the project themes (repeatable)");
+        PrintOption(context, "--page-size <size>", "Page size: letter or a4; overrides every theme (default: the theme, letter)");
+        PrintOption(context, "--justify", "Justify body text; overrides every theme");
+        PrintOption(context, "--number-headings", "Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
+        PrintOption(context, "--pdfa <level>", "PDF/A-3 level: a3a, a3b, a3u, or none; overrides the project",
+            "(default: the project, none)");
+        PrintOption(context, "--attach-sources", "Embed the Markdown sources in the PDF as associated files; overrides the project");
+        PrintOption(context, "--system-fonts", "Draw characters that no bundled or theme font has with an installed font that",
+            "may be embedded; the output then depends on this machine (default: off)");
         context.WriteLine("");
         context.WriteLine("General options:");
-        context.WriteLine("  -v, --version              Display version information");
-        context.WriteLine("  -?, -h, --help             Display this help message");
-        context.WriteLine("  --silent                   Suppress console output");
-        context.WriteLine("  --validate                 Run self-validation");
-        context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
-        context.WriteLine("  --result <file>            Legacy alias for --results");
-        context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
-        context.WriteLine("  --log <file>               Write output to a log file; it appears when the run ends, never over a file the run read");
-        context.WriteLine("  --file-access <mode>       How links in the content are treated: follow (default), within, or block");
-        context.WriteLine("  --allow-root <folder>      A folder the content may be in (repeatable; implies within)");
-        context.WriteLine("                             --theme, --project, --output, --output-dir, --log, and --results files are not confined");
+        PrintOption(context, "-v, --version", "Display version information");
+        PrintOption(context, "-?, -h, --help", "Display this help message");
+        PrintOption(context, "--silent", "Suppress console output");
+        PrintOption(context, "--validate", "Run self-validation");
+        PrintOption(context, "--results <file>", "Write validation results to file (.trx or .xml)");
+        PrintOption(context, "--result <file>", "Legacy alias for --results");
+        PrintOption(context, "--depth <#>", "Set heading depth for markdown output, 1 to 6 (default: 1)");
+        PrintOption(context, "--log <file>", "Write output to a log file; it appears when the run ends, never over a file",
+            "the run read");
+
+        // The two file access options are described by FileScope, so every tool of the program words them alike
+        foreach (var (usage, description) in FileAccessCommandLine.HelpLines)
+        {
+            PrintOption(context, usage, description);
+        }
+
+        PrintOption(context, string.Empty, "--theme, --project, --output, --output-dir, --log, and --results files are not confined");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
+    }
+
+    /// <summary>
+    ///     Prints one line of the option table: the usage in a column of its own, then the description, which may continue
+    ///     on following lines.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="usage">The usage of the option (empty for a continuation).</param>
+    /// <param name="description">The description.</param>
+    /// <param name="continuation">Further lines of the description, each printed under the first.</param>
+    private static void PrintOption(Context context, string usage, string description, params string[] continuation)
+    {
+        // The column is as wide as the longest usage of FileScope's lines (29 characters) plus one space
+        context.WriteLine($"  {usage,-30} {description}");
+        foreach (var line in continuation)
+        {
+            context.WriteLine($"  {string.Empty,-30} {line}");
+        }
     }
 }

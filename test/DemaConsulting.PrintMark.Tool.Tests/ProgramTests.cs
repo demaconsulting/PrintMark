@@ -704,6 +704,40 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that the usage prints the two lines that FileScope gives for <c>--file-access</c> and <c>--allow-root</c>
+    ///     word for word, in the column of the option table, and that the usage never runs past 120 columns.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_PrintsTheFileAccessHelpLinesVerbatim()
+    {
+        // Arrange: capture console output
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act
+            Program.Run(context);
+
+            // Assert: every line of FileScope is printed as the helper says, and the table stays within 120 columns
+            var lines = outWriter.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+            Assert.Equal(2, FileAccessCommandLine.HelpLines.Count);
+            foreach (var (usage, description) in FileAccessCommandLine.HelpLines)
+            {
+                Assert.Contains($"  {usage,-30} {description}", lines);
+            }
+
+            Assert.All(lines, line => Assert.True(line.Length <= 120, line));
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
     ///     Test that Run hands a project file to the compile command, which writes the PDF file that the project names.
     /// </summary>
     [Fact]

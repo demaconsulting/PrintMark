@@ -1556,34 +1556,80 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that an unknown --file-access value, or a missing one, is reported with the three choices.
+    ///     Test that an unknown --file-access value, or a missing one, is reported with the message of FileScope.
     /// </summary>
     [Fact]
     public void Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException()
     {
         // Act & Assert
-        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--file-access", "everything"]));
-        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--file-access"]));
+        var unknown = Assert.Throws<PathException>(() => Context.Create(["--file-access", "everything"]));
+        var missing = Assert.Throws<PathException>(() => Context.Create(["--file-access"]));
         Assert.Equal(
             "Option value 'everything' is not valid; --file-access takes follow, within, or block.",
             unknown.Message);
-        Assert.Contains("--file-access requires a mode argument", missing.Message);
+        Assert.Equal(
+            "Option value '--file-access' is not valid; it needs a mode: follow, within, or block.",
+            missing.Message);
     }
 
     /// <summary>
-    ///     Test that --allow-root cannot be combined with --file-access follow, and needs a folder.
+    ///     Test that the values of the earlier tool are refused with the value to write instead, in any case, and never
+    ///     mapped to a mode.
+    /// </summary>
+    [Theory]
+    [InlineData("any", "write follow instead of any.")]
+    [InlineData("ROOTS", "write within instead of ROOTS.")]
+    [InlineData("no-symlinks", "write block instead of no-symlinks (block also keeps files inside the allowed roots).")]
+    [InlineData("roots,no-symlinks", "write block instead of roots,no-symlinks.")]
+    public void Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement(string value, string replacement)
+    {
+        // Act
+        var exception = Assert.Throws<PathException>(() => Context.Create(["--file-access", value]));
+
+        // Assert
+        Assert.Equal(
+            $"Option value '{value}' is not valid; --file-access takes follow, within, or block: {replacement}",
+            exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the next argument is the value of an option, whatever it looks like: an option of the tool in its
+    ///     place is a bad mode or a missing root of FileScope, never a silent skip, while the other options of the tool
+    ///     still see <c>--file-access</c> and <c>--allow-root</c> as options (a value they miss).
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue()
+    {
+        // Act
+        var mode = Assert.Throws<PathException>(() => Context.Create(["--file-access", "--silent"]));
+        var root = Assert.Throws<PathException>(() => Context.Create(["--allow-root", "--silent"]));
+        var log = Assert.Throws<ArgumentException>(() => Context.Create(["--log", "--file-access", "within"]));
+
+        // Assert
+        Assert.Equal("Option value '--silent' is not valid; --file-access takes follow, within, or block.", mode.Message);
+        Assert.Equal(
+            "Path '--silent' does not exist; pass an existing regular file or folder as a root.",
+            root.Message);
+        Assert.Contains("--log requires", log.Message);
+    }
+
+    /// <summary>
+    ///     Test that --allow-root cannot be combined with --file-access follow, in either order, and needs a folder or
+    ///     file.
     /// </summary>
     [Fact]
     public void Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException()
     {
         // Act & Assert
-        var follow = Assert.Throws<ArgumentException>(() =>
+        var follow = Assert.Throws<PathException>(() =>
             Context.Create(["--file-access", "follow", "--allow-root", "."]));
-        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--allow-root"]));
-        Assert.Equal(
-            "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.",
-            follow.Message);
-        Assert.Contains("--allow-root requires a folder argument", missing.Message);
+        var followLast = Assert.Throws<PathException>(() =>
+            Context.Create(["--allow-root", ".", "--file-access", "follow"]));
+        var missing = Assert.Throws<PathException>(() => Context.Create(["--allow-root"]));
+        const string Conflict = "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.";
+        Assert.Equal(Conflict, follow.Message);
+        Assert.Equal(Conflict, followLast.Message);
+        Assert.Equal("Option value '--allow-root' is not valid; it needs a folder or file.", missing.Message);
     }
 
     /// <summary>
@@ -1598,6 +1644,181 @@ public class ContextTests
         // Act & Assert: the scope refuses the root with a path error that the program reports as an error
         var exception = Assert.Throws<PathException>(() => Context.Create(["--allow-root", folder.PathOf("missing")]));
         Assert.Equal(PathFault.NotFound, exception.Fault);
+        Assert.Contains("pass an existing regular file or folder as a root", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that --allow-root accepts one file (#75): exactly that file is allowed, read-only, and neither its folder,
+    ///     a sibling, nor a path below it is.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_File_AllowsExactlyThatFile()
+    {
+        // Arrange: a file that is a root, and its sibling
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var readme = folder.WriteText("repo/README.md", "readme");
+        var sibling = folder.WriteText("repo/NOTES.md", "notes");
+
+        // Act
+        using var context = Context.Create(["--allow-root", readme]);
+
+        // Assert: the file is read, and the contained scope refuses everything else
+        Assert.Equal(LinkMode.Within, context.Files.LinkMode);
+        Assert.Equal("readme", context.Files.ReadAllText(readme));
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(sibling)).Fault);
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(Path.Join(readme, "child"))).Fault);
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(folder.PathOf("repo"))).Fault);
+
+        // Assert: the file of a file root is never written through the scope
+        Assert.Equal(PathFault.Denied, Assert.Throws<PathAccessException>(() => context.Files.WriteAllText(readme, "changed")).Fault);
+        Assert.Equal("readme", File.ReadAllText(readme));
+    }
+
+    /// <summary>
+    ///     Test that a folder root and a file root together allow the folder and that one file, and that a root that is
+    ///     neither a file nor a folder is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_FolderAndFile_AllowsBoth()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var included = folder.WriteText("docs/a.md", "a");
+        var readme = folder.WriteText("README.md", "readme");
+        var other = folder.WriteText("NOTES.md", "notes");
+
+        // Act
+        using var context = Context.Create(["--allow-root", folder.PathOf("docs"), "--allow-root", readme]);
+
+        // Assert
+        Assert.Equal("a", context.Files.ReadAllText(included));
+        Assert.Equal("readme", context.Files.ReadAllText(readme));
+        Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(other));
+    }
+
+    /// <summary>
+    ///     Test that within and block default to the working directory and the folder of each Markdown input, and that
+    ///     a file in no such folder is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessWithin_MarkdownInput_FolderIsADefaultRoot()
+    {
+        // Arrange: an input in a folder other than the working directory, a file beside it, and a file elsewhere
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("book/chapter.md", "# C");
+        var beside = folder.WriteText("book/beside.md", "b");
+        var elsewhere = folder.WriteText("elsewhere/x.md", "x");
+
+        // Act
+        using var within = Context.Create(["--file-access", "within", input]);
+        using var block = Context.Create(["--file-access", "block", input]);
+
+        // Assert: the input's folder is readable, a third folder is not (no path text is compared)
+        foreach (var context in new[] { within, block })
+        {
+            Assert.Equal("b", context.Files.ReadAllText(beside));
+            Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(elsewhere)).Fault);
+            Assert.Equal(2, context.Files.Roots.Count);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the folder of the project file (whether given with --project or as an argument) is a default root
+    ///     too, and that a theme file is not a document whose folder is opened.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessWithin_ProjectFile_FolderIsADefaultRoot()
+    {
+        // Arrange: a project in another folder, a file beside it, a theme elsewhere, and a file beside the theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = folder.WriteText("docs/printmark.yaml", "files: []");
+        var beside = folder.WriteText("docs/a.md", "a");
+        var theme = folder.WriteText("themes/t.yaml", "name: t");
+        var besideTheme = folder.WriteText("themes/asset.md", "t");
+
+        // Act
+        using var positional = Context.Create(["--file-access", "within", project, "--theme", theme]);
+        using var named = Context.Create(["--file-access", "within", "--project", project]);
+
+        // Assert
+        foreach (var context in new[] { positional, named })
+        {
+            Assert.Equal("a", context.Files.ReadAllText(beside));
+        }
+
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => positional.Files.ReadAllText(besideTheme)).Fault);
+    }
+
+    /// <summary>
+    ///     Test that an explicit --allow-root replaces the default roots: the folder of an input is not opened by it.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ExplicitAllowRoot_ReplacesTheDefaultRoots()
+    {
+        // Arrange: an input in one folder and a root in another
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("book/chapter.md", "# C");
+        var beside = folder.WriteText("book/beside.md", "b");
+        var allowed = folder.WriteText("allowed/a.md", "a");
+
+        // Act
+        using var context = Context.Create([input, "--allow-root", folder.PathOf("allowed")]);
+
+        // Assert
+        Assert.Equal("a", context.Files.ReadAllText(allowed));
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(beside)).Fault);
+        Assert.Single(context.Files.Roots);
+    }
+
+    /// <summary>
+    ///     Test that an input in a folder that does not exist is refused up front in a contained run, with the message of
+    ///     FileScope that names the input, and that an empty argument never reaches FileScope.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FileAccessWithin_MissingInputFolder_NamesTheSourceFile()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.PathOf("missing/chapter.md");
+
+        // Act
+        var exception = Assert.Throws<PathException>(() => Context.Create(["--file-access", "within", input]));
+        using var empty = Context.Create(["--file-access", "within", string.Empty]);
+
+        // Assert: the fault is NotFound, the message names the file that the command line gave, and an empty input is
+        // still an input that the compile command reports later
+        Assert.Equal(PathFault.NotFound, exception.Fault);
+        Assert.Contains(input, exception.Message);
+        Assert.Equal([string.Empty], empty.InputFiles);
+    }
+
+    /// <summary>
+    ///     Test that a nested root that is reached through a link is refused when the run starts, naming the link, while a
+    ///     nested root that is a real folder is accepted in either order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts()
+    {
+        // Arrange: a root with a real nested folder, and a link inside it that leaves it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("docs/shared");
+        folder.CreateFolder("outside/styles");
+        LinkGate.Create(folder, LinkGate.FolderKind, "docs/vendor", "outside");
+        var docs = folder.PathOf("docs");
+
+        // Act: a real nested folder is accepted, in either order
+        using var outerFirst = Context.Create(["--allow-root", docs, "--allow-root", folder.PathOf("docs/shared")]);
+        using var nestedFirst = Context.Create(["--allow-root", folder.PathOf("docs/shared"), "--allow-root", docs]);
+
+        // Act: the nested root through the link is refused, by either mode
+        var within = Assert.ThrowsAny<Exception>(() =>
+            Context.Create(["--allow-root", docs, "--allow-root", folder.PathOf("docs/vendor/styles")]));
+        var block = Assert.ThrowsAny<Exception>(() =>
+            Context.Create(["--file-access", "block", "--allow-root", docs, "--allow-root", folder.PathOf("docs/vendor/styles")]));
+
+        // Assert: both are reported as expected errors of the program (an argument or an access error)
+        Assert.True(within is ArgumentException or UnauthorizedAccessException, within.GetType().FullName);
+        Assert.True(block is ArgumentException or UnauthorizedAccessException, block.GetType().FullName);
     }
 
     /// <summary>

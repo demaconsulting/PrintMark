@@ -26,27 +26,32 @@ compile (Markdown files, or a project file with `--project`), the document optio
   document options and the `--meta` pairs, the page size, the layout flags, the theme files, the PDF/A level, the
   attach-sources choice, the system-fonts flag, the strict flag, the base of Pandoc paths, the file access options, and
   the general flags; an option that was not given is unset, so that a project or a theme can decide), creates the
-  content scope of the run from `--file-access` and `--allow-root` and the trusted host scope with the same base folder,
+  content scope of the run from `--file-access` and `--allow-root` (through the `FileAccessCommandLine` of FileScope,
+  with the project files and the Markdown inputs as the source files of the default roots) and the trusted host scope
+  with the same base folder,
   puts the files that the command line names as inputs (the Markdown files, the project files, and the theme files) into
   the read set, and opens the log file if `--log` is present as a staged output (through the host scope: a new temporary
   file beside the log path, which creates the folder of the log file when it does not exist and replaces or truncates
   nothing; the log reaches its path when the run ends); a log file that is a file that the command line names as an
   input or is the output file is refused before anything is created. Returns a fully initialized `Context`. Accepts
   `--result` as a legacy alias for `--results`.
-- *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
-  malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
-  `a4`, a `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`, a
-  `--file-access` value other than `follow`, `within`, and `block`, `--allow-root` with `--file-access
-  follow`) and for a root that does not exist (`PathException`, an `ArgumentException`); throws
-  `InvalidOperationException` when the log file is a file that the command line names or the output file, when the host
-  scope refuses the log path, when the folder of the log file cannot be created, or when the log file cannot be opened.
+- *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or malformed
+  arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and `a4`, a
+  `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`) and, with the message
+  of FileScope, for a `--file-access` value other than `follow`, `within`, and `block` (also a value of the earlier
+  tool), `--allow-root` with `--file-access follow`, and a root that is not an existing regular file or folder
+  (`PathException`, an `ArgumentException`); throws `UnauthorizedAccessException` (`PathAccessException`) for a root
+  that FileScope refuses (a network share, a nested root reached through a link); throws `InvalidOperationException`
+  when the log file is a file that the command line names or the output file, when the host scope refuses the log path,
+  when the folder of the log file cannot be created, or when the log file cannot be opened.
 
 **Context.Files**: The content file scope of the run.
 
 - *Type*: In-process .NET property (a FileScope `Scope`).
 - *Role*: Provider.
 - *Contract*: A trusted scope (links followed, no roots, base folder the working directory taken once) by default, or a
-  contained scope for `within` and `block` (roots from `--allow-root`, by default the working directory). The
+  contained scope for `within` and `block` (roots from `--allow-root`, folders or single files; by default the working
+  directory and the folder of each project file and Markdown input). The
   Markdown files of the command line, every file that a project names, and the content resolver of the compilation (the
   pictures, the files that pictures name, and the attachments) read through it.
 - *Constraints*: Owned by the `Context` and released by `Context.Dispose`.
@@ -204,7 +209,9 @@ all its output through that `Context`, and reads the tool name for its usage mes
 line is the highest level of a project: `CompileCommand` passes the options that the user gave (and only those) to the
 library, which layers them over the project and its themes, so that an option that was not given never overrides a
 project or a theme. `Context` owns the two file scopes of the run: the content scope, built from `--file-access` and
-`--allow-root`, and the trusted host scope for the files that the user chose (the theme, the root project file, the
+`--allow-root` by FileScope's `FileAccessCommandLine` (the command-line paths are trusted, and the files that the
+documents name are confined), and the trusted host scope for the files that the user chose (the theme, the root project
+file, the
 output, the log file, and the results file), which those options do not confine. That is the one deliberate relaxation
 of confinement, and it is safe because only the invoker can name a host input (a document cannot), a theme reads only
 the folder of its own file, and the content scope is unchanged. `Context` is the one place that decides whether two file

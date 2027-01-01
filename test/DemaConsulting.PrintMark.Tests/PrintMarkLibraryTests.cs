@@ -233,6 +233,47 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a compilation that writes its PDF file through a contained scope follows the rules of the scope for
+    ///     a link at the destination: a hard-linked name is refused unless the caller allows hard links, a symbolic link is
+    ///     refused by <c>Block</c>, and <c>Within</c> writes through it to a file under the roots and keeps the link.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Compile_FilePath_ContainedScope_DecidesLinksAtTheDestinationByTheMode()
+    {
+        // Arrange: a hard-linked name in a root, and a symbolic link to a file in the same root
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("root/kept.txt", "precious");
+        GateLink(scratch, LinkKind.HardLink, "root/hard.pdf", "root/kept.txt");
+        var compiler = new PrintMarkCompiler();
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\nSome text.\n")];
+
+        // Act / Assert: both contained modes refuse the hard-linked name and change neither name
+        foreach (var mode in new[] { LinkMode.Within, LinkMode.Block })
+        {
+            using var contained = Scope.Contained(scratch.PathOf("root"), ["."], mode);
+            var refused = Assert.Throws<PathAccessException>(() => compiler.Compile(sources, contained, "hard.pdf"));
+            Assert.Equal(PathFault.HardLinkRefused, refused.Fault);
+            Assert.Equal("precious", File.ReadAllText(scratch.PathOf("root/kept.txt")));
+        }
+
+        // Arrange: a symbolic link to a file in the root (skipped where links cannot be created)
+        scratch.WriteText("root/real.pdf", "old");
+        GateLink(scratch, LinkKind.SymbolicLinkFile, "root/link.pdf", "root/real.pdf");
+
+        // Act / Assert: block refuses the link, and within writes through it and keeps the link
+        using (var block = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Block))
+        {
+            Assert.Equal(PathFault.LinkRefused, Assert.Throws<PathAccessException>(() => compiler.Compile(sources, block, "link.pdf")).Fault);
+            Assert.Equal("old", File.ReadAllText(scratch.PathOf("root/real.pdf")));
+        }
+
+        using var within = Scope.Contained(scratch.PathOf("root"), ["."], LinkMode.Within);
+        compiler.Compile(sources, within, "link.pdf");
+        Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(scratch.PathOf("root/real.pdf")), 0, 5), StringComparison.Ordinal);
+        Assert.NotNull(new FileInfo(scratch.PathOf("root/link.pdf")).LinkTarget);
+    }
+
+    /// <summary>
     ///     Creates a link in a scratch folder, skipping the test when the machine cannot create the kind and failing it
     ///     when the run requires the kind (<c>FILESCOPE_REQUIRE_LINKS=1</c>, as in CI).
     /// </summary>

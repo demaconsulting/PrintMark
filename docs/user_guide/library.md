@@ -202,8 +202,10 @@ govern every file the library touches through it:
   `Scope.Trusted(folder)` takes a folder that you name);
 - the **link mode**: `LinkMode.Follow` (links are followed wherever they lead), `LinkMode.Within` (a link is followed
   only when its target is inside a root), or `LinkMode.Block` (every link is refused);
-- the **roots**, the folders that files must be in for `Within` and `Block`; each root must already exist, otherwise
-  creating the scope throws a `PathException`.
+- the **roots**, the folders or single files that files must be in for `Within` and `Block`; each root must already
+  exist as a regular file or a folder, otherwise creating the scope throws a `PathException`. A file root allows exactly
+  that file, read-only. A root inside another is placed by file identity, and one that is reached through a link that
+  the mode does not allow is refused when the scope is created (name the real path).
 
 ```csharp
 using DemaConsulting.FileScope;
@@ -219,6 +221,13 @@ compiler.Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], scope, "buil
 A path that the scope refuses throws an `UnauthorizedAccessException` (a `PathAccessException`), and a malformed path an
 `ArgumentException` (a `PathException`). You own the scope and dispose it when you are done. These are the same choices
 as `--file-access` and `--allow-root` of the tool, see *Paths and File Access*.
+
+A write through a contained scope follows the mode. A compilation that writes its PDF file to a name that is a symbolic
+link replaces the link as a name with `Follow`, refuses it with `Block`, and with `Within` writes through to the file it
+names when that file is under a folder root (the link stays). A file with more than one hard link is refused for a read
+and for a write unless you set `ScopeOptions.AllowHardLinks`, a scope on a network share or a file system that is not
+known to be local is refused unless you set `ScopeOptions.AcceptReducedGuarantees`, and a file name that is too long or
+not valid is refused with every mode. The tool sets neither option.
 
 ## Compile Text in Memory
 

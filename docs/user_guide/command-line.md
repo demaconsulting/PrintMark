@@ -219,13 +219,15 @@ off by default, so a default build gives the same file on every machine. With it
 | `-?`, `-h`, `--help` | Prints the usage text |
 | `--silent` | Suppresses console output; errors still set exit code 1 |
 | `--log <file>` | Writes the output to a log file that appears at its path when the run ends; the console stays live |
-| `--file-access <mode>` | How links in the content are treated: `follow` (default), `within`, or `block` |
-| `--allow-root <folder>` | A folder that the content may be in; repeatable, implies `within` |
+| `--file-access <mode>` | How files named by documents are opened: `follow` (default), `within`, or `block` |
+| `--allow-root <folder or file>` | A folder or file those files may be in; repeatable, implies `within` |
 | `--validate` | Runs the self-tests |
 | `--results <file>` | Writes the self-test results as `.trx` (TRX) or `.xml` (JUnit); `--result` also works |
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
-`--file-access` and `--allow-root` are described in *Paths and File Access*; they confine the content of a document and
+`--file-access` and `--allow-root` are described in *Paths and File Access*, and their words and messages are those of
+FileScope; the values `any`, `roots`, and `no-symlinks` of an earlier version are refused with the value to write
+instead. They confine the content of a document and
 not the files that you chose for the run (`--theme`, `--project`, `--output`, `--output-dir`, `--log`, and `--results`),
 and they do not change how diagrams are drawn (vector graphics in every mode). The order of the actions is fixed:
 `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the tool

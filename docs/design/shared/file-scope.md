@@ -158,16 +158,24 @@ PrintMark does not use these features and does not claim them.
   `Scope.TryGetRealPath` gives the folder, and a refusal is a `PathFault.Denied`), and is layered over the content
   resolver with `Overlay` for the fonts and the layer images only. Everything else that a document names goes through
   the content resolver as before.
-- **The file access options.** Without options the scope is trusted (`Scope.Trusted()`: follow, no roots, base folder
-  the working directory taken once). `--file-access follow|within|block` selects the link mode (values in any letter
-  case, the last one wins, default `follow`), and `--allow-root <folder>` (repeatable) names the roots; `--allow-root`
-  alone implies `within`, and `--allow-root` with `--file-access follow` is an error. Without a root, `within` and
-  `block` use the working directory as the only root. A contained scope is created with
-  `Scope.Create(new ScopeOptions { BaseDirectory, LinkMode, Roots })`, with the base folder taken from the trusted scope
-  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only; the host scope is
-  `Scope.Trusted(BaseDirectory)` of that folder. The options, values, default, and
-  messages follow the command-line contract of FileScope for every tool of DEMA Consulting; PdfKit.Tool, the other tool
-  of the program that adopts FileScope, uses the trusted scope only and offers no option yet.
+- **The file access options.** The tool hands `--file-access` and `--allow-root` to `FileAccessCommandLine` (`Consume`,
+  which takes the next argument as the value), so the values, the messages, the refusal of the legacy values (`any`,
+  `roots`, `no-symlinks`), and the help lines are FileScope's, and the error envelope (`Error: {message}`, exit code 1)
+  is the tool's. `Context` creates the trusted host scope first (`Scope.Trusted()`: follow, no roots, base folder the
+  working directory taken once) and then the content scope with `CreateContentScope(host.BaseDirectory, sourceFiles)`,
+  where the source files are the documents and configuration files of the command line: the project or Pandoc defaults
+  file (given with `--project` or as an argument) and each Markdown input. Without options the content scope is
+  `Scope.Trusted(baseDirectory)`. `--file-access within|block` selects the link mode (values in any letter case, the
+  last one wins, default `follow`), and `--allow-root <folder or file>` (repeatable) names the roots; `--allow-root`
+  alone implies `within`, and `--allow-root` with `--file-access follow` is an error in either order. With no root,
+  `within` and `block` use the working directory and the folder of each source file; with roots, exactly those roots (a
+  root is a regular file or a folder; nested roots are placed by file identity, and an explicit nested root through a
+  link is refused when the scope is created). The tool never sets `AcceptReducedGuarantees` or `AllowHardLinks`, so a
+  contained run refuses a network share and a hard-linked file, and there is no switch for either. The command-line
+  paths are trusted (the host scope) and the files that documents name are confined (the content scope). The options,
+  values, default, and messages follow the command-line contract of FileScope for every tool of DEMA Consulting;
+  PdfKit.Tool, the other tool of the program that adopts FileScope, uses the trusted scope only and offers no option
+  yet.
 - **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`OpenWriteAtomic`, as
   a staged output), and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`,
   `PathIdentity.Comparer`, and `TryIsSameFile`); it also keeps the read set, which asks for the identity of a file
