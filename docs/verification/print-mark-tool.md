@@ -509,6 +509,14 @@ file outside the document; without `--strict` standard error has a `Warning:` li
 lines are `Error:` lines, the tool exits with code 1, and no PDF file is written. This scenario is tested by
 `PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails`.
 
+**PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode**: The tool runs as a process on a
+strict native project whose only problem is one character that no bundled font has (`PM0035`). Without `--severity` it
+exits with code 1, standard error has an `Error:` line with `PM0035`, and no PDF file is written. With
+`--severity PM0035=warning` it exits with code 0, standard error has the `Warning:` line with the file and line, and the
+PDF file is written and holds the question mark in place of the character. With `--severity PM9999=warning` it exits
+with code 1 with `Error: Unknown diagnostic code 'PM9999'; see help errors/codes`, and writes no file. This scenario is
+tested by `PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode`.
+
 **PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption**: Two native projects over a file with an
 unresolved anchor differ only in `strict: true`; the first exits with code 0 with a `PM0028` warning and writes the
 file, the second exits with code 1 with the `PM0028` error, with no option on the command line, and writes no file. This

@@ -53,6 +53,7 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | `page-runs` | The numbering sequences of the pages, see *Page Runs* |
 | `layout` | `first-page-side`: `recto` (default) or `verso` |
 | `strict` | `true` is the same as `--strict`, see *Command-Line Reference* |
+| `severity` | Codes to `info`, `warning`, or `error`; see *Diagnostics* |
 | `link-base-url` | An absolute `http` or `https` address, no query or fragment, for links outside the document |
 | `document-wide-links` | `true` (default) or `false`, see *Links, Contents, and Bookmarks* |
 | `pdfa` | `none`, `a3a`, `a3b`, or `a3u`; see *PDF Output* |
@@ -67,6 +68,9 @@ defaults file can carry the keys of a native project in its `x-printmark` key (a
 drives a document with a cover, signatories, revisions, and a theme; see *Importing Pandoc Defaults Files*.
 
 Every path is relative to the folder of the project file. A `theme` or `files` entry may be one text instead of a list.
+The `severity` key lists codes with the level that each gets (`info`, `warning`, or `error`, in lower case); it beats
+`strict` for those codes and ranks below the `--severity` option, and a code that this release does not define is a
+`PM0012` warning. It is not a theme key, and a Pandoc defaults file can carry it in its `x-printmark` frame.
 
 ## The YAML That PrintMark Reads
 

@@ -127,6 +127,48 @@ public sealed class ProjectOverrides
     public bool? Strict { get; init; }
 
     /// <summary>
+    ///     The copied severity overrides.
+    /// </summary>
+    private IReadOnlyDictionary<string, DiagnosticSeverity> _severityOverrides = SeverityPolicy.None;
+
+    /// <summary>
+    ///     Gets the severities that replace the severity of the diagnostics of the named codes, by code; they rank above
+    ///     the <c>severity</c> key of the project file.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Empty by default (no override). A read-only copy of the dictionary that was set, compared by ordinal keys;
+    ///         it must not be null (<see cref="ArgumentNullException"/>). Each key is a code of
+    ///         <see cref="DiagnosticCatalog"/> (<c>PM0027</c>); a code that is not defined is refused when a project is
+    ///         loaded with the overrides (<see cref="ArgumentException"/>), where a project file only warns about it. Each
+    ///         value is <see cref="DiagnosticSeverity.Info"/>, <see cref="DiagnosticSeverity.Warning"/>, or
+    ///         <see cref="DiagnosticSeverity.Error"/>.
+    ///     </para>
+    ///     <para>
+    ///         For one code, the last layer that names it wins: the severity that the stage reports (with strict mode
+    ///         applied), the <c>severity</c> key of the project file, these overrides, then
+    ///         <see cref="CompileOptions.SeverityOverrides"/>. An override beats <see cref="Strict"/> in both directions,
+    ///         for the code it names only (a strict project with <c>PM0013 = Warning</c> keeps an unknown key a warning; a
+    ///         project that is not strict with <c>PM0013 = Error</c> fails on it); every other code follows strict mode
+    ///         as before. The overrides apply to the diagnostics of loading and, because the project remembers them, to
+    ///         those of every compilation of the project, so <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/>
+    ///         needs no repeat.
+    ///     </para>
+    ///     <para>
+    ///         An error of loading is never lowered, whatever is asked: a project with an error is not compiled, and the
+    ///         error may stand for a model that is missing or partial. Raising a warning or a note of loading to
+    ///         <see cref="DiagnosticSeverity.Error"/> is allowed and makes <see cref="PrintMarkProject.HasErrors"/> true,
+    ///         so the project is not compiled.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides
+    {
+        get => _severityOverrides;
+        init => _severityOverrides = new Dictionary<string, DiagnosticSeverity>(value ?? throw new ArgumentNullException(nameof(value)), StringComparer.Ordinal);
+    }
+
+    /// <summary>
     ///     Gets the output file path, used literally (no fields are expanded), or <see langword="null"/> to use the
     ///     <c>output</c> of the project.
     /// </summary>
@@ -203,12 +245,16 @@ public sealed class ProjectOverrides
     /// <param name="overrides">The overrides of the caller, or <see langword="null"/> for none.</param>
     /// <returns>The overrides, or a default instance (no override at all) when <paramref name="overrides"/> is null.</returns>
     /// <exception cref="ArgumentException">
-    ///     Thrown when both <see cref="Output"/> and <see cref="OutputDirectory"/> are set, or when
-    ///     <see cref="OutputDirectory"/> is empty or white space.
+    ///     Thrown when both <see cref="Output"/> and <see cref="OutputDirectory"/> are set, when
+    ///     <see cref="OutputDirectory"/> is empty or white space, or when <see cref="SeverityOverrides"/> names a code that
+    ///     <see cref="DiagnosticCatalog"/> does not define or a severity that is not defined.
     /// </exception>
     internal static ProjectOverrides Validated(ProjectOverrides? overrides)
     {
         overrides ??= new ProjectOverrides();
+
+        // A code that no release defines is a typo; refusing it here keeps it from silently doing nothing
+        _ = SeverityPolicy.Validated(overrides.SeverityOverrides, nameof(overrides));
 
         // A folder that is set must name something, and the exact output path leaves no file name for the folder to hold
         if (overrides.OutputDirectory is not null && string.IsNullOrWhiteSpace(overrides.OutputDirectory))

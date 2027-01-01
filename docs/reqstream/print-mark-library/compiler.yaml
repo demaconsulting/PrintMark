@@ -1491,6 +1491,73 @@ sections:
               - DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog
               - DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog
 
+          - id: PrintMark-Compiler-SeverityPolicy
+            title: >-
+              The Compiler shall apply per-code severity overrides in one pure final pass over the finished diagnostics:
+              a diagnostic of a named code gets the asked severity whatever strict mode made of it, every other
+              diagnostic is returned as it is, the order, the number, and every field but the severity stay as they
+              were, applying twice gives the same result, and in the load stage an error is never lowered while a
+              warning or a note can be raised to an error.
+            justification: |
+              Strict mode is applied in four places (the load, the layout, the PDF/A check, and the links), so an
+              override has to come after all of them to beat each one, and no producer should know about overrides. A
+              pure function is tested by a matrix of strict and override combinations, and the load-stage rule keeps
+              a project whose model is missing from being compiled.
+            tests:
+              - SeverityPolicy_Apply_NamedCode_GetsTheAskedSeverityAndKeepsTheOtherFields
+              - SeverityPolicy_Apply_OtherCodes_StayAsReportedInTheSameOrder
+              - SeverityPolicy_Apply_NoOverrides_ReturnsACopyWithTheSameDiagnostics
+              - SeverityPolicy_Apply_IsIdempotent
+              - SeverityPolicy_Apply_LoadStage_ErrorIsNeverLowered
+              - SeverityPolicy_Apply_LoadStage_WarningAndNoteCanBeRaisedToError
+              - SeverityPolicy_Apply_CompileStage_ErrorCanBeLowered
+              - SeverityPolicy_Layered_UpperWinsForTheSameCodeAndNeitherMapChanges
+              - SeverityPolicy_Layered_EmptySide_GivesTheOtherMap
+
+          - id: PrintMark-Compiler-SeverityOverrides
+            title: >-
+              The Compiler shall apply CompileOptions.SeverityOverrides to every diagnostic of a compilation, of plain
+              sources and of a loaded project, above the overrides of the project and the severity key of its file, so
+              that the result, its Success, and the severity of each diagnostic follow the final level, an override
+              beats strict mode for its code in both directions, the fallback that was applied stays, a project
+              applies its own overrides to its compilation, and the overrides are copied when set.
+            justification: |
+              A host that compiles plain sources has no strict switch and a host that loads a project has strict mode;
+              both need to decide single codes, and the decision must reach the result that the host reads. The
+              fallback (the question mark, the broken word) is what makes the document complete, so an override changes
+              the level only.
+            tests:
+              - PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode
+              - PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback
+              - PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideLowersWhatStrictRaised
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_MissingGlyphWarning_KeepsSuccessAndOthersFollowStrict
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideRaisesWhatStrictLeavesAWarning
+              - PrintMarkCompiler_SeverityOverrides_Layers_LastLayerThatNamesTheCodeWins
+              - PrintMarkCompiler_SeverityOverrides_LoadedProject_AppliesItsOverridesToTheCompilation
+              - PrintMarkCompiler_SeverityOverrides_CompileOptions_RaiseAWarningOfTheLoad
+              - PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet
+              - PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread
+              - PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing
+
+          - id: PrintMark-Compiler-SeverityOverridesChecked
+            title: >-
+              The Compiler shall refuse, with an ArgumentException that names the options, a severity override of a code
+              that DiagnosticCatalog does not define (a retired code is defined) or of a severity that is not a defined
+              value, when the compiler is created or a project is loaded, and a null dictionary with an
+              ArgumentNullException.
+            justification: |
+              A typo in a code must not silently do nothing, because the host would believe that a code is tolerated
+              or enforced when it is not; the catalog is the list of every code, so it decides.
+            tests:
+              - PrintMarkCompiler_SeverityOverrides_UndefinedCode_ThrowsWhenTheCompilerIsCreated
+              - PrintMarkCompiler_SeverityOverrides_UndefinedSeverity_Throws
+              - PrintMarkCompiler_SeverityOverrides_NullDictionary_Throws
+              - PrintMarkProject_Load_UndefinedSeverityOverrideCode_Throws
+              - SeverityPolicy_Validated_UndefinedCode_IsRefused
+              - SeverityPolicy_Validated_ValidMap_IsACopyWithEveryEntry
+              - SeverityPolicy_Validated_RetiredCode_IsAccepted
+
           - id: PrintMark-Compiler-DiagnosticsOrder
             title: >-
               The Compiler shall report diagnostics in the order of the stages that found them.

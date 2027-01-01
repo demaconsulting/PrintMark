@@ -370,6 +370,39 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves, through the public API alone, that a host decides the level of single codes: a strict project fails on a
+    ///     link that cannot be followed, the same project with that code set to a warning by the overrides of the project
+    ///     builds, the same document compiled as plain sources follows the options of the compiler, and a code that the
+    ///     catalog does not define is refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode()
+    {
+        // Arrange: a strict project with a link that cannot be followed, and the same text as plain sources
+        const string Markdown = "# Title\n\nSee [other](other/file.md).\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("a.md", Markdown);
+        scratch.WriteText("printmark.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var lowered = new ProjectOverrides { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { [DiagnosticCodes.UnsupportedLinkTarget] = DiagnosticSeverity.Warning } };
+
+        // Act
+        var strict = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        new PrintMarkCompiler().Compile(strict, out var strictResult);
+        var byOverride = PrintMarkProject.Load(scope, "printmark.yaml", lowered, TestContext.Current.CancellationToken);
+        new PrintMarkCompiler().Compile(byOverride, out var overriddenResult);
+        var raisedOptions = new CompileOptions { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { [DiagnosticCodes.UnsupportedLinkTarget] = DiagnosticSeverity.Error } };
+        new PrintMarkCompiler(raisedOptions).Compile([new MarkdownSource("a.md", Markdown)], out var plainResult);
+
+        // Assert: strict alone fails; the override keeps a warning and the build succeeds; plain sources follow the options
+        Assert.False(strictResult.Success);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(overriddenResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
+        Assert.True(overriddenResult.Success);
+        Assert.False(plainResult.Success);
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { ["PM9999"] = DiagnosticSeverity.Info } }));
+    }
+
+    /// <summary>
     ///     Proves the main use of the library: Markdown goes in and a PDF file comes out, through the stream, file, and
     ///     byte array forms of the compile method, with the same page count and the same bytes.
     /// </summary>

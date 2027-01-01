@@ -279,6 +279,29 @@ missing argument message for the last. This scenario is tested by
 **Context_Create_StrictFlag_SetsStrict**: `Context.Create` is called with `["--strict"]`; `Strict` is true. This
 scenario is tested by `Context_Create_StrictFlag_SetsStrict`.
 
+**Context_Create_SeverityOption_ParsesCodeAndLevel**: `Context.Create` is called with `--severity` and a value such as
+`PM0027=info`, `pm0027=INFO`, `Pm0035=Warning`, and `PM0013 = Error`; `SeverityOverrides` has exactly one entry, with
+the code in upper case and the severity of the level, whatever the letter case and the white space around the halves.
+`Context_Create_NoSeverityOption_HasNoOverrides` proves that without the option the map is empty, and
+`Context_Create_SeverityOption_RetiredCode_IsAccepted` that the retired `PM0008` is accepted. These scenarios are tested
+by `Context_Create_SeverityOption_ParsesCodeAndLevel`, `Context_Create_NoSeverityOption_HasNoOverrides`, and
+`Context_Create_SeverityOption_RetiredCode_IsAccepted`.
+
+**Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne**: `Context.Create` is called with
+`--severity PM0027=info --severity PM0035=error --severity PM0027=error a.md`; the map has the two codes, `PM0027` has
+the level of its last option, and `a.md` is the one input file. This scenario is tested by
+`Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne`.
+
+**Context_Create_SeverityOption_BadValue_ThrowsArgumentException**: `Context.Create` is called with a value that has no
+equals sign, no code (also only white space, or empty), a code that no release defines (`PM9999`, `PM0047`, `pm12`,
+`nonsense`), a level that is none of the three words (`none`, empty, `loud`), or another option in its place; an
+`ArgumentException` is thrown with the message that says what to write (`--severity requires CODE=level, not '...'`,
+`Unknown diagnostic code '...'; see help errors/codes`, `--severity level must be info, warning, or error, not '...'`,
+and `--severity requires a CODE=level argument`). `Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException`
+is the option at the end of the arguments. These scenarios are tested by
+`Context_Create_SeverityOption_BadValue_ThrowsArgumentException` and
+`Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException`.
+
 **Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder**: `Context.Create` is called with two `--theme` options
 around a Markdown file; the theme files are in command-line order, the Markdown file is the one input file, and no
 project file exists, so a YAML theme file is never taken for a project. This scenario is tested by

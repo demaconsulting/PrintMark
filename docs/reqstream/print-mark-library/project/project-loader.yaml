@@ -734,3 +734,29 @@ sections:
                   not take the token would run through all of them for a load that was cancelled.
                 tests:
                   - ProjectLoader_Load_CancelledAtTheParserCheckOfTheMetadata_ParsesNoFurtherFile
+
+              - id: PrintMark-ProjectLoader-SeverityOverrides
+                title: >-
+                  The ProjectLoader shall settle the diagnostics of loading with strict mode first and the severity
+                  overrides after it, the severity key of the project file below ProjectOverrides.SeverityOverrides, so
+                  that an override beats strict mode in both directions for its code, a code without an override follows
+                  strict mode, an error of loading is never lowered, a warning or a note raised to an error makes the
+                  project have errors so that it is not compiled, and the layered overrides are kept by the project for
+                  its compilation, also when the project file is unusable and for a list of Markdown files.
+                justification: |
+                  A project with an error is not compiled, and an error of loading may stand for a missing file or
+                  model, so it must never be lowered; raising a warning is what lets a host refuse a project for a
+                  code that strict mode alone would accept. The loader is where strict mode is applied to the load, so
+                  it is also where the override replaces it.
+                tests:
+                  - ProjectLoader_Load_UnknownKey_IsAWarningAndAnErrorWhenStrict
+                  - ProjectLoader_Load_SeverityOverride_LowersWhatStrictRaised
+                  - ProjectLoader_Load_SeverityOverride_InfoInAStrictProject_OtherCodesFollowStrict
+                  - ProjectLoader_Load_SeverityOverride_RaisesAWarningToAnError_ProjectIsNotCompiled
+                  - ProjectLoader_Load_SeverityOverride_HostOverridesWinOverTheProjectFile
+                  - ProjectLoader_Load_SeverityOverride_ErrorOfTheLoadIsNeverLowered
+                  - ProjectLoader_Load_SeverityOverride_UnusableFile_KeepsItsErrors
+                  - ProjectLoader_Load_SeverityKey_UnknownCode_IsAWarningAndAnErrorWhenStrict
+                  - ProjectLoader_Load_SeverityKey_BadLevel_IsAnError
+                  - ProjectLoader_Load_SeverityKey_InPandocFrameAndSharedProject_IsApplied
+                  - ProjectLoader_LoadFiles_SeverityOverride_IsApplied

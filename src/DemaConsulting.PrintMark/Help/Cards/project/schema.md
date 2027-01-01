@@ -75,6 +75,7 @@ such as "Did you mean 'output'?"; keys that start with `x-` are free for your ow
 | `page-runs` | Page numbering runs by name: `style`, `start`, `blanks`, `prefix`. |
 | `layout` | `first-page-side`: `recto` (default) or `verso`. |
 | `strict` | `true` or `false` (default). See [[errors/strict]]. |
+| `severity` | Codes to `info`, `warning`, `error`; beats `strict`: [[errors/severity]]. |
 | `link-base-url` | An absolute `http` or `https` address with no `?` and no `#`, see [[markdown/links]]. |
 | `document-wide-links` | `true` (default) or `false`, see [[markdown/links]]. |
 | `toc` | `depth` 1 to 6 and `title` for every contents part that sets none. |

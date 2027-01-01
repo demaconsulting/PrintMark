@@ -148,7 +148,17 @@ same key; passes `Title` and `Author` (which the library lets beat the metadata 
 with no fields expanded) or the output folder (`OutputDirectory`, which the library joins to the expanded name; the
 context never holds both, because `Run` refuses that), the theme files (each as a `ThemeSource.FromHostFile` source of
 `Themes`), the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves
-the choice to the defaults file), and `Strict` only when the flag was given (`null` leaves the decision to the project).
+the choice to the defaults file), `Strict` only when the flag was given (`null` leaves the decision to the project), and
+`SeverityOverrides` (the map of the `--severity` options, which the library layers above the `severity` key of the
+project file).
+
+`CreateOptions`, the compile options of Markdown files that need no project, also sets `SeverityOverrides`, so the
+override reaches plain files without forcing them through a project. `CreateProjectOptions` does not: the overrides of a
+project are remembered by the loaded project, which applies them to its compilation. Either way the diagnostics the
+command reports, the exit code, and whether the file is written follow the final severities: an override that raises a
+finding to an error gives the `was not written because the compilation failed` (or `has errors and was not compiled`)
+message and exit code 1; one that lowers a finding that `--strict` made an error lets the run succeed and write the
+file.
 
 The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
 `--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,
@@ -275,11 +285,13 @@ also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and `
 such as a cover logo that is missing, unreadable, or damaged), which the library reports while the pages are laid out;
 the other warnings that arise while the pages are laid out stay warnings. It is applied when a project is loaded, and
 Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of *Run*), so the flag has
-the same effect with and without a project file. File-system exceptions while reading an input file, creating the
-folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that the scope
-refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one `Error:`
-line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by then. An
-unexpected exception of the library is not caught.
+the same effect with and without a project file. `--severity` sets the level of single codes and beats `--strict` for
+the code it names, in both directions; it does not force plain files through a project (its compile options carry it,
+see `CreateOptions`). File-system exceptions while reading an input file, creating the folder, or writing or replacing
+the output (`IOException`, `UnauthorizedAccessException` for a path that the scope refuses, or `ArgumentException` for a
+malformed path) propagate to `Program.Main`, which reports them as one `Error:` line with exit code 1; the scope has
+removed its temporary file and left an existing output file untouched by then. An unexpected exception of the library is
+not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
 the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;

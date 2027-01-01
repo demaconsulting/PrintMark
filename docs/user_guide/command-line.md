@@ -121,13 +121,14 @@ folder and extension (`docs/guide.md` gives `guide`), then `Untitled`.
 | `--justify` | Justifies the body text; overrides every theme |
 | `--number-headings` | Numbers the headings 1, 1.1, 1.1.1, and so on; overrides the project and the theme |
 | `--strict` | Makes unresolved links and loader warnings errors, see below |
+| `--severity <CODE=level>` | Sets the level of one code (`info`, `warning`, `error`); beats `--strict` for that code |
 
 The first three are the highest level of the theme precedence, above the project and its theme files, so a build can
 always force them from the command line, and no project key or theme overrides them. Page templates other than
 `default` inherit the size of `default` unless they set their own `size`. See *Themes* for the precedence.
 
-`--strict` and `--meta` work for plain Markdown files as well as for a project: you need neither a project file nor a
-theme to use them.
+`--strict`, `--severity`, and `--meta` work for plain Markdown files as well as for a project: you need neither a
+project file nor a theme to use them.
 
 ### Strict Mode
 
@@ -171,6 +172,27 @@ that is already there is not replaced by a name such as `.pdf`. The other warnin
 the pages are laid out stay warnings, because they depend on the content of the pages and not on the input: raw HTML
 (`PM0003`, `PM0004`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF
 file is written.
+
+### Severity Overrides
+
+`--severity CODE=level` sets the level of one diagnostic code, and it is repeatable. The level is `info`, `warning`, or
+`error`, and the code and the level may be written in any letter case (`--severity pm0035=Warning`); a later option for
+the same code wins. It beats `--strict` for the code it names, in both directions, and every other code follows
+`--strict` as before:
+
+```shell
+# A missing glyph stays a warning in a strict build; every other strict finding still fails it
+printmark guide.md --output guide.pdf --strict --severity PM0035=warning
+
+# A broken word in a table fails the build, with or without --strict
+printmark guide.md --output guide.pdf --severity PM0027=error
+```
+
+The `severity` key of a project file sets the same levels, and `--severity` wins over it. The option works for plain
+Markdown files as well as for a project. The exit code, the `Error:`, `Warning:`, or `Info:` prefix, and whether the PDF
+file is written follow the final level. An error found while a project is loaded is never lowered; a warning of loading
+that is raised to `error` makes the project have errors, so it is not compiled. A code that is not defined, a level
+that is none of the three words, or a value without `=` is an `Error:` before any file is read. See *Diagnostics*.
 
 ## Options That Choose the PDF Variant
 

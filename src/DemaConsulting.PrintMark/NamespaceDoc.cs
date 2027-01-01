@@ -241,6 +241,11 @@ namespace DemaConsulting.PrintMark;
 ///         findings into errors: set <c>ProjectOverrides.Strict</c> to <c>true</c> (a project that says
 ///         <c>strict: true</c> stays strict; <c>false</c> does not switch it off). Strict mode is a property of a
 ///         project, so a compilation of plain sources has none; a host that must fail on warnings checks the result.
+///         Severity overrides change the severity of named codes: <c>CompileOptions.SeverityOverrides</c>,
+///         <c>ProjectOverrides.SeverityOverrides</c>, and the <c>severity</c> key of a project file map a code to
+///         <c>Info</c>, <c>Warning</c>, or <c>Error</c>. They beat strict mode in both directions for the codes they name
+///         (the other codes follow strict mode), the later layer wins (file, then project overrides, then compile options),
+///         and an error of loading a project is never lowered.
 ///         Programming mistakes (a null argument, an empty list of sources, two sources with one name, invalid options)
 ///         are exceptions. The codes are the constants of <c>DiagnosticCodes</c>, which are never renumbered or reused,
 ///         and <c>DiagnosticCatalog</c> lists each with its usual severity and a one-line meaning; what each code

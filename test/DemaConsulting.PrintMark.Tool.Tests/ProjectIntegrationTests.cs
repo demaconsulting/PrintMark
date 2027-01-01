@@ -353,6 +353,39 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that --severity beats --strict for the code it names in both directions: a strict
+    ///     project with a character that no font has (PM0035) exits 1 and writes nothing, the same project with
+    ///     <c>--severity PM0035=warning</c> exits 0 and writes the file (with the warning and the question mark), and a
+    ///     code that no release defines is an error before any file is read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode()
+    {
+        // Arrange: a strict project whose only problem is one character that no bundled font has
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nstrict: true\nmetadata: {title: Demo}\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Page\n\nA private-use character \uE000 here.\n");
+
+        // Act
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "strict.pdf");
+        var lowered = Runner.RunSeparately(out _, out var loweredError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--severity", "PM0035=warning", "-o", "lowered.pdf");
+        var typo = Runner.RunSeparately(out _, out var typoError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--severity", "PM9999=warning", "-o", "typo.pdf");
+
+        // Assert
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: ", strictError, StringComparison.Ordinal);
+        Assert.Contains("PM0035", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.Equal(0, lowered);
+        Assert.Matches(@"Warning: .*a\.md:3: PM0035: ", loweredError);
+        using var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lowered.pdf")));
+        Assert.Contains("A private-use character ? here.", Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5)), StringComparison.Ordinal);
+        Assert.Equal(1, typo);
+        Assert.Contains("Error: Unknown diagnostic code 'PM9999'; see help errors/codes", typoError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "typo.pdf")));
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.

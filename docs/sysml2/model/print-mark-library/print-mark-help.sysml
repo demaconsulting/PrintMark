@@ -49,6 +49,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/errors.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/errors/codes.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/errors/strict.md",
+                "src/DemaConsulting.PrintMark/Help/Cards/errors/severity.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/limits.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/files.md");
             testFiles = (

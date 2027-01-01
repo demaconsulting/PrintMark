@@ -562,6 +562,23 @@ sections:
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
+      - id: PrintMark-Tool-Severity
+        title: >-
+          The tool shall, with `--severity CODE=level` (repeatable; the level info, warning, or error in any letter
+          case), set the severity of that code for Markdown files and for a project, above the severity key of the
+          project file, so that it beats `--strict` for that code in both directions, the exit code and the output file
+          follow the final severity, and an undefined code or level is an error with exit code 1 before any file is
+          read.
+        tags: [system]
+        justification: |
+          A release build that runs with `--strict` must be able to accept one finding (a character that no font has)
+          without giving up the others, and a draft build must be able to fail on one that strict mode leaves alone;
+          the command line is where a pipeline states that, and a typo in a code must not silently do nothing.
+        children:
+          - PrintMark-Cli-Severity
+        tests:
+          - PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode
+
       - id: PrintMark-Tool-StrictPictures
         title: >-
           The tool shall, with `--strict`, treat a picture or page-layer image that was not found or cannot be read, and

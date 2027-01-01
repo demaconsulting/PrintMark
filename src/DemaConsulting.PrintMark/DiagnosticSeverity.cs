@@ -6,7 +6,9 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <remarks>
 ///     The values are ordered from least to most serious, so a caller can compare severities directly. Only
-///     <see cref="Error"/> makes <see cref="CompileResult.Success"/> false and stops a project from being compiled.
+///     <see cref="Error"/> makes <see cref="CompileResult.Success"/> false and stops a project from being compiled. A host can
+///     change the severity of a named code (<see cref="CompileOptions.SeverityOverrides"/>), so the value of a diagnostic is
+///     the one after the overrides, not the natural one of <see cref="DiagnosticInfo.DefaultSeverity"/>.
 /// </remarks>
 /// <example>
 ///     Keep the warnings and errors of a result, and refuse a result that has an error.

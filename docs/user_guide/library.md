@@ -108,11 +108,11 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`,
-`Themes` (themes given as text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a
-Pandoc defaults file,
-`false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
-offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
+`Meta` (a dictionary of dotted paths), `Strict`, `SeverityOverrides` (codes to severities, see *Severity Overrides*),
+`Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`, `Themes` (themes given as text, see *Style a
+Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file, `false` for the working
+folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also offers `Metadata`,
+`InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
 
@@ -147,7 +147,8 @@ The diagnostics of loading are part of the `CompileResult` of a project, followe
 strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an
 unresolved link (`PM0006`) or anchor (`PM0028`) in its Markdown files and a picture or a layer image that is missing or
 cannot be read (`PM0024`, `PM0025`, `PM0019`). Compiling Markdown sources without a project has
-no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors.
+no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors, or set
+`CompileOptions.SeverityOverrides` for the codes that you do not accept (see *Severity Overrides*).
 
 ### Signers and Revisions from Code
 
@@ -464,6 +465,7 @@ readable document:
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
+| `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 
 Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
 heading, then the name of the first source without its
@@ -557,6 +559,58 @@ foreach (var info in DiagnosticCatalog.All.Where(i => i.EscalatesInStrict))
 A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
 PrintMark cannot render are replaced by readable text and reported as diagnostics. The file is still produced when
 `Success` is `true`; when it is `false` the caller decides what to do with the bytes, and the tool writes nothing.
+
+### Severity Overrides
+
+An override sets the severity of every diagnostic of one code, so that a host decides what fails its build code by code
+instead of all or nothing. `CompileOptions.SeverityOverrides` is a dictionary from code to `DiagnosticSeverity`, and so
+is `ProjectOverrides.SeverityOverrides`, which a loaded project remembers for the load and for every compilation of it;
+a project file gives the same with its `severity` key. The dictionary is copied when it is set, and a code that is not
+in `DiagnosticCatalog` makes the compiler (or the load) throw `ArgumentException`, so that a typo does not silently do
+nothing (`DiagnosticSeverity` has no level that hides a diagnostic: lower it to `Info` and filter).
+
+```csharp
+using System;
+using System.Collections.Generic;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// A strict build that accepts a missing glyph as a warning and fails on a broken word
+var overrides = new ProjectOverrides
+{
+    Strict = true,
+    SeverityOverrides = new Dictionary<string, DiagnosticSeverity>
+    {
+        [DiagnosticCodes.MissingGlyph] = DiagnosticSeverity.Warning,
+        [DiagnosticCodes.TableTooNarrow] = DiagnosticSeverity.Error
+    }
+};
+using var scope = Scope.Trusted();
+var project = PrintMarkProject.Load(scope, "printmark.yaml", overrides);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, scope);
+}
+```
+
+The rules are the same as for the command line:
+
+- For one code the last layer that names it wins: the severity that the stage reports (with strict mode), the `severity`
+  key of the project file, `ProjectOverrides.SeverityOverrides`, then `CompileOptions.SeverityOverrides`.
+- An override beats strict mode in both directions, for the code it names only. With `Strict = true`, a `MissingGlyph`
+  override of `Warning` keeps a missing glyph a warning, and a `TableTooNarrow` override of `Error` fails on a broken
+  word that strict mode alone would leave a warning. A code without an override follows strict mode as before.
+- The override is applied after every stage, to every diagnostic of the code, so `CompileResult.Success`,
+  `PrintMarkProject.HasErrors`, and the `Diagnostic.Severity` that the host reads all follow the final level. It changes
+  the level only: the fallback that was applied (the `?` of a missing glyph, the broken word) is still applied.
+- An error that is found while a project is loaded is never lowered, because a project with an error is not compiled and
+  the error may stand for a model that is missing; a warning or a note of loading that is raised to `Error` makes
+  `HasErrors` true, so `Compile` throws `InvalidOperationException`. An error after the load can be lowered: the file is
+  still produced.
+- `CompileOptions.SeverityOverrides` is also applied to the diagnostics of loading that a compilation of a project
+  carries, so it can raise one of them in the result (the project was already loaded and is still compiled).
+- A project file may name a code that only a later release defines, so there it is a `PM0012` warning (an error in
+  strict mode) and the entry is ignored.
 
 ## Error Handling
 

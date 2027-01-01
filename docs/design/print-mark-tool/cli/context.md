@@ -81,6 +81,17 @@ into the metadata, such as `author.0.name`.
 **Strict**: `bool` — `true` when `--strict` was present (the findings that `--strict` makes errors, see
 *CompileCommand*, are errors); `false` by default.
 
+**SeverityOverrides**: `IReadOnlyDictionary<string, DiagnosticSeverity>` — the `--severity CODE=level` options, by code
+in upper case; empty by default. The parser splits the value at the first equals sign and trims both halves: the code
+(any letter case, written in upper case here) must be defined in `DiagnosticCatalog`, else the message is
+`Unknown diagnostic code 'X'; see help errors/codes`, and the level (`info`, `warning`, or `error`, any letter case) is
+converted by a switch on the lower-cased text, else the message is
+`--severity level must be info, warning, or error, not 'x'`; a value with no code or no equals sign is
+`--severity requires CODE=level, not 'x'`, and a missing value, or another option of the tool in its place, is
+`--severity requires a CODE=level argument`. A later option for the same code replaces the earlier one. Every failure is
+an `ArgumentException` that `Program` reports as one `Error:` line before any file is read. The property is a copy of
+the parser's map.
+
 **ThemeFiles**: `IReadOnlyList<string>` — the values of the `--theme` options in the order given; empty by default. They
 apply after the theme files of a project and below its overrides.
 

@@ -95,7 +95,9 @@ PrintMark provides:
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem, never renumbered or reused, as public
-  `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text
+  `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text; set the level of one
+  code with `--severity PM0035=warning` (or a `severity` map in the project, or `SeverityOverrides` in code), which
+  beats `--strict` for that code
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
 - 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,
@@ -182,6 +184,9 @@ printmark --project printmark.yaml
 
 # Add a theme file after the project's themes, embed the sources, and write PDF/A-3u; warnings become errors
 printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --strict -o build/guide.pdf
+
+# Strict, but a character that no font has stays a warning; a broken word in a table fails the build
+printmark printmark.yaml --strict --severity PM0035=warning --severity PM0027=error -o build/guide.pdf
 
 # Set metadata values from the command line
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released

@@ -47,14 +47,12 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0050`: text that looks like a Pandoc simple, headerless, or multiline table but fits none of the forms. It is
   written as text, so a strict build must not publish it where a table was meant.
 - `PM0002`: an image that is not drawn and is written as its alt text (a remote or empty address, or an image in a table
-  cell, a heading, a caption, a line block, or a link). A strict build must not publish the document without it.
+  cell, a heading, a caption, a line block, or a link).
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure or the image of
-  a page layer such as a cover logo. A file that a picture links to and the file scope refuses is also `PM0024`. A
-  strict build cannot publish a document with a missing picture.
+  a page layer such as a cover logo. A file that a picture links to and the file scope refuses is also `PM0024`.
 - `PM0026`: a diagram or chart that cannot be drawn (an error in its source, or a data file or include that is missing
   or refused), so that its source is shown as code.
-- `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point). A strict
-  build cannot publish a document with a missing glyph.
+- `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point).
 - `PM0038`: a diagram or SVG picture that is drawn as pixels instead of vector graphics (a pattern, a mask, an image
   that is a file, or another feature the vector drawing cannot show exactly, too many operations, or a diagram that
   cannot be drawn as vectors). A vector drawing was lost, and a strict build must not hide that. A filter on one element
@@ -93,6 +91,11 @@ Other warnings found while laying out the pages stay warnings: `PM0027`, `PM0029
 HTML (`PM0003` and `PM0004`) stays a warning too, because its text is kept and shown. Information stays information
 (for example the notes of a diagram renderer, `PM0046`, an installed font that was used, and `PM0051`, a dropped Pandoc
 attribute). A host that must fail on these checks the result for warnings itself.
+
+## Overriding one code
+
+A `severity` map in the project file, or the `SeverityOverrides` of a host, beats strict mode for the codes it names:
+see [[errors/severity]].
 
 ## Even when the project is unusable
 

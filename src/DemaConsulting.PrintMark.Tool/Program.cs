@@ -225,6 +225,8 @@ internal static class Program
         PrintOption(context, "--language <tag>", "Document language tag (default: en-US)");
         PrintOption(context, "--meta <key=value>", "Set a metadata value, key may be a path such as author.0.name (repeatable)");
         PrintOption(context, "--strict", "Broken links, missing images, project and theme warnings, PDF/A findings become errors");
+        PrintOption(context, "--severity <CODE=level>", "Set the level of one diagnostic code: info, warning, or error (repeatable);",
+            "beats --strict for that code, so PM0035=warning keeps it a warning");
         PrintOption(context, "--pandoc-base <base>", "Paths of a Pandoc defaults file: working (the default) or defaults-file;",
             "beats x-printmark.base");
         PrintOption(context, "--theme <file>", "A theme file, applied after the project themes (repeatable)");

@@ -22,8 +22,9 @@ with values and never with text.
   `ThemeFiles`, `Overrides` (node tree), `ResourcePath`, `NumberHeadings`, `Runs`, `FirstPageSide`, `Strict`, and
   `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `DocumentWideLinks` (from
   `document-wide-links`, on by default), `AnchorsFirst` (set only by the `x-printmark.anchors` setting of a Pandoc
-  defaults file, off otherwise), `LinkRootFolder`, `PdfA`, and
-  `Attachments`. The page runs and the layout are used by the compiler (the page labels and the side of the first
+  defaults file, off otherwise), `LinkRootFolder`, `PdfA`,
+  `Attachments`, and `SeverityOverrides` (from the `severity` key: a map from code to `DiagnosticSeverity`, empty when
+  the file has none). The page runs and the layout are used by the compiler (the page labels and the side of the first
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
   list of tables, signatories, revisions), `Template`, `FirstTemplate`, `Start` (`PartStart`: any, next, recto, verso),
@@ -71,14 +72,26 @@ see `DocumentMetadata.PlaceOfMetadata`).
 ##### ProjectFile.Parse(root, path, diagnostics, frame)
 
 Reads the map with a `YamlBinder`: warns about unknown keys, checks `printmark` is `1`, reads each top-level key
-(output, language, strict, link base address, metadata files, theme files, resource path, inline metadata, heading
-numbers and their depth, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and applies the
-top-level `toc` defaults to the table of contents parts. It reports an error for a part that joins an undefined run. A
-project without usable content is an error (see *ReadParts*). When any error was added by this call it returns null;
-otherwise the model. The parameter `frame` (default `false`) is true when `PandocImport` reads the `x-printmark` frame
-of a Pandoc defaults file, or the project file that the frame names: the text `${input-files}` is then a valid entry of
-`files` (kept as written, for the merge) and a map with neither `files` nor `parts` gets one `body` part with it. In
-every other read the token is a `PM0012` error that says it belongs to the frame of a defaults file.
+(output, language, strict, severity, link base address, metadata files, theme files, resource path, inline metadata,
+heading numbers and their depth, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and
+applies the top-level `toc` defaults to the table of contents parts. It reports an error for a part that joins an
+undefined run. A project without usable content is an error (see *ReadParts*). When any error was added by this call it
+returns null; otherwise the model. The parameter `frame` (default `false`) is true when `PandocImport` reads the
+`x-printmark` frame of a Pandoc defaults file, or the project file that the frame names: the text `${input-files}` is
+then a valid entry of `files` (kept as written, for the merge) and a map with neither `files` nor `parts` gets one
+`body` part with it. In every other read the token is a `PM0012` error that says it belongs to the frame of a defaults
+file.
+
+`ReadSeverity` reads the `severity` key: a map whose keys are diagnostic codes (`SeverityPolicy.IsWellFormedCode`: `PM`
+and four digits, upper case) and whose values are the lower-case words `info`, `warning`, and `error`
+(`SeverityPolicy.TryParseLevel`; a quoted word is text and is accepted, a number, a flag, a list, or a map is not). A
+key that is not written as a code, a level that is not one of the words, a value that is not text, and a value of
+`severity` that is not a map are `PM0012` errors at the value. A key that is written as a code that
+`DiagnosticCatalog` does not define is only a `PM0012` warning at the value and the entry is left out, because a file is
+written against other versions of the library (an error in a strict project, like an unknown key); a retired code is
+defined and is read. The key is read in every read of `Parse`, so the frame of a Pandoc defaults file and the native
+project that the frame names carry it (the merge keeps it); a defaults file without a frame has none. It is not a theme
+key: a shared theme must not change what fails a build.
 
 ##### ReadParts
 

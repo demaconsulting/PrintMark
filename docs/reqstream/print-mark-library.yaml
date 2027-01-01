@@ -531,6 +531,28 @@ sections:
         tests:
           - PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed
 
+      - id: PrintMark-Lib-SeverityOverrides
+        title: >-
+          The library shall let a host, a project file, and the command line set the severity of single diagnostic
+          codes, so that an override beats strict mode in both directions for the code it names, every other code
+          follows strict mode, and an error of loading a project is never lowered.
+        tags: [system]
+        justification: |
+          Strict mode treats every code alike, but a build decides code by code what it accepts: a missing glyph may be
+          tolerated in a release build that must otherwise be clean, and a broken word may be a failure in a draft. One
+          rule (the last layer that names a code wins, and an override beats strict mode) that is the same for the
+          options of the compiler, the overrides of a project, and the project file lets a host state that without
+          filtering the diagnostics itself. Lowering an error of loading would compile a project whose model is missing,
+          so that one case is excluded.
+        children:
+          - PrintMark-Compiler-SeverityPolicy
+          - PrintMark-Compiler-SeverityOverrides
+          - PrintMark-Compiler-SeverityOverridesChecked
+          - PrintMark-ProjectLoader-SeverityOverrides
+          - PrintMark-ProjectFile-SeverityKey
+        tests:
+          - PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode
+
       - id: PrintMark-Lib-PageSize
         title: The library shall lay a document out on US Letter or ISO A4 pages.
         tags: [system]

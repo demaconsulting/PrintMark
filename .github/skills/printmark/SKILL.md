@@ -99,7 +99,7 @@ examples before writing a key.
 | Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |
-| Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |
+| Diagnostics, strict mode, severity | `errors`, `errors/codes`, `errors/strict`, `errors/severity` |
 | Hard limits, and file access | `limits`, `files` |
 | Every command-line option | `command-line` |
 

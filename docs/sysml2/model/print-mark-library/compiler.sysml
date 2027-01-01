@@ -77,6 +77,12 @@ package PrintMarkLibrary_Compiler {
         // The themes given as text for a compilation of Markdown sources, layered in list order above the built-in theme
         // and below the page size, justification, and heading number options; a project compilation does not use them
         attribute themes : ThemeSource [0..*];
+        // The severities that replace the severity of the diagnostics of the named codes, modeled as parallel code and
+        // severity lists; the top layer of the severity overrides (above the severity key of the project file and the
+        // overrides of the project); it beats strict mode for its codes in both directions and is also applied to the
+        // diagnostics of loading; a code that the catalog does not define is refused when a compiler is created
+        attribute severityOverride_code : String [0..*];
+        attribute severityOverride_severity : DiagnosticSeverity [0..*];
         // The log that receives the identity of every file that the compilation reads (includes, pictures, diagram data,
         // fonts, and the sources of a file overload), so that a host can refuse to replace one of them; absent by default
         attribute readLog : FileReadLog [0..1];
@@ -94,6 +100,11 @@ package PrintMarkLibrary_Compiler {
         attribute meta_key : String [0..*];
         attribute meta_value : String [0..*];
         attribute strict : Boolean [0..1];
+        // The severities that replace the severity of the diagnostics of the named codes, modeled as parallel code and
+        // severity lists; above the severity key of the project file; an error of loading is never lowered, and a load
+        // warning raised to an error means that the project is not compiled; checked when a project is loaded
+        attribute severityOverride_code : String [0..*];
+        attribute severityOverride_severity : DiagnosticSeverity [0..*];
         attribute output : String [0..1];
         // The folder of the output file; the file name is made from the output template of the project, which must have one; not with output
         attribute outputDirectory : String [0..1];
@@ -183,6 +194,7 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/DiagnosticCodes.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticInfo.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticCatalog.cs",
+                "src/DemaConsulting.PrintMark/SeverityPolicy.cs",
                 "src/DemaConsulting.PrintMark/PdfALevel.cs",
                 "src/DemaConsulting.PrintMark/PrintMarkProject.cs",
                 "src/DemaConsulting.PrintMark/ProjectOverrides.cs",
@@ -215,6 +227,8 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/DiagnosticCatalogTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/SeverityPolicyTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSeverityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");

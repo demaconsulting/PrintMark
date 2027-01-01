@@ -803,6 +803,64 @@ removed without a named test failing is a failure of the verification.
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
   a strict project with an unknown key and a field that has no value, are compiled; at least eight kinds of problem
   are reported, and every code that is reported, in the load and in the compilation, is in the catalog.
+- `SeverityPolicy_Apply_NamedCode_GetsTheAskedSeverityAndKeepsTheOtherFields` (`PrintMark-Compiler-SeverityPolicy`; six
+  rows): a diagnostic of the named code is given each of the other two severities from each of the three, in the
+  compile stages; the result equals the original with only `Severity` changed, so the code, message, source, and line
+  are unchanged.
+- `SeverityPolicy_Apply_OtherCodes_StayAsReportedInTheSameOrder` (`PrintMark-Compiler-SeverityPolicy`): four diagnostics
+  of three codes, of which one code is named; the others are the same values, both diagnostics of the named code change,
+  and the order holds.
+- `SeverityPolicy_Apply_NoOverrides_ReturnsACopyWithTheSameDiagnostics` and `SeverityPolicy_Apply_IsIdempotent`
+  (`PrintMark-Compiler-SeverityPolicy`): an empty map gives a new list that the caller can clear without changing the
+  input, and applying the same overrides twice gives the result of once.
+- `SeverityPolicy_Apply_LoadStage_ErrorIsNeverLowered`,
+  `SeverityPolicy_Apply_LoadStage_WarningAndNoteCanBeRaisedToError`, and
+  `SeverityPolicy_Apply_CompileStage_ErrorCanBeLowered` (`PrintMark-Compiler-SeverityPolicy`): in the load stage an
+  error of a named code stays an error (for an override to warning and to info) while a warning of the same code is
+  changed, a warning and a note can be raised to an error, and after the load the same error is lowered.
+- `SeverityPolicy_Layered_UpperWinsForTheSameCodeAndNeitherMapChanges` and
+  `SeverityPolicy_Layered_EmptySide_GivesTheOtherMap` (`PrintMark-Compiler-SeverityPolicy`): the upper map wins for a
+  code that both name, the codes that only one names are kept, neither input changes, and an empty side gives the other
+  map itself.
+- `PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode`,
+  `PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback`, and
+  `PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly` (`PrintMark-Compiler-SeverityOverrides`): a
+  character that no font has gives a warning, an error with the option, and a note with the option, the diagnostic
+  differs only in its severity, and `Success` follows it; the question mark is still in the text extracted from the file
+  when the code is raised to an error; two links that cannot be followed are both changed while the glyph of the same
+  document keeps its warning.
+- `PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideLowersWhatStrictRaised`,
+  `PrintMarkCompiler_SeverityOverrides_StrictProject_MissingGlyphWarning_KeepsSuccessAndOthersFollowStrict`, and
+  `PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideRaisesWhatStrictLeavesAWarning`
+  (`PrintMark-Compiler-SeverityOverrides`): in a strict project a link that cannot be followed is an error, a warning
+  when the overrides of the project or the options lower it, and the result is then successful; a missing glyph lowered
+  to a warning keeps the result successful while a link in the same document still follows strict mode; a table of forty
+  columns (PM0027) stays a warning in a strict project, is an error when named, and a note when lowered in a project
+  that is not strict.
+- `PrintMarkCompiler_SeverityOverrides_Layers_LastLayerThatNamesTheCodeWins`,
+  `PrintMarkCompiler_SeverityOverrides_LoadedProject_AppliesItsOverridesToTheCompilation`, and
+  `PrintMarkCompiler_SeverityOverrides_CompileOptions_RaiseAWarningOfTheLoad` (`PrintMark-Compiler-SeverityOverrides`):
+  the project file says info, the overrides of the project say warning, the options say error, and the diagnostic is in
+  turn info, warning, and error; overrides that were given when the project was loaded apply to the compilation by a
+  compiler that has none; an option that raises a warning of the load (an unknown key) to an error makes the result
+  unsuccessful although the project had no errors and was compiled.
+- `PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet`,
+  `PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread`, and
+  `PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing` (`PrintMark-Compiler-SeverityOverrides`): changing the
+  caller's dictionary after the options and the compiler were made has no effect; eight threads that share one compiler
+  get equal diagnostics; no override gives the diagnostics of a compiler without the option.
+- `PrintMarkCompiler_SeverityOverrides_UndefinedCode_ThrowsWhenTheCompilerIsCreated`,
+  `PrintMarkCompiler_SeverityOverrides_UndefinedSeverity_Throws`,
+  `PrintMarkCompiler_SeverityOverrides_NullDictionary_Throws`, and
+  `PrintMarkProject_Load_UndefinedSeverityOverrideCode_Throws` (`PrintMark-Compiler-SeverityOverridesChecked`): the
+  constructor refuses `PM9999` with an `ArgumentException` that names `options` and the code, refuses an undefined
+  severity, the two properties refuse a null dictionary, and `Load` and `LoadFiles` refuse a code that is not defined.
+- `SeverityPolicy_Validated_UndefinedCode_IsRefused`, `SeverityPolicy_Validated_ValidMap_IsACopyWithEveryEntry`, and
+  `SeverityPolicy_Validated_RetiredCode_IsAccepted` (`PrintMark-Compiler-SeverityOverridesChecked`): `PM9999`, a code
+  that was never issued, lower case, a short form, and the empty text are refused with the parameter name, an undefined
+  severity and a null map are refused, the retired `PM0008` is accepted, and the copy has every entry and does not
+  follow later changes. `SeverityPolicy_IsWellFormedCode_AcceptsOnlyPmAndFourDigits` and
+  `SeverityPolicy_TryParseLevel_AcceptsOnlyTheThreeWords` pin the two checks that the project file reads with.
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
 - `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the

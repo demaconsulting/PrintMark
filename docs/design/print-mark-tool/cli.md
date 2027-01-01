@@ -24,17 +24,16 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into properties (the input files in order, the project files, the output file, the
   document options and the `--meta` pairs, the page size, the layout flags, the theme files, the PDF/A level, the
-  attach-sources choice, the system-fonts flag, the strict flag, the base of Pandoc paths, the file access options, and
-  the general flags; an option that was not given is unset, so that a project or a theme can decide), creates the
-  content scope of the run from `--file-access` and `--allow-root` (through the `FileAccessCommandLine` of FileScope,
-  with the project files and the Markdown inputs as the source files of the default roots) and the trusted host scope
-  with the same base folder,
-  puts the files that the command line names as inputs (the Markdown files, the project files, and the theme files) into
-  the read set, and opens the log file if `--log` is present as a staged output (through the host scope: a new temporary
-  file beside the log path, which creates the folder of the log file when it does not exist and replaces or truncates
-  nothing; the log reaches its path when the run ends); a log file that is a file that the command line names as an
-  input or is the output file is refused before anything is created. Returns a fully initialized `Context`. Accepts
-  `--result` as a legacy alias for `--results`.
+  attach-sources choice, the system-fonts flag, the strict flag, the severity overrides, the base of Pandoc paths, the
+  file access options, and the general flags; an option that was not given is unset, so that a project or a theme can
+  decide), creates the content scope of the run from `--file-access` and `--allow-root` (through the
+  `FileAccessCommandLine` of FileScope, with the project files and the Markdown inputs as the source files of the
+  default roots) and the trusted host scope with the same base folder, puts the files that the command line names as
+  inputs (the Markdown files, the project files, and the theme files) into the read set, and opens the log file if
+  `--log` is present as a staged output (through the host scope: a new temporary file beside the log path, which creates
+  the folder of the log file when it does not exist and replaces or truncates nothing; the log reaches its path when the
+  run ends); a log file that is a file that the command line names as an input or is the output file is refused before
+  anything is created. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for `--results`.
 - *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or malformed
   arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and `a4`, a
   `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`) and, with the message

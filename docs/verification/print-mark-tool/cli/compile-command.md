@@ -478,6 +478,44 @@ theme) with a link to an anchor that does not exist is compiled without and with
 `Warning:` with code `PM0028` and the file, the second reports an `Error:` with that code, exits with 1, and writes no
 file. This scenario is tested by `CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten`.
 
+**CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing**: A plain Markdown file with raw HTML (`PM0003`,
+a warning) is compiled with `--severity PM0003=error`; standard error has an `Error:` line with the file, the line, and
+the code and no `Warning:` line, the command says that the file was not written because the compilation failed, the exit
+code is 1, and no file exists. `CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile` lowers the
+same finding with `pm0003=INFO`: an `Info:` line on standard output, nothing on standard error, exit code 0, and the
+file is written; `CompileCommand_Run_SeverityForAnotherCode_ChangesNothing` names `PM0035` for the same document and the
+warning is unchanged. These scenarios are tested by
+`CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing`,
+`CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile`, and
+`CompileCommand_Run_SeverityForAnotherCode_ChangesNothing`.
+
+**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**: A plain Markdown file with a link to a file
+outside the document (`PM0006`) is compiled with `--strict` (an `Error:` line, exit code 1, no file) and with
+`--strict --severity PM0006=warning` (a `Warning:` line, exit code 0, the file is written).
+`CompileCommand_Run_StrictWithSeverityError_RaisesWhatStrictLeavesAWarning` compiles raw HTML with `--strict` (a
+warning, exit code 0) and with `--strict --severity PM0003=error` (an `Error:` line, exit code 1, no file), and
+`CompileCommand_Run_SeverityRepeated_LastEntryForTheCodeWins` gives `PM0003=error` and then `PM0003=info` (information,
+exit code 0). These scenarios are tested by `CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly`,
+`CompileCommand_Run_StrictWithSeverityError_RaisesWhatStrictLeavesAWarning`, and
+`CompileCommand_Run_SeverityRepeated_LastEntryForTheCodeWins`.
+
+**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey**: A strict project whose `severity` key raises
+`PM0003` to an error and lowers `PM0006` to a warning is compiled alone (an `Error:` for `PM0003`, a `Warning:` for
+`PM0006`, exit code 1, no file) and with `--severity PM0003=warning --severity PM0006=error` (the two levels are
+reversed and the exit code is 1, no file). `CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile`
+compiles a strict project with a link that strict mode makes an error and `--severity PM0006=warning`: a warning,
+exit code 0, and the file is written. These scenarios are tested by
+`CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey` and
+`CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile`.
+
+**CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled**: A project with an unknown key
+(`PM0013`, a warning of the load) builds with exit code 0, and with `--severity PM0013=error` standard error has the
+`Error:` line with `PM0013` and the message that the project has errors and was not compiled, the exit code is 1, and no
+file exists. `CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered` gives a project with a missing input file and
+`--severity PM0012=info`: the `Error:` line with `PM0012` is still there, the exit code is 1, and no file exists. These
+scenarios are tested by `CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled` and
+`CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered`.
+
 **CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter**: A plain Markdown file whose front matter sets
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
 This scenario is tested by `CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter`.

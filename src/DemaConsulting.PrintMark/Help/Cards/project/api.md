@@ -52,6 +52,7 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 - `Title`, `Author`, and `Meta` (metadata values by dotted path such as `author.0.name`): the highest level of the
   metadata, see [[metadata]]. A digit segment is a list index (see *List indexes in Meta*).
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
+- `SeverityOverrides`: codes to levels; beats strict, see [[errors/severity]].
 - `Output`: the output path, used as written, without fields.
 - `OutputDirectory`: the folder for the file that the project's `output` names; see [[project/schema]].
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
@@ -60,15 +61,15 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   images are found in its `BaseFolder`, then on the resource path (or in its own `Resources` resolver, for assets held
   in memory). It can extend only `default`. A bad theme is a `PM0012` error of the load.
   `FromHostFile(host, path)` is a theme that the invoker chose: read through a host scope, it may extend files and
-  reads its assets from its own folder only; one it lacks is an error, never taken from the content.
+  reads its assets from its own folder only; a missing one is an error.
 
 `ConfigurationFiles` lists the project and theme files that were read. To keep an output from
 replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog`, and
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
-the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts as the last resort for
-characters that no bundled font has; off by default; see [[theme/typography]]). They win over the project and the
+the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts for characters that no
+other font has; off by default; see [[theme/typography]]). They win over the project and the
 themes. Plain Markdown compiled without a project takes its themes in `CompileOptions.Themes`, below the page size,
 justification, and numbering options; a project ignores them.
 
@@ -110,5 +111,4 @@ describes each). Without a path, `Compile` writes to the project's resolved outp
 
 Overloads add a `CancellationToken` (`Load(scope, path, null, token)`, `Compile(sources, stream, null, token)`) and an
 `IProgress<CompileProgress>`; the earlier signatures stay. A cancelled call throws `OperationCanceledException` and
-writes nothing. `Report` runs synchronously; a `Progress<T>` handler runs later, so pass a synchronous `IProgress<T>` to
-cancel at an exact boundary.
+writes nothing. A `Progress<T>` handler runs later, so pass a synchronous `IProgress<T>` to cancel at an exact boundary.

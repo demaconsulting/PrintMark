@@ -316,6 +316,25 @@ sections:
               - CliSubsystem_StrictFlow_ContextAndCompileCommand_WarningBecomesError
               - CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError
 
+          - id: PrintMark-Cli-Severity
+            title: >-
+              The Cli subsystem shall, when `--severity CODE=level` is given, apply the level to that code for Markdown
+              files (through the compile options) and for a project (through the overrides of the project), so that it
+              beats `--strict` for that code in both directions and every other code follows strict mode, the report,
+              the exit code, and whether the PDF file is written follow the final severity, a later option for a code
+              wins over an earlier one, the option wins over the severity key of the project file, an error of loading
+              is never lowered, and a load warning raised to an error means that the project is not compiled.
+            justification: |
+              The command line is where a build pipeline states which findings it accepts; one rule for plain files and
+              projects keeps a document from failing in one form and passing in the other.
+            children:
+              - PrintMark-Context-Severity
+              - PrintMark-CompileCommand-Severity
+            tests:
+              - CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing
+              - CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly
+              - CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey
+
           - id: PrintMark-Cli-PdfA
             title: >-
               The Cli subsystem shall apply the PDF/A level of the command line (`--pdfa none|a3a|a3b|a3u`) to the

@@ -28,7 +28,9 @@ namespace DemaConsulting.PrintMark;
 ///         layout options, <see cref="PageSize"/>, <see cref="Justify"/>, and <see cref="NumberHeadings"/> are the highest
 ///         level of the theme (above the built-in theme, theme files, and <see cref="Themes"/>), and are
 ///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
-///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
+///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="SeverityOverrides"/> is the top level of the
+///         severity layers (the project file, then <see cref="ProjectOverrides.SeverityOverrides"/>, then this option), and
+///         beats strict mode for the codes it names. <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
 ///         supersedes) and <see cref="Themes"/> apply
 ///         to compilations without a project.
 ///     </para>
@@ -316,6 +318,50 @@ public sealed class CompileOptions
     ///     not depend on the folder that the build runs in.
     /// </remarks>
     public bool? AttachSources { get; init; }
+
+    /// <summary>
+    ///     The copied severity overrides.
+    /// </summary>
+    private IReadOnlyDictionary<string, DiagnosticSeverity> _severityOverrides = SeverityPolicy.None;
+
+    /// <summary>
+    ///     Gets the severities that replace the severity of the diagnostics of the named codes, by code: the top level of
+    ///     the severity layers.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Empty by default (no override). A read-only copy of the dictionary that was set, compared by ordinal keys,
+    ///         so changing that dictionary afterwards has no effect; it must not be null
+    ///         (<see cref="ArgumentNullException"/>). Each key is a code of <see cref="DiagnosticCatalog"/> written as in
+    ///         <see cref="DiagnosticCodes"/> (<c>PM0027</c>); a code that is not defined is refused when the compiler is
+    ///         created (<see cref="ArgumentException"/>), so that a typo does not silently do nothing. Each value is
+    ///         <see cref="DiagnosticSeverity.Info"/>, <see cref="DiagnosticSeverity.Warning"/>, or
+    ///         <see cref="DiagnosticSeverity.Error"/>; there is no level that hides a diagnostic (lower it to Info and
+    ///         filter).
+    ///     </para>
+    ///     <para>
+    ///         <b>Layers.</b> For one code, the last layer that names it wins: the severity that the stage reports (with
+    ///         strict mode applied), then the <c>severity</c> key of the project file, then
+    ///         <see cref="ProjectOverrides.SeverityOverrides"/>, then this option. An override beats strict mode in both
+    ///         directions, for the code it names only: with a strict project, <c>PM0035 = Warning</c> leaves a missing
+    ///         glyph a warning that does not fail the build, and <c>PM0027 = Error</c> makes a broken word an error that
+    ///         strict mode alone would not; every other code follows strict mode as before. The override applies to every
+    ///         diagnostic of that code, after all stages, so <see cref="CompileResult.Success"/> follows the final
+    ///         severity. It changes the severity only: the fallback that was applied (the <c>?</c> of PM0035, the broken
+    ///         word of PM0027) is still applied.
+    ///     </para>
+    ///     <para>
+    ///         The diagnostics of loading a project were already settled when the project was loaded; this option is also
+    ///         applied to them (so a load warning can be raised to an error of the result, and the project is still
+    ///         compiled), and to every diagnostic of the compilation.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides
+    {
+        get => _severityOverrides;
+        init => _severityOverrides = new Dictionary<string, DiagnosticSeverity>(value ?? throw new ArgumentNullException(nameof(value)), StringComparer.Ordinal);
+    }
 
     /// <summary>
     ///     Gets the text that replaces the producer and the creator tool of the PDF file, a seam for tests.

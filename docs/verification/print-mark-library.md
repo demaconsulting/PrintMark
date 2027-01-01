@@ -121,6 +121,16 @@ Compiles a document with a relative link to a file that is not part of the docum
 `DiagnosticCodes.UnsupportedLinkTarget`, and asserts that `DiagnosticCatalog.Find` returns an entry with the severity of
 the diagnostic, the name of the constant, and the strict-mode flag, and that the entry is in `DiagnosticCatalog.All`.
 
+### Diagnostics: A Host Sets The Level Of Single Codes
+
+**Test**: `PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode`
+
+Loads a strict project with a link to a file that is not part of the document (`PM0006`) three ways and compiles it:
+with no override (the diagnostic is an error and `Success` is false), with `ProjectOverrides.SeverityOverrides` that set
+the code to a warning (the diagnostic is a warning and `Success` is true), and the same Markdown as plain sources with
+`CompileOptions.SeverityOverrides` that set the code to an error (`Success` is false). A compiler that is created with
+the override of a code that the catalog does not define (`PM9999`) throws an `ArgumentException`.
+
 ### Compile: Markdown Becomes A PDF File In Every Form
 
 **Test**: `PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes`

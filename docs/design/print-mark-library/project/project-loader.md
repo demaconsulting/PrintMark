@@ -55,7 +55,8 @@ checked, and reported the same way. Its intent is documented on the method (why 
 outputs, the diagnostics, and the strict rule). The stages run in this order because each needs the result of the one
 before:
 
-1. `strict` is the strict flag of the model or of the overrides.
+1. `strict` is the strict flag of the model or of the overrides. `severities` is the layered map of the severity
+   overrides: the `severity` key of the model, with `ProjectOverrides.SeverityOverrides` on top of it.
 2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands its
    entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal order).
    A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the loader drops
@@ -170,16 +171,19 @@ before:
    project gives the same names and the same PDF bytes from any folder. For a build without a project file, the embedded
    sources are named relative to the common folder of the inputs (`AttachmentFile.CommonFolder`). A name used twice or a
    file that cannot be read is an error; an extra file without a relationship has `Supplement`.
-8. `ApplyStrict` turns every warning into an error when `strict`, except PM0015 (a missing field), which stays a warning
-   in strict mode and is never an error (the output file name is the one exception and was refused in step 6, with
-   `PM0012`); the project is created.
+8. `Settle` gives the diagnostics their final severity: `ApplyStrict` turns every warning into an error when `strict`,
+   except PM0015 (a missing field), which stays a warning in strict mode and is never an error (the output file name is
+   the one exception and was refused in step 6, with `PM0012`), and except a code that has a severity override, which
+   is left for the override; then `SeverityPolicy.Apply` with `loadStage` true gives each named code the asked severity.
+   The project is created with the diagnostics, and it keeps `severities` for the compilation.
 
 ##### Failed(overrides, diagnostics, rootStrict)
 
 A project file that cannot be used (missing, refused, empty, not a map, or invalid) gives a project with no parts and
 the errors. The strict rule still applies: `ReadModel` reports whether the root of the file said `strict: true`
-(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies
-`ApplyStrict` to the diagnostics when the root or the overrides ask for strict mode, so a warning such as an unknown
+(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies `Settle` to
+the diagnostics, with only the overrides of the host (the `severity` key of a file that could not be read is not
+pre-read), so a warning such as an unknown
 key is an error in a malformed strict project as it is in a good one. The `Spec.Strict` flag of the failed project
 says the same.
 
@@ -194,6 +198,20 @@ written. The ignored Pandoc keys
 (PM0014), the `template` included, are Info and never fail a strict load. It applies to a usable project and to a
 project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by the
 loader and keep their severity.
+
+#### Severity Overrides
+
+A per-code override (the `severity` key of the file, then `ProjectOverrides.SeverityOverrides`, which wins) replaces the
+severity of the diagnostics of the code it names, and it beats strict mode in both directions: `ApplyStrict` leaves a
+named code alone, so a warning that strict mode would raise stays as the override says, and the final pass raises a
+warning or note that the override names an error. The final pass never lowers an `Error` of the load (`loadStage`),
+because the load flow depends on errors (a project with an error is not compiled, and the error may stand for a model
+that is missing or partial: `ReadModel`, `Failed`, and the `errorsBefore` counters of the stages decide by them
+before the final pass, and the final pass cannot make the project usable by lowering one). An override that raises a
+warning or note to an `Error` makes `HasErrors` true, so the project is not compiled. A code that the file names and
+this version does not define is a `PM0012` warning from `ProjectFile`, and is subject to the same rules as any other
+`PM0012` warning. The layered map is kept by `PrintMarkProject` and applied to the diagnostics of every compilation
+by the compiler.
 
 ##### Cancellation
 

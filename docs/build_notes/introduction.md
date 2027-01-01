@@ -32,6 +32,18 @@ This build notes report covers:
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
   strict project). Tests keep the card, the constants, and the catalog in agreement.
 - No PDF changes: every document that was built with 0.2.0 is byte for byte the same.
+- Severity overrides (issue #120): a host, a project file, or the command line can set the severity of single
+  diagnostic codes. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` are dictionaries from
+  code to `DiagnosticSeverity`, a project file has a `severity` map (`severity: {PM0035: warning}`), and the tool has
+  `--severity CODE=level` (repeatable; `info`, `warning`, or `error`, in any letter case). An override beats strict mode
+  in both directions for the code it names (`--strict --severity PM0035=warning` keeps a missing glyph a warning, and
+  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. For one code
+  the last layer that names it wins: what the stage reports, the project file, `ProjectOverrides` (the command line),
+  then `CompileOptions`. An error of loading a project is never lowered, because the project is not compiled; a load
+  warning that is raised to an error makes the project have errors. There is no level that hides a diagnostic. The
+  library and the command line refuse a code that is not in `DiagnosticCatalog`, and a project file only warns about
+  one (`PM0012`). Without an override nothing changes: no diagnostic, severity, exit code, or PDF is different. The new
+  help card `errors/severity` describes it.
 
 ## Behavior Changes in 0.2.0
 

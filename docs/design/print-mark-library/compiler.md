@@ -6,12 +6,12 @@ The Compiler unit is the public entry point of the library: it takes Markdown so
 runs the stages of the pipeline, and returns the PDF file together with the diagnostics. Its source files are
 `PrintMarkCompiler.cs` (the entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result),
 `PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `FileReadLog.cs` (the set of the
-files that a load and a compilation read), `GeneratedParts.cs` (the parts
-that the project generates from its metadata), `PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and
-`CompileControl.cs` (the progress and cancellation types), and the public supporting types that it accepts and
-returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme given as text), `PageSize.cs` (the paper sizes),
-`Diagnostic.cs` and `DiagnosticSeverity.cs` (the report types), `DiagnosticCodes.cs` (the stable codes of all stages),
-and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the description of each code).
+files that a load and a compilation read), `GeneratedParts.cs` (the parts that the project generates from its metadata),
+`PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and `CompileControl.cs` (the progress and cancellation types),
+and the public supporting types that it accepts and returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme
+given as text), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and `DiagnosticSeverity.cs` (the report types),
+`DiagnosticCodes.cs` (the stable codes of all stages), and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the
+description of each code), and `SeverityPolicy.cs` (the final pass that applies the per-code severity overrides).
 
 ### Purpose
 
@@ -85,10 +85,12 @@ All public types are immutable and safe to share between threads.
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy; dotted paths that
   apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
-  that key, and any other index ignored with PM0037), `Strict`, `Output` (the exact output path), `OutputDirectory` (the
-  folder of the file that the project names; it cannot be combined with `Output` and must not be empty: `Validated`,
-  called by the public `Load` and `LoadFiles` before any file is read, throws `ArgumentException`), `ThemeFiles` (a
-  copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries rejected).
+  that key, and any other index ignored with PM0037), `Strict`, `SeverityOverrides` (a copy of the map from code to
+  `DiagnosticSeverity`; checked by `Validated` like the output settings), `Output` (the exact output path),
+  `OutputDirectory` (the folder of the file that the project names; it cannot be combined with `Output` and must not be
+  empty: `Validated`, called by the public `Load` and `LoadFiles` before any file is read, throws `ArgumentException`),
+  `ThemeFiles` (a copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries
+  rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
   four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
@@ -112,6 +114,14 @@ All public types are immutable and safe to share between threads.
   of the layout stage, and that the card `errors/codes` agrees with it. The catalog only describes: no stage reads it,
   and it changes no behavior (the three places that apply strict mode keep their own rules, which the tests check it
   against).
+- `SeverityPolicy` (internal static class, a pure function of its arguments): `Apply(diagnostics, overrides,
+  loadStage)` gives each diagnostic whose code is in the map the asked severity and returns every other diagnostic
+  unchanged, in the same order; with `loadStage` an `Error` keeps its severity. `Validated(map, paramName)` copies a map
+  and refuses a code that `DiagnosticCatalog` does not define or an undefined severity (`ArgumentException`), `Layered`
+  lays an upper map over a lower one, and `IsWellFormedCode` and `TryParseLevel` are the checks that the project file
+  reads with. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` (both copies, empty by
+  default) and `PrintMarkProject.SeverityOverrides` (internal: the layered map of the project level, remembered for the
+  compilation) carry the overrides; the compiler constructor and `ProjectOverrides.Validated` check them.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
@@ -229,7 +239,13 @@ The private core that every `Compile` overload calls, for sources with or withou
    that is drawn in Regular), which a build that publishes controlled documents must not accept without notice; the
    nearest face is drawn in both cases, and an author who is still writing sees a warning.
 7. Check the bytes with `CheckAccessibility` and, for PDF/A, `CheckPdfA` (strict projects make a finding an error).
-8. Return the bytes and the `CompileResult` with the page count of the layout.
+8. Apply the severity overrides: `SeverityPolicy.Apply` gives the diagnostics of all stages the overrides of the
+   project (its `severity` key and `ProjectOverrides`, already layered) and then of `CompileOptions` (which win), with
+   `loadStage` false, so that a code that is named has the asked severity whatever the strict steps of the stages made
+   of it, in both directions, and `CompileResult.Success` follows the result. The fallbacks that were applied (the `?`,
+   the broken word) are not undone: an override changes the severity only. Every strict rule stays where it is and
+   knows nothing of overrides; that is why the override is one pass after all of them.
+9. Return the bytes and the `CompileResult` with the page count of the layout.
 
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
@@ -333,7 +349,10 @@ the caller gave one, else a log of the call. The library has no writer of its ow
 
 The project overloads require a project that is not null (and a stream or scope that is not null), refuse a project with
 errors with an `InvalidOperationException`, and compile the sources that the project read (`project.Sources`) through
-`CompileCore`. The returned diagnostics are those of loading followed by those of compiling. The scope overload uses the
+`CompileCore`. The returned diagnostics are those of loading followed by those of compiling; the options of the compiler
+(`CompileOptions.SeverityOverrides`, the top severity layer) are applied to the diagnostics of loading too
+(`SeverityPolicy.Apply` with `loadStage` true, so an error of loading keeps its severity; a project with an error cannot
+reach this point), after the project's own overrides were applied when it was loaded. The scope overload uses the
 path argument, else `ResolvedOutputPath` of the project, and throws an `ArgumentException` when neither exists; after
 compiling it refuses, with an `ArgumentException`, a path that is a file in the read log of the project (or of the
 options), and writes nothing.
@@ -495,13 +514,14 @@ all. A missing file is a `FileNotFoundException`, a refused path an `Unauthorize
 
 Validates the options and keeps a reference to them (the keyword list was copied when it was set, so a caller that
 changes its own list later cannot change the compiler). The invalid conditions are exactly these: a title that is not
-null but empty or white space; a language that is not a plausible tag (a language of two or three ASCII letters
-followed by parts of one to eight ASCII letters or digits separated by hyphens, surrounding white space ignored); a
-paper size that is not a defined value; a PDF/A level that is not a defined value; a link base address that is not an
-absolute `http` or `https` address (checked with `LinkTargets.IsValidBaseUrl`, so that a base such as a script or file
-address can never make a link to another file an active link to an unintended target); a keyword that is null. A
-problem raises an `ArgumentException` (or `ArgumentOutOfRangeException` for the paper size and the PDF/A level) that
-names the options parameter.
+null but empty or white space; a language that is not a plausible tag (a language of two or three ASCII letters followed
+by parts of one to eight ASCII letters or digits separated by hyphens, surrounding white space ignored); a paper size
+that is not a defined value; a PDF/A level that is not a defined value; a link base address that is not an absolute
+`http` or `https` address (checked with `LinkTargets.IsValidBaseUrl`, so that a base such as a script or file address
+can never make a link to another file an active link to an unintended target); a keyword that is null; a severity
+override of a code that `DiagnosticCatalog` does not define or of a severity that is not a defined value (checked with
+`SeverityPolicy.Validated`). A problem raises an `ArgumentException` (or `ArgumentOutOfRangeException` for the paper
+size and the PDF/A level) that names the options parameter.
 
 #### Title
 

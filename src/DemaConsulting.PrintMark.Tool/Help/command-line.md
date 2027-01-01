@@ -48,8 +48,7 @@ examples:
     expect: "Error: Unsupported argument '--unknown'"
 ---
 Options start with `--` (or a single letter after `-`) and may be given in any order. An argument that
-does not start with a dash is a Markdown input file, or a project file when it ends in `.yaml` or `.yml`. Give
-Markdown files or one project file, not both.
+does not start with a dash is a Markdown input file, or a project file when it ends in `.yaml` or `.yml`.
 
 **Compiling.**
 
@@ -58,13 +57,14 @@ Markdown files or one project file, not both.
 | `<input.md>...` | One or more Markdown files, joined in the order given. |
 | `<project.yaml>`, `--project <file>` | A project file (native, or Pandoc defaults) instead of Markdown files. |
 | `-o`, `--output <file>` | The PDF file as written; needed when the project has no `output`. |
-| `--output-dir <folder>` | Folder for the file that the project's `output` names; not with `-o`. |
+| `--output-dir <folder>` | Folder for the file named by the project's `output`; not with `-o`. |
 | `--title <text>` | The title; default: the first level-1 heading, else the file name. |
 | `--author <text>`, `--subject <text>` | The author and subject. |
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The language, such as `de-DE`; default `en-US`. |
 | `--meta <key=value>` | Set a metadata value by path such as `author.0.name`. |
 | `--strict` | Make the *Strict mode* findings errors. |
+| `--severity <CODE=level>` | One code's level; beats `--strict` for it. |
 | `--theme <file>` | A theme file after the project themes, below `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text; beats themes. |
@@ -74,11 +74,10 @@ Markdown files or one project file, not both.
 | `--system-fonts` | Use installed fonts for characters that no other font has. |
 | `--pandoc-base <base>` | `working` or `defaults-file`: where Pandoc paths start. |
 
-**Projects.** A native project (`printmark.yaml`, key `printmark: 1`) sets the metadata, themes, and parts of a
+**Projects.** A native project (key `printmark: 1`) sets the metadata, themes, and parts of a
 document. Any other YAML file is read as Pandoc defaults (paths: see [[project]]). Metadata, lowest level first: front
-matter, metadata
-files, the project `metadata`, then `--meta`, `--title`, `--author`. With `--theme`, `--strict`, or `--meta`, Markdown
-files form a one-part project.
+matter, metadata files, the project `metadata`, then `--meta`, `--title`, `--author`. With `--theme`, `--strict`, or
+`--meta`, Markdown files form a one-part project.
 
 **General options.**
 
@@ -122,6 +121,6 @@ input, options, and .NET runtime give the same file. Any other value is an error
 first of `--help`, `--validate`, or the compilation. An unknown argument or an option without its value is an
 `Error:` before `--silent` and `--log` apply.
 
-**Exit codes.** 0 means success; 1 means failure of any kind.
+**Exit codes.** 0 is success; 1 is any failure.
 
 **Help.** `help` is a command and must be the first argument; an unknown topic exits 1.

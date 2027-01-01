@@ -138,6 +138,25 @@ sections:
                   - Context_Create_NoArguments_ProjectOptionsAreUnset
                   - Context_Create_StrictFlag_SetsStrict
 
+              - id: PrintMark-Context-Severity
+                title: >-
+                  The Context class shall take every `--severity CODE=level` option as an override of the severity of a
+                  code, with the code (in any letter case) in upper case and the level info, warning, or error (in any
+                  letter case), keep the last level of a repeated code, leave the overrides empty without the option,
+                  and reject a value without a code or an equals sign, a code that DiagnosticCatalog does not define, a
+                  level that is none of the three words, and a missing value, each with a message that says what to
+                  write.
+                justification: |
+                  A typo in a code must not silently do nothing, so the command line is checked against the catalog
+                  before any file is read, and the messages name the form that is accepted.
+                tests:
+                  - Context_Create_NoSeverityOption_HasNoOverrides
+                  - Context_Create_SeverityOption_ParsesCodeAndLevel
+                  - Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne
+                  - Context_Create_SeverityOption_RetiredCode_IsAccepted
+                  - Context_Create_SeverityOption_BadValue_ThrowsArgumentException
+                  - Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException
+
               - id: PrintMark-Context-Theme
                 title: >-
                   The Context class shall take every `--theme` option as a theme file, keep the theme files in

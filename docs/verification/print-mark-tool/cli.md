@@ -271,6 +271,14 @@ link to a heading that does not exist, without and with `--strict`; the first ru
 second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. This scenario is tested by
 `CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError`.
 
+**CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing**,
+**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**, and
+**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey** (`PrintMark-Cli-Severity`): the `--severity`
+option of the command line reaches the compilation of plain Markdown files and of a project through the context and the
+compile command, so that the report, the exit code, and whether the file is written follow the final severity; the
+scenarios are described in *Context Verification* and *CompileCommand Verification*, and the test names are those of the
+scenarios, so the subsystem requirement is traced to the tests that run the two units together on real files.
+
 **CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput**: `Program.Main` is run with a file
 named twice and with an unknown page size, an unknown PDF/A level, a `--depth` of 9, a `--meta` without a value, an
 unknown `--file-access` value, and a `--keywords` without a value; each writes an `Error:` line and exits with 1, the

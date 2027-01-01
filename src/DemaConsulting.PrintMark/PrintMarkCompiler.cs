@@ -139,8 +139,9 @@ public sealed class PrintMarkCompiler
     ///     The options of every compilation of this compiler, or <see langword="null"/> for the defaults.
     /// </param>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
-    ///     the link base address is not an absolute http or https address.
+    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, the
+    ///     link base address is not an absolute http or https address, or <see cref="CompileOptions.SeverityOverrides"/>
+    ///     names a code that <see cref="DiagnosticCatalog"/> does not define or a severity that is not defined.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value, or a resource limit is negative.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
@@ -148,6 +149,7 @@ public sealed class PrintMarkCompiler
         _options = options ?? new CompileOptions();
 
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
+        _ = SeverityPolicy.Validated(_options.SeverityOverrides, nameof(options));
         if (_options.ResourceLimits is { } limits)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(limits.MaxBytes);
@@ -815,7 +817,11 @@ public sealed class PrintMarkCompiler
 
         // The last boundary of the pipeline: a compilation that was cancelled while the checkers ran returns nothing
         control.Check();
-        result = new CompileResult(diagnostics, layout.PageCount);
+
+        // Every stage has reported, strict mode included, so the severity overrides of the project and of the options (which win)
+        // are applied once to the finished list: they beat strict mode for the codes they name, in both directions
+        var severities = SeverityPolicy.Layered(project?.SeverityOverrides ?? SeverityPolicy.None, _options.SeverityOverrides);
+        result = new CompileResult(SeverityPolicy.Apply(diagnostics, severities, loadStage: false), layout.PageCount);
         return rendered.Bytes;
     }
 
@@ -1336,7 +1342,10 @@ public sealed class PrintMarkCompiler
         }
 
         var bytes = CompileCore(project.Sources, project, null, control, out var compiled);
-        result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
+
+        // The diagnostics of loading were settled with the overrides of the project; the options of this compiler are the top level
+        var loaded = SeverityPolicy.Apply(project.Diagnostics, _options.SeverityOverrides, loadStage: true);
+        result = new CompileResult([.. loaded, .. compiled.Diagnostics], compiled.PageCount);
         return bytes;
     }
 
@@ -1376,6 +1385,7 @@ public sealed class PrintMarkCompiler
             Resources = _options.Resources,
             ResourceLimits = _options.ResourceLimits,
             LinkBaseUrl = _options.LinkBaseUrl,
+            SeverityOverrides = _options.SeverityOverrides,
             ProducerOverride = _options.ProducerOverride
         };
 

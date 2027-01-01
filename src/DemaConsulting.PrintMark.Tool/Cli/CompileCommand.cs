@@ -344,6 +344,7 @@ internal static class CompileCommand
             Author = context.Author,
             Meta = meta,
             Strict = context.Strict ? true : null,
+            SeverityOverrides = context.SeverityOverrides,
             DefaultsFileBase = context.PandocBaseDefaultsFile,
             Output = context.OutputFile,
             OutputDirectory = context.OutputDirectory,
@@ -507,6 +508,7 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
+            SeverityOverrides = context.SeverityOverrides,
             Resources = context.Files,
             UseSystemFonts = context.SystemFonts,
             ReadLog = context.Reads

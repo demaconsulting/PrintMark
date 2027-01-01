@@ -188,6 +188,7 @@ src/DemaConsulting.PrintMark/
 ├── DiagnosticCodes.cs          — Public stable diagnostic code constants, never renumbered or reused (Compiler unit)
 ├── DiagnosticInfo.cs           — Public description of one diagnostic code (Compiler unit)
 ├── DiagnosticCatalog.cs        — Public immutable list of every diagnostic code with its description (Compiler unit)
+├── SeverityPolicy.cs           — Internal final pass that applies per-code severity overrides (Compiler unit)
 ├── CompilePhase.cs             — Public phases of a compilation that a progress report names (Compiler unit)
 ├── CompileProgress.cs          — Public progress report: phase, part, and page (Compiler unit)
 ├── CompileControl.cs           — Internal token and progress sink of one compilation (Compiler unit)

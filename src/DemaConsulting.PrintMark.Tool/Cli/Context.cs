@@ -117,6 +117,17 @@ internal sealed class Context : IDisposable
     public bool Strict { get; private init; }
 
     /// <summary>
+    ///     Gets the <c>--severity</c> overrides by diagnostic code, or an empty map when none was given.
+    /// </summary>
+    /// <remarks>
+    ///     Every entry was checked when the command line was parsed: the code is defined in <see cref="DiagnosticCatalog"/>
+    ///     (written in upper case here whatever the case on the command line) and the level is <c>info</c>,
+    ///     <c>warning</c>, or <c>error</c>. An option that repeats a code replaces the earlier one. An override beats
+    ///     <see cref="Strict"/> for its code in both directions; the other codes follow strict mode.
+    /// </remarks>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides { get; private init; } = new Dictionary<string, DiagnosticSeverity>();
+
+    /// <summary>
     ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to when <c>--pandoc-base</c> was
     ///     given: <see langword="true"/> for the folder of the defaults file (<c>defaults-file</c>), <see langword="false"/>
     ///     for the working folder (<c>working</c>), or <see langword="null"/> when it was not given (the file decides).
@@ -322,6 +333,7 @@ internal sealed class Context : IDisposable
             ProjectFiles = [.. parser.ProjectFiles],
             Meta = [.. parser.Meta],
             Strict = parser.Strict,
+            SeverityOverrides = new Dictionary<string, DiagnosticSeverity>(parser.SeverityOverrides, StringComparer.Ordinal),
             PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
@@ -692,6 +704,7 @@ internal sealed class Context : IDisposable
             "--system-fonts",
             "--meta",
             "--strict",
+            "--severity",
             "--pandoc-base",
             "--theme",
             FileAccessCommandLine.ModeOption,
@@ -782,6 +795,11 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether <c>--strict</c> was given.
         /// </summary>
         public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets the <c>--severity</c> overrides by code; a repeated code keeps the last level.
+        /// </summary>
+        public Dictionary<string, DiagnosticSeverity> SeverityOverrides { get; } = new(StringComparer.Ordinal);
 
         /// <summary>
         ///     Gets the base of the paths of a Pandoc defaults file given with <c>--pandoc-base</c>: <see langword="true"/>
@@ -960,6 +978,13 @@ internal sealed class Context : IDisposable
                     Strict = true;
                     return index;
 
+                case "--severity":
+                    {
+                        var (code, severity) = ParseSeverity(arg, GetRequiredStringArgument(arg, args, index, "a CODE=level argument"));
+                        SeverityOverrides[code] = severity;
+                        return index + 1;
+                    }
+
                 case "--pandoc-base":
                     PandocBaseDefaultsFile = ParsePandocBase(arg, GetRequiredStringArgument(arg, args, index, "a base argument"));
                     return index + 1;
@@ -1019,6 +1044,48 @@ internal sealed class Context : IDisposable
             }
 
             return new KeyValuePair<string, string>(key, value[(separator + 1)..]);
+        }
+
+        /// <summary>
+        ///     Splits the value of <c>--severity</c> at the first equals sign and checks both halves.
+        /// </summary>
+        /// <remarks>
+        ///     A code that is not defined is refused here, before any file is read, so that a typo does not silently do
+        ///     nothing (a project file is more lenient, because it may be written for another version). The case of the
+        ///     code and of the level does not matter, as for the other options that take a word.
+        /// </remarks>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">The option value, <c>CODE=level</c>.</param>
+        /// <returns>The code in upper case and the severity.</returns>
+        /// <exception cref="ArgumentException">
+        ///     Thrown when there is no equals sign or no code, the code is not defined in <see cref="DiagnosticCatalog"/>, or
+        ///     the level is not <c>info</c>, <c>warning</c>, or <c>error</c>.
+        /// </exception>
+        private static (string Code, DiagnosticSeverity Severity) ParseSeverity(string arg, string value)
+        {
+            // The code is trimmed before it is validated, so a code of only white space is as empty as no code
+            var separator = value.IndexOf('=', StringComparison.Ordinal);
+            var written = separator < 0 ? string.Empty : value[..separator].Trim();
+            if (written.Length == 0)
+            {
+                throw new ArgumentException($"{arg} requires CODE=level, not '{value}'");
+            }
+
+            // A code that no release defines is a typo; the catalog is the list of every code
+            var code = written.ToUpperInvariant();
+            if (!DiagnosticCatalog.Contains(code))
+            {
+                throw new ArgumentException($"Unknown diagnostic code '{written}'; see help errors/codes");
+            }
+
+            var level = value[(separator + 1)..].Trim();
+            return level.ToLowerInvariant() switch
+            {
+                "info" => (code, DiagnosticSeverity.Info),
+                "warning" => (code, DiagnosticSeverity.Warning),
+                "error" => (code, DiagnosticSeverity.Error),
+                _ => throw new ArgumentException($"{arg} level must be info, warning, or error, not '{level}'")
+            };
         }
 
         /// <summary>

@@ -39,6 +39,44 @@ because the name decides where the file goes. The other warnings that are found 
 stay warnings, and so do the notes (for example `PM0046`, an installed font that was used). See *Command-Line
 Reference*.
 
+### Severity Overrides
+
+Strict mode decides the severity of every code alike. To decide it for one code, set an override: the level of the code
+becomes `info`, `warning`, or `error`, for every diagnostic of that code, whatever strict mode made of it. On the
+command line, repeat `--severity CODE=level` (the code and the level in any letter case, the last entry for a code
+wins). In a project file, write a `severity` map (levels in lower case, as `info`, `warning`, or `error`):
+
+```yaml
+printmark: 1
+strict: true
+severity: {PM0035: warning, PM0027: error}
+files: [guide.md]
+```
+
+A library host sets `ProjectOverrides.SeverityOverrides` for a loaded project and `CompileOptions.SeverityOverrides` for
+a compiler, see *Library Usage*. How an override combines with the other rules:
+
+- **Layers.** For one code the last layer that names it wins: what the stage reports (with `--strict`), the `severity`
+  key of the project file, `--severity` (`ProjectOverrides`), then `CompileOptions`.
+- **Against `--strict`.** An override beats strict mode in both directions, for the code it names only:
+  `--strict --severity PM0035=warning` keeps a missing glyph a warning, and `--severity PM0027=error` fails on a broken
+  word although `--strict` alone would not. Every other code follows `--strict` as before.
+- **Effect.** The exit code, the `Error:`, `Warning:`, and `Info:` prefix, and `CompileResult.Success` follow the final
+  level. Only the level changes: the question mark for a missing glyph and the broken word are still drawn.
+- **Errors of loading.** An error found while a project is loaded is never lowered, because a project with an error is
+  not compiled and the error may stand for a missing file; `--severity PM0012=info` leaves a missing input an error, but
+  it does lower a `PM0012` warning.
+- **Raising a load warning.** A warning or note of loading raised to `error` makes the project have errors: it is
+  reported, not compiled, and the exit code is 1.
+- **Unknown codes.** `--severity` and the library refuse a code that is not in the table below (a typo must not do
+  nothing). A project file may be written for another version, so an unknown code there is a `PM0012` warning (an error
+  in strict mode) and is ignored; a key that is not a code, or a level that is not one of the three words, is a `PM0012`
+  error.
+- **No hiding.** There is no level that hides a diagnostic: lower it to `info` and filter the output.
+
+An override is not part of a theme: a theme is about the look of the page, and a shared theme must not change what
+fails a build.
+
 ## The Codes
 
 The codes are stable: a code is never renumbered, never reused for another kind of problem, and never removed, so a

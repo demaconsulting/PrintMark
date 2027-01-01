@@ -101,6 +101,7 @@ only the cards about themes, or without the cards about hosting, filters on thes
 | `errors` | diagnostics, hosting | how problems are reported, severities, what throws |
 | `errors/codes` | diagnostics | every diagnostic code with severity and fix |
 | `errors/strict` | diagnostics, hosting | what strict mode changes |
+| `errors/severity` | diagnostics, hosting | per-code severity overrides and how they combine with strict mode |
 | `limits` | limits | the hard limits and what happens at them |
 | `files` | authoring, file-access, hosting | file scope, link modes, where paths start, where files are found |
 
