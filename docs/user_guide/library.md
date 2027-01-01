@@ -629,14 +629,20 @@ if (!project.HasErrors)
 The rules are the same as for the command line:
 
 - For one code the last layer that names it wins: the severity that the stage reports (with strict mode), the `severity`
-  key of the project file, `ProjectOverrides.SeverityOverrides`, then `CompileOptions.SeverityOverrides`.
+  key of the project file, `ProjectOverrides.SeverityOverrides`, then `CompileOptions.SeverityOverrides`. The two
+  dictionaries are the host's choice and may set any level. The `severity` key of the file is content, and the strict
+  mode of the host is a floor under it: when `ProjectOverrides.Strict` is `true`, the file may raise a code but never
+  takes one below what strict mode makes it (the refused entry is reported once as the note `PM0057`,
+  `DiagnosticCodes.SeverityOverrideRefused`), and a compiler that compiles a project loaded with `Strict = true` keeps
+  that floor. A project that is strict only by its own `strict: true` may lower its own codes.
 - An override beats strict mode in both directions, for the code it names only. With `Strict = true`, a `MissingGlyph`
   override of `Warning` keeps a missing glyph a warning, and a `TableTooNarrow` override of `Error` fails on a broken
   word that strict mode alone would leave a warning. A code without an override follows strict mode as before.
 - The override is applied after every stage, to every diagnostic of the code, so `CompileResult.Success`,
   `PrintMarkProject.HasErrors`, and the `Diagnostic.Severity` that the host reads all follow the final level. It changes
   the level only: the fallback that was applied (the `?` of a missing glyph, the broken word) is still applied.
-- An error that is found while a project is loaded is never lowered, because a project with an error is not compiled and
+- An error that is found while a project is loaded is never lowered (by the host or by the file), because a project with
+  an error is not compiled and
   the error may stand for a model that is missing; a warning or a note of loading that is raised to `Error` makes
   `HasErrors` true, so `Compile` throws `InvalidOperationException`. An error after the load can be lowered: the file is
   still produced.

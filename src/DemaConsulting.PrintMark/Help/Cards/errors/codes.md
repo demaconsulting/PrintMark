@@ -16,7 +16,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0001 | Info | A row span or block in a cell is written as plain text. |
-| PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
+| PM0002 | Warning, Error in strict | An image is not drawn; its alt text is written. |
 | PM0003 | Warning | An HTML block: only its text is kept. |
 | PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks), others show. |
 | PM0005 | Warning | A footnote cannot be placed: a note in a note, an unused one. |
@@ -39,13 +39,14 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. `x-` keys are free. |
 | PM0014 | Info | A Pandoc defaults key (`template`) has no equivalent; ignored. |
 | PM0015 | Info, Warning in strict | A field has no value or is unknown; an error only in `output`. |
-| PM0016 | Error, some Warning | A bad field, group, or page field; a hidden key or bad row width is a Warning. |
+| PM0016 | Error, some Warning | A bad field, group, or page field; a hidden key or row width is a Warning. |
 | PM0017 | Warning, Error in strict | A theme key of a later release is ignored. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole (Info). |
 | PM0020 | Error | A theme or page template extends itself or nests too deep. |
-| PM0021 | Error | A part's first-page template has another content width than its template. |
-| PM0023 | Error | A part, template, or signatories layer names an undefined page template. |
+| PM0021 | Error | A first-page template has another content width than its part's template. |
+| PM0023 | Error | A layer or part names an undefined page template. |
 | PM0037 | Warning, Error in strict | A metadata override list index cannot be applied; it is ignored. |
+| PM0057 | Info | A project `severity` below the host's strict mode or a load error is refused. |
 
 ## Pictures, text, and layout
 
@@ -54,7 +55,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0008 | Not raised | Retired in 0.1.1; see `PM0035`. |
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. |
 | PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. |
-| PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. |
+| PM0024 | Warning, Error in strict | A figure image is missing or refused. |
 | PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low DPI (Info). |
 | PM0027 | Warning | A table breaks words mid-word, or scales its text. |
@@ -65,11 +66,11 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0036 | Warning | A span class is not in `styles.spans`; drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors. |
 | PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
-| PM0040 | Warning, Error in strict | Two targets have the same label; references go to the first. |
+| PM0040 | Warning, Error in strict | Two targets share a label; references go to the first. |
 | PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title shows. |
 | PM0042 | Warning | An appendix marker has no effect (below level 1, or heading numbers off). |
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
-| PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
+| PM0044 | Warning, Error in strict | A picture option does nothing: unknown or unused. |
 | PM0045 | Warning, Error in strict | An equation cannot be drawn and is shown as TeX. |
 | PM0046 | Info | An installed font drew characters; output depends on this machine. |
 | PM0052 | Warning, Error in strict | A weight or style has no face; the nearest face is drawn. |
@@ -79,7 +80,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0011 | Warning | An accessibility check found an issue. |
-| PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error: PDF/A empty fields, no box room. |
+| PM0032 | Warning, Error | A signer, field, style, or attachment problem; an Error for PDF/A empty fields. |
 | PM0033 | Info | PDF/A or attachments need a date; 1970-01-01 is used. |
 | PM0034 | Warning, Error in strict | The PDF/A check found an issue. |
 | PM0054 | Warning | A literal output path has `{field}` text; use the project's `output`. |

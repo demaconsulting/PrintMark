@@ -841,10 +841,20 @@ public sealed class PrintMarkCompiler
         // The last boundary of the pipeline: a compilation that was cancelled while the checkers ran returns nothing
         control.Check();
 
-        // Every stage has reported, strict mode included, so the severity overrides of the project and of the options (which win)
-        // are applied once to the finished list: they beat strict mode for the codes they name, in both directions
-        var severities = SeverityPolicy.Layered(project?.SeverityOverrides ?? SeverityPolicy.None, _options.SeverityOverrides);
-        result = new CompileResult(SeverityPolicy.Apply(diagnostics, severities, loadStage: false), layout.PageCount);
+        // Every stage has reported, strict mode included, so the severity overrides are applied once to the finished list: those
+        // of the host (the project loaded with, then the options, which win) beat strict mode for the codes they name, in both
+        // directions; those of the project file only raise a code, or lower it as far as the strict mode of the host allows
+        var hostSeverities = SeverityPolicy.Layered(project?.HostSeverityOverrides ?? SeverityPolicy.None, _options.SeverityOverrides);
+        var settled = SeverityPolicy.Settle(
+            diagnostics,
+            static d => d.Severity,
+            strict: false,
+            hostStrict: project?.HostStrict ?? false,
+            project?.ContentSeverityOverrides ?? SeverityPolicy.None,
+            hostSeverities,
+            loadStage: false,
+            string.IsNullOrEmpty(project?.Model?.Path) ? null : project.Model.Path);
+        result = new CompileResult(settled, layout.PageCount);
         return rendered.Bytes;
     }
 
@@ -1366,9 +1376,13 @@ public sealed class PrintMarkCompiler
 
         var bytes = CompileCore(project.Sources, project, null, control, out var compiled);
 
-        // The diagnostics of loading were settled with the overrides of the project; the options of this compiler are the top level
+        // The diagnostics of loading were settled with the overrides of the project; the options of this compiler are the top level.
+        // A refusal of the project file that the load already reported is not reported again by the compilation
         var loaded = SeverityPolicy.Apply(project.Diagnostics, _options.SeverityOverrides, loadStage: true);
-        result = new CompileResult([.. loaded, .. compiled.Diagnostics], compiled.PageCount);
+        var compilation = compiled.Diagnostics
+            .Where(d => d.Code != DiagnosticCodes.SeverityOverrideRefused || !loaded.Any(known => known.Code == d.Code && known.Message == d.Message))
+            .ToList();
+        result = new CompileResult([.. loaded, .. compilation], compiled.PageCount);
         return bytes;
     }
 

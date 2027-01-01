@@ -245,7 +245,9 @@ namespace DemaConsulting.PrintMark;
 ///         <c>ProjectOverrides.SeverityOverrides</c>, and the <c>severity</c> key of a project file map a code to
 ///         <c>Info</c>, <c>Warning</c>, or <c>Error</c>. They beat strict mode in both directions for the codes they name
 ///         (the other codes follow strict mode), the later layer wins (file, then project overrides, then compile options),
-///         and an error of loading a project is never lowered.
+///         and an error of loading a project is never lowered. The overrides of the host may set any level; the
+///         <c>severity</c> key of a project file is content and cannot lower a code below what the strict mode of the host
+///         makes it (<c>PM0057</c> reports the refusal).
 ///         Programming mistakes (a null argument, an empty list of sources, two sources with one name, invalid options)
 ///         are exceptions. The codes are the constants of <c>DiagnosticCodes</c>, which are never renumbered or reused,
 ///         and <c>DiagnosticCatalog</c> lists each with its usual severity and a one-line meaning; what each code

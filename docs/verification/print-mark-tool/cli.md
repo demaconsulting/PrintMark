@@ -279,10 +279,12 @@ second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. 
 `CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError`.
 
 **CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing**,
-**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**, and
-**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey** (`PrintMark-Cli-Severity`): the `--severity`
-option of the command line reaches the compilation of plain Markdown files and of a project through the context and the
-compile command, so that the report, the exit code, and whether the file is written follow the final severity; the
+**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**,
+**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey**, and
+**CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**
+(`PrintMark-Cli-Severity`): the `--severity` option of the command line reaches the compilation of plain Markdown files
+and of a project through the context and the compile command, so that the report, the exit code, and whether the file is
+written follow the final severity, and `--strict` is a floor that the `severity` key of a project file cannot lower; the
 scenarios are described in *Context Verification* and *CompileCommand Verification*, and the test names are those of the
 scenarios, so the subsystem requirement is traced to the tests that run the two units together on real files.
 

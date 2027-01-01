@@ -21,6 +21,13 @@ namespace DemaConsulting.PrintMark;
 ///         loaded is never lowered (see <c>loadStage</c> of <see cref="Apply"/>).
 ///     </para>
 ///     <para>
+///         <b>Host and content.</b> The overrides of the host (the command line, <see cref="CompileOptions.SeverityOverrides"/>,
+///         <see cref="ProjectOverrides.SeverityOverrides"/>) may set any code to any level, because the host chose them. The
+///         <c>severity</c> key of a project file is content: it may raise a code, and it may lower one only as far as the
+///         host's settings allow, so it never takes a code below what the strict mode of the host makes it (see
+///         <see cref="Settle"/>).
+///     </para>
+///     <para>
 ///         The functions are pure and thread-safe: they read their arguments, keep no state, and never change the list or
 ///         the dictionaries that are passed in.
 ///     </para>
@@ -184,4 +191,122 @@ internal static class SeverityPolicy
 
         return result;
     }
+
+    /// <summary>
+    ///     Settles the severities of the diagnostics of a stage with the two kinds of overrides: those of the host and those
+    ///     of the content (the <c>severity</c> key of a project file), keeping the floor that the strict mode of the host sets.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <b>Who may do what.</b> The host chose its overrides, so a code that the host names gets that level, whatever
+    ///         the content says and whatever strict mode made of it (an error of loading excepted, see
+    ///         <paramref name="loadStage"/>). A code that only the content names may be raised freely. It may be lowered only
+    ///         as far as the host allows: with the strict mode of the host (<paramref name="hostStrict"/>) the floor is the
+    ///         severity that strict mode gives the diagnostic, so the content can never take it below that, and an error of
+    ///         loading is never lowered by the content either. Without the strict mode of the host there is no other floor:
+    ///         a project that is strict by its own file (<c>strict: true</c>) may lower what it raised itself.
+    ///     </para>
+    ///     <para>
+    ///         <b>The report.</b> Each code whose lowering was refused is reported once, at the end of the list, as
+    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/> (information), which names the code and the level
+    ///         that was asked for; a host override of that code applies to the report too. The order and the number of the
+    ///         other diagnostics never change.
+    ///     </para>
+    /// </remarks>
+    /// <param name="diagnostics">The diagnostics of the stage.</param>
+    /// <param name="strictLevel">
+    ///     Gives the severity that strict mode makes of a diagnostic (for a stage that reports before strict mode has acted: the
+    ///     loader turns a warning into an error). It is asked with the diagnostic as the stage reported it.
+    /// </param>
+    /// <param name="strict">
+    ///     Whether strict mode still has to be applied to <paramref name="diagnostics"/>: <see langword="true"/> for the
+    ///     diagnostics of loading, which are reported with their natural severity; <see langword="false"/> for the
+    ///     stages of a compilation, which applied strict mode themselves, so that <paramref name="strictLevel"/> only
+    ///     returns the severity as reported.
+    /// </param>
+    /// <param name="hostStrict">Whether the host asked for strict mode, which sets the floor of the content.</param>
+    /// <param name="content">The overrides of the content (the project file); they rank below the host.</param>
+    /// <param name="host">The overrides of the host, layered in their order; they beat the content.</param>
+    /// <param name="loadStage">
+    ///     <see langword="true"/> for the diagnostics of loading, where an <see cref="DiagnosticSeverity.Error"/> that the
+    ///     stage reported is never lowered (see <see cref="Apply"/>), by the host or by the content.
+    /// </param>
+    /// <param name="source">The file that names the overrides of the content, for the report; or <see langword="null"/>.</param>
+    /// <returns>The diagnostics with the final severities, and the reports of refused lowering at the end.</returns>
+    public static List<Diagnostic> Settle(
+        IReadOnlyList<Diagnostic> diagnostics,
+        Func<Diagnostic, DiagnosticSeverity> strictLevel,
+        bool strict,
+        bool hostStrict,
+        IReadOnlyDictionary<string, DiagnosticSeverity> content,
+        IReadOnlyDictionary<string, DiagnosticSeverity> host,
+        bool loadStage,
+        string? source)
+    {
+        var result = new List<Diagnostic>(diagnostics.Count);
+        List<(string Code, DiagnosticSeverity Asked, DiagnosticSeverity Floor, bool LoadError)>? refused = null;
+        foreach (var diagnostic in diagnostics)
+        {
+            var natural = diagnostic.Severity;
+            var strictSeverity = strictLevel(diagnostic);
+            var current = strict ? strictSeverity : natural;
+
+            // An error of loading keeps its severity: the load flow depends on it, whoever asks
+            var loadError = loadStage && natural == DiagnosticSeverity.Error;
+            if (host.TryGetValue(diagnostic.Code, out var chosen))
+            {
+                current = loadError ? DiagnosticSeverity.Error : chosen;
+            }
+            else if (content.TryGetValue(diagnostic.Code, out var asked))
+            {
+                // The floor: what the host's own settings give. Content may raise above it, and lower down to it, never below
+                var floor = hostStrict ? strictSeverity : DiagnosticSeverity.Info;
+                if (loadError)
+                {
+                    floor = DiagnosticSeverity.Error;
+                }
+                current = asked < floor ? floor : asked;
+                if (asked < floor && (refused ??= []).All(entry => entry.Code != diagnostic.Code))
+                {
+                    refused.Add((diagnostic.Code, asked, floor, loadError));
+                }
+            }
+
+            result.Add(current == natural ? diagnostic : diagnostic with { Severity = current });
+        }
+
+        if (refused is not null)
+        {
+            // The report is a diagnostic like any other, so the host may decide it too
+            var reportLevel = host.TryGetValue(DiagnosticCodes.SeverityOverrideRefused, out var decided) ? decided : DiagnosticSeverity.Info;
+            foreach (var (code, asked, floor, loadError) in refused)
+            {
+                var reason = loadError
+                    ? "an error that a project reports while it is loaded is never lowered"
+                    : "the host asked for strict mode, which is a floor that a project file cannot lower";
+                var report = new Diagnostic(
+                    reportLevel,
+                    DiagnosticCodes.SeverityOverrideRefused,
+                    $"The project file sets {code} to {Word(asked)}, but it stays {Word(floor)}: {reason}; only the host can lower it with its own severity override.",
+                    source,
+                    null);
+                result.Add(report);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Gives the word of a severity in a project file and on the command line.
+    /// </summary>
+    /// <param name="severity">The severity.</param>
+    /// <returns><c>info</c>, <c>warning</c>, or <c>error</c>.</returns>
+    private static string Word(DiagnosticSeverity severity) =>
+        severity switch
+        {
+            DiagnosticSeverity.Info => "info",
+            DiagnosticSeverity.Warning => "warning",
+            _ => "error"
+        };
 }

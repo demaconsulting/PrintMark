@@ -535,14 +535,18 @@ sections:
         title: >-
           The library shall let a host, a project file, and the command line set the severity of single diagnostic
           codes, so that an override beats strict mode in both directions for the code it names, every other code
-          follows strict mode, and an error of loading a project is never lowered.
+          follows strict mode, an error of loading a project is never lowered, and the strict mode of the host is a
+          floor that the severity key of a project file cannot lower (the overrides of the host can, and the file can
+          raise a code).
         tags: [system]
         justification: |
           Strict mode treats every code alike, but a build decides code by code what it accepts: a missing glyph may be
           tolerated in a release build that must otherwise be clean, and a broken word may be a failure in a draft. One
           rule (the last layer that names a code wins, and an override beats strict mode) that is the same for the
           options of the compiler, the overrides of a project, and the project file lets a host state that without
-          filtering the diagnostics itself. Lowering an error of loading would compile a project whose model is missing,
+          filtering the diagnostics itself. The project file is content, which the host that runs the build did not
+          write, so it cannot take a code below what the host's strict mode makes it, or a document could switch off a
+          check that the build requires. Lowering an error of loading would compile a project whose model is missing,
           so that one case is excluded.
         children:
           - PrintMark-Compiler-SeverityPolicy

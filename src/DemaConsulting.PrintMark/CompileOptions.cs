@@ -37,7 +37,9 @@ namespace DemaConsulting.PrintMark;
 ///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
 ///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="SeverityOverrides"/> is the top level of the
 ///         severity layers (the project file, then <see cref="ProjectOverrides.SeverityOverrides"/>, then this option), and
-///         beats strict mode for the codes it names. <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
+///         beats strict mode for the codes it names; as a choice of the host it may lower a code below what the strict
+///         mode of the host gives it, which the <c>severity</c> key of a project file may not.
+///         <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
 ///         supersedes) and <see cref="Themes"/> apply
 ///         to compilations without a project.
 ///     </para>
@@ -375,8 +377,13 @@ public sealed class CompileOptions
     ///     <para>
     ///         <b>Layers.</b> For one code, the last layer that names it wins: the severity that the stage reports (with
     ///         strict mode applied), then the <c>severity</c> key of the project file, then
-    ///         <see cref="ProjectOverrides.SeverityOverrides"/>, then this option. An override beats strict mode in both
-    ///         directions, for the code it names only: with a strict project, <c>PM0035 = Warning</c> leaves a missing
+    ///         <see cref="ProjectOverrides.SeverityOverrides"/>, then this option. The two overrides are the host's choice,
+    ///         so they may set any code to any level. The project file is content, and the strict mode of the host is a floor
+    ///         under it: the file may raise a code, and may lower one only when the host did not ask for strict mode, never
+    ///         below what <see cref="ProjectOverrides.Strict"/> makes it (the refusal is reported once as
+    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/>). A project that was loaded with strict mode keeps that
+    ///         floor when it is compiled by this compiler. An override beats strict mode in both directions, for the code it
+    ///         names only: with a strict project, <c>PM0035 = Warning</c> leaves a missing
     ///         glyph a warning that does not fail the build, and <c>PM0027 = Error</c> makes a broken word an error that
     ///         strict mode alone would not; every other code follows strict mode as before. The override applies to every
     ///         diagnostic of that code, after all stages, so <see cref="CompileResult.Success"/> follows the final

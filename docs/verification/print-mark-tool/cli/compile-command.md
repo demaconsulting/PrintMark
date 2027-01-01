@@ -541,6 +541,16 @@ file exists. `CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered` gives a 
 scenarios are tested by `CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled` and
 `CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered`.
 
+**CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**: A project whose
+`severity` key lowers `PM0006` to information, over a document with a link to a file outside it, is compiled with
+`--strict`: standard error has the `Error:` line with `PM0006`, standard output has the `Info:` note `PM0057` that says
+`The project file sets PM0006 to info, but it stays error`, the exit code is 1, and no file exists: the strict mode of
+the host is a floor that the file cannot lower.
+`CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt` compiles the same
+project without `--strict` (an `Info:` line with `PM0006`, exit code 0, the file is written, no `PM0057`) and with
+`--strict --severity PM0006=info` (the host's own choice: information, exit code 0, the file is written, no `PM0057`).
+These scenarios are tested by the two tests named.
+
 **CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter**: A plain Markdown file whose front matter sets
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
 This scenario is tested by `CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter`.

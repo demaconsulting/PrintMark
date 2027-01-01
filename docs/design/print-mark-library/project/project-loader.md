@@ -209,17 +209,27 @@ loader and keep their severity.
 
 #### Severity Overrides
 
-A per-code override (the `severity` key of the file, then `ProjectOverrides.SeverityOverrides`, which wins) replaces the
-severity of the diagnostics of the code it names, and it beats strict mode in both directions: `ApplyStrict` leaves a
-named code alone, so a warning that strict mode would raise stays as the override says, and the final pass raises a
-warning or note that the override names an error. The final pass never lowers an `Error` of the load (`loadStage`),
-because the load flow depends on errors (a project with an error is not compiled, and the error may stand for a model
-that is missing or partial: `ReadModel`, `Failed`, and the `errorsBefore` counters of the stages decide by them
-before the final pass, and the final pass cannot make the project usable by lowering one). An override that raises a
-warning or note to an `Error` makes `HasErrors` true, so the project is not compiled. A code that the file names and
-this version does not define is a `PM0012` warning from `ProjectFile`, and is subject to the same rules as any other
-`PM0012` warning. The layered map is kept by `PrintMarkProject` and applied to the diagnostics of every compilation
-by the compiler.
+A per-code override replaces the severity of the diagnostics of the code it names, and it beats strict mode in both
+directions. There are two kinds. The overrides of the host (`ProjectOverrides.SeverityOverrides`) may set any code to
+any level, because the host chose them. The `severity` key of the file is content, ranks below the host, and may raise a
+code but may lower one only as far as the host allows: **the strict mode of the host (`ProjectOverrides.Strict`) is a
+floor that the file cannot lower**, and an `Error` of the load is never lowered by the file either. A project that is
+strict by its own `strict: true` is not under the floor (the file may lower what its own strict mode raised). `Settle`
+decides each diagnostic at once (`SeverityPolicy.Settle`), from the severity that the stage reported: the strict level
+(`StrictLevel`, a warning becomes an error) applies when the project or the host is strict; a code of the host map gets
+the host's level; a code of the file map gets its level, but not below the floor, which is the strict level when
+`HostStrict` and `Error` for an error of the load. An entry of the file that would have lowered a code below the floor
+is reported once for each code as the note `PM0057` (Info, never escalated; `SeverityOverrideRefused`), at the end of
+the diagnostics, at the project file; a host override of `PM0057` decides the note too. The final pass never lowers an
+`Error` of the load (`loadStage`), because the load flow depends on errors (a project with an error is not compiled, and
+the error may stand for a model that is missing or partial: `ReadModel`, `Failed`, and the `errorsBefore` counters of
+the stages decide by them before the final pass, and the final pass cannot make the project usable by lowering one). An
+override that raises a warning or note to an `Error` makes `HasErrors` true, so the project is not compiled. A code that
+the file names and this version does not define is a `PM0012` warning from `ProjectFile`, and is subject to the same
+rules as any other `PM0012` warning. Every shape of project gets the same rules, because the frame of a Pandoc defaults
+file and the shared project that it names both reach the loader as one `ProjectFile` model. `PrintMarkProject` keeps the
+two maps (`ContentSeverityOverrides`, `HostSeverityOverrides`) and `HostStrict` for the compilation, so the compiler
+applies the same floor to its own diagnostics.
 
 ##### Cancellation
 

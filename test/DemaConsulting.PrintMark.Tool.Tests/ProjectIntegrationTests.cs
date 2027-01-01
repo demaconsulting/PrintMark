@@ -386,6 +386,37 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that the <c>severity</c> key of a project file cannot lower what <c>--strict</c>
+    ///     made an error: a project that sets PM0006 to information with a broken link exits 0 and writes the file without
+    ///     <c>--strict</c>, exits 1 and writes nothing with it (with the note PM0057), and
+    ///     <c>--strict --severity PM0006=info</c>, the host's own choice, exits 0 and writes the file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_ProjectFileLoweringUnderStrict_KeepsTheErrorUnlessTheHostChoosesIt()
+    {
+        // Arrange: a project whose file lowers the broken link, and a document with one
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nseverity: {PM0006: info}\nmetadata: {title: Demo}\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Page\n\nSee [the other file](other/file.md).\n");
+
+        // Act
+        var lenient = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
+        var strict = Runner.RunSeparately(out var strictOutput, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "-o", "strict.pdf");
+        var chosen = Runner.RunSeparately(out var chosenOutput, out var chosenError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "--severity", "PM0006=info", "-o", "chosen.pdf");
+
+        // Assert
+        Assert.Equal(0, lenient);
+        Assert.True(File.Exists(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Matches(@"Error: .*a\.md:3: PM0006: ", strictError);
+        Assert.Contains("PM0057: The project file sets PM0006 to info, but it stays error", strictOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.Equal(0, chosen);
+        Assert.DoesNotContain("PM0057", chosenOutput + chosenError, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "chosen.pdf")));
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.

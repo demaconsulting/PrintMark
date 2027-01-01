@@ -64,7 +64,7 @@ does not start with a dash is a Markdown input file, or a project file when it e
 | `--language <tag>` | The language, such as `de-DE`; default `en-US`. |
 | `--meta <key=value>` | Set a metadata value by path such as `author.0.name`. |
 | `--strict` | Make the *Strict mode* findings errors. |
-| `--severity <CODE=level>` | One code's level; beats `--strict` for it. |
+| `--severity <CODE=level>` | One code's level; beats `--strict` and the project. |
 | `--theme <file>` | A theme file after the project themes, below `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text; beats themes. |

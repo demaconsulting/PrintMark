@@ -192,7 +192,10 @@ printmark guide.md --output guide.pdf --strict --severity PM0035=warning
 printmark guide.md --output guide.pdf --severity PM0027=error
 ```
 
-The `severity` key of a project file sets the same levels, and `--severity` wins over it. The option works for plain
+The `severity` key of a project file sets the same levels, and `--severity` wins over it. The `--strict` option is a
+floor for that key: a project file can raise a code, but with `--strict` it cannot take a code below what `--strict`
+makes it (`severity: {PM0006: info}` leaves a broken link an error, and the information `PM0057` says so), while
+`--strict --severity PM0006=info` is your own choice and works. The option works for plain
 Markdown files as well as for a project. The exit code, the `Error:`, `Warning:`, or `Info:` prefix, and whether the PDF
 file is written follow the final level. An error found while a project is loaded is never lowered; a warning of loading
 that is raised to `error` makes the project have errors, so it is not compiled. A code that is not defined, a level

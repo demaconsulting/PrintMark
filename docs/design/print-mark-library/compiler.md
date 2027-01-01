@@ -127,12 +127,19 @@ All public types are immutable and safe to share between threads.
   against).
 - `SeverityPolicy` (internal static class, a pure function of its arguments): `Apply(diagnostics, overrides,
   loadStage)` gives each diagnostic whose code is in the map the asked severity and returns every other diagnostic
-  unchanged, in the same order; with `loadStage` an `Error` keeps its severity. `Validated(map, paramName)` copies a map
+  unchanged, in the same order; with `loadStage` an `Error` keeps its severity. `Settle(diagnostics, strictLevel,
+  strict, hostStrict, content, host, loadStage, source)` is the same with the two kinds of overrides and the floor: a
+  code of the host map (`host`) gets the host's level; a code of the content map (`content`, the `severity` key of the
+  project file) gets its level but never below the floor, which is the severity that strict mode gives the diagnostic
+  when `hostStrict` (the strict mode that the host asked for, not the `strict: true` of the file) and `Error` for an
+  error of loading; each code whose lowering was refused adds one `PM0057` note (`SeverityOverrideRefused`, Info, at the
+  end, at the project file, and the host map decides its level). `Validated(map, paramName)` copies a map
   and refuses a code that `DiagnosticCatalog` does not define or an undefined severity (`ArgumentException`), `Layered`
   lays an upper map over a lower one, and `IsWellFormedCode` and `TryParseLevel` are the checks that the project file
   reads with. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` (both copies, empty by
-  default) and `PrintMarkProject.SeverityOverrides` (internal: the layered map of the project level, remembered for the
-  compilation) carry the overrides; the compiler constructor and `ProjectOverrides.Validated` check them.
+  default) carry the overrides of the host; `PrintMarkProject` keeps, internally, `ContentSeverityOverrides` (the
+  `severity` key of the file), `HostSeverityOverrides` (the overrides it was loaded with), and `HostStrict` for the
+  compilation; the compiler constructor and `ProjectOverrides.Validated` check them.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
@@ -250,10 +257,14 @@ The private core that every `Compile` overload calls, for sources with or withou
    that is drawn in Regular), which a build that publishes controlled documents must not accept without notice; the
    nearest face is drawn in both cases, and an author who is still writing sees a warning.
 7. Check the bytes with `CheckAccessibility` and, for PDF/A, `CheckPdfA` (strict projects make a finding an error).
-8. Apply the severity overrides: `SeverityPolicy.Apply` gives the diagnostics of all stages the overrides of the
-   project (its `severity` key and `ProjectOverrides`, already layered) and then of `CompileOptions` (which win), with
-   `loadStage` false, so that a code that is named has the asked severity whatever the strict steps of the stages made
-   of it, in both directions, and `CompileResult.Success` follows the result. The fallbacks that were applied (the `?`,
+8. Apply the severity overrides: `SeverityPolicy.Settle` gives the diagnostics of all stages the overrides of the host
+   (`ProjectOverrides` of the load, already remembered by the project, then `CompileOptions`, which win) and those of
+   the project file (its `severity` key, content, which ranks below the host), with `loadStage` false, so that a code
+   that is named has the asked severity whatever the strict steps of the stages made of it, in both directions, and
+   `CompileResult.Success` follows the result. The host's strict mode is a floor: when the project was loaded with
+   `ProjectOverrides.Strict` (`HostStrict`), the severity that a stage reported (strict mode applied) is the level below
+   which the project file cannot take a code, so a file that lowers `PM0006` under `--strict` keeps the error and gets
+   one `PM0057` note (the note of the load is not repeated). The fallbacks that were applied (the `?`,
    the broken word) are not undone: an override changes the severity only. Every strict rule stays where it is and
    knows nothing of overrides; that is why the override is one pass after all of them.
 9. Return the bytes and the `CompileResult` with the page count of the layout.
@@ -408,7 +419,9 @@ errors with an `InvalidOperationException`, and compile the sources that the pro
 `CompileCore`. The returned diagnostics are those of loading followed by those of compiling; the options of the compiler
 (`CompileOptions.SeverityOverrides`, the top severity layer) are applied to the diagnostics of loading too
 (`SeverityPolicy.Apply` with `loadStage` true, so an error of loading keeps its severity; a project with an error cannot
-reach this point), after the project's own overrides were applied when it was loaded. The scope overload uses the
+reach this point), after the overrides of the host and the file of the project were settled when it was loaded, with the
+floor of the host's strict mode. A `PM0057` note that the compilation makes and the load already made (the same message)
+is reported once. The scope overload uses the
 path argument, else `ResolvedOutputPath` of the project, and throws an `ArgumentException` when neither exists; after
 compiling it refuses, with an `ArgumentException`, a path that is a file in the read log of the project (or of the
 options), and writes nothing.

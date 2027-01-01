@@ -33,10 +33,13 @@ namespace DemaConsulting.PrintMark.Project;
 ///     </para>
 ///     <para>
 ///         <b>Strict.</b> When the project or the overrides ask for it, every Warning becomes an Error; Info stays Info.
-///         <b>Severity overrides.</b> The <c>severity</c> key of the project file and
-///         <see cref="ProjectOverrides.SeverityOverrides"/> (which wins) then replace the severity of the codes they name,
-///         beating strict mode in both directions for those codes; an Error of loading is never lowered, and the project
-///         keeps the layered map for the compilation (see <see cref="SeverityPolicy"/>).
+///         <b>Severity overrides.</b> <see cref="ProjectOverrides.SeverityOverrides"/> (the host) replaces the severity of
+///         the codes it names, beating strict mode in both directions for those codes; the <c>severity</c> key of the
+///         project file (content) ranks below it and may raise a code, but may lower one only as far as the host allows:
+///         never below what <see cref="ProjectOverrides.Strict"/> makes it, and never an Error of loading (the lowering is
+///         refused and reported as <see cref="DiagnosticCodes.SeverityOverrideRefused"/>). An Error of loading is never
+///         lowered by either. The project keeps both maps and the strict mode of the host for the compilation (see
+///         <see cref="SeverityPolicy"/>).
 ///     </para>
 ///     <para>
 ///         <b>Theme.</b> The theme is layered here (see <see cref="ThemeLayers"/>): the built-in theme, the theme files
@@ -153,9 +156,6 @@ internal static class ProjectLoader
     private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, CancellationToken cancellationToken, Action<string>? checkpoint, Scope? hostScope = null, string? rootPath = null, FileReadLog? reads = null)
     {
         var strict = model.Strict || overrides.Strict == true;
-
-        // The severity layers of the project: the file, then the overrides of the host (which win)
-        var severities = SeverityPolicy.Layered(model.SeverityOverrides, overrides.SeverityOverrides);
         reads ??= overrides.ReadLog ?? new FileReadLog();
 
         // Expand the parts to files and read them all, in document order
@@ -271,13 +271,16 @@ internal static class ProjectLoader
 
         var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics, reads);
         cancellationToken.ThrowIfCancellationRequested();
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, Settle(diagnostics, strict, severities), themeTree, customFonts, images, scope)
+        // The file of the project is content and the overrides are the host: the host wins, and its strict mode is the floor
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, Settle(diagnostics, strict, overrides.Strict == true, model.SeverityOverrides, overrides.SeverityOverrides, SourceOf(model.Path)), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
             MetadataPlace = metadataPlace,
             ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly(),
             ReadLog = reads,
-            SeverityOverrides = severities
+            ContentSeverityOverrides = model.SeverityOverrides,
+            HostSeverityOverrides = overrides.SeverityOverrides,
+            HostStrict = overrides.Strict == true
         };
     }
 
@@ -652,7 +655,12 @@ internal static class ProjectLoader
             strict);
 
         // The file could not be read, so only the overrides of the host apply (the severity key of the file is not read)
-        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, Settle(diagnostics, strict, overrides.SeverityOverrides)) { ReadLog = reads, SeverityOverrides = overrides.SeverityOverrides };
+        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, Settle(diagnostics, strict, overrides.Strict == true, SeverityPolicy.None, overrides.SeverityOverrides, null))
+        {
+            ReadLog = reads,
+            HostSeverityOverrides = overrides.SeverityOverrides,
+            HostStrict = overrides.Strict == true
+        };
     }
 
     /// <summary>
@@ -1160,34 +1168,37 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Settles the severities of the diagnostics of loading: strict mode first, then the per-code overrides.
+    ///     Settles the severities of the diagnostics of loading: strict mode, then the per-code overrides of the content and
+    ///     of the host, with the strict mode of the host as the floor of the content.
     /// </summary>
     /// <remarks>
-    ///     Strict mode leaves the codes that have an override alone, so that the override decides them (it beats strict mode
-    ///     in both directions); the final pass then gives each of them the severity that was asked for, except an error of
-    ///     loading, which is never lowered (the project is not compiled, and the error may stand for a model that is
-    ///     missing). A load warning or note that is raised to an error makes the project have errors.
+    ///     Strict mode and the overrides are decided together, per diagnostic, from the severity that the stage reported (see
+    ///     <see cref="SeverityPolicy.Settle"/>): a code that the host names gets the host's level, except an error of loading,
+    ///     which is never lowered (the project is not compiled, and the error may stand for a model that is missing); a code
+    ///     that only the project file names gets that level, but not below what the strict mode of the host makes it, and
+    ///     not below an error of loading. A load warning or note that is raised to an error makes the project have errors.
     /// </remarks>
-    /// <param name="diagnostics">The diagnostics of loading.</param>
-    /// <param name="strict">Whether strict mode applies.</param>
-    /// <param name="severities">The severity overrides of the project level.</param>
-    /// <returns>The diagnostics with the final severities, in the same order.</returns>
-    private static List<Diagnostic> Settle(List<Diagnostic> diagnostics, bool strict, IReadOnlyDictionary<string, DiagnosticSeverity> severities) =>
-        SeverityPolicy.Apply(ApplyStrict(diagnostics, strict, severities), severities, loadStage: true);
+    /// <param name="diagnostics">The diagnostics of loading, as the stages reported them.</param>
+    /// <param name="strict">Whether strict mode applies (the project asks for it, or the host does).</param>
+    /// <param name="hostStrict">Whether the host asks for strict mode, which is the floor of the project file.</param>
+    /// <param name="content">The severity overrides of the project file.</param>
+    /// <param name="host">The severity overrides of the host.</param>
+    /// <param name="source">The project file that the overrides of the content come from, for the report of a refusal.</param>
+    /// <returns>The diagnostics with the final severities, in the same order, and the reports of refused lowering.</returns>
+    private static List<Diagnostic> Settle(List<Diagnostic> diagnostics, bool strict, bool hostStrict, IReadOnlyDictionary<string, DiagnosticSeverity> content, IReadOnlyDictionary<string, DiagnosticSeverity> host, string? source) =>
+        SeverityPolicy.Settle(diagnostics, StrictLevel, strict, hostStrict, content, host, loadStage: true, source);
 
     /// <summary>
-    ///     Turns warnings into errors in strict mode.
+    ///     Gives the severity that strict mode makes of a diagnostic of loading: a warning is an error.
     /// </summary>
-    /// <param name="diagnostics">The diagnostics.</param>
-    /// <param name="strict">Whether strict mode applies.</param>
-    /// <param name="severities">The severity overrides: a code that has one is left as it is, because the override decides it.</param>
-    /// <returns>The diagnostics; Info is never changed, and neither is PM0015 (a missing field is information, and a
-    /// warning in strict mode, never an error; the one field without a value that is an error is a field of the output
+    /// <param name="diagnostic">The diagnostic, as the stage reported it.</param>
+    /// <returns>Error for a warning; the severity as it is for Info and Error, and for PM0015 (a missing field is information,
+    /// and a warning in strict mode, never an error; the one field without a value that is an error is a field of the output
     /// path, which is reported as PM0012 and not as PM0015).</returns>
-    private static List<Diagnostic> ApplyStrict(List<Diagnostic> diagnostics, bool strict, IReadOnlyDictionary<string, DiagnosticSeverity> severities) =>
-        strict
-            ? diagnostics.Select(d => d.Severity == DiagnosticSeverity.Warning && d.Code != DiagnosticCodes.MissingField && !severities.ContainsKey(d.Code) ? d with { Severity = DiagnosticSeverity.Error } : d).ToList()
-            : diagnostics;
+    private static DiagnosticSeverity StrictLevel(Diagnostic diagnostic) =>
+        diagnostic.Severity == DiagnosticSeverity.Warning && diagnostic.Code != DiagnosticCodes.MissingField
+            ? DiagnosticSeverity.Error
+            : diagnostic.Severity;
 
     /// <summary>
     ///     Creates a PM0012 error.

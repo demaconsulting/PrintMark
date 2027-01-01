@@ -348,6 +348,29 @@ reached at the named point, the token stays live, and the tests fail.
   `ProjectLoader_LoadFiles_SeverityOverride_IsApplied` (`PrintMark-ProjectLoader-SeverityOverrides`): the key of an
   inline frame and of the shared project that a frame names raises an unknown key to an error, the host lowers it again;
   a list of Markdown files takes the overrides of the host and still keeps the error of a missing file.
+- `ProjectLoader_Load_ProjectFileLowering_WithoutHostStrict_IsAllowed`,
+  `ProjectLoader_Load_ProjectFileLowering_UnderProjectStrict_IsAllowed`, and
+  `ProjectLoader_Load_ProjectFileRaising_IsAllowedWithAndWithoutHostStrict`
+  (`PrintMark-ProjectLoader-SeverityOverrides`, in `ProjectLoaderSeverityFloorTests.cs`): the `severity` key of the file
+  lowers the unknown key to information when the host did not ask for strict mode, also in a project that is strict by
+  its own `strict: true`, with no `PM0057` note and no errors; it raises a code under the strict mode of the host and
+  raises a warning of the load to an error without it.
+- `ProjectLoader_Load_ProjectFileLowering_UnderHostStrict_IsRefusedAndReported`
+  (`PrintMark-ProjectLoader-SeverityOverrides`; two rows, `info` and `warning`): with `ProjectOverrides.Strict` the
+  unknown key stays an error, the project has errors and compiling it throws, and one information `PM0057` at
+  `printmark.yaml` says `sets PM0013 to <level>, but it stays error`.
+- `ProjectLoader_Load_HostOverride_UnderHostStrict_MayLowerAndWinsOverTheFile` (three rows): the host's own override
+  lowers the code under its strict mode to information or warning whatever the file says (error or info), with no note
+  and no errors.
+- `ProjectLoader_Load_ProjectFileLowering_ErrorOfTheLoad_IsRefusedAndReported` (two rows, with and without the host's
+  strict mode) and `ProjectLoader_Load_HostOverride_ErrorOfTheLoad_IsNeverLowered`: a missing file stays an error when
+  the file lowers `PM0012` and one note says so; the warning of the same code is lowered only without the host's strict
+  mode; a host override lowers the warning and leaves the error, with no note.
+- `ProjectLoader_Load_RefusalNote_FollowsAHostOverrideOfItsOwnCode`: a host that sets `PM0057` to warning gets a
+  warning.
+- `ProjectLoader_Load_ProjectFileLowering_InPandocFrameAndSharedProject_HoldsTheFloor`: the same file lowering in an
+  inline frame and in the shared project that a frame names is lowered without the host's strict mode, stays an error
+  with it (one note each), and is lowered when the host names the code.
 - `PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict`,
   `PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry`, and
   `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported` (`PrintMark-ProjectLoader-TextInputs`, in

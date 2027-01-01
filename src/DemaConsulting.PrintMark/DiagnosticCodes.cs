@@ -421,4 +421,19 @@ public static class DiagnosticCodes
     ///     is not clean text in that encoding is <see cref="TextNotUtf8"/> instead. Added in 0.3.0.
     /// </summary>
     public const string TextConverted = "PM0056";
+
+    /// <summary>
+    ///     The <c>severity</c> key of a project file asked to lower a code below the floor that the host sets (Info; never an
+    ///     error, also in a strict project). The host's strict mode is a floor that content cannot lower: a project file
+    ///     may raise a code, and may lower one only as far as the host's own settings allow, so under strict mode (the
+    ///     <c>--strict</c> option or <see cref="ProjectOverrides.Strict"/>) a warning that strict mode made an error stays
+    ///     an error, and an error that a project reports while it is loaded is never lowered. The lowering is not applied; the
+    ///     code keeps its severity and the report names the code, the level that was asked for, and the level that it
+    ///     keeps. It is reported once for each code, at the project file. Only the host can lower the code, with a severity
+    ///     override of its own (<c>--severity</c> on the command line, <see cref="CompileOptions.SeverityOverrides"/> or
+    ///     <see cref="ProjectOverrides.SeverityOverrides"/> in the library); such an override never produces the report.
+    ///     It is information and not a warning because the build already fails (or is meant to) on the code that was kept,
+    ///     and the report must not add a second failure in strict mode. Added in 0.3.0.
+    /// </summary>
+    public const string SeverityOverrideRefused = "PM0057";
 }

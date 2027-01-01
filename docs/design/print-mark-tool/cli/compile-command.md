@@ -160,7 +160,8 @@ context never holds both, because `Run` refuses that), the theme files (each as 
 `Themes`), the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves
 the choice to the defaults file), `Strict` only when the flag was given (`null` leaves the decision to the project), and
 `SeverityOverrides` (the map of the `--severity` options, which the library layers above the `severity` key of the
-project file).
+project file; they are the host's choice, so they may lower a code that `--strict` raised, while the key of the file may
+not go below the floor of `--strict`, see *ProjectLoader Design*).
 
 `CreateOptions`, the compile options of Markdown files that need no project, also sets `SeverityOverrides`, so the
 override reaches plain files without forcing them through a project. `CreateProjectOptions` does not: the overrides of a
@@ -301,7 +302,9 @@ library reports while the pages are laid out; the other warnings that arise whil
 It is applied when a project is loaded, and Markdown files with `--strict` are loaded as a project of one part for that
 reason (step 3 of *Run*), so the flag has the same effect with and without a project file. `--severity` sets the level
 of single codes and beats `--strict` for the code it names, in both directions; it does not force plain files through a
-project (its compile options carry it, see `CreateOptions`). File-system exceptions while reading an input file,
+project (its compile options carry it, see `CreateOptions`). `--strict` is also a floor for the content of a project:
+the `severity` key of the project file cannot lower a code below what `--strict` makes it (the library keeps the note
+`PM0057` for the refused entry), which only `--severity` can do. File-system exceptions while reading an input file,
 creating the folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that
 the scope refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one
 `Error:` line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by

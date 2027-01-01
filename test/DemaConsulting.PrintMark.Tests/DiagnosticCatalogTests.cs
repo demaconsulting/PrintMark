@@ -202,15 +202,15 @@ public partial class DiagnosticCatalogTests
         Assert.False(info.EscalatesInStrict);
         Assert.False(info.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
-        Assert.Same(info, DiagnosticCatalog.All[^3]);
+        Assert.Same(info, DiagnosticCatalog.All[^4]);
     }
 
     /// <summary>
-    ///     Test that the codes added in 0.3.0 for text inputs (<c>PM0055</c>, <c>PM0056</c>) are the last entries of the
-    ///     catalog: the warning that strict mode escalates, and the note that it never does.
+    ///     Test that the codes added in 0.3.0 for text inputs (<c>PM0055</c>, <c>PM0056</c>) follow the hint of the output
+    ///     path in the catalog: the warning that strict mode escalates, and the note that it never does.
     /// </summary>
     [Fact]
-    public void DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAtTheEnd()
+    public void DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint()
     {
         // Act: look up the two codes
         var notUtf8 = DiagnosticCatalog.Find(DiagnosticCodes.TextNotUtf8);
@@ -224,8 +224,28 @@ public partial class DiagnosticCatalogTests
         Assert.False(notUtf8.IsRetired);
         Assert.False(converted.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code is "PM0055" or "PM0056");
-        Assert.Same(notUtf8, DiagnosticCatalog.All[^2]);
-        Assert.Same(converted, DiagnosticCatalog.All[^1]);
+        Assert.Same(notUtf8, DiagnosticCatalog.All[^3]);
+        Assert.Same(converted, DiagnosticCatalog.All[^2]);
+    }
+
+    /// <summary>
+    ///     Test that the code added in 0.3.0 for a refused lowering of the project file (<c>PM0057</c>) is the last entry of
+    ///     the catalog: an Info that strict mode never escalates (the code that was kept already fails a strict build), not
+    ///     retired, and that the catalog has the 54 codes of this release (50 released and four added).
+    /// </summary>
+    [Fact]
+    public void DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd()
+    {
+        // Act: look up the code of the constant
+        var info = DiagnosticCatalog.Find(DiagnosticCodes.SeverityOverrideRefused);
+
+        // Assert: appended after the released codes, Info, not escalated, not retired, and the last of the catalog
+        Assert.NotNull(info);
+        Assert.Equal(("PM0057", nameof(DiagnosticCodes.SeverityOverrideRefused), DiagnosticSeverity.Info, false), (info.Code, info.Name, info.DefaultSeverity, info.EscalatesInStrict));
+        Assert.False(info.IsRetired);
+        Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
+        Assert.Same(info, DiagnosticCatalog.All[^1]);
+        Assert.Equal(ReleasedCodes.Count + 4, DiagnosticCatalog.All.Count);
     }
 
     /// <summary>

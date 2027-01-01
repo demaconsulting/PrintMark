@@ -129,7 +129,10 @@ Loads a strict project with a link to a file that is not part of the document (`
 with no override (the diagnostic is an error and `Success` is false), with `ProjectOverrides.SeverityOverrides` that set
 the code to a warning (the diagnostic is a warning and `Success` is true), and the same Markdown as plain sources with
 `CompileOptions.SeverityOverrides` that set the code to an error (`Success` is false). A compiler that is created with
-the override of a code that the catalog does not define (`PM9999`) throws an `ArgumentException`.
+the override of a code that the catalog does not define (`PM9999`) throws an `ArgumentException`. The floor of the
+host's strict mode under the `severity` key of a project file is verified by the unit tests of the ProjectLoader and
+Compiler units (`ProjectLoaderSeverityFloorTests` and `PrintMarkCompilerSeverityTests`) and, with the tool as a process,
+by `CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf`.
 
 ### Compile: Markdown Becomes A PDF File In Every Form
 

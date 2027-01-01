@@ -799,12 +799,17 @@ removed without a named test failing is a failure of the verification.
   warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
   the flag in its entry; no note has the flag.
 - `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the third entry
-  from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and is
-  not retired.
-- `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAtTheEnd` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fourth
+  entry from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and
+  is not retired.
+- `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
   (`TextNotUtf8`, a Warning that escalates in strict mode) and `PM0056` (`TextConverted`, an Info that never escalates)
-  are the last two entries, are not among the codes released through 0.2.0, and are not retired.
+  are the third and second entries from the end, are not among the codes released through 0.2.0, and are not retired.
+- `DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd`
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the last entry, an
+  Info that never escalates (the code that was kept already fails a strict build, and the note must not add a second
+  failure), is not among the codes released through 0.2.0, is not retired, and the catalog has four entries more than
+  the released table (54 in all).
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
@@ -829,6 +834,16 @@ removed without a named test failing is a failure of the verification.
   `SeverityPolicy_Layered_EmptySide_GivesTheOtherMap` (`PrintMark-Compiler-SeverityPolicy`): the upper map wins for a
   code that both name, the codes that only one names are kept, neither input changes, and an empty side gives the other
   map itself.
+- `SeverityPolicy_Settle_Content_MayLowerOnlyWithoutHostStrict`,
+  `SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote`, and
+  `SeverityPolicy_Settle_LoadStage_AppliesStrictThenTheFloor` (`PrintMark-Compiler-SeverityPolicy`): the content map
+  lowers two errors and raises a warning when the host is not strict; with the host's strict mode it only raises, and
+  one note `PM0057` is the last diagnostic ("PM0006 to info, but it stays error"); a code of the host map gets the
+  host's level over the content, the other code stays at the floor, and the note has the level that the host gave
+  `PM0057`; in the load stage strict mode is applied to the natural severities by the given function, a project that is
+  strict by its own file lets the content lower the warning (but not the error of the load, which gets a note that says
+  it is never lowered), the host's strict mode keeps both at error with two notes, and the host's own map lowers the
+  warning and never the error.
 - `PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode`,
   `PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback`, and
   `PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly` (`PrintMark-Compiler-SeverityOverrides`): a
@@ -851,6 +866,21 @@ removed without a named test failing is a failure of the verification.
   turn info, warning, and error; overrides that were given when the project was loaded apply to the compilation by a
   compiler that has none; an option that raises a warning of the load (an unknown key) to an error makes the result
   unsuccessful although the project had no errors and was compiled.
+- `PrintMarkCompiler_SeverityFloor_ProjectFileLoweringUnderHostStrict_KeepsTheError`
+  (`PrintMark-Compiler-SeverityOverrides`): the reproduction of the review: a project (strict by its own file) whose
+  `severity` key lowers `PM0006` to information, loaded with `ProjectOverrides.Strict`, compiles with the broken link
+  still an error, `Success` false, and exactly one `PM0057` note at `printmark.yaml` that says
+  `sets PM0006 to info, but it stays error`.
+- `PrintMarkCompiler_SeverityFloor_ProjectFileLoweringWithoutHostStrict_Lowers` (two rows, a project that is strict by
+  its own file and one that is not): the same file gives information, a successful result, and no note.
+- `PrintMarkCompiler_SeverityFloor_HostOverrideUnderHostStrict_LowersAndNothingIsRefused`: with the host's strict mode,
+  the `ProjectOverrides` of the load (warning) and the `CompileOptions` of a compiler that compiles a project loaded
+  with strict mode (information) lower the code whatever the file says, the result is successful, and no note is made.
+- `PrintMarkCompiler_SeverityFloor_ProjectFileRaisingUnderHostStrict_Raises` and
+  `PrintMarkCompiler_SeverityFloor_CodeThatStrictLeavesAWarning_StaysAWarning`: under the host's strict mode the file
+  raises a table that is too narrow (`PM0027`, left a warning by strict mode) to an error with no note, and cannot
+  lower it to information (it stays a warning, the result is successful, and one note is made), while without the host's
+  strict mode the same file lowers it.
 - `PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet`,
   `PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread`, and
   `PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing` (`PrintMark-Compiler-SeverityOverrides`): changing the

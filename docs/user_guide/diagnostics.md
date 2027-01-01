@@ -58,15 +58,22 @@ A library host sets `ProjectOverrides.SeverityOverrides` for a loaded project an
 a compiler, see *Library Usage*. How an override combines with the other rules:
 
 - **Layers.** For one code the last layer that names it wins: what the stage reports (with `--strict`), the `severity`
-  key of the project file, `--severity` (`ProjectOverrides`), then `CompileOptions`.
+  key of the project file, `--severity` (`ProjectOverrides`), then `CompileOptions`. `--severity` and the options of a
+  library host are the host's choice and may set any level. The `severity` key of a file is content: it may raise a
+  code, and lower one only when the host did not ask for strict mode (see the next item).
+- **`--strict` is a floor.** A project file cannot lower a code below what the host's `--strict` makes it: with
+  `--strict`, `severity: {PM0006: info}` in the file leaves a broken link an error, the build fails and writes no PDF
+  file, and the refused entry is reported once as the information `PM0057`, which names the code. The host can still
+  decide the code with its own override: `--strict --severity PM0006=info`. Without `--strict` the file may lower a
+  code, and a project that is strict by its own `strict: true` may lower what that key raised.
 - **Against `--strict`.** An override beats strict mode in both directions, for the code it names only:
   `--strict --severity PM0035=warning` keeps a missing glyph a warning, and `--severity PM0027=error` fails on a broken
   word although `--strict` alone would not. Every other code follows `--strict` as before.
 - **Effect.** The exit code, the `Error:`, `Warning:`, and `Info:` prefix, and `CompileResult.Success` follow the final
   level. Only the level changes: the question mark for a missing glyph and the broken word are still drawn.
-- **Errors of loading.** An error found while a project is loaded is never lowered, because a project with an error is
-  not compiled and the error may stand for a missing file; `--severity PM0012=info` leaves a missing input an error, but
-  it does lower a `PM0012` warning.
+- **Errors of loading.** An error found while a project is loaded is never lowered, by the host or by the file, because
+  a project with an error is not compiled and the error may stand for a missing file; `--severity PM0012=info` leaves a
+  missing input an error, but it does lower a `PM0012` warning.
 - **Raising a load warning.** A warning or note of loading raised to `error` makes the project have errors: it is
   reported, not compiled, and the exit code is 1.
 - **Unknown codes.** `--severity` and the library refuse a code that is not in the table below (a typo must not do
@@ -143,6 +150,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
 | `PM0055` | Warning (Error, strict) | A text input is not valid UTF-8 or has a NUL or control character (0.3.0) |
 | `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
+| `PM0057` | Info | A project's `severity` was refused: below host `--strict` or a load error (0.3.0) |
 
 ## What to Do
 
@@ -218,6 +226,13 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   was converted and is read correctly. Save it as UTF-8 to avoid the conversion. A file that has such a mark and is not
   clean text in that encoding is `PM0055`. Like every code, both can be given another level with `--severity`, see
   *Severity Overrides*.
+- `PM0057` is a note: the `severity` map of a project file asked to lower a code below what the host's `--strict` makes
+  it, or to lower an error that was found while the project was loaded, and the entry was not applied. The message names
+  the code and the level that was asked for. The code keeps its level (so under `--strict` a build that fails on it
+  still fails), and the note is reported once for each code. To accept the code in a strict build, name it on the
+  command line, `--strict --severity PM0006=info`, or in the library with `ProjectOverrides.SeverityOverrides`: the
+  host decides, not the document. Strict mode never makes the note an error, and a host can give it another level like
+  any code, see *Severity Overrides*.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of

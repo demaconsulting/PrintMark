@@ -26,24 +26,30 @@ This build notes report covers:
   `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
 - New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
   whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
-  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 53 codes in ordinal order. The catalog only
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 54 codes in ordinal order. The catalog only
   describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
 - The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
   strict project). Tests keep the card, the constants, and the catalog in agreement.
 - No PDF changes: every document that was built with 0.2.0 is byte for byte the same.
-- Severity overrides (issue #120): a host, a project file, or the command line can set the severity of single
-  diagnostic codes. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` are dictionaries from
-  code to `DiagnosticSeverity`, a project file has a `severity` map (`severity: {PM0035: warning}`), and the tool has
+- Severity overrides (issue #120): a host, a project file, or the command line can set the severity of single diagnostic
+  codes. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` are dictionaries from code to
+  `DiagnosticSeverity`, a project file has a `severity` map (`severity: {PM0035: warning}`), and the tool has
   `--severity CODE=level` (repeatable; `info`, `warning`, or `error`, in any letter case). An override beats strict mode
   in both directions for the code it names (`--strict --severity PM0035=warning` keeps a missing glyph a warning, and
-  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. For one code
-  the last layer that names it wins: what the stage reports, the project file, `ProjectOverrides` (the command line),
-  then `CompileOptions`. An error of loading a project is never lowered, because the project is not compiled; a load
-  warning that is raised to an error makes the project have errors. There is no level that hides a diagnostic. The
-  library and the command line refuse a code that is not in `DiagnosticCatalog`, and a project file only warns about
-  one (`PM0012`). Without an override nothing changes: no diagnostic, severity, exit code, or PDF is different. The new
-  help card `errors/severity` describes it.
+  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. The host's
+  `--strict` is a floor that a project file cannot lower: the `severity` key of a project file (content) may raise a
+  code, and may lower one only when the host did not ask for strict mode; under `--strict` (or
+  `ProjectOverrides.Strict`) a code never goes below the level that strict mode gives it, so a project cannot turn a
+  broken link (`PM0006`) from an error back into information. The refused entry is reported once as the new note
+  `PM0057` (information, never escalated), which names the code; only the host can lower the code, with `--severity`,
+  `ProjectOverrides`, or `CompileOptions`, which may set any code to any level (`--strict --severity PM0006=info`
+  works). For one code the last layer that names it wins, within that floor: what the stage reports, the project file,
+  `ProjectOverrides` (the command line), then `CompileOptions`. An error of loading a project is never lowered by any of
+  them, because the project is not compiled; a load warning that is raised to an error makes the project have errors.
+  There is no level that hides a diagnostic. The library and the command line refuse a code that is not in
+  `DiagnosticCatalog`, and a project file only warns about one (`PM0012`). Without an override nothing changes: no
+  diagnostic, severity, exit code, or PDF is different. The new help card `errors/severity` describes it.
 - Determinism is documented and the fields that vary can be fixed (issue #122). `CompileOptions.ModificationDate`
   (default: the creation date, as before) and `CompileOptions.DocumentId` (exactly 32 hexadecimal digits; it sets the
   first part of the file identifier, and the second part stays derived from the content) join `CreationDate`, and the

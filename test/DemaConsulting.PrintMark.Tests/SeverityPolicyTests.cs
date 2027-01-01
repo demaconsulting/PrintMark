@@ -304,4 +304,100 @@ public class SeverityPolicyTests
         // Act / Assert
         Assert.Equal(expected, SeverityPolicy.TryParseLevel(text, out _));
     }
+
+    /// <summary>
+    ///     Settles diagnostics of a compile stage, which reported their severity after strict mode, with the given overrides.
+    /// </summary>
+    /// <param name="diagnostics">The diagnostics.</param>
+    /// <param name="hostStrict">Whether the host asked for strict mode.</param>
+    /// <param name="content">The overrides of the project file.</param>
+    /// <param name="host">The overrides of the host.</param>
+    /// <returns>The settled list.</returns>
+    private static List<Diagnostic> SettleCompile(IReadOnlyList<Diagnostic> diagnostics, bool hostStrict, Dictionary<string, DiagnosticSeverity> content, Dictionary<string, DiagnosticSeverity> host) =>
+        SeverityPolicy.Settle(diagnostics, static d => d.Severity, strict: false, hostStrict, content, host, loadStage: false, "printmark.yaml");
+
+    /// <summary>
+    ///     Proves that content may lower a diagnostic without the strict mode of the host, and that the host's strict mode
+    ///     makes the severity that the stage reported the floor: the lowering is refused and reported once for each code, at
+    ///     the end, however many diagnostics the code has, while raising is always allowed.
+    /// </summary>
+    [Fact]
+    public void SeverityPolicy_Settle_Content_MayLowerOnlyWithoutHostStrict()
+    {
+        // Arrange: two errors of one code, a warning of another code, and the lowering and the raising by content
+        var diagnostics = new[]
+        {
+            Make(DiagnosticSeverity.Error, DiagnosticCodes.UnsupportedLinkTarget),
+            Make(DiagnosticSeverity.Error, DiagnosticCodes.UnsupportedLinkTarget),
+            Make(DiagnosticSeverity.Warning, DiagnosticCodes.TableTooNarrow)
+        };
+        var content = Map((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Info), (DiagnosticCodes.TableTooNarrow, DiagnosticSeverity.Error));
+
+        // Act
+        var free = SettleCompile(diagnostics, false, content, Map());
+        var floored = SettleCompile(diagnostics, true, content, Map());
+
+        // Assert: lowered and raised without the strict mode of the host; with it, raised only, and one note at the end
+        Assert.Equal([DiagnosticSeverity.Info, DiagnosticSeverity.Info, DiagnosticSeverity.Error], free.Select(d => d.Severity));
+        Assert.Equal([DiagnosticSeverity.Error, DiagnosticSeverity.Error, DiagnosticSeverity.Error, DiagnosticSeverity.Info], floored.Select(d => d.Severity));
+        var note = Assert.Single(floored, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+        Assert.Same(note, floored[^1]);
+        Assert.Equal(("printmark.yaml", (int?)null), (note.Source, note.Line));
+        Assert.Contains("PM0006 to info, but it stays error", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the host wins over content for a code that both name, under the strict mode of the host, and that its
+    ///     level for the note code applies to the note; the host may set any level, also below the floor.
+    /// </summary>
+    [Fact]
+    public void SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote()
+    {
+        // Arrange: content lowers two codes; the host names one of them and the code of the note
+        var diagnostics = new[]
+        {
+            Make(DiagnosticSeverity.Error, DiagnosticCodes.UnsupportedLinkTarget),
+            Make(DiagnosticSeverity.Error, DiagnosticCodes.MissingGlyph)
+        };
+        var content = Map((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Info), (DiagnosticCodes.MissingGlyph, DiagnosticSeverity.Info));
+        var host = Map((DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Warning), (DiagnosticCodes.SeverityOverrideRefused, DiagnosticSeverity.Warning));
+
+        // Act
+        var result = SettleCompile(diagnostics, true, content, host);
+
+        // Assert: the host's warning for the first, the floor for the second, and a note at the host's level for the second only
+        Assert.Equal(DiagnosticSeverity.Warning, result[0].Severity);
+        Assert.Equal(DiagnosticSeverity.Error, result[1].Severity);
+        var note = Assert.Single(result, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+        Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
+        Assert.Contains("PM0035", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the rules of the load stage: strict mode is applied to the natural severities by the function that the
+    ///     caller gives, a project that is strict by its own file lets content lower what it raised, the strict mode of the
+    ///     host does not, and an error that the stage reported is never lowered by content (with a note) or by the host.
+    /// </summary>
+    [Fact]
+    public void SeverityPolicy_Settle_LoadStage_AppliesStrictThenTheFloor()
+    {
+        // Arrange: a warning and an error of the load, natural severities, and a strict mode that makes warnings errors
+        var warning = Make(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey);
+        var error = Make(DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem);
+        var content = Map((DiagnosticCodes.UnknownKey, DiagnosticSeverity.Info), (DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Info));
+        var host = Map((DiagnosticCodes.UnknownKey, DiagnosticSeverity.Info), (DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Info));
+        static DiagnosticSeverity Strict(Diagnostic d) => d.Severity == DiagnosticSeverity.Warning ? DiagnosticSeverity.Error : d.Severity;
+
+        // Act: the strict mode of the project only, the strict mode of the host, and the host's own overrides
+        var projectStrict = SeverityPolicy.Settle([warning, error], Strict, strict: true, hostStrict: false, content, Map(), loadStage: true, null);
+        var hostStrict = SeverityPolicy.Settle([warning, error], Strict, strict: true, hostStrict: true, content, Map(), loadStage: true, null);
+        var hostChose = SeverityPolicy.Settle([warning, error], Strict, strict: true, hostStrict: true, Map(), host, loadStage: true, null);
+
+        // Assert
+        Assert.Equal([DiagnosticSeverity.Info, DiagnosticSeverity.Error, DiagnosticSeverity.Info], projectStrict.Select(d => d.Severity));
+        Assert.Equal([DiagnosticSeverity.Error, DiagnosticSeverity.Error, DiagnosticSeverity.Info, DiagnosticSeverity.Info], hostStrict.Select(d => d.Severity));
+        Assert.Equal([DiagnosticSeverity.Info, DiagnosticSeverity.Error], hostChose.Select(d => d.Severity));
+        Assert.Equal(DiagnosticCodes.SeverityOverrideRefused, projectStrict[^1].Code);
+        Assert.Contains("never lowered", projectStrict[^1].Message, StringComparison.Ordinal);
+    }
 }

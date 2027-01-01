@@ -313,4 +313,58 @@ public class CompileCommandSeverityTests
         Assert.Matches(@"Error: .*PM0012: ", result.Error);
         Assert.False(File.Exists(output));
     }
+
+    /// <summary>
+    ///     Test the reproduction of the review: a project file whose <c>severity</c> key lowers PM0006 to information does not
+    ///     lower it under <c>--strict</c>. The broken link stays an error, the exit code is 1, no PDF file is written, and the
+    ///     note PM0057 (information, on standard output) names the code.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf()
+    {
+        // Arrange: a project that lowers the broken link, as a document author could write it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", LinkDocument);
+        folder.WriteText("printmark.yaml", "printmark: 1\nstrict: true\nseverity: {PM0006: info}\nfiles: [a.md]\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var result = Run("--project", folder.PathOf("printmark.yaml"), "-o", output, "--strict");
+
+        // Assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Matches(@"Error: .*PM0006: ", result.Error);
+        Assert.Matches(@"Info: .*printmark\.yaml: PM0057: The project file sets PM0006 to info, but it stays error", result.Output);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that the same project file lowers the link code without <c>--strict</c> (exit code 0, the file is written,
+    ///     no PM0057), and that the host's own <c>--strict --severity PM0006=info</c> works: exit code 0, the file is
+    ///     written, and nothing is refused.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", LinkDocument);
+        folder.WriteText("printmark.yaml", "printmark: 1\nseverity: {PM0006: info}\nfiles: [a.md]\n");
+        var lenient = folder.PathOf("lenient.pdf");
+        var chosen = folder.PathOf("chosen.pdf");
+
+        // Act
+        var withoutStrict = Run("--project", folder.PathOf("printmark.yaml"), "-o", lenient);
+        var hostChoice = Run("--project", folder.PathOf("printmark.yaml"), "-o", chosen, "--strict", "--severity", "PM0006=info");
+
+        // Assert
+        Assert.Equal(0, withoutStrict.ExitCode);
+        Assert.Matches(@"Info: .*PM0006: ", withoutStrict.Output);
+        Assert.DoesNotContain("PM0057", withoutStrict.Output + withoutStrict.Error);
+        Assert.True(PdfFile.HasPdfSignature(lenient));
+        Assert.Equal(0, hostChoice.ExitCode);
+        Assert.Matches(@"Info: .*PM0006: ", hostChoice.Output);
+        Assert.DoesNotContain("PM0057", hostChoice.Output + hostChoice.Error);
+        Assert.True(PdfFile.HasPdfSignature(chosen));
+    }
 }

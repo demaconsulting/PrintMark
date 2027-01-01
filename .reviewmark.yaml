@@ -408,6 +408,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderCancellationTests.cs"  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderSeverityTests.cs"  # unit tests (severity overrides)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderSeverityFloorTests.cs"  # unit tests (strict floor)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 

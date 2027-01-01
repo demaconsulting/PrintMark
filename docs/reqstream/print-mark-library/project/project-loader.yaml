@@ -737,17 +737,24 @@ sections:
 
               - id: PrintMark-ProjectLoader-SeverityOverrides
                 title: >-
-                  The ProjectLoader shall settle the diagnostics of loading with strict mode first and the severity
-                  overrides after it, the severity key of the project file below ProjectOverrides.SeverityOverrides, so
-                  that an override beats strict mode in both directions for its code, a code without an override follows
-                  strict mode, an error of loading is never lowered, a warning or a note raised to an error makes the
-                  project have errors so that it is not compiled, and the layered overrides are kept by the project for
-                  its compilation, also when the project file is unusable and for a list of Markdown files.
+                  The ProjectLoader shall settle the diagnostics of loading with strict mode and the severity overrides
+                  together, the severity key of the project file below ProjectOverrides.SeverityOverrides, so that an
+                  override of the host beats strict mode in both directions for its code, a code without an override
+                  follows strict mode, an error of loading is never lowered by the host or by the file, a warning or a
+                  note raised to an error makes the project have errors so that it is not compiled, the strict mode of
+                  the host (ProjectOverrides.Strict, not the strict key of the file) is a floor that the severity key of
+                  the file cannot lower in a native project, an inline frame, and the shared project of a frame (the
+                  refusal is reported once for each code as the note PM0057 at the project file, and the file may still
+                  raise a code or, without the host's strict mode, lower one), and the maps of the file and of the host
+                  and the host's strict mode are kept by the project for its compilation, also when the project file is
+                  unusable and for a list of Markdown files.
                 justification: |
                   A project with an error is not compiled, and an error of loading may stand for a missing file or
                   model, so it must never be lowered; raising a warning is what lets a host refuse a project for a
                   code that strict mode alone would accept. The loader is where strict mode is applied to the load, so
-                  it is also where the override replaces it.
+                  it is also where the override replaces it. The host's strict mode is a demand that the content of a
+                  project cannot withdraw: a file that lowered a warning that --strict made an error would give the
+                  build success that the host did not allow.
                 tests:
                   - ProjectLoader_Load_UnknownKey_IsAWarningAndAnErrorWhenStrict
                   - ProjectLoader_Load_SeverityOverride_LowersWhatStrictRaised
@@ -760,6 +767,15 @@ sections:
                   - ProjectLoader_Load_SeverityKey_BadLevel_IsAnError
                   - ProjectLoader_Load_SeverityKey_InPandocFrameAndSharedProject_IsApplied
                   - ProjectLoader_LoadFiles_SeverityOverride_IsApplied
+                  - ProjectLoader_Load_ProjectFileLowering_WithoutHostStrict_IsAllowed
+                  - ProjectLoader_Load_ProjectFileLowering_UnderHostStrict_IsRefusedAndReported
+                  - ProjectLoader_Load_ProjectFileLowering_UnderProjectStrict_IsAllowed
+                  - ProjectLoader_Load_ProjectFileRaising_IsAllowedWithAndWithoutHostStrict
+                  - ProjectLoader_Load_HostOverride_UnderHostStrict_MayLowerAndWinsOverTheFile
+                  - ProjectLoader_Load_ProjectFileLowering_ErrorOfTheLoad_IsRefusedAndReported
+                  - ProjectLoader_Load_HostOverride_ErrorOfTheLoad_IsNeverLowered
+                  - ProjectLoader_Load_RefusalNote_FollowsAHostOverrideOfItsOwnCode
+                  - ProjectLoader_Load_ProjectFileLowering_InPandocFrameAndSharedProject_HoldsTheFloor
 
               - id: PrintMark-ProjectLoader-TextInputs
                 title: >-

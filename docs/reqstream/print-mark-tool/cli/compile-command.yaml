@@ -636,15 +636,19 @@ sections:
               - id: PrintMark-CompileCommand-Severity
                 title: >-
                   The CompileCommand class shall pass the severity overrides of the context to the compile options of
-                  Markdown files and to the overrides of a project, so that the diagnostics are reported, the exit
-                  code is set, and the PDF file is written or withheld by the final severity: an override that raises a
+                  Markdown files and to the overrides of a project, so that the diagnostics are reported, the exit code
+                  is set, and the PDF file is written or withheld by the final severity: an override that raises a
                   finding to an error exits 1 and writes nothing, one that lowers a finding that strict mode made an
                   error exits 0 and writes the file, one for a code that the document does not raise changes nothing, an
                   option wins over the severity key of the project file, a load warning raised to an error means that
-                  the project is not compiled, and an error of loading is never lowered.
+                  the project is not compiled, an error of loading is never lowered, and with `--strict` the severity
+                  key of the project file cannot lower a code below what strict mode makes it (the code stays an error,
+                  the exit code is 1, no file is written, and the note PM0057 says so) while `--strict --severity` for
+                  the code can.
                 justification: |
                   The exit code and the output file are what a pipeline acts on; they must follow the level that was
-                  asked for, and the rule must be the same for plain files and for a project.
+                  asked for, and the rule must be the same for plain files and for a project. `--strict` is the demand
+                  of whoever runs the build, so the document it builds cannot withdraw it.
                 tests:
                   - CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing
                   - CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile
@@ -656,6 +660,8 @@ sections:
                   - CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile
                   - CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled
                   - CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered
+                  - CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf
+                  - CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt
 
               - id: PrintMark-CompileCommand-LiteralOutputHint
                 title: >-
