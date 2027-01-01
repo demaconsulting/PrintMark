@@ -32,6 +32,6 @@ PrintMark has four Shared Packages so far:
   packed and released. A prerelease dependency would make the pack step fail with warning NU5104 for a stable version
   (an error in this repository), so a Shared Package is adopted only as a stable release; see the release process in
   `CONTRIBUTING.md`.
-- **Upgrades.** The package version is pinned in the project files of the library, the tool, and the test projects (the
-  versions of one package must match). Upgrading it requires updating both, re-running the tests, and a review of the
-  integration design of the package.
+- **Upgrades.** The packages are referenced by plain minimum versions in the project files of the library, the tool, and
+  the test projects (the versions of one package must match). Upgrading one requires updating all of them, re-running
+  the tests, and a review of the integration design of the package.

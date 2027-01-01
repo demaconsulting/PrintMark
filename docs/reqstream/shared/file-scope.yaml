@@ -75,8 +75,8 @@ sections:
           - id: PrintMark-Shared-FileScope-ScopeOptions
             title: >-
               FileScope shall refuse to create a scope that has roots in the follow mode, that has no root in the within
-              or block mode, or that has a root that is not an existing folder, and shall name the reason with a stable
-              fault.
+              or block mode, or that has a root that is not an existing regular file or folder, and shall name the
+              reason with a stable fault.
             justification: |
               The tool and the callers of the library build the options of a scope from user input (`--file-access` and
               `--allow-root`). A combination that would give less protection than the user asked for, such as a root
@@ -85,17 +85,65 @@ sections:
             tests:
               - FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated
 
+          - id: PrintMark-Shared-FileScope-FileRoots
+            title: >-
+              FileScope shall accept a single regular file as a root and shall then allow exactly that file, read-only,
+              and nothing else, not the folder of the file, a sibling, or a file that replaced it.
+            justification: |
+              A document outside the working folder may include one file of another folder (a README, for example). A
+              file root lets the user allow that file without opening its folder, and the scope never lets the allowed
+              file be replaced through it.
+            tags: [shared]
+            tests:
+              - FileScope_Contained_FileRoot_AllowsExactlyThatFileReadOnly
+
+          - id: PrintMark-Shared-FileScope-NestedRoots
+            title: >-
+              FileScope shall accept a root inside another root in either order, and shall refuse, when the scope is
+              created, a nested root that is reached through a link that the link mode does not allow.
+            justification: |
+              Several roots are normal (`--allow-root` is repeatable, and the default roots are the working folder and
+              the folders of the documents). A nested root reached through a link must not give access to a folder
+              that the link mode would refuse, so the user is told to name the real path.
+            tags: [shared]
+            tests:
+              - FileScope_Contained_NestedRoot_IsPlacedByIdentityAndRefusedThroughALink
+
           - id: PrintMark-Shared-FileScope-HardLinkPolicy
             title: >-
-              FileScope shall refuse, in the within and block modes, to read a file that has more than one hard link,
-              unless the options allow hard links, and shall name the reason with a stable fault.
+              FileScope shall refuse, in the within and block modes, to read or write a file that has more than one
+              hard link, unless the options allow hard links, and shall name the reason with a stable fault.
             justification: |
               A hard link inside a root can name a file outside every root, so a contained scope refuses such a file by
               default. The tool reports the refusal as an error for an input, instead of reading a file outside the
-              roots that the person who runs the tool allowed.
+              roots that the person who runs the tool allowed, and a write never changes the other name of the file.
             tags: [shared]
             tests:
               - FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed
+              - FileScope_Write_HardLinkedName_ReplacedWhenFollowingAndRefusedWhenContained
+
+          - id: PrintMark-Shared-FileScope-NameValidation
+            title: >-
+              FileScope shall refuse a file name that is too long or not a valid name, with a stable fault
+              (`TooLong`, `InvalidName`), in every scope, also when links are followed.
+            justification: |
+              The tool names the PDF file from the title of a project. A name that the file system would refuse must end
+              as one message that names the reason and not as an operating-system error that differs by platform.
+            tags: [shared]
+            tests:
+              - FileScope_Scope_NameWithMoreThan255Units_IsRefusedAtEveryLevel
+
+          - id: PrintMark-Shared-FileScope-CommandLineContract
+            title: >-
+              FileScope shall parse the file access options of a command line (`--file-access` and `--allow-root`),
+              give their help lines and messages, refuse the legacy values with their replacement, and create the
+              content scope with the default roots of a contained run.
+            justification: |
+              Every tool of the program reads these options the same way, with the same messages, and the tool of
+              PrintMark adds nothing of its own to them.
+            tags: [shared]
+            tests:
+              - FileScope_FileAccessCommandLine_OptionsMessagesHelpAndDefaultRoots_FollowTheContract
 
           - id: PrintMark-Shared-FileScope-ReadFile
             title: >-
@@ -145,13 +193,18 @@ sections:
 
           - id: PrintMark-Shared-FileScope-AtomicWrite-Links
             title: >-
-              FileScope shall replace a link or hard link at the destination of a write as a name, and never write
-              through it, so that the file the link points to keeps its content.
+              FileScope shall, at the destination of a write that is a link or hard link, follow the link mode of the
+              scope: a scope that follows links replaces the name and never changes the file that the link names, the
+              within mode writes through a symbolic link to a target under a folder root and keeps the link, the block
+              mode refuses a link, and the contained modes refuse a hard-linked name.
             justification: |
-              An output that is a link to another file must not change that file.
+              An output that is a link to another file must not change a file that the scope does not allow, and the
+              other name of a hard-linked file must keep its content.
             tags: [shared]
             tests:
               - FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName
+              - FileScope_Write_HardLinkedName_ReplacedWhenFollowingAndRefusedWhenContained
+              - FileScope_Write_SymbolicLinkedName_BlockRefusesAndWithinWritesThroughInsideTheRoots
               - CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile
 
           - id: PrintMark-Shared-FileScope-AtomicWrite-Failure

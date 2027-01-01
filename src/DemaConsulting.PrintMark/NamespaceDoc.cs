@@ -376,8 +376,8 @@ namespace DemaConsulting.PrintMark;
 ///         reads files it does not trust (documents from users, a repository checkout, an agent) uses
 ///         <c>Scope.Create</c> with a base folder, a <c>LinkMode</c> (<c>Within</c> follows a link only when its target is
 ///         inside a root, and <c>Block</c> refuses every link), and the allowed <c>Roots</c>; <c>Scope.Contained</c> is a
-///         shorthand for it. Every root must already be an existing folder (a root that is missing, or is a file, makes
-///         <c>Scope.Create</c> throw <c>PathException</c>, an <c>ArgumentException</c>), and the <c>BaseDirectory</c> must be
+///         shorthand for it. Every root must already exist as a regular file or a folder (a root that is missing makes
+///         <c>Scope.Create</c> throw <c>PathException</c>, an <c>ArgumentException</c>; a file root allows exactly that file, read-only), and the <c>BaseDirectory</c> must be
 ///         a full path; the base folder is normally one of the roots, so create the folder first, as the example does. A path that the scope refuses is an <c>UnauthorizedAccessException</c>, a malformed path is
 ///         an <c>ArgumentException</c>, and a file that is missing is an <c>IOException</c>, all thrown by the members
 ///         that read or write one file that the caller names (<c>MarkdownSource.FromFile</c>,

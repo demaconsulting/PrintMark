@@ -24,7 +24,7 @@
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, reviewed 2026-12-23" />
     <SbomMarkConclude Include="DemaConsulting.PdfKit.Signing" Version="[0.1.0, 0.2.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.FileScope" Version="[0.2.0, 0.3.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.FileScope" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, reviewed 2026-12-23" />
     <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text); DEMA Consulting's own library, reviewed 2026-12-23" />

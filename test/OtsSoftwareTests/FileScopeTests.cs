@@ -485,6 +485,247 @@ public class FileScopeTests
     }
 
     /// <summary>
+    ///     Proves that a root may be a single file: the scope allows exactly that file, read-only, and a file that replaces
+    ///     it is not the file that was granted.
+    /// </summary>
+    [Fact]
+    public void FileScope_Contained_FileRoot_AllowsExactlyThatFileReadOnly()
+    {
+        // Arrange: a folder with the granted file, a sibling, and a scope whose one root is the file
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("docs/README.md", "granted");
+        scratch.WriteText("docs/NOTES.md", "sibling");
+        using var scope = Scope.Contained(scratch.PathOf("docs"), ["README.md"], LinkMode.Within);
+
+        // Act / Assert: the file is read, its sibling and its folder are outside the roots
+        Assert.Equal("granted", scope.ReadAllText("README.md"));
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => scope.ReadAllText("NOTES.md")).Fault);
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => scope.ReadAllText("README.md/child")).Fault);
+
+        // Act / Assert: the file of a file root is never replaced through the scope
+        Assert.Equal(PathFault.Denied, Assert.Throws<PathAccessException>(() => scope.WriteAllText("README.md", "changed")).Fault);
+        Assert.Equal("granted", File.ReadAllText(scratch.PathOf("docs/README.md")));
+
+        // Act / Assert: a pattern that names the file selects it (a wildcard needs a folder root to list)
+        var literal = scope.Glob(PatternList.Of("README.md"), GlobOptions.Default);
+        Assert.Single(literal.Matches);
+
+        // Act / Assert: a file that replaces the granted file is a different file and is refused
+        File.Move(scratch.PathOf("docs/README.md"), scratch.PathOf("docs/README.old"));
+        File.WriteAllText(scratch.PathOf("docs/README.md"), "replacement");
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => scope.ReadAllText("README.md")).Fault);
+    }
+
+    /// <summary>
+    ///     Proves that a nested root is placed by the identity of the folder it names, so a root below a link that the
+    ///     outer root contains is refused when the scope is created, and a nested root without a link works in either order.
+    /// </summary>
+    [Fact]
+    public void FileScope_Contained_NestedRoot_IsPlacedByIdentityAndRefusedThroughALink()
+    {
+        // Arrange: an outer root with a nested folder, and a link inside the outer root that leaves it
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("docs/shared/styles/a.css", "a");
+        scratch.WriteText("outside/styles/b.css", "b");
+        var root = scratch.PathOf(".");
+
+        // Act / Assert: a nested root that is a real folder works, whichever root is named first
+        using (var outerFirst = Scope.Contained(root, ["docs", "docs/shared"], LinkMode.Within))
+        {
+            Assert.Equal("a", outerFirst.ReadAllText("docs/shared/styles/a.css"));
+        }
+
+        using (var nestedFirst = Scope.Contained(root, ["docs/shared", "docs"], LinkMode.Within))
+        {
+            Assert.Equal("a", nestedFirst.ReadAllText("docs/shared/styles/a.css"));
+        }
+
+        // Arrange: a link planted inside the outer root that names a folder outside it
+        CreateLink(scratch, FolderKind, "docs/vendor", "outside");
+
+        // Act: a nested root reached through that link is refused when the scope is created, for within and for block
+        var within = Assert.ThrowsAny<Exception>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Within));
+        var block = Assert.ThrowsAny<Exception>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Block));
+
+        // Assert: both are the scope's own refusals (an argument or an access exception), never a scope over the folder
+        Assert.True(within is ArgumentException or UnauthorizedAccessException, within.GetType().FullName);
+        Assert.True(block is ArgumentException or UnauthorizedAccessException, block.GetType().FullName);
+    }
+
+    /// <summary>
+    ///     Proves how a write at a hard-linked name is decided: follow replaces the name, and the contained modes refuse it
+    ///     unless the options allow hard links, leaving the other name untouched.
+    /// </summary>
+    [Fact]
+    public void FileScope_Write_HardLinkedName_ReplacedWhenFollowingAndRefusedWhenContained()
+    {
+        // Arrange: two names of one file in a root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("root/real.md", "original");
+        var link = CreateLink(scratch, LinkKind.HardLink, "root/out.md", "root/real.md");
+        var root = scratch.PathOf("root");
+
+        // Act / Assert: the contained modes refuse the write and change neither name
+        foreach (var mode in new[] { LinkMode.Within, LinkMode.Block })
+        {
+            using var contained = Scope.Contained(root, ["."], mode);
+            Assert.Equal(PathFault.HardLinkRefused, Assert.Throws<PathAccessException>(() => contained.WriteAllText(link, "changed")).Fault);
+            Assert.Equal("original", File.ReadAllText(scratch.PathOf("root/real.md")));
+            Assert.Equal("original", File.ReadAllText(link));
+        }
+
+        // Act / Assert: a scope that follows links replaces the name and keeps the other name's content
+        using var follow = Scope.Trusted(root);
+        follow.WriteAllText(link, "replaced");
+        Assert.Equal("replaced", File.ReadAllText(link));
+        Assert.Equal("original", File.ReadAllText(scratch.PathOf("root/real.md")));
+    }
+
+    /// <summary>
+    ///     Proves how a write at a name that is a symbolic link is decided: block refuses it, within writes through to a
+    ///     target that is under a folder root and keeps the link, and a target outside the roots is refused.
+    /// </summary>
+    [Fact]
+    public void FileScope_Write_SymbolicLinkedName_BlockRefusesAndWithinWritesThroughInsideTheRoots()
+    {
+        // Arrange: a root with a file and a symbolic link to it, and a symbolic link to a file outside the root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("root/real.md", "original");
+        scratch.WriteText("outside/secret.md", "secret");
+        var inside = CreateLink(scratch, LinkKind.SymbolicLinkFile, "root/inside.md", "root/real.md");
+        var outside = CreateLink(scratch, LinkKind.SymbolicLinkFile, "root/outside.md", "outside/secret.md");
+        var root = scratch.PathOf("root");
+
+        // Act / Assert: block refuses the link at the name
+        using (var block = Scope.Contained(root, ["."], LinkMode.Block))
+        {
+            Assert.Equal(PathFault.LinkRefused, Assert.Throws<PathAccessException>(() => block.WriteAllText(inside, "changed")).Fault);
+            Assert.Equal("original", File.ReadAllText(scratch.PathOf("root/real.md")));
+        }
+
+        using var within = Scope.Contained(root, ["."], LinkMode.Within);
+
+        // Act / Assert: within writes through to the target under the root and the link stays a link
+        within.WriteAllText(inside, "through");
+        Assert.Equal("through", File.ReadAllText(scratch.PathOf("root/real.md")));
+        Assert.NotNull(new FileInfo(inside).LinkTarget);
+
+        // Act / Assert: within refuses a target outside the roots and leaves that file alone
+        Assert.Throws<PathAccessException>(() => within.WriteAllText(outside, "changed"));
+        Assert.Equal("secret", File.ReadAllText(scratch.PathOf("outside/secret.md")));
+    }
+
+    /// <summary>
+    ///     Proves that the shared command-line contract of FileScope gives the help lines and the messages of
+    ///     <c>--file-access</c> and <c>--allow-root</c>, refuses the legacy values with their replacement, takes the next
+    ///     argument as the value, and chooses the default roots of a contained run.
+    /// </summary>
+    [Fact]
+    public void FileScope_FileAccessCommandLine_OptionsMessagesHelpAndDefaultRoots_FollowTheContract()
+    {
+        // Arrange: a working folder with a document, a second folder with a document, and a file to use as a root
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("work/README.md", "readme");
+        scratch.WriteText("other/doc.md", "doc");
+        var work = scratch.PathOf("work");
+        var other = scratch.PathOf("other");
+
+        // Act / Assert: the options are recognized and the help lines name both of them
+        Assert.True(FileAccessCommandLine.IsOption("--file-access"));
+        Assert.True(FileAccessCommandLine.IsOption("--allow-root"));
+        Assert.False(FileAccessCommandLine.IsOption("--file-access=within"));
+        Assert.Contains(FileAccessCommandLine.HelpLines, line => line.Usage.StartsWith("--file-access", StringComparison.Ordinal));
+        Assert.Contains(FileAccessCommandLine.HelpLines, line => line.Usage.StartsWith("--allow-root", StringComparison.Ordinal));
+
+        // Act / Assert: the next argument is the value, whatever it looks like, and the end of the list is a missing value
+        var line = new FileAccessCommandLine();
+        Assert.Equal(2, line.Consume(["--file-access", "block"], 0));
+        Assert.Equal(LinkMode.Block, line.Mode);
+        Assert.Equal(PathFault.InvalidOption, Assert.Throws<PathException>(() => new FileAccessCommandLine().Consume(["--file-access"], 0)).Fault);
+        var looksLikeAnOption = Assert.Throws<PathException>(() => new FileAccessCommandLine().Consume(["--file-access", "--silent"], 0));
+        Assert.Equal("Option value '--silent' is not valid; --file-access takes follow, within, or block.", looksLikeAnOption.Message);
+
+        // Act / Assert: the legacy values are refused with the replacement, never mapped
+        var legacy = Assert.Throws<PathException>(() => new FileAccessCommandLine().Accept("--file-access", "no-symlinks"));
+        Assert.Equal(
+            "Option value 'no-symlinks' is not valid; --file-access takes follow, within, or block: write block instead of no-symlinks (block also keeps files inside the allowed roots).",
+            legacy.Message);
+
+        // Act / Assert: a root with an explicit follow is a conflict, in either order, found when the scope is created
+        const string conflict = "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.";
+        var rootThenFollow = new FileAccessCommandLine();
+        rootThenFollow.Accept("--allow-root", work);
+        rootThenFollow.Accept("--file-access", "follow");
+        Assert.Equal(conflict, Assert.Throws<PathException>(() => rootThenFollow.CreateContentScope(work, [])).Message);
+        var followThenRoot = new FileAccessCommandLine();
+        followThenRoot.Accept("--file-access", "follow");
+        followThenRoot.Accept("--allow-root", work);
+        Assert.Equal(conflict, Assert.Throws<PathException>(() => followThenRoot.CreateContentScope(work, [])).Message);
+
+        // Act / Assert: without roots a contained run may read the working folder and the folder of each source file
+        var within = new FileAccessCommandLine();
+        within.Accept("--file-access", "within");
+        using (var scope = within.CreateContentScope(work, [Path.Combine(other, "doc.md")]))
+        {
+            Assert.Equal("readme", scope.ReadAllText("README.md"));
+            Assert.Equal("doc", scope.ReadAllText(Path.Combine(other, "doc.md")));
+            Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => scope.ReadAllText(scratch.PathOf("secret.md"))).Fault);
+        }
+
+        // Act / Assert: a source file in a folder that does not exist is refused up front
+        Assert.Equal(PathFault.NotFound, Assert.Throws<PathException>(() =>
+            within.CreateContentScope(work, [Path.Combine(scratch.PathOf("missing"), "doc.md")])).Fault);
+
+        // Act / Assert: an explicit root that is a file is accepted and replaces the default roots
+        var explicitFile = new FileAccessCommandLine();
+        explicitFile.Accept("--allow-root", Path.Combine(other, "doc.md"));
+        using var fileScope = explicitFile.CreateContentScope(work, [Path.Combine(work, "README.md")]);
+        Assert.Equal("doc", fileScope.ReadAllText(Path.Combine(other, "doc.md")));
+        Assert.Equal(PathFault.OutsideRoots, Assert.Throws<PathAccessException>(() => fileScope.ReadAllText("README.md")).Fault);
+    }
+
+    /// <summary>
+    ///     Proves that a file name is validated at every level: a name component of more than 255 characters is refused
+    ///     with <see cref="PathFault.TooLong"/> for a scope that follows links and for a contained scope alike, and a name
+    ///     with a character that no file system accepts is refused with <see cref="PathFault.InvalidName"/>.
+    /// </summary>
+    [Fact]
+    public void FileScope_Scope_NameWithMoreThan255Units_IsRefusedAtEveryLevel()
+    {
+        // Arrange: a root and a name of 256 characters
+        using var scratch = ScratchDirectory.Create(Prefix);
+        var root = scratch.CreateFolder("root");
+        var tooLong = new string('a', 256) + ".pdf";
+        using var follow = Scope.Trusted(root);
+        using var within = Scope.Contained(root, ["."], LinkMode.Within);
+
+        // Act / Assert: both scopes refuse the write with the same fault and create nothing
+        Assert.Equal(PathFault.TooLong, FaultOf(Assert.ThrowsAny<Exception>(() => follow.WriteAllText(tooLong, "x"))));
+        Assert.Equal(PathFault.TooLong, FaultOf(Assert.ThrowsAny<Exception>(() => within.WriteAllText(tooLong, "x"))));
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+
+        // Act / Assert: a name of exactly 255 characters is accepted
+        var longest = new string('a', 251) + ".pdf";
+        follow.WriteAllText(longest, "x");
+        Assert.True(File.Exists(Path.Combine(root, longest)));
+
+        // Act / Assert: a name with a NUL character is never valid
+        Assert.Equal(PathFault.InvalidName, FaultOf(Assert.ThrowsAny<Exception>(() => within.WriteAllText("a\0b.pdf", "x"))));
+    }
+
+    /// <summary>
+    ///     Gets the fault of an exception that FileScope throws for a refused path.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The fault, or <see langword="null"/> when the exception is not one of FileScope's.</returns>
+    private static PathFault? FaultOf(Exception exception) => exception switch
+    {
+        PathException invalid => invalid.Fault,
+        PathAccessException refused => refused.Fault,
+        _ => null
+    };
+
+    /// <summary>
     ///     Proves that the existence check answers for a file, a folder, and a missing path, and answers a refused path
     ///     with the decision instead of an exception.
     /// </summary>

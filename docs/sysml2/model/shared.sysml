@@ -34,7 +34,7 @@ package SharedPackages {
     }
 
     part def FileScope {
-        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots; whole-file reads (also non-throwing), glob matching, atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, a resolver of resources (a scope is one) with files held in memory, overlays that put memory over a scope, and limits on the size and number of resources, and scratch workspaces with link creation for the tests and the self-validation. */
+        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots that are folders or single files (nested roots are placed by file identity); name validation; whole-file reads (also non-throwing), glob matching, link-aware atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, a resolver of resources (a scope is one) with files held in memory, overlays that put memory over a scope, and limits on the size and number of resources, the command-line helper for the file access options (FileAccessCommandLine), and scratch workspaces with link creation for the tests and the self-validation. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/file-scope.md");

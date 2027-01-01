@@ -156,6 +156,32 @@ callback, and has no Ctrl+C handling of its own).
   report may be too late to stop the write. A callback that throws ends the compilation with its exception and writes
   nothing. See *Cancel a Compilation and Show Progress* in the user guide.
 
+PrintMark 0.2.0 uses FileScope 0.4.0, which changes some rules of a contained file scope (`--file-access within` or
+`block`, or `--allow-root`, and a library `Scope` made with `Scope.Create` or `Scope.Contained`). The default
+`--file-access follow` is unchanged: every path, link, and output behaves as in 0.1.x, except the file name rule in the
+last item of this list.
+
+- A root may be a single file (the library `Scope`; in the tool, see `--allow-root` below). A nested root (a root
+  inside another root) is placed by the identity of the folder it names, in either order. A nested root that is reached
+  through a link that the link mode does not allow (`--allow-root docs --allow-root docs/shared` where `docs/shared` is
+  a link) is refused when the scope is created: name the real path of the folder.
+- A write at a link, in a contained scope. `block` refuses a link at the name of the file to write, and `within` writes
+  through a symbolic link to the file it names when that file is under a folder root (the link stays, and the temporary
+  file is made in the folder of that file, so the account needs to write there); a target that is outside the roots is
+  refused. Before, a contained scope replaced the link as a name. A file with more than one hard link is refused for a
+  write as it already was for a read, and there is no switch for it in the tool (the library has
+  `ScopeOptions.AllowHardLinks`). The file of a file root is never replaced. In the tool this applies only to the
+  `output` that a project names; `--output`, `--output-dir`, `--log`, and `--results` are written through the trusted
+  host scope and are unchanged.
+- A contained scope on a network share, or on a file system that FileScope does not know to be local, is refused with
+  the message of FileScope; there is no switch in the tool (use local files, or `--file-access follow`). A library
+  caller can accept the reduced guarantees with `ScopeOptions.AcceptReducedGuarantees`.
+- A file name component of more than 255 characters (UTF-16 units on Windows, UTF-8 bytes on Linux and macOS), or a name
+  that is not valid (empty, `.` or `..`, a NUL, a separator, or on Windows one of `: * ? " < > |`, or a name that ends
+  in a dot or a space), is refused in every scope, also with `follow`, with one message that names the reason. Before,
+  the operating system reported it (a very long `title` in the name template of `output` ended in an operating-system
+  error that differed by platform).
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

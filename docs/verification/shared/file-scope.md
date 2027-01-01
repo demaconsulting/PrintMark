@@ -35,7 +35,8 @@ every operating system, and the symbolic link evidence exists in a pipeline run.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A file that is read as other text than written, an output that is
-replaced in part, a link that is written through, a file outside the roots that a contained scope reads or writes, a
+replaced in part, a link that is written through by a scope that does not allow it, a file outside the roots that a
+contained scope reads or writes, a
 link mode that decides differently from its definition, an input that an output, log, or results file replaces, or a
 scratch folder that is left behind or that deletes through a link, is a failure.
 
@@ -73,12 +74,33 @@ of the content scope (the host inputs and outputs of the tool use a trusted scop
 `PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
 
 **Scope Options** (`PrintMark-Shared-FileScope-ScopeOptions`): a scope with roots in the follow mode, without a root in
-the within or block mode, or with a root that does not exist is refused when it is created, with the faults
-`InvalidOption` and `NotFound`. Tested by `FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated`.
+the within or block mode, or with a root that is not an existing regular file or folder is refused when it is created,
+with the faults `InvalidOption` and `NotFound`. Tested by
+`FileScope_ScopeOptions_InvalidCombinations_AreRefusedWhenTheScopeIsCreated`.
+
+**File Roots** (`PrintMark-Shared-FileScope-FileRoots`): a scope whose root is one file reads that file and refuses its
+sibling and the path below it with `OutsideRoots`, refuses to write it with `Denied`, selects it for a literal pattern,
+and refuses a file that replaced it. Tested by `FileScope_Contained_FileRoot_AllowsExactlyThatFileReadOnly`.
+
+**Nested Roots** (`PrintMark-Shared-FileScope-NestedRoots`): a folder inside another root works in either order, and a
+nested root reached through a link that leaves the outer root is refused when the scope is created, for `within` and
+for `block`. Tested by `FileScope_Contained_NestedRoot_IsPlacedByIdentityAndRefusedThroughALink`.
 
 **Hard Link Policy** (`PrintMark-Shared-FileScope-HardLinkPolicy`): a file with a second hard link is refused by a
 `within` and a `block` scope with the fault `HardLinkRefused`, is read when the options allow hard links, and is read by
-a scope that follows links. Tested by `FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed`.
+a scope that follows links; a write at a hard-linked name is refused by the contained modes and leaves both names
+unchanged. Tested by `FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefusedUnlessAllowed` and
+`FileScope_Write_HardLinkedName_ReplacedWhenFollowingAndRefusedWhenContained`.
+
+**Name Validation** (`PrintMark-Shared-FileScope-NameValidation`): a name of more than 255 characters is refused with
+`TooLong` by a scope that follows links and by a contained scope, a name of 255 characters is written, and a name with a
+NUL character is refused with `InvalidName`. Tested by `FileScope_Scope_NameWithMoreThan255Units_IsRefusedAtEveryLevel`.
+
+**Command Line Contract** (`PrintMark-Shared-FileScope-CommandLineContract`): the helper recognizes the two options,
+takes the next argument as the value, refuses a legacy value with its replacement and a root with `follow` in either
+order, creates the content scope with the working folder and the folder of each source file as the default roots, names
+the source file of a missing folder, and lets an explicit file root replace the defaults. Tested by
+`FileScope_FileAccessCommandLine_OptionsMessagesHelpAndDefaultRoots_FollowTheContract`.
 
 **Read File** (`PrintMark-Shared-FileScope-ReadFile`): a file is read whole as bytes or UTF-8 text with a byte order
 mark honored, and a missing file is a `FileNotFoundException` that names the path. Tested by
@@ -102,8 +124,12 @@ created for the text, byte, and stream forms. Tested by
 `PrintMarkTool_OutputFiles_MissingFolder_CreatesFolders`.
 
 **Atomic Write Links** (`PrintMark-Shared-FileScope-AtomicWrite-Links`): a hard link at the destination is replaced as a
-name while the other name of the file keeps its content. Tested by
-`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName` and
+name by a scope that follows links while the other name of the file keeps its content; the contained modes refuse a
+hard-linked name, `block` refuses a symbolic link at the name, and `within` writes through a symbolic link to a target
+under the roots, keeps the link, and refuses a target outside them. Tested by
+`FileScope_WriteAndCreateOrReplace_HardLinkAtDestination_ReplacesLinkAndKeepsOtherName`,
+`FileScope_Write_HardLinkedName_ReplacedWhenFollowingAndRefusedWhenContained`,
+`FileScope_Write_SymbolicLinkedName_BlockRefusesAndWithinWritesThroughInsideTheRoots`, and
 `CompileCommand_Run_OutputIsHardLinkToOtherFile_ReplacesLinkAndKeepsOtherFile`.
 
 **Atomic Write Failure** (`PrintMark-Shared-FileScope-AtomicWrite-Failure`): a failing write leaves the old content and
