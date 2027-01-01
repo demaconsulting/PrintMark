@@ -116,6 +116,7 @@ sections:
           - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
           - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
           - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
+          - PrintMarkLibrary_Compile_FilePath_ContainedScope_DecidesLinksAtTheDestinationByTheMode
 
       - id: PrintMark-Lib-HostInputs
         title: >-

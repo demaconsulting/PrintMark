@@ -458,7 +458,7 @@ sections:
               - id: PrintMark-Context-FileAccess
                 title: >-
                   The Context class shall let the `--file-access` option decide, for every file that a document names
-                  and every Markdown file of the command line (the content), how links are treated: links are followed
+                  and every Markdown file of the command line (the content), how files are opened: links are followed
                   by default; `within` follows a link only when its target is inside an allowed root and requires every
                   path to be inside a root; `block` refuses every link and requires every path to be inside a root; the
                   values are accepted in any letter case, and the last `--file-access` wins.
@@ -471,32 +471,73 @@ sections:
                   - PrintMark-Shared-FileScope-LinkPolicy
                   - PrintMark-Shared-FileScope-ScopeOptions
                   - PrintMark-Shared-FileScope-HardLinkPolicy
+                  - PrintMark-Shared-FileScope-CommandLineContract
                 tests:
                   - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
                   - Context_Create_FileAccessFlag_SelectsLinkMode
 
               - id: PrintMark-Context-FileAccessRoots
                 title: >-
-                  The Context class shall let `--allow-root` name the folders that files may be in, imply `within` when
-                  it is given alone, and use the working directory as the default root of `within` and `block`.
+                  The Context class shall let `--allow-root` name the folders or single files that files may be in,
+                  repeatable, and imply `within` when it is given alone; explicit roots shall replace the default roots.
                 justification: |
-                  A confined build needs a stated set of folders; naming them is the natural way to ask for confinement,
-                  and the working directory is the least surprising default.
+                  A confined build needs a stated set of roots; naming them is the natural way to ask for confinement,
+                  and a build that names the roots gets exactly those.
+                children:
+                  - PrintMark-Shared-FileScope-NestedRoots
+                tests:
+                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+                  - Context_Create_ExplicitAllowRoot_ReplacesTheDefaultRoots
+                  - Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts
+
+              - id: PrintMark-Context-FileAccessDefaultRoots
+                title: >-
+                  The Context class shall, for `within` and `block` without `--allow-root`, use as roots the working
+                  directory and the folder of each document or configuration file that the command line names (the
+                  project or Pandoc defaults file and each Markdown input), compare no path text to do so, and refuse
+                  an input in a folder that does not exist with the message that names the input.
+                justification: |
+                  A confined build must be able to read the documents that it was asked to compile and the files beside
+                  them; the working directory alone refuses a document set that lives in another folder.
                 tests:
                   - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
-                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+                  - Context_Create_FileAccessWithin_MarkdownInput_FolderIsADefaultRoot
+                  - Context_Create_FileAccessWithin_ProjectFile_FolderIsADefaultRoot
+                  - Context_Create_FileAccessWithin_MissingInputFolder_NamesTheSourceFile
+                  - PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot
+
+              - id: PrintMark-Context-FileAccessFileRoot
+                title: >-
+                  The Context class shall accept a single file as a root of `--allow-root` and then allow exactly that
+                  file, read-only, and not its folder, its siblings, or a path below it.
+                justification: |
+                  A document set that includes one file from outside its content folder, such as the README of the
+                  repository, must be able to allow that file without opening the folder that holds it (#75).
+                children:
+                  - PrintMark-Shared-FileScope-FileRoots
+                tests:
+                  - Context_Create_AllowRootFlag_File_AllowsExactlyThatFile
+                  - Context_Create_AllowRootFlag_FolderAndFile_AllowsBoth
+                  - PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder
 
               - id: PrintMark-Context-FileAccessInvalid
                 title: >-
-                  The Context class shall reject an unknown `--file-access` value, a missing value, `--allow-root` with
-                  `follow`, and a root that does not exist, before any input is read.
+                  The Context class shall reject, with the message of FileScope and before any input is read, an unknown
+                  `--file-access` value, a value of the earlier tool (`any`, `roots`, `no-symlinks`, and both spellings
+                  of the combination, `roots,no-symlinks` and `no-symlinks,roots`) with the value to
+                  write instead, a missing value, `--allow-root` with `follow` in either order, and a root that is not
+                  an existing regular file or folder.
                 justification: |
                   A mistyped confinement option must stop the build at once; a build that goes on without the
-                  confinement the user asked for is worse than no build.
+                  confinement the user asked for is worse than no build. The words are the ones that every tool of the
+                  program gives.
                 tests:
-                  - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
-                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
+                  - Context_Create_FileAccessFlag_BadValue_ThrowsPathException
+                  - Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement
+                  - Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue
+                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException
                   - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
+                  - PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope
 
               - id: PrintMark-Context-ContentConfinement
                 title: >-

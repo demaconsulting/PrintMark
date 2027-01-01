@@ -42,8 +42,8 @@ embeds cards; the library keeps the reference as an ordinary dependency (its pub
 `DemaConsulting.PrintMark.Tool.Help/...`), so the two sets do not collide. The test projects receive the test helpers
 through their project references, and the OTS test project (`test/OtsSoftwareTests`) references the package directly to
 prove the help command, the validator, the example runner, and the composition of an imported source with an overlay,
-with cards held in memory. The package is stable, so the
-project files pin its exact version; upgrading it requires re-running the help tests and a review of this design.
+with cards held in memory. The package is stable, so the project files reference it by a plain minimum version;
+upgrading it requires re-running the help tests and a review of this design.
 
 The root topic index prints the header `Help topics (printmark help <topic>):` followed by one `id  description` row
 per root topic, so the help tests assert the header and match each root topic id at the start of a row, not a

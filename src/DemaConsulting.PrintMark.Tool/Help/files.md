@@ -17,9 +17,9 @@ examples:
 
 ## Command line
 
-The tool opens its scope with `Scope.Trusted`, which follows links. `--file-access follow` (the default), `within`, and
-`block` choose the link mode: `within` follows a link only when its target is inside an allowed root, and `block`
-refuses every link. Both require every path of the content to be inside a root. `--allow-root <folder>` names a root
-(repeatable; alone it implies `within`, and with `follow` it is an error); the default root is the working folder. A
-refused path is an `Error:` and nothing is written. The theme, project, output, `--output-dir`, log, and results
-files are not confined and never replace a file the run read, or each other.
+`--file-access follow` (the default), `within`, and `block` choose the link mode: `within` follows a link only when
+its target is inside an allowed root, and `block` refuses every link. `--allow-root <folder or file>` names a root
+(repeatable; alone it implies `within`); a file root allows that file only,
+read-only. Without a root the roots are the working folder and the folder of the project file and of each Markdown
+input. A refused path is an `Error:`. The theme, project, output, `--output-dir`, log, and
+results files are not confined and never replace a file the run read, or each other.

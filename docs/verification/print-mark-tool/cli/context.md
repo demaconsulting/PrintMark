@@ -483,24 +483,69 @@ tested by `Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
 letter cases after an earlier `follow`; the last value decides the link mode of the scope. This scenario is tested by
 `Context_Create_FileAccessFlag_SelectsLinkMode`.
 
-**Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory**: `within` and `block` without a root have one
-root, the working directory. This scenario is tested by
+**Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory**: `within` and `block` without a root and without
+an input have one root, the working directory. This scenario is tested by
 `Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory`.
+
+**Context_Create_FileAccessWithin_MarkdownInput_FolderIsADefaultRoot**: A Markdown input in a folder other than the
+working directory, with `within` and with `block` and no `--allow-root`: a file beside the input is read, a file in a
+third folder is refused with `OutsideRoots`, and the scope has two roots. This scenario is tested by
+`Context_Create_FileAccessWithin_MarkdownInput_FolderIsADefaultRoot`.
+
+**Context_Create_FileAccessWithin_ProjectFile_FolderIsADefaultRoot**: A project file given as an argument, and one given
+with `--project`, make the folder of the project a default root; a `--theme` file in another folder does not open its
+folder. This scenario is tested by `Context_Create_FileAccessWithin_ProjectFile_FolderIsADefaultRoot`.
+
+**Context_Create_ExplicitAllowRoot_ReplacesTheDefaultRoots**: With an input and an `--allow-root` for another folder,
+only the explicit root is a root: its file is read, a file beside the input is refused. This scenario is tested by
+`Context_Create_ExplicitAllowRoot_ReplacesTheDefaultRoots`.
+
+**Context_Create_FileAccessWithin_MissingInputFolder_NamesTheSourceFile**: An input in a folder that does not exist,
+with `within`, is refused with the fault `NotFound` and a message that names the input; an empty argument does not reach
+FileScope and stays an input. This scenario is tested by
+`Context_Create_FileAccessWithin_MissingInputFolder_NamesTheSourceFile`.
 
 **Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot**: Two `--allow-root` options without `--file-access` give a
 `within` scope with two roots. This scenario is tested by `Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot`.
 
-**Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException**: An unknown mode gives exactly `Option value
-'everything' is not valid; --file-access takes follow, within, or block.`, and a missing value is reported as a missing
-argument. This scenario is tested by `Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException`.
+**Context_Create_AllowRootFlag_File_AllowsExactlyThatFile**: `--allow-root` with a file: the file is read, its sibling,
+its folder, and a path below it are refused with `OutsideRoots`, and writing it is refused with `Denied` and leaves it
+unchanged. This scenario is tested by `Context_Create_AllowRootFlag_File_AllowsExactlyThatFile`.
 
-**Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException**: `--allow-root` with `--file-access
-follow` gives exactly `Option value '--allow-root' is not valid; it cannot be used with --file-access follow.`, and a
-missing value is reported as a missing argument. This scenario is tested by
-`Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException`.
+**Context_Create_AllowRootFlag_FolderAndFile_AllowsBoth**: A folder root and a file root together allow the folder's
+files and that file, and nothing else. This scenario is tested by
+`Context_Create_AllowRootFlag_FolderAndFile_AllowsBoth`.
+
+**Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts**: A real nested folder is accepted in
+either order; a nested root below a link inside the outer root that leaves it is refused by `within` (a
+`PathAccessException` with the fault `OutsideRoots`) and by `block` (`LinkRefused`) when the context is created, each
+with a message that names the root and the link (skipped where links cannot be created). This scenario is
+tested by `Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts`.
+
+**Context_Create_FileAccessFlag_BadValue_ThrowsPathException**: An unknown mode gives exactly `Option value
+'everything' is not valid; --file-access takes follow, within, or block.`, and a missing value gives `Option value
+'--file-access' is not valid; it needs a mode: follow, within, or block.`. This scenario is tested by
+`Context_Create_FileAccessFlag_BadValue_ThrowsPathException`.
+
+**Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement**: `any`, `ROOTS`, `no-symlinks`,
+`roots,no-symlinks`, and `no-symlinks,roots` are each refused with the message of FileScope that names the value to
+write instead (`block` for both comma forms). This scenario
+is tested by `Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement`.
+
+**Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue**: `--file-access --silent` reports
+`--silent` as an invalid mode, `--allow-root --silent` reports the root `--silent` as missing, and `--log --file-access`
+is still a missing value of `--log`. This scenario is tested by
+`Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue`.
+
+**Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException**: `--allow-root` with
+`--file-access follow`, in either order, gives exactly
+`Option value '--allow-root' is not valid; it cannot be used with --file-access follow.`, and a missing value gives
+`Option value '--allow-root' is not valid; it needs a folder or file.`. This scenario is tested by
+`Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException`.
 
 **Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException**: A root that does not exist is refused by the
-scope with a `PathException` whose fault is `NotFound`, before any input is read. This scenario is tested by
+scope with a `PathException` whose fault is `NotFound` and whose message asks for an existing regular file or folder,
+before any input is read. This scenario is tested by
 `Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException`.
 
 **Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile**: `Context.Create` is called with an input file, an

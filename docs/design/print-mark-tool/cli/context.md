@@ -35,7 +35,12 @@ joins it.
 **Files**: `Scope` — the content scope: the FileScope scope through which every file that a document names (and the
 Markdown files of the command line) is read: a trusted scope (links followed, no roots, base folder the working
 directory taken once when the scope is created) by default, or a contained scope for `--file-access within` and
-`block`. The context owns it and disposes it.
+`block` or `--allow-root`, over the roots that were given (folders or single files) or, by default, the working
+directory and the folder of each project file and Markdown input. The project that a run names puts its `output` through
+this scope too (`CompileCommand`), so the write rules of a contained scope apply to it: `block` refuses a link at the
+name, `within` writes through a symbolic link to a file under a folder root, a hard-linked name and the file of a file
+root are refused, and a name that is too long or not valid is refused (`TooLong`, `InvalidName`). The context owns it
+and disposes it.
 
 **Host**: `Scope` — the host scope: a trusted scope (links followed, no roots) with the base folder of `Files`,
 through which the tool reads what the person who runs it chose (the `--theme` files with their assets and the root
@@ -117,8 +122,9 @@ is no project key and no `null` for the project to fill).
 (`defaults-file` is `true`, `working` is `false`, in any letter case); `null` when the option was not given, so that the
 `x-printmark.base` key of the file decides (and the working folder without it). The last of repeated options wins.
 
-**FileAccess**, **AllowRoots** (private to the parser): the link mode of the last `--file-access` (`follow`, `within`,
-or `block`, in any letter case; none when absent) and the folders of every `--allow-root`.
+**Access**: `FileAccessCommandLine` (public in the private parser): FileScope's parser and validator of `--file-access`
+and `--allow-root`. The parser passes both options to `Access.Consume`; the values, the messages, the help lines, and
+the creation of the content scope are FileScope's, and `Context` adds nothing to them but the list of source files.
 
 **ExitCode**: `int` (derived) — Returns 1 if `_hasErrors` is true; returns 0 otherwise.
 
@@ -134,15 +140,22 @@ or `block`, in any letter case; none when absent) and the folders of every `--al
   nothing replaced or truncated) if `--log` was supplied, and the log path is not a file that the command line names as
   an input or the output file.
 
-Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the content scope with
-`CreateScope` and, from its base folder, the trusted host scope (`Scope.Trusted(BaseDirectory)`, so a relative path
-names one file for both; if that fails the content scope is disposed), registers the named inputs, and opens the log
-file by calling `OpenLogFile` if `--log` was present. `CreateScope` follows the command-line contract of FileScope:
-without `--file-access` and `--allow-root` the scope is trusted (`Scope.Trusted()`, which reads the working directory
-once); `--allow-root` alone implies `within`; `--allow-root` with an explicit `--file-access follow` is an error; for
-`within` and `block` the scope is created with `Scope.Create` from the base folder of the trusted scope, the link mode,
-and the roots (a relative root is resolved against the working directory, and without a root the only root is the
-working directory), and FileScope refuses a root that does not exist. All of this happens before any input is read.
+Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the trusted host scope
+(`Scope.Trusted()`, the one place that reads the working directory) and from it the content scope with
+`FileAccessCommandLine.CreateContentScope(host.BaseDirectory, sourceFiles)` (if that fails the host scope is disposed),
+registers the named inputs, and opens the log file by calling `OpenLogFile` if `--log` was present. The content scope
+follows the command-line contract of FileScope: without `--file-access` and `--allow-root` (or with `follow`) it is
+trusted (`Scope.Trusted(baseDirectory)`); `--allow-root` alone implies `within`; `--allow-root` with an explicit
+`--file-access follow` is an error; for `within` and `block` the roots are exactly the `--allow-root` values as written
+(folders or single files, a relative root resolved against the working directory) or, without a root, the working
+directory and the folder of each source file, which are the project or Pandoc defaults files (given with `--project` or
+as an argument) and the Markdown inputs, in that order, with an empty argument left out (it keeps its own diagnostic
+when it is read); the theme files, the outputs, the log, and the results file are not source files. `Scope.Create`
+places nested roots by file identity, so the context compares no path text to decide a root or to remove a duplicate; a
+default root that the nesting rules refuse is left out (it only narrows), an input in a folder that does not exist is
+refused with the message that names the input, and FileScope refuses a root that does not exist, a network share, and an
+explicit nested root that is reached through a link. The tool sets neither `AcceptReducedGuarantees` nor
+`AllowHardLinks`. All of this happens before any input is read.
 `RegisterNamedInputs` puts every Markdown file, project file, and theme file of the command line into the read set (by
 file identity, looked up through the host scope, which reaches every path of the command line): a run that compiles
 reads them all, so they are known at once. That is the preflight: `OpenLogFile` asks `FindPreflightConflict` whether the
@@ -317,20 +330,27 @@ case), a `--pandoc-base` value that is not `working` or `defaults-file` ("--pand
 'defaults-file', not '{value}'"; the comparison ignores case), a `--meta` value without an equals sign or with an empty
 key ("--meta requires key=value, not '{value}'"), a missing `--project`, `--theme`, `--meta`, `--pdfa`, or
 `--pandoc-base` value ("{option} requires a project file argument", "a theme file argument", "a key=value argument", "a
-level argument", or "a base argument"), a `--file-access` value that is not `follow`, `within`, or `block` ("Option
-value '{value}' is not valid; --file-access takes follow, within, or block."), or `--allow-root` combined with
-`--file-access follow` ("Option value '--allow-root' is not valid; it cannot be used with --file-access follow."); it
-throws `PathException` (an `ArgumentException`) for a root that does not exist, with the message of FileScope. A token
-that is one of the tool's own option names (an exact match against the parser's list of known options) is treated as a
-missing value, so `--log --silent` is an error rather than a log file named `--silent`; any other value, including one
-that starts with `-`, is accepted. The exception is created without a parameter name, so its message is exactly the text
-above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to open log file '{path}':
-{detail}") when the `--log` file is a file that the command line names as an input (`{detail}` is "the file is also an
-input file named on the command line") or the output file ("the file is also the output file"), when the host scope
-refuses the log path (a malformed path; the roots and the link mode of the content do not apply to a log), when the
-folder of the `--log` file cannot be created, or when the file cannot be opened; a file that the command line names is
-never opened or changed by the log. The exception that FileScope or the file system raised is kept as the inner
-exception. These exceptions propagate to `Program.Main`.
+level argument", or "a base argument"), and the values of the two file access options: `--file-access` and
+`--allow-root` are parsed by `FileAccessCommandLine` of FileScope, which takes the next argument as the value whatever
+it looks like and throws `PathException` (an `ArgumentException`) with its messages for a value that is not `follow`,
+`within`, or `block`, for a value of the earlier tool (`any`, `roots`, `no-symlinks`, `roots,no-symlinks`, and
+`no-symlinks,roots`, each with the
+value to write instead), for a missing value, for `--allow-root` combined with `--file-access follow` (in either order),
+and for a root that is not an existing regular file or folder ("Path '{root}' does not exist; pass an existing regular
+file or folder as a root."); a root on a network share or a nested root reached through a link is a
+`PathAccessException` (an `UnauthorizedAccessException`); all of them reach `Program` as expected errors with no change
+of wording. A token that is one of the tool's own option names (an exact match against the parser's list of known
+options, which includes the two file access options) is treated as a missing value of the other options, so
+`--log --silent` is an error rather than a log file named `--silent`, and `--log --file-access` is a missing `--log`
+value; for the two file access options the next argument is their value, so `--file-access --silent` reports `--silent`
+as an invalid mode; any other value, including one that starts with `-`, is accepted. The exception is created without a
+parameter name, so its message is exactly the text above with no `(Parameter 'args')` suffix. It throws
+`InvalidOperationException` ("Failed to open log file '{path}': {detail}") when the `--log` file is a file that the
+command line names as an input (`{detail}` is "the file is also an input file named on the command line") or the output
+file ("the file is also the output file"), when the host scope refuses the log path (a malformed path; the roots and the
+link mode of the content do not apply to a log), when the folder of the `--log` file cannot be created, or when the file
+cannot be opened; a file that the command line names is never opened or changed by the log. The exception that FileScope
+or the file system raised is kept as the inner exception. These exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
 (for example a full disk) is not hidden: it surfaces as an `IOException` from the method that wrote the entry, because

@@ -1831,6 +1831,78 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the layout of issue 75, that <c>--allow-root</c> accepts one file: without
+    ///     it a document set that includes the README outside its content folder is refused (PM0012), with
+    ///     <c>--allow-root README.md</c> it compiles, and nothing else of the repository root is readable, so a second
+    ///     input of the same folder is still refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder()
+    {
+        // Arrange: the layout of the issue, and a second file beside the README that must stay closed
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "README.md", "# Readme\n\nRepository readme.\n");
+        Write(folder, "NOTES.md", "# Notes\n\nPrivate notes.\n");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(folder, "docs/overview/intro.md", "# Intro\n\nIntroduction.\n");
+        Write(folder, "docs/overview/definition.yaml", "input-files:\n  - intro.md\n  - ../../README.md\nx-printmark: {project: ../printmark.yaml, base: defaults-file}\n");
+        Write(folder, "docs/overview/both.yaml", "input-files:\n  - intro.md\n  - ../../README.md\n  - ../../NOTES.md\nx-printmark: {project: ../printmark.yaml, base: defaults-file}\n");
+
+        // Act
+        var folderOnly = Runner.RunSeparately(out _, out var folderOnlyError, folder.Path, "dotnet", _dllPath, "docs/overview/definition.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "refused.pdf");
+        var withFile = Runner.RunSeparately(out _, out var withFileError, folder.Path, "dotnet", _dllPath, "docs/overview/definition.yaml", "--file-access", "within", "--allow-root", "docs", "--allow-root", "README.md", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out var secondError, folder.Path, "dotnet", _dllPath, "docs/overview/both.yaml", "--allow-root", "docs", "--allow-root", "README.md", "-o", "second.pdf");
+
+        // Assert: the folder alone refuses the README, the file root allows it, and the file beside it stays refused
+        Assert.Equal(1, folderOnly);
+        Assert.Contains("PM0012", folderOnlyError, StringComparison.Ordinal);
+        Assert.Contains("README.md", folderOnlyError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "refused.pdf")));
+        Assert.Equal(0, withFile);
+        Assert.DoesNotContain("Error", withFileError, StringComparison.Ordinal);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"))))
+        {
+            var text = PdfFile.AllText(document);
+            Assert.Contains("Repository readme.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Private notes.", text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("NOTES.md", secondError, StringComparison.Ordinal);
+        Assert.Contains("outside the allowed roots", secondError, StringComparison.Ordinal);
+        Assert.Equal(1, second);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that the folder of the project file is a default root of a contained run: a
+    ///     project outside the working folder compiles with <c>--file-access within</c> and no <c>--allow-root</c>, and a file
+    ///     outside both the working folder and the project folder is still refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot()
+    {
+        // Arrange: a working folder, a project folder beside it, and a file in a third folder that the project names
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "work/placeholder.txt", "x");
+        Write(folder, "book/printmark.yaml", "printmark: 1\nfiles: [intro.md]\n");
+        Write(folder, "book/intro.md", "# Intro\n\nInside the project folder.\n");
+        Write(folder, "book/refused.yaml", "printmark: 1\nfiles: [intro.md, ../other/x.md]\n");
+        Write(folder, "other/x.md", "# X\n\nOutside every root.\n");
+        var work = Path.Join(folder.Path, "work");
+
+        // Act
+        var inside = Runner.RunSeparately(out _, out var insideError, work, "dotnet", _dllPath, "../book/printmark.yaml", "--file-access", "within", "--strict", "-o", "out.pdf");
+        var outside = Runner.RunSeparately(out _, out var outsideError, work, "dotnet", _dllPath, "../book/refused.yaml", "--file-access", "within", "-o", "refused.pdf");
+
+        // Assert
+        Assert.Equal(0, inside);
+        Assert.DoesNotContain("Error", insideError, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(work, "out.pdf")));
+        Assert.Equal(1, outside);
+        Assert.Contains("x.md", outsideError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(work, "refused.pdf")));
+    }
+
+    /// <summary>
     ///     Finds the samples folder of the repository by walking up from the test output folder.
     /// </summary>
     /// <returns>The path of the samples folder.</returns>

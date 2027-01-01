@@ -21,10 +21,23 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   exist. In the contained modes a path outside the roots is refused for reading and writing, and the decision is made on
   the opened file, so a link planted between a check and an open cannot redirect it.
 - **Scope options** (`PrintMark-Shared-FileScope-ScopeOptions`) — `Scope.Create` requires at least one root for `Within`
-  and `Block`, refuses roots for `Follow`, and refuses a root that does not exist, each with a stable fault
-  (`InvalidOption` or `NotFound`), when the scope is created.
+  and `Block`, refuses roots for `Follow`, and refuses a root that is not an existing regular file or folder, each with
+  a stable fault (`InvalidOption` or `NotFound`), when the scope is created.
+- **File roots** (`PrintMark-Shared-FileScope-FileRoots`) — a root may be one regular file: the scope allows exactly
+  that file (by its identity, so a file that replaces it is refused), read-only; a pattern that names the file selects
+  it, and the files that it names need their folder as a root.
+- **Nested roots** (`PrintMark-Shared-FileScope-NestedRoots`) — a root inside another root is placed by the identity of
+  the folder it names, in either order; a nested root that is reached through a link that the link mode does not allow
+  is refused when the scope is created, so the caller names the real path.
 - **Hard links in the contained modes** (`PrintMark-Shared-FileScope-HardLinkPolicy`) — files with more than one hard
-  link are refused in the contained modes (fault `HardLinkRefused`) unless `ScopeOptions.AllowHardLinks` is set.
+  link are refused in the contained modes (fault `HardLinkRefused`), for a read and for a write, unless
+  `ScopeOptions.AllowHardLinks` is set.
+- **Name validation** (`PrintMark-Shared-FileScope-NameValidation`) — a file name component that is too long
+  (`TooLong`) or not a valid name (`InvalidName`) is refused in every scope, also when links are followed.
+- **The command line of the file access options** (`PrintMark-Shared-FileScope-CommandLineContract`) —
+  `FileAccessCommandLine` parses `--file-access` and `--allow-root`, gives their help lines and messages, refuses the
+  legacy values with their replacement, and creates the content scope with the default roots of a contained run
+  (`CreateContentScope`), so every tool of the program reads the options the same way.
 - **Whole-file reads** (`PrintMark-Shared-FileScope-ReadFile`) — `Scope.ReadAllText` (UTF-8, a byte order mark honored)
   and `Scope.ReadAllBytes` read a regular file; a missing file is a `FileNotFoundException` that names the path.
 - **Reads without exceptions** (`PrintMark-Shared-FileScope-TryRead`) — `Scope.TryReadAllText` and
@@ -57,17 +70,21 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
 - **Atomic output writes** (`PrintMark-Shared-FileScope-AtomicWrite`, `-AtomicWrite-Folders`, `-AtomicWrite-Links`, and
   `-AtomicWrite-Failure`) — `Scope.WriteFile`, `Scope.WriteAllText`, and `Scope.Write(path, Action<Stream>)` write a
   temporary file in the folder of the destination and rename it over the destination in one step, create the missing
-  folders, replace a symbolic link or hard link at the destination instead of writing through it, and leave no partial
-  or temporary file when the write fails. The streaming form hands the callback the stream of the temporary file, so no
-  content is buffered a second time (a design property that no requirement states, because it is not observable): the
-  tool saves the PDF file with it, and writes its results file with the text form; the library writes the bytes of a
-  compiled file with the byte form.
+  folders, and leave no partial or temporary file when the write fails. A link or hard link at the destination follows
+  the link mode of the scope: a scope that follows links (the trusted scope, which every output that the invoker chose
+  uses) replaces the link as a name and never writes through it; in the contained modes `Block` refuses a link at the
+  name, `Within` writes through a symbolic link to a target under a folder root (the link stays, the temporary file is
+  made in the folder of the target), and a hard-linked name is refused unless `AllowHardLinks` is set; the file of a
+  file root is never replaced. The streaming form hands the callback the stream of the temporary file, so no content is
+  buffered a second time (a design property that no requirement states, because it is not observable): the tool saves
+  the PDF file with it, and writes its results file with the text form; the library writes the bytes of a compiled file
+  with the byte form.
 - **Staged write stream** (`PrintMark-Shared-FileScope-CrashSafeLog`) — `Scope.OpenWriteAtomic` writes into a temporary
   file in the folder of the destination (named `.fs-` and twelve lowercase hexadecimal digits and `.tmp`, a stable
   pattern that `Scope.IsTemporaryName` recognizes), creates the missing folders, refuses a folder at the destination,
   and replaces the destination in one step only when the stream is committed; a stream that is disposed without a commit
-  removes the temporary file and leaves the destination as it was. A symbolic link or hard link at the destination is
-  replaced as a name and never written through. The stream is write-only and not seekable, and a flush writes the
+  removes the temporary file and leaves the destination as it was. A link or hard link at the destination is decided as
+  for the other writes (see *Atomic output writes*). The stream is write-only and not seekable, and a flush writes the
   content to the temporary file (and makes it durable unless the scope is relaxed), so entries flushed one by one are
   readable from a new handle while the stream is open. On Windows the folder of the destination stays open until the
   stream is committed or disposed, so a test that deletes the folder disposes the stream first; a commit over a file
@@ -104,10 +121,8 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   property `FileScopeBannedApis` enables it for the Roslyn banned-API analyzer. It has no requirement of its own,
   because it has no behavior to test: the build fails (rule RS0030) when the library or the tool uses a banned API.
 
-FileScope also offers listing, metadata queries, deletion, exclusive creation, and a read-only scope.
-PrintMark does not use these features and does not claim them. The shared command-line helper for the file access
-options (`FileAccessCommandLine`) is planned in FileScope and is not part of the release that PrintMark uses, so the
-tool parses `--file-access` and `--allow-root` itself, following the command-line contract of FileScope.
+FileScope also offers listing, metadata queries, deletion, moving, exclusive creation, and a read-only scope.
+PrintMark does not use these features and does not claim them.
 
 ### Integration Pattern
 
@@ -143,16 +158,25 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   `Scope.TryGetRealPath` gives the folder, and a refusal is a `PathFault.Denied`), and is layered over the content
   resolver with `Overlay` for the fonts and the layer images only. Everything else that a document names goes through
   the content resolver as before.
-- **The file access options.** Without options the scope is trusted (`Scope.Trusted()`: follow, no roots, base folder
-  the working directory taken once). `--file-access follow|within|block` selects the link mode (values in any letter
-  case, the last one wins, default `follow`), and `--allow-root <folder>` (repeatable) names the roots; `--allow-root`
-  alone implies `within`, and `--allow-root` with `--file-access follow` is an error. Without a root, `within` and
-  `block` use the working directory as the only root. A contained scope is created with
-  `Scope.Create(new ScopeOptions { BaseDirectory, LinkMode, Roots })`, with the base folder taken from the trusted scope
-  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only; the host scope is
-  `Scope.Trusted(BaseDirectory)` of that folder. The options, values, default, and
-  messages follow the command-line contract of FileScope for every tool of DEMA Consulting; PdfKit.Tool, the other tool
-  of the program that adopts FileScope, uses the trusted scope only and offers no option yet.
+- **The file access options.** The tool hands `--file-access` and `--allow-root` to `FileAccessCommandLine` (`Consume`,
+  which takes the next argument as the value), so the values, the messages, the refusal of the legacy values (`any`,
+  `roots`, `no-symlinks`, and both spellings of the combination, `roots,no-symlinks` and `no-symlinks,roots`, whose
+  replacement is `block`), and the help lines are FileScope's, and the error envelope (`Error: {message}`, exit code 1)
+  is the tool's. `Context` creates the trusted host scope first (`Scope.Trusted()`: follow, no roots, base folder the
+  working directory taken once) and then the content scope with `CreateContentScope(host.BaseDirectory, sourceFiles)`,
+  where the source files are the documents and configuration files of the command line: the project or Pandoc defaults
+  file (given with `--project` or as an argument) and each Markdown input. Without options the content scope is
+  `Scope.Trusted(baseDirectory)`. `--file-access within|block` selects the link mode (values in any letter case, the
+  last one wins, default `follow`), and `--allow-root <folder or file>` (repeatable) names the roots; `--allow-root`
+  alone implies `within`, and `--allow-root` with `--file-access follow` is an error in either order. With no root,
+  `within` and `block` use the working directory and the folder of each source file; with roots, exactly those roots (a
+  root is a regular file or a folder; nested roots are placed by file identity, and an explicit nested root through a
+  link is refused when the scope is created). The tool never sets `AcceptReducedGuarantees` or `AllowHardLinks`, so a
+  contained run refuses a network share and a hard-linked file, and there is no switch for either. The command-line
+  paths are trusted (the host scope) and the files that documents name are confined (the content scope). The options,
+  values, default, and messages follow the command-line contract of FileScope for every tool of DEMA Consulting;
+  PdfKit.Tool, the other tool of the program that adopts FileScope, uses the trusted scope only and offers no option
+  yet.
 - **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`OpenWriteAtomic`, as
   a staged output), and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`,
   `PathIdentity.Comparer`, and `TryIsSameFile`); it also keeps the read set, which asks for the identity of a file
@@ -193,9 +217,8 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   tests are additional evidence where the machine allows them.
 - **Framework and release status.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and
   has no runtime dependencies. A release of PrintMark uses released versions of FileScope, PdfKit, and CanvasNet, so
-  none of them forces PrintMark to be a prerelease version (see *Shared Package Integration Design*); the development
-  versions that the resolver adoption uses until the packages are released are recorded, with a note that the owner
-  replaces them, in the project files and the package source file of the repository.
+  none of them forces PrintMark to be a prerelease version (see *Shared Package Integration Design*); the project files
+  reference each package by a plain minimum version.
 - **Package references.** The library project, the tool project, the library and tool test projects, and the OTS test
   project reference the package directly.
 
@@ -209,12 +232,14 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   `PathIdentity.Comparer` treats two real paths as equal exactly when the platform treats them as the same entry
   (ignoring letter case on Windows and macOS, ordinal elsewhere).
 - `TryIsSameFile` compares the identity of two existing files, so two hard links of one file are the same file. In the
-  contained modes a file with more than one hard link is refused for reads and queries unless the options allow hard
-  links, so such a file is reported as an error when it is an input; the tool then falls back to the real-path
-  comparison for the other decisions. A write replaces a hard link at the destination as a name in every mode.
+  links are refused for reads, queries, and writes unless the options allow them, so such a file is reported as an error
+  when it is an input; the tool then falls back to the real-path
+  comparison for the other decisions.
 - `Write`, `WriteFile`, and `WriteAllText` replace the destination with one rename, so a link or hard link at the
-  destination is replaced and the file it pointed to is never changed, and a failed write leaves the destination and no
-  temporary file. `OpenWriteAtomic` does the same when the stream is committed.
+  destination of a scope that follows links is replaced and the file it pointed to is never changed; the contained
+  modes decide a link at the destination by the link mode (refused, or written through to a target under a folder root)
+  and refuse a hard-linked name. A failed write leaves the destination and no temporary file. `OpenWriteAtomic` does
+  the same when the stream is committed.
 - Path failures derive from the base exception types that the tool reports as expected failures (see
   `Program.IsExpectedError`), so no code of the tool catches the package types by name.
 - A resolver that refuses a reference says so with a decision and a reason and never throws for an ordinary refusal; a

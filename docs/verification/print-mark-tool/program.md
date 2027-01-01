@@ -95,6 +95,11 @@ usage contains the `<project.yaml>` argument form and every option of the compil
 `--allow-root`), confirming that the usage matches the options that `Context` accepts. This scenario is tested by
 `Program_Run_WithHelpFlag_ListsEveryCompileOption`.
 
+**Program_Run_WithHelpFlag_PrintsTheFileAccessHelpLinesVerbatim**: `Program.Run` is called with a context from
+`["--help"]`; the usage contains each of the two lines of `FileAccessCommandLine.HelpLines` exactly as FileScope words
+them, in the column of the option table, and no line of the usage is longer than 120 characters. This scenario is tested
+by `Program_Run_WithHelpFlag_PrintsTheFileAccessHelpLinesVerbatim`.
+
 **Program_Run_WithHelpFlag_DescribesStrictScopeAndResultAlias**: `Program.Run` is called with a context from
 `["--help"]`; the `--strict` line of the usage names what the flag makes an error (links, project, metadata, and theme
 warnings, and PDF/A findings), the vague wording "Treat warnings as errors" is gone, and `--result <file>` is listed as

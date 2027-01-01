@@ -21,8 +21,8 @@ is treated as an OTS item.
 
 `Validation` is the only unit that uses the package. It builds a `TestResults` collection while the self-validation
 tests run, serializes it in the format selected by the extension of the results path, and writes the text to that
-path. No TestResults type appears in any public signature. The package version is pinned in the project file;
-upgrading it requires re-running the tests and a review of this design.
+path. No TestResults type appears in any public signature. The package is referenced by a plain minimum version in the
+project file; upgrading it requires re-running the tests and a review of this design.
 
 The package serializes a collection that it is given; it does not choose the format and does not touch the file
 system. Both are the job of `Validation`: a `.trx` path selects the TRX serializer and a `.xml` path selects the JUnit

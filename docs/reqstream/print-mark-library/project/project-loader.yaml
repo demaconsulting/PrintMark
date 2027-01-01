@@ -526,12 +526,20 @@ sections:
                 title: >-
                   The ProjectLoader shall embed, when the project attaches its project files, a root project file and a
                   host theme source of the overrides through the host scope that read them, with names relative to the
-                  project folder like the other attachments.
+                  project folder like the other attachments. It shall decide that a project file is the root project
+                  file by file identity and never by path text, and read a file that the host scope cannot identify as
+                  the root file through the content scope.
                 justification: |
                   The files that were used must be the files that are embedded, wherever the invoker kept them; reading
-                  them through the content scope would fail for exactly the files that the host scope exists for.
+                  them through the content scope would fail for exactly the files that the host scope exists for. A
+                  spelling, link, or hard link of a path does not change which file it is, and a decision that cannot be
+                  made must not widen what is read.
                 tests:
                   - ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached
+                  - ProjectLoader_IsRootFile_OtherSpellingsOfTheRootFile_AreDecidedByIdentity
+                  - ProjectLoader_IsRootFile_LinkToTheRootFile_IsTheRootFile
+                  - ProjectLoader_IsRootFile_ShortNameOfTheRootFile_IsTheRootFile
+                  - ProjectLoader_Load_RootProjectFileWithDotSegments_IsEmbeddedThroughTheHostScope
 
               - id: PrintMark-ProjectLoader-ThemeResources
                 title: >-

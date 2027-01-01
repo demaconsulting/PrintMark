@@ -112,9 +112,10 @@ sections:
       - id: PrintMark-Tool-FileAccess
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
-          (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, and
-          shall apply the choice to every file that the content of a document can reach (the Markdown files, the files
-          that a project names, the pictures and the files that a picture names, and the attachments).
+          (`follow`, the default, `within`, or `block`) and the folders or single files that files may be in with
+          `--allow-root`, and shall apply the choice to every file that the content of a document can reach (the
+          Markdown files, the files that a project names, the pictures and the files that a picture names, and the
+          attachments).
         tags: [system]
         justification: |
           The user, not the document, decides how much of the file system a build may reach.
@@ -124,6 +125,8 @@ sections:
           - PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf
           - PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles
           - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
+          - PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder
+          - PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot
 
       - id: PrintMark-Tool-FileAccessRefusal
         title: >-
@@ -144,6 +147,7 @@ sections:
           confinement that the user asked for.
         tests:
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
+          - PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope
 
       - id: PrintMark-Tool-HostInputs
         title: >-

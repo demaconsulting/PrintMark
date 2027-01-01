@@ -1420,7 +1420,32 @@ public class IntegrationTests
         Assert.Equal("Error: Option value '--allow-root' is not valid; it cannot be used with --file-access follow.", followRootOutput.Trim());
         Assert.Equal(1, missingRoot);
         Assert.StartsWith("Error: ", missingRootOutput.Trim());
-        Assert.DoesNotContain("was not found", missingRootOutput);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a value of the earlier tool for --file-access, and a root that is neither a file nor a folder, are
+    ///     reported as one error line with the text of FileScope and exit code 1.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "# A\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act
+        var legacy = Runner.Run(out var legacyOutput, "dotnet", _dllPath, input, "-o", output, "--file-access", "no-symlinks");
+        var missingRoot = Runner.Run(out var missingRootOutput, "dotnet", _dllPath, input, "-o", output, "--allow-root", "build/out");
+
+        // Assert
+        Assert.Equal(1, legacy);
+        Assert.Equal(
+            "Error: Option value 'no-symlinks' is not valid; --file-access takes follow, within, or block: write block instead of no-symlinks (block also keeps files inside the allowed roots).",
+            legacyOutput.Trim());
+        Assert.Equal(1, missingRoot);
+        Assert.Equal("Error: Path 'build/out' does not exist; pass an existing regular file or folder as a root.", missingRootOutput.Trim());
         Assert.False(File.Exists(output));
     }
 

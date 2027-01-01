@@ -220,6 +220,39 @@ an input outside the root: the run exits with 1, names the input, and writes not
 output outside the root: the content scope refuses it with an access error and nothing is written. This scenario is
 tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent`.
 
+**CompileCommand_Run_ProjectOutputIsHardLinkedFile_WithinIsRefusedAndFollowReplacesTheName**: The `output` that a
+project names is a second name of another file. With `--file-access within` the run is refused with `HardLinkRefused`
+and neither name changes; with no option the name is replaced by the PDF file and the other name keeps its content. This
+scenario is tested by `CompileCommand_Run_ProjectOutputIsHardLinkedFile_WithinIsRefusedAndFollowReplacesTheName`.
+
+**CompileCommand_Run_ProjectOutputIsSymbolicLink_BlockIsRefusedWithLinkRefused**: The project's `output` is a symbolic
+link to another file in the root; `--file-access block` refuses it with `LinkRefused` and the file keeps its content.
+This scenario (skipped where symbolic links cannot be created) is tested by
+`CompileCommand_Run_ProjectOutputIsSymbolicLink_BlockIsRefusedWithLinkRefused`.
+
+**CompileCommand_Run_ProjectOutputIsSymbolicLinkInsideTheRoots_WithinWritesThroughAndKeepsTheLink**: The same link with
+`--file-access within`: the file that the link names holds the PDF file and the name is still a link. This scenario is
+tested by `CompileCommand_Run_ProjectOutputIsSymbolicLinkInsideTheRoots_WithinWritesThroughAndKeepsTheLink`.
+
+**CompileCommand_Run_ProjectOutputIsSymbolicLinkOutsideTheRoots_WithinIsRefused**: The link names a file outside every
+root; `within` refuses it with an access error and the file keeps its content. This scenario is tested by
+`CompileCommand_Run_ProjectOutputIsSymbolicLinkOutsideTheRoots_WithinIsRefused`.
+
+**CompileCommand_Run_ProjectOutputIsSymbolicLinkToAnInput_WithinIsRefusedAndTheInputKeepsItsContent**: The link names
+the Markdown input of the project; although `within` would write through it, the file is known by its identity as a file
+that the run read (the project loader reports `The output file '...' is also an input file`, and the read set would
+refuse the commit), so the run ends with exit code 1 and the input is unchanged. This scenario is tested by
+`CompileCommand_Run_ProjectOutputIsSymbolicLinkToAnInput_WithinIsRefusedAndTheInputKeepsItsContent`.
+
+**CompileCommand_Run_ProjectOutputNamesTheFileOfAFileRoot_IsDeniedAndNothingIsChanged**: The project's `output` names a
+file that is also a file root of `--allow-root`; the write is refused with `Denied` and the file keeps its content. This
+scenario is tested by `CompileCommand_Run_ProjectOutputNamesTheFileOfAFileRoot_IsDeniedAndNothingIsChanged`.
+
+**CompileCommand_Run_ProjectOutputNameOver255Characters_ReportsTooLongAndWritesNothing**: A project whose title makes
+a 304-character file name, run with the links followed and with `within`, is refused with `TooLong` and leaves no PDF
+file or temporary file. This scenario is tested by
+`CompileCommand_Run_ProjectOutputNameOver255Characters_ReportsTooLongAndWritesNothing`.
+
 **CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder**: Two `--theme` files in two folders
 outside the root each name a font beside them; plain Markdown inside the root compile with both fonts embedded and no
 `PM0018`. This scenario is tested by `CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder`.

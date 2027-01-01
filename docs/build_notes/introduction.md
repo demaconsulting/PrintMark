@@ -156,6 +156,65 @@ callback, and has no Ctrl+C handling of its own).
   report may be too late to stop the write. A callback that throws ends the compilation with its exception and writes
   nothing. See *Cancel a Compilation and Show Progress* in the user guide.
 
+PrintMark 0.2.0 uses FileScope 0.4.0, which changes some rules of a contained file scope (`--file-access within` or
+`block`, or `--allow-root`, and a library `Scope` made with `Scope.Create` or `Scope.Contained`). The default
+`--file-access follow` is unchanged: every path, link, and output behaves as in 0.1.x, except the file name rule in the
+last item of this list.
+
+- A root may be a single file (the library `Scope`; in the tool, see `--allow-root` below). A nested root (a root
+  inside another root) is placed by the identity of the folder it names, in either order. A nested root that is reached
+  through a link that the link mode does not allow (`--allow-root docs --allow-root docs/shared` where `docs/shared` is
+  a link) is refused when the scope is created: name the real path of the folder.
+- A write at a link, in a contained scope. `block` refuses a link at the name of the file to write, and `within` writes
+  through a symbolic link to the file it names when that file is under a folder root (the link stays, and the temporary
+  file is made in the folder of that file, so the account needs to write there); a target that is outside the roots is
+  refused. Before, a contained scope replaced the link as a name. A file with more than one hard link is refused for a
+  write as it already was for a read, and there is no switch for it in the tool (the library has
+  `ScopeOptions.AllowHardLinks`). The file of a file root is never replaced. In the tool this applies only to the
+  `output` that a project names; `--output`, `--output-dir`, `--log`, and `--results` are written through the trusted
+  host scope and are unchanged.
+- A contained scope on a network share, or on a file system that FileScope does not know to be local, is refused with
+  the message of FileScope; there is no switch in the tool (use local files, or `--file-access follow`). A library
+  caller can accept the reduced guarantees with `ScopeOptions.AcceptReducedGuarantees`.
+- A file name component of more than 255 characters (UTF-16 units on Windows, UTF-8 bytes on Linux and macOS), or a name
+  that is not valid (empty, `.` or `..`, a NUL, a separator, or on Windows one of `: * ? " < > |`, or a name that ends
+  in a dot or a space), is refused in every scope, also with `follow`, with one message that names the reason. Before,
+  the operating system reported it (a very long `title` in the name template of `output` ended in an operating-system
+  error that differed by platform).
+
+The tool now reads `--file-access` and `--allow-root` with the command-line helper of FileScope (#110), and
+`--allow-root` accepts a single file (#75). The help text and every message of the two options are FileScope's, the
+same as in the other tools of the program; the error envelope (`Error: ...`, exit code 1) is unchanged. The default
+`--file-access follow` and every run without these options behave as in 0.1.x.
+
+- `--allow-root <folder or file>`: a file root allows exactly that file, read-only (its folder, its siblings, and a
+  file that replaced it are refused; a wildcard pattern needs a folder root; a picture that the file names needs its own
+  folder as a root; an `output` that names it is refused). Before, only a folder was accepted
+  (`Path 'README.md' does not exist; pass an existing folder as a root.`). Example for a document set that includes
+  the README of the repository: `--allow-root docs --allow-root README.md`.
+- The default roots of `within` and `block` without `--allow-root` are now the working folder plus the folder of the
+  project file or Pandoc defaults file and of each Markdown input that the command line names (before: the working
+  folder only). A build that relied on a file outside the working folder being refused, because its project lived in
+  another folder, now reads beside the project; name the roots with `--allow-root` (an explicit root replaces the
+  defaults) to keep it closed. The folders of the `--theme` files, the outputs, the log, and the results file are
+  not roots. An input in a folder that does not exist is refused up front, with a message that names the input.
+- Messages: the values `any`, `roots`, `no-symlinks`, and both spellings of the combination, `roots,no-symlinks` and
+  `no-symlinks,roots`, of earlier tools are refused with the value to write instead (`follow`, `within`, or `block`;
+  `block` for both comma forms), a missing value is
+  `Option value '--file-access' is not valid; it needs a mode: follow, within, or block.` (and
+  `... '--allow-root' is not valid; it needs a folder or file.`), and a root that does not exist is
+  `Path '...' does not exist; pass an existing regular file or folder as a root.`. The next argument is always the value
+  of the option: `--file-access --silent` now reports `--silent` as an invalid mode (before, the tool said the mode was
+  missing), and `--allow-root --silent` reports the root `--silent` as missing. `--log --file-access` is still a missing
+  `--log` value.
+- The usage text prints the two lines of FileScope, so the option column is wider (30 characters) and the lines of
+  the table moved accordingly.
+
+The license conclusions of the SBOM no longer name package versions. Each conclusion of the packed SBOMs covers every
+resolved version of its package and applies only while the package still declares the license that was reviewed
+(`Declared`); a package that declares another license is reported (`SBM3049`) and needs a new review. The concluded
+licenses in the SBOMs are unchanged, and a dependency update no longer leaves a component without a conclusion.
+
 ## Behavior Changes in 0.1.11
 
 Two fixes change the text and the place of a report for existing input (#103, #104). The pages of every document, and

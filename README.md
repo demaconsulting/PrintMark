@@ -204,8 +204,8 @@ The tool prints diagnostics for Markdown it cannot render, such as HTML, and exi
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or
-`block`) and the folders that the content of a document may be in with `--allow-root`, for example when you compile a
-tree that you do not fully trust:
+`block`) and the folders or files that the content of a document may be in with `--allow-root`, for example when you
+compile a tree that you do not fully trust:
 
 ```bash
 # Read the content only below the working folder, and follow only links that stay inside it
@@ -213,7 +213,15 @@ printmark guide.md -o guide.pdf --file-access within
 
 # Allow two folders, and refuse every link
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
+
+# Allow one folder and one file outside it (a root that is a file allows exactly that file, read-only)
+printmark docs/overview/definition.yaml --allow-root docs --allow-root README.md -o build/overview.pdf
 ```
+
+Without `--allow-root`, `within` and `block` allow the working folder and the folder of the project file and of each
+Markdown input. The options are read by FileScope and their messages are its messages, see *Paths and File Access* in
+the user guide. A network share and a hard-linked file are refused by `within` and `block`, with no switch (use
+`--file-access follow`).
 
 These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data). The
 files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with the

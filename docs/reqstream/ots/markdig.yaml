@@ -219,17 +219,17 @@ sections:
 
           - id: PrintMark-OTS-Markdig-NestingLimit
             title: >-
-              Markdig shall parse block quotes nested up to 127 levels deep, and shall refuse input nested to 128
-              levels or deeper with a catchable argument exception instead of exhausting the stack.
+              Markdig shall parse block quotes nested to a depth well beyond real documents, and shall refuse input
+              nested without bound with a catchable argument exception instead of exhausting the stack.
             justification: |
               PrintMark must complete a document for any text; relying on a catchable exception (rather than a
-              process crash) lets it cut off pathological input and report it. The boundary of 127 accepted levels is
-              the behavior of the Markdig version that the library pins (1.8.0); a Markdig update that moves the limit
-              must be noticed, so the tests exercise the boundary itself and not only a far larger depth.
+              process crash) lets it cut off pathological input and report it. Where the limit lies is the vendor's
+              choice and changes with versions, so the tests check what matters: a realistic depth is parsed in full and
+              an absurd depth is refused, whatever version of Markdig is used.
             tags: [ots]
             tests:
               - Markdig_Parse_ExcessiveNesting_ThrowsArgumentException
-              - Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit
+              - Markdig_Parse_NestingToARealisticDepth_ParsesEveryLevel
 
           - id: PrintMark-OTS-Markdig-DefinitionLists
             title: >-

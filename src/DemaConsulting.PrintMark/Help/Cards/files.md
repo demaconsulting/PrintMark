@@ -54,7 +54,8 @@ DemaConsulting.FileScope that the host creates and owns, so the host decides the
 and the allowed roots. A host can give a resolver for the content of a document instead, such as files held in
 memory; the scope that writes the PDF file then only writes. The
 snippet [[#open]] uses `Scope.Trusted`, which follows links like a command-line tool; `Scope.Create` gives a
-boundary with the link modes `follow`, `within` (a link must stay inside an allowed root), and `block` (no links).
+boundary with the link modes `follow`, `within` (a link must stay inside an allowed root), and `block` (no links); a
+root may be a file.
 
 ## Where paths start
 

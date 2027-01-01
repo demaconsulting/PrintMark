@@ -158,15 +158,18 @@ before:
 7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. The root
    project file is read through the host scope when it is a host input, and so is a theme source made by
    `ThemeSource.FromHostFile` (through the scope that it carries); every other file, including the frame project of a
-   Pandoc defaults file, is read through the content scope. A name is
-   the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn(scope, folder, path)`
-   from the folder of the project file and the path, both made full paths first: the path below the project folder with
-   forward slashes, or only the file name for a file outside it (a path that leaves the folder with `..` and comes back
-   is below it, so the answer is the same from every base folder). A name therefore never depends on the working folder
-   of the build, and the same project gives the same names and the same PDF bytes from any folder. For a build without
-   a project file, the embedded sources are named relative to the common folder of the inputs
-   (`AttachmentFile.CommonFolder`). A name used twice or a file that cannot
-   be read is an error; an extra file without a relationship has `Supplement`.
+   Pandoc defaults file, is read through the content scope. Whether a project file is the root project file is decided
+   by `IsRootFile`, by file identity and never by path text: `hostScope.TryIsSameFile(path, rootPath)` compares the
+   volume and file index, so a link, a hard link, a letter-case variant, an 8.3 short name, a trailing separator, or a
+   path with `.` and `..` segments still names the root file, and the decision fails closed (the file is read through
+   the content scope with its confinement) when the host scope cannot tell. A name is the name written (used as written,
+   with forward slashes) or else made by `AttachmentFile.NameIn(scope, folder, path)` from the folder of the project
+   file and the path, both made full paths first: the path below the project folder with forward slashes, or only the
+   file name for a file outside it (a path that leaves the folder with `..` and comes back is below it, so the answer is
+   the same from every base folder). A name therefore never depends on the working folder of the build, and the same
+   project gives the same names and the same PDF bytes from any folder. For a build without a project file, the embedded
+   sources are named relative to the common folder of the inputs (`AttachmentFile.CommonFolder`). A name used twice or a
+   file that cannot be read is an error; an extra file without a relationship has `Supplement`.
 8. `ApplyStrict` turns every warning into an error when `strict`, except PM0015 (a missing field), which stays a warning
    in strict mode and is never an error (the output file name is the one exception and was refused in step 6, with
    `PM0012`); the project is created.

@@ -18,5 +18,8 @@ package PrintMarkTool_Program {
         dependency Program to PrintMarkTool_Context::Context;
         dependency Program to PrintMarkTool_CompileCommand::CompileCommand;
         dependency Program to PrintMarkTool_Validation::Validation;
+
+        // The usage text takes the help lines of the two file access options from FileScope
+        dependency Program to SharedPackages::FileScope;
     }
 }

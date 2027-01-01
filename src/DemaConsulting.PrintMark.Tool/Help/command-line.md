@@ -88,8 +88,8 @@ files form a one-part project.
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. |
 | `--log <file>` | Also write the output to a file; it replaces an old log when the run ends. |
-| `--file-access <mode>` | Link handling of the content: `follow` (default), `within`, or `block`. |
-| `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`). |
+| `--file-access <mode>` | How documents' files are opened: `follow` (default), `within`, `block`. |
+| `--allow-root <folder or file>` | A folder or file those files may be in (repeatable; implies `within`). |
 | `--validate` | Run the self-tests. |
 | `--results <file>` | With `--validate`, also write the outcome as `.trx` or `.xml`. |
 | `--result <file>` | The legacy alias of `--results`. |

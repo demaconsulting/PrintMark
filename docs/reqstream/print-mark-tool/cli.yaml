@@ -464,10 +464,14 @@ sections:
             children:
               - PrintMark-Context-FileAccess
               - PrintMark-Context-FileAccessRoots
+              - PrintMark-Context-FileAccessDefaultRoots
+              - PrintMark-Context-FileAccessFileRoot
               - PrintMark-Context-FileAccessInvalid
               - PrintMark-Context-ContentConfinement
               - PrintMark-CompileCommand-FileAccess
               - PrintMark-CompileCommand-FileAccessOutput
+              - PrintMark-CompileCommand-FileAccessOutputLinks
+              - PrintMark-CompileCommand-OutputNameValid
             tests:
               - CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput
               - CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot

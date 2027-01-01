@@ -727,13 +727,14 @@ public class ProjectCommandTests
 
         // Act
         var input = Run(outsideInput, "-o", folder.PathOf("out/i.pdf"), "--allow-root", root);
-        var own = Record.Exception(() => Run(ownOutput, "--allow-root", root));
+        var own = Assert.Throws<PathAccessException>(() => Run(ownOutput, "--allow-root", root));
 
         // Assert: the input is refused and nothing is written; the output that the project names is refused by the scope
         Assert.Equal(1, input.ExitCode);
         Assert.Contains("b.md", input.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(folder.PathOf("out/i.pdf")));
-        Assert.IsAssignableFrom<UnauthorizedAccessException>(own);
+        Assert.Equal(PathFault.OutsideRoots, own.Fault);
+        Assert.Contains("own.pdf", own.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(folder.PathOf("build/own.pdf")));
     }
 
@@ -987,6 +988,192 @@ public class ProjectCommandTests
         Assert.Equal(0, result.ExitCode);
         using var document = PdfDocument.Open(File.ReadAllBytes(output));
         Assert.Equal(("Front Title", "Front Author", "Front Subject"), (document.Info.Title, document.Info.Author, document.Info.Subject));
+    }
+
+    /// <summary>
+    ///     Runs the compile command like <see cref="Run"/> and returns the exception of FileScope that it throws, for a
+    ///     refusal that the program reports as an <c>Error:</c> line and exit code 1. The exception must be exactly of the
+    ///     type that the caller names: no other exception and no other type satisfies the caller.
+    /// </summary>
+    /// <typeparam name="TException"><see cref="PathAccessException"/> for a refusal of the scope, <see cref="PathException"/> for an invalid path.</typeparam>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exception.</returns>
+    private static TException RunRefused<TException>(params string[] args)
+        where TException : Exception => Assert.Throws<TException>(() => Run(args));
+
+    /// <summary>
+    ///     Creates a project whose PDF file is named by the project (<c>output: result.pdf</c>), which is written through
+    ///     the content scope, in the folder <c>p</c> with one Markdown file.
+    /// </summary>
+    /// <param name="folder">The scratch folder.</param>
+    /// <returns>The path of the project file.</returns>
+    private static string CreateProjectWithOutput(ScratchDirectory folder)
+    {
+        folder.WriteText("p/a.md", "# Intro\n\nHello world.\n");
+        return folder.WriteText("p/printmark.yaml", "printmark: 1\nfiles: [a.md]\noutput: result.pdf\n");
+    }
+
+    /// <summary>
+    ///     Test that a project's PDF file at a name that is a hard link is refused by a contained run (FileScope has no
+    ///     write at a hard-linked name there), leaves the other name as it was, and is still replaced as a name by a run
+    ///     that follows links.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsHardLinkedFile_WithinIsRefusedAndFollowReplacesTheName()
+    {
+        // Arrange: the project's output is a second name of another file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var other = folder.WriteText("p/other.pdf", "keep");
+        var output = LinkGate.Create(folder, LinkKind.HardLink, "p/result.pdf", "p/other.pdf");
+
+        // Act: a contained run, then a run that follows links
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+        var refusedContent = File.ReadAllText(other);
+        var followed = Run(project);
+
+        // Assert: the contained run refuses with the hard-link fault and changes neither name; the other run replaces the name
+        Assert.Equal(PathFault.HardLinkRefused, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("keep", refusedContent);
+        Assert.Equal(0, followed.ExitCode);
+        Assert.Equal("keep", File.ReadAllText(other));
+        Assert.StartsWith("%PDF", File.ReadAllText(output, System.Text.Encoding.Latin1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a project's PDF file at a name that is a symbolic link is refused by <c>--file-access block</c> and
+    ///     leaves the file that the link names as it was.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsSymbolicLink_BlockIsRefusedWithLinkRefused()
+    {
+        // Arrange: the project's output is a link to another file in the root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var target = folder.WriteText("p/other.pdf", "keep");
+        LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "p/other.pdf");
+
+        // Act
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "block", "--allow-root", folder.PathOf("p"));
+
+        // Assert
+        Assert.Equal(PathFault.LinkRefused, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("keep", File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that <c>--file-access within</c> writes a project's PDF file through a symbolic link to a file under a
+    ///     folder root: the link stays a link and the file that it names holds the PDF file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsSymbolicLinkInsideTheRoots_WithinWritesThroughAndKeepsTheLink()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var target = folder.WriteText("p/other.pdf", "old");
+        var link = LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "p/other.pdf");
+
+        // Act
+        var result = Run(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+
+        // Assert: the target holds the PDF file, and the name is still a link
+        Assert.Equal(0, result.ExitCode);
+        Assert.StartsWith("%PDF", File.ReadAllText(target, System.Text.Encoding.Latin1), StringComparison.Ordinal);
+        Assert.NotNull(new FileInfo(link).LinkTarget);
+    }
+
+    /// <summary>
+    ///     Test that <c>--file-access within</c> refuses a project's PDF file at a symbolic link whose target is outside
+    ///     every root, and leaves that file as it was.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsSymbolicLinkOutsideTheRoots_WithinIsRefused()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var target = folder.WriteText("outside/secret.pdf", "secret");
+        LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "outside/secret.pdf");
+
+        // Act
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+
+        // Assert: the scope refuses the target outside the roots, and the message names the path
+        Assert.Equal(PathFault.OutsideRoots, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("secret", File.ReadAllText(target));
+    }
+
+    /// <summary>
+    ///     Test that a project's PDF file at a symbolic link to a file that the run read is refused by the read set, also
+    ///     where <c>--file-access within</c> would write through the link, and that the input keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputIsSymbolicLinkToAnInput_WithinIsRefusedAndTheInputKeepsItsContent()
+    {
+        // Arrange: the output is a link to the Markdown input
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var input = folder.PathOf("p/a.md");
+        LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "p/a.md");
+
+        // Act
+        var result = Run(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+
+        // Assert: the file that the link names is a file that the run read, so nothing is written (the project loader
+        // finds it by file identity when the project is loaded, and the read set would find it when the output is committed)
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("also an input file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("# Intro\n\nHello world.\n", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that a project's PDF file at the file of a file root is refused (a file root is read-only) and the file
+    ///     keeps its content.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectOutputNamesTheFileOfAFileRoot_IsDeniedAndNothingIsChanged()
+    {
+        // Arrange: a folder root, and the file that the project names as its output as a file root inside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var project = CreateProjectWithOutput(folder);
+        var output = folder.WriteText("p/result.pdf", "keep");
+
+        // Act
+        var refused = RunRefused<PathAccessException>(project, "--allow-root", folder.PathOf("p"), "--allow-root", output);
+
+        // Assert
+        Assert.Equal(PathFault.Denied, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("keep", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that a project whose title makes a file name of more than 255 characters ends in the one message of
+    ///     FileScope and writes nothing, with the links followed (the default) and with a contained run.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompileCommand_Run_ProjectOutputNameOver255Characters_ReportsTooLongAndWritesNothing(bool contained)
+    {
+        // Arrange: the name of the PDF file comes from a title of 300 characters
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("p/a.md", "# Intro\n\nHello world.\n");
+        var project = folder.WriteText("p/printmark.yaml", $"printmark: 1\nfiles: [a.md]\noutput: \"{{title}}.pdf\"\nmetadata: {{title: {new string('T', 300)}}}\n");
+        string[] options = contained ? ["--file-access", "within", "--allow-root", folder.PathOf("p")] : [];
+
+        // Act
+        var refused = RunRefused<PathException>([project, .. options]);
+
+        // Assert: the fault is TooLong, the message names the name, and no PDF file or temporary file is left
+        Assert.Equal(PathFault.TooLong, refused.Fault);
+        Assert.Contains(new string('T', 300), refused.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(folder.PathOf("p"), "*.pdf"));
+        Assert.Empty(Directory.GetFiles(folder.PathOf("p"), ".fs-*"));
     }
 
     /// <summary>

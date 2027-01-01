@@ -77,8 +77,10 @@ file when the context has one (`--project` or a positional YAML file) and the Ma
 and `printmark help [topic]`), the table of the compile options (the Markdown and project file arguments, `--project`,
 `--output`, `--output-dir`, the document options `--title`, `--author`, `--subject`, `--keywords`, `--language`, and
 `--meta`, `--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, and `--attach-sources`), and
-the table of the general options (including the legacy `--result` alias, the `--depth` range 1 to 6, `--file-access`,
-and `--allow-root`) to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+the table of the general options (including the legacy `--result` alias and the `--depth` range 1 to 6) to `context`,
+with the two file access lines taken word for word from `FileAccessCommandLine.HelpLines` of FileScope (one format for
+the whole table, in a column as wide as the longest usage), and ends with `HelpCommand.Default.Footer`, the pointer to
+the help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
@@ -102,6 +104,8 @@ compilation are reported through the context and do not reach `Execute`.
 - **Validation** — `Program.Run` calls `Validation.Run(context)` when the `--validate` flag is set.
 - **CompileCommand** — `Program.Run` calls `CompileCommand.Run(context)` when no other action is requested, for Markdown
   files and for a project file alike.
+- **FileScope** — `PrintHelp` prints `FileAccessCommandLine.HelpLines`, the help lines of `--file-access` and
+  `--allow-root` (see *FileScope*, the Shared Package integration design).
 
 ### Callers
 
