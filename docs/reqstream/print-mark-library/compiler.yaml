@@ -1470,7 +1470,8 @@ sections:
               in ordinal order, with the name of its constant, its usual severity, whether strict mode makes its
               warnings errors, and a one-line meaning, and shall find the entry of a code by ordinal comparison without
               throwing for an unknown code. A code that the command-line tool reports (PM0054, added in 0.3.0) is in the
-              catalog like any other.
+              catalog like any other, and so are the codes for text inputs (the warning PM0055 that strict mode makes an
+              error and the note PM0056, added in 0.3.0).
             justification: |
               Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
               catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
@@ -1481,6 +1482,7 @@ sections:
               - DiagnosticCatalog_Find_KnownAndUnknownCodes
               - DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep
               - DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate
+              - DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAtTheEnd
 
           - id: PrintMark-Compiler-DiagnosticCodesEmitted
             title: >-
@@ -2085,3 +2087,58 @@ sections:
               every caller; the overrides and the token of the new overloads are both required for that reason.
             tests:
               - PrintMarkProject_Load_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads
+
+          - id: PrintMark-Compiler-TextDecoder
+            title: >-
+              The Compiler shall decode the bytes of a text input with one decoder that reads UTF-8 with or without a
+              byte order mark, converts UTF-16 and UTF-32 text with a byte order mark (in either byte order) without
+              the mark, and reports as its first fault the line and the byte offset (a byte order mark counts) of the
+              first byte that is invalid in the encoding, a NUL byte or another C0 control character other than tab,
+              line feed, carriage return, and form feed, or a character cut off at the end, with a hint for UTF-16 text
+              with alternating NUL bytes (and its byte order), for other NUL bytes, and for a code page, while the text
+              has U+FFFD for each invalid byte and keeps a control character as it was read.
+            justification: |
+              The rules of what counts as clean text must be the same for every input, so they live in one place that
+              the tests exercise directly: the mix of UTF-8 and UTF-16LE that PowerShell 5.1 writes, a NUL byte, a lone
+              invalid byte, every byte order mark, and the whitespace controls that are text.
+            tests:
+              - TextDecoder_Decode_Utf8_IsCleanWithAndWithoutAByteOrderMark
+              - TextDecoder_Decode_EmptyFile_IsCleanEmptyText
+              - TextDecoder_Decode_ValidUtf8FromAWrongCodePage_IsNotReported
+              - TextDecoder_Decode_ControlCharacters_OnlyTheWhitespaceOnesAreText
+              - TextDecoder_Decode_NulByte_KeepsTheCharacterInTheText
+              - TextDecoder_Decode_LoneInvalidByte_IsReportedAtItsLineAndOffsetAndReplaced
+              - TextDecoder_Decode_CharacterCutOffAtTheEnd_IsReported
+              - TextDecoder_Decode_LineOfAFault_CountsEachKindOfLineBreakOnce
+              - TextDecoder_Decode_Utf8ThenUtf16Le_IsReportedWithAUtf16LeHint
+              - TextDecoder_Decode_Utf8ThenUtf16LeWithAMark_IsReportedAtTheMark
+              - TextDecoder_Decode_Utf16WithoutAMark_IsReportedWithTheByteOrder
+              - TextDecoder_Decode_ScatteredNulBytes_GetTheBinaryHint
+              - TextDecoder_Decode_EscapeCharacter_HasNoHint
+              - TextDecoder_Decode_WideTextWithAByteOrderMark_IsConverted
+              - TextDecoder_Decode_Utf16TextThatIsNotClean_IsReportedWithItsOffset
+              - TextDecoder_Decode_Utf32_ReportsAValueThatIsNotACharacter
+              - TextDecoder_Decode_Utf16Fault_CountsTheLineOfTheUnits
+              - TextDecoder_ToDiagnostic_Fault_IsAWarningAtTheFileOrAtTheGivenPlace
+              - TextDecoder_Decode_Stream_MatchesTheBytes
+
+          - id: PrintMark-Compiler-TextSources
+            title: >-
+              The Compiler shall read a Markdown file (`MarkdownSource.FromFile` and `FromResource`) and a theme
+              (`ThemeSource.FromFile`, `FromStream`, and `FromHostFile`) through the decoder and report what it found
+              with the diagnostics of the compilation that uses the source: the warning PM0055 (a strict project makes
+              it an error) at the file and the line of the fault, or the note PM0056 for a converted file, in front of
+              the diagnostics of the parse; the text of a file that is not clean is still compiled, a severity override
+              for PM0055 or PM0056 applies like it does to any code, and a source made from a string reports nothing.
+            justification: |
+              A source that is read from a file is the place where the bytes are known; the text of the source cannot
+              carry them, so the factory keeps the finding and the compilation reports it, whatever scope or resolver
+              read the file.
+            tests:
+              - PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf
+              - PrintMarkCompiler_Compile_NulByteOrInvalidByte_IsReportedAtItsLine
+              - PrintMarkCompiler_Compile_WideFileWithAByteOrderMark_IsConvertedWithANote
+              - PrintMarkCompiler_Compile_MarkdownSourceFromAResolver_IsCheckedLikeAFile
+              - ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules
+              - ThemeSource_FromHostFile_IsDecodedAndStillApplies
+              - PrintMarkCompiler_Compile_SeverityOverrides_ApplyToTheTextCodes

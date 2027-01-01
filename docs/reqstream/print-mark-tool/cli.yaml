@@ -103,6 +103,19 @@ sections:
               - PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing
               - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
 
+          - id: PrintMark-Cli-TextInputs
+            title: >-
+              The Cli subsystem shall report the text inputs that the library finds not to be valid UTF-8 text (PM0055)
+              with the file, the line, and the byte offset, shall fail a run with `--strict` that has one, and shall
+              print the note for a converted file (PM0056) without failing the run.
+            justification: |
+              The decision is the library's; the subsystem makes it visible on the command line, where a build script
+              sees the exit code, and keeps the PDF file when the run is not strict.
+            children:
+              - PrintMark-CompileCommand-TextInputs
+            tests:
+              - PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun
+
           - id: PrintMark-Cli-CompileOptions
             title: >-
               The Cli subsystem shall apply the title, author, subject, keywords, and language of the command line

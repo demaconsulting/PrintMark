@@ -333,3 +333,8 @@ the error for the named theme says `is also an input file named on the command l
 says `was not written because it is a file that the run read`, and the one for the log says log file; no PDF file is
 written for the two output runs, and both theme files keep their text. This scenario is tested by
 `CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.
+
+The text inputs (`PM0055` and `PM0056`, `PrintMark-Cli-TextInputs`) are verified by the unit scenarios of the
+CompileCommand class and by the system test `PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun`
+(see *PrintMarkTool System Verification*): the subsystem only prints what the library reports and maps strict mode to
+the exit code.

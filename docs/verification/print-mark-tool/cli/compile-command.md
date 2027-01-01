@@ -689,3 +689,27 @@ that hold a space give no `PM0054`. This scenario is tested by
 warning and the run exits with code 0; `--severity PM0054=error` makes it an error, exits with code 1, and writes no
 file; `--severity PM0054=info` prints it as a note. This scenario is tested by
 `CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt`.
+
+**CompileCommand_Run_MarkdownThatMixesUtf8AndUtf16_WarnsAndStillWritesThePdf** (`PrintMark-CompileCommand-TextInputs`):
+The Markdown file of the issue (UTF-8 with a byte order mark, then UTF-16LE) is read by the library, and the run prints
+a warning `report.md:2: PM0055` with the byte offset and the UTF-16LE hint on the error channel, exits with code 0, and
+writes the PDF file. This scenario is tested by
+`CompileCommand_Run_MarkdownThatMixesUtf8AndUtf16_WarnsAndStillWritesThePdf`.
+
+**CompileCommand_Run_StrictMakesTheEncodingWarningAnErrorAndSeverityOverridesIt**: With `--strict` the warning is an
+error, the run exits with code 1 and writes no file (for Markdown files and for a project); `--severity PM0055=info`
+beats `--strict` and prints a note with exit code 0; `--severity PM0055=error` fails a run that is not strict. This
+scenario is tested by `CompileCommand_Run_StrictMakesTheEncodingWarningAnErrorAndSeverityOverridesIt`.
+
+**CompileCommand_Run_NulOrInvalidByte_IsReportedAtItsLineInStrictMode**: A NUL byte and a lone invalid byte on line 3
+are reported as `a.md:3: PM0055` with the byte offset, and fail a strict run. This scenario is tested by
+`CompileCommand_Run_NulOrInvalidByte_IsReportedAtItsLineInStrictMode`.
+
+**CompileCommand_Run_Utf16WithAByteOrderMark_IsConvertedWithANote**: UTF-16LE and UTF-16BE files with a byte order mark
+are converted: the run prints the note `PM0056` on the output channel, exits with code 0 also with `--strict`, and
+writes the PDF file. This scenario is tested by `CompileCommand_Run_Utf16WithAByteOrderMark_IsConvertedWithANote`.
+
+**CompileCommand_Run_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndFailsAStrictRun**: A fence on line 3 that includes
+the log of the issue is reported as `guide.md:3: PM0055: The included file 'build.log' ...` (a warning, exit code 0,
+PDF file written) and fails a strict run with no PDF file. This scenario is tested by
+`CompileCommand_Run_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndFailsAStrictRun`.

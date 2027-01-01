@@ -203,8 +203,12 @@ PrintMark does not use these features and does not claim them.
 - **The banned-API rule.** The library project and the tool project set
   `<FileScopeBannedApis>true</FileScopeBannedApis>`, which adds the list that FileScope ships
   (`BannedSymbols.FileScope.txt`) to the Microsoft.CodeAnalysis.BannedApiAnalyzers package (rule RS0030, an error in the
-  build). The list bans the System.IO file-system access that bypasses a scope, so the projects keep no list of their
-  own and have no suppression: every file and path operation goes through a scope. The test projects do not enable the
+  build). The list bans the System.IO file-system access that bypasses a scope, so every file and path operation goes
+  through a scope. Since 0.3.0 the projects also keep a list of their own, `src/BannedSymbols.Text.txt`, that bans the
+  reads that decode text without `TextDecoder` (`StreamReader`, `Scope.ReadAllText`, `Scope.TryReadAllText`,
+  `Scope.ReadText`, and `Encoding.GetString`), so that no text input can skip the check for a file that is not valid
+  UTF-8; the only suppressions are in `TextDecoder.cs` and in the self-test, which reads the log that the tool wrote
+  itself. The test projects do not enable the
   list; they use `ScratchDirectory` and the other helpers where practical, and the System.IO APIs for reading back what
   the code under test wrote.
 - **Test helpers.** The tests use `ScratchDirectory.Create` for their temporary folders and its `Write`, `WriteText`,

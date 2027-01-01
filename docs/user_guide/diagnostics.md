@@ -25,7 +25,8 @@ In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
 of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a fence that
-includes a file and cannot be shown as asked (`PM0053`), a picture that lost its vector drawing and is drawn as pixels
+includes a file and cannot be shown as asked (`PM0053`), a text input that is not valid UTF-8 (`PM0055`), a picture that
+lost its vector drawing and is drawn as pixels
 (`PM0038`), an option of a picture that does nothing (`PM0044`), a character that no font has (`PM0035`), text that is
 clipped or a signer block that cannot be placed (`PM0022`), a cross-reference that cannot be resolved (`PM0039`,
 `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a weight or slant that a style of the
@@ -140,6 +141,8 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
 | `PM0053` | Warning (Error, strict) | A fence with `include=` is not shown as asked: file, body, `lines`, or language |
 | `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
+| `PM0055` | Warning (Error, strict) | A text input is not valid UTF-8 or has a NUL or control character (0.3.0) |
+| `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
 
 ## What to Do
 
@@ -188,6 +191,33 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   are plain text. It is a warning, and an error in a strict build, so a listing that is not what it says fails the
   build. The same mistakes in the `files` of a project are `PM0012`, at the line of the entry, see *Typed Files* in
   *Project Files*.
+- `PM0055` is reported for a text input that is not clean UTF-8 text: a Markdown file (and its front matter), a
+  metadata file, a project file, a theme file, a code or text file that a project lists, or a file that a fence with
+  `include=` shows. The bytes are not valid UTF-8, the text has a NUL byte or another control character below U+0020
+  (tab, line feed, carriage return, and form feed are text), or the file mixes encodings, such as UTF-8 text followed
+  by UTF-16LE text. It is a warning, and an error in a strict build. The message names the file, the line, and the
+  byte offset of the first offending byte (counted from the start of the file, a byte order mark included), and says
+  what the bytes look like when the pattern is clear:
+
+  ```text
+  Warning: BuildInformation/tools_validate.md:3: PM0055: Input file 'BuildInformation/tools_validate.md' is not valid
+  UTF-8 text: it has a NUL byte at line 3, byte offset 142; the text looks like UTF-16LE (alternating NUL bytes). Save
+  the file as UTF-8.
+  ```
+
+  The usual cause is a script under Windows PowerShell 5.1 that wrote a file with `Out-File -Encoding UTF8` (UTF-8 with
+  a byte order mark) and appended to it with `>>`, which writes UTF-16LE: save every part of the file as UTF-8 (in
+  PowerShell 7 `>>` writes UTF-8; in Windows PowerShell 5.1 use `Out-File -Append -Encoding UTF8`). Another cause is a
+  tool log with terminal color codes (the control character ESC) or a file in a code page such as Windows-1252 (a lone
+  byte that is not UTF-8). For an `include=`, the warning is at the file and the line of the fence and names the
+  included file and the line and byte offset in it. The PDF file is still made: each invalid byte is a replacement
+  character (U+FFFD), and a NUL or control character is kept as it was read. Text that is valid UTF-8 but was decoded
+  with the wrong code page earlier in a pipeline (`âœ“` where a check mark was meant) cannot be told from correct
+  text and is not reported.
+- `PM0056` is a note: a file that starts with a UTF-16 or UTF-32 byte order mark, and is clean text in that encoding,
+  was converted and is read correctly. Save it as UTF-8 to avoid the conversion. A file that has such a mark and is not
+  clean text in that encoding is `PM0055`. Like every code, both can be given another level with `--severity`, see
+  *Severity Overrides*.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of

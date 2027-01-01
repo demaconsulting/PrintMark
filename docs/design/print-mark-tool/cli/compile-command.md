@@ -74,7 +74,10 @@ Steps:
    matter of the files as the metadata of the document (the same lowest level of metadata as in a project), so that the
    options only add what the files cannot say.
 5. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
-   the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
+   the scope, decoded by the library's `TextDecoder`, which reports a file that is not clean text as `PM0055` and a
+   converted UTF-16 file as `PM0056`; both are printed with the other diagnostics and `--strict` takes the other path
+   of step 4, where the loader reads the files and strict mode makes `PM0055` an error).
+   The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
 6. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
    through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
    diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for

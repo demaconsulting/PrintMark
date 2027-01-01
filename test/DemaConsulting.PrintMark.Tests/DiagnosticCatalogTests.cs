@@ -202,7 +202,30 @@ public partial class DiagnosticCatalogTests
         Assert.False(info.EscalatesInStrict);
         Assert.False(info.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
-        Assert.Same(info, DiagnosticCatalog.All[^1]);
+        Assert.Same(info, DiagnosticCatalog.All[^3]);
+    }
+
+    /// <summary>
+    ///     Test that the codes added in 0.3.0 for text inputs (<c>PM0055</c>, <c>PM0056</c>) are the last entries of the
+    ///     catalog: the warning that strict mode escalates, and the note that it never does.
+    /// </summary>
+    [Fact]
+    public void DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAtTheEnd()
+    {
+        // Act: look up the two codes
+        var notUtf8 = DiagnosticCatalog.Find(DiagnosticCodes.TextNotUtf8);
+        var converted = DiagnosticCatalog.Find(DiagnosticCodes.TextConverted);
+
+        // Assert: appended after the released codes, a Warning that escalates and an Info that does not, neither retired
+        Assert.NotNull(notUtf8);
+        Assert.NotNull(converted);
+        Assert.Equal(("PM0055", nameof(DiagnosticCodes.TextNotUtf8), DiagnosticSeverity.Warning, true), (notUtf8.Code, notUtf8.Name, notUtf8.DefaultSeverity, notUtf8.EscalatesInStrict));
+        Assert.Equal(("PM0056", nameof(DiagnosticCodes.TextConverted), DiagnosticSeverity.Info, false), (converted.Code, converted.Name, converted.DefaultSeverity, converted.EscalatesInStrict));
+        Assert.False(notUtf8.IsRetired);
+        Assert.False(converted.IsRetired);
+        Assert.DoesNotContain(ReleasedCodes, released => released.Code is "PM0055" or "PM0056");
+        Assert.Same(notUtf8, DiagnosticCatalog.All[^2]);
+        Assert.Same(converted, DiagnosticCatalog.All[^1]);
     }
 
     /// <summary>

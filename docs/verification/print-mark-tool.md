@@ -864,3 +864,11 @@ is run as a process on a document with a picture, with `--log` naming the pictur
 code is 1, the message says that the PDF file was written and only the log was refused, the console has the result line,
 the picture is unchanged, and no temporary file is left. This scenario is tested by
 `PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog`.
+
+**PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun** (`PrintMark-Tool-TextInputs`): the tool is run
+as a process on the Markdown file that Windows PowerShell 5.1 leaves when it appends to a UTF-8 file with a byte order
+mark (UTF-8 text, then UTF-16LE): it prints the warning `report.md:2: PM0055` with the byte offset 14 and the UTF-16LE
+hint, exits with 0, and writes the PDF file; with `--strict` (for the file and for a project that lists it) it prints
+an error, exits with 1, and writes no file; a UTF-16LE file with a byte order mark is converted with the note `PM0056`,
+exits with 0 also with `--strict`, and writes the PDF file. This scenario is tested by
+`PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun`.

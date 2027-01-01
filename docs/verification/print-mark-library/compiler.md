@@ -799,8 +799,12 @@ removed without a named test failing is a failure of the verification.
   warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
   the flag in its entry; no note has the flag.
 - `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the last entry,
-  is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and is not retired.
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the third entry
+  from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and is
+  not retired.
+- `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAtTheEnd` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
+  (`TextNotUtf8`, a Warning that escalates in strict mode) and `PM0056` (`TextConverted`, an Info that never escalates)
+  are the last two entries, are not among the codes released through 0.2.0, and are not retired.
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
@@ -940,6 +944,57 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
+
+#### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
+
+The decoder (`PrintMark-Compiler-TextDecoder`) is tested directly with bytes, and every kind of input is tested through
+the public API with real files in a scratch folder, so that no read site is left to review alone. The build itself is a
+check that no read site bypasses the decoder: a direct `StreamReader`, `Scope.ReadAllText`, or `Encoding.GetString` is
+an RS0030 error (`src/BannedSymbols.Text.txt`); a probe of each banned call was compiled once to see the error, and
+the file was removed.
+
+- `TextDecoder_Decode_*` (`PrintMark-Compiler-TextDecoder`): clean UTF-8 with and without a byte order mark (no mark in
+  the text), an empty file, UTF-8 that is valid but was decoded with a code page earlier (not reported), each control
+  character below U+0020 (tab, line feed, form feed, and carriage return are text; NUL, SOH, backspace, vertical tab,
+  shift out, ESC, and unit separator are faults at their offset; DEL is text), a NUL that stays in the text, a lone
+  invalid byte (line, offset with a byte order mark counted, U+FFFD in the text, the code page hint), a character cut
+  off at the end, the line count of a carriage return alone, a line feed, and a pair, the file of the issue (UTF-8 with
+  a mark, then UTF-16LE: the fault is the first NUL at line 2, byte offset 14, with the UTF-16LE hint), the same with a
+  UTF-16LE mark in the middle (the fault is the byte 0xFF), UTF-16 without a mark in both byte orders (the hint names
+  the byte order), scattered NUL bytes (the binary hint), ESC (no hint), UTF-16LE, UTF-16BE, UTF-32LE, and UTF-32BE with
+  a mark (converted, no fault, the text without the mark, the note), UTF-16 that is not clean (a NUL, an unpaired high
+  surrogate, an unpaired low surrogate, and a byte left over), UTF-32 with a value past U+10FFFF, the line of a fault in
+  UTF-16, the text of the diagnostics (a file and at a given place), and a stream read from its position.
+- `PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf`
+  (`PrintMark-Compiler-TextSources`): the file of the issue read by `MarkdownSource.FromFile` compiles to a PDF file
+  with success, and the one `PM0055` warning names the file, line 2, and the byte offset, with the UTF-16LE hint.
+- `PrintMarkCompiler_Compile_NulByteOrInvalidByte_IsReportedAtItsLine`: a NUL byte and a lone invalid byte on line 3 are
+  reported at line 3 and byte offset 8 with their reason; only the invalid byte is U+FFFD in the text of the source.
+- `PrintMarkCompiler_Compile_WideFileWithAByteOrderMark_IsConvertedWithANote`: UTF-16LE and UTF-16BE files with a mark
+  are read correctly (the text of the source is the text written) with the note `PM0056` and no warning; a UTF-8 file
+  with a mark has neither.
+- `PrintMarkCompiler_Compile_MarkdownSourceFromAResolver_IsCheckedLikeAFile`: `MarkdownSource.FromResource` over a
+  `MemoryResources` reports the same warning at the name of the resource.
+- `PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile`
+  (`PrintMark-MarkdownParser-IncludeText`): a fence on line 3 that includes the file of the issue gives the warning at
+  the Markdown file and line 3 that names the included file, line 2, and byte offset 14, and the PDF file is made.
+- `MarkdownParser_Parse_IncludeFence_ConvertsUtf16AndEscalatesABadFileInStrictMode`: an included UTF-16LE file with a
+  mark is shown correctly with a note at its fence, and the bad included file is a warning, and an error when the links
+  are strict.
+- `PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict`
+  (`PrintMark-ProjectLoader-TextInputs`): a project that lists the file of the issue has a warning, and an error in a
+  strict project, at the Markdown file and line 2; the warning project still compiles.
+- `PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry`: a text file with a NUL byte is reported at the
+  entry in the project file (line 4) and the message names the file and its own line and offset.
+- `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported` (`PrintMark-ThemeLayers-TextInputs`): a metadata file, a
+  theme file, and the project file itself with an invalid byte in a comment are each a warning that names the kind of
+  file and line 1, and the project has no error.
+- `ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules` and
+  `ThemeSource_FromHostFile_IsDecodedAndStillApplies`: a theme file with an invalid byte is a warning at the name of the
+  theme, a UTF-16LE theme with a mark in a stream is converted with a note, and a host theme that is not clean text
+  still applies (no error).
+- `PrintMarkCompiler_Compile_SeverityOverrides_ApplyToTheTextCodes`: a severity override raises `PM0055` to an error
+  (the compilation fails) and `PM0056` to a warning, and lowers `PM0055` to a note that does not fail.
 
 #### Cancellation and progress (`PrintMarkCompilerCancellationTests.cs` and `CompileControlTests.cs`)
 

@@ -4,6 +4,9 @@ PrintMark parses CommonMark with strikethrough, superscript and subscript, autol
 definition lists, task lists, footnotes, fenced divs, TeX math, and a YAML front matter block. This chapter lists what
 is rendered and how, and the small extensions for figures, diagrams, code blocks, and notes. Anything else falls back to
 readable text and is reported with a diagnostic, so a build never fails because of the content of a Markdown file.
+Markdown files are read as UTF-8 (a byte order mark is fine; UTF-16 and UTF-32 files with one are converted). A file
+that is not valid UTF-8, has a NUL or control character, or mixes encodings is reported as `PM0055` at its line and byte
+offset, see *Diagnostics*.
 
 ## Supported Constructs
 
@@ -710,7 +713,9 @@ numbers the first line that is shown 10). The fence must have no body. Everythin
 at the line of the fence, and an error in a strict project: a body (it is ignored), a file that is missing or refused
 (the block is left out), a `lines` that is not a list of ranges or that chooses no line (the whole file is shown), a
 range that runs past the end of the file (it is cut there), and a language that the highlighter does not know (the lines
-are shown as plain text). To list a whole file as a part of the document, see *Project Files*.
+are shown as plain text). The included file is read as UTF-8 text like every input: one that is not valid UTF-8, or
+has a NUL or control character, is a `PM0055` warning at the fence that names the included file (see *Diagnostics*).
+To list a whole file as a part of the document, see *Project Files*.
 
 ## Admonitions
 

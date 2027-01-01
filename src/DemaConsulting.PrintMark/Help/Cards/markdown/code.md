@@ -95,7 +95,8 @@ A bare word switches an option on; `=false`, `=no`, `=off`, and `=0` switch it o
 path starts at the folder of the Markdown file and is read through the file scope. The fence must have no body (a body
 is ignored and reported), the file is never parsed (no recursion, even for a Markdown file), and without a language
 word the extension of the file chooses it. `lines` takes one-based ranges; a bad one shows the whole file, and one that
-runs past the end is cut there. A missing or refused file leaves the block out. Each of these is `PM0053`, and the
+runs past the end is cut there. A missing or refused file leaves the block out. Each of these is `PM0053`, and a file
+that is not valid UTF-8 text is `PM0055` at the fence and names the file, and the
 other options of a fence apply, `start` and `highlight` counting the lines that are shown. A part of a project can list
 a whole file too, see [[project/typed-files]].
 

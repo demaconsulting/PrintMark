@@ -701,7 +701,8 @@ public sealed class PrintMarkCompiler
         }
 
         control.Check();
-        var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
+        var diagnostics = new List<Diagnostic>(sources.SelectMany(source => source.ReadFindings));
+        diagnostics.AddRange(parsed.Diagnostics);
 
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
         // lowest level of a project, read the same way); the options still win over it, as they win over a project

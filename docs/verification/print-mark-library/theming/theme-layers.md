@@ -153,3 +153,9 @@ read through anything but the host scope, is a failure too.
   content scope itself.
 - `ThemeAssets_In_OverMemoryResources_ReadsThemeReferencesFromTheFolderAndTheRestFromMemory`: layered over files held in
   memory, the registered reference comes from the folder and the rest from memory.
+- `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported`,
+  `ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules`, and
+  `ThemeSource_FromHostFile_IsDecodedAndStillApplies` (`PrintMark-ThemeLayers-TextInputs`, in
+  `PrintMarkCompilerTextEncodingTests.cs`): a theme file of a project, a theme source read from a file, and a host theme
+  with an invalid byte are each a `PM0055` warning at the theme; a UTF-16LE theme with a mark in a stream is converted
+  with the note `PM0056`; a host theme that is not clean text still applies and the project has no error.

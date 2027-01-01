@@ -48,6 +48,14 @@ error is the same "was not found" text with the hint, because the base and not t
 really outside the roots (no such file beside the defaults file, or one that is outside the roots as well) keeps the
 "cannot be read: ... outside the allowed roots" error.
 
+Every text that `ReadText` returns is decoded by `TextDecoder` from the bytes that `Scope.TryReadAllBytes` gives (the
+project file, a defaults file and the project file of its frame, a metadata file, a Markdown file, and a code or text
+file of a part; see *Text inputs* of the Compiler design). A file that is not clean UTF-8 text adds `PM0055` to the
+diagnostics of the load, and a converted UTF-16 or UTF-32 file adds the note `PM0056`: in the file at the line of the
+fault, or, for a code or text file of a part, at the entry in the project file that lists it with the file named in the
+message. The text is still used, with U+FFFD for each invalid byte, so the load goes on; strict mode and the severity
+overrides then apply to the codes like to any other diagnostic of the load.
+
 ##### Build (private)
 
 `Build` is the one staged pipeline behind both kinds of load; it is kept in one place so that every project is read,

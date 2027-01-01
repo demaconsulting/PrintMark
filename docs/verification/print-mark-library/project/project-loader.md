@@ -348,3 +348,11 @@ reached at the named point, the token stays live, and the tests fail.
   `ProjectLoader_LoadFiles_SeverityOverride_IsApplied` (`PrintMark-ProjectLoader-SeverityOverrides`): the key of an
   inline frame and of the shared project that a frame names raises an unknown key to an error, the host lowers it again;
   a list of Markdown files takes the overrides of the host and still keeps the error of a missing file.
+- `PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict`,
+  `PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry`, and
+  `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported` (`PrintMark-ProjectLoader-TextInputs`, in
+  `PrintMarkCompilerTextEncodingTests.cs`): a Markdown file of the issue is a `PM0055` warning at its file and line 2,
+  and an error in a strict project (the project has errors); a text file with a NUL byte is reported at its entry in the
+  project file with the file named; a metadata file, a theme file, and the project file with an invalid byte are each a
+  warning that names the kind of file and line 1. Every kind of text that the loader reads goes through `ReadText` and
+  the decoder.

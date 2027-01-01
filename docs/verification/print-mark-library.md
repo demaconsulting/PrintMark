@@ -2101,3 +2101,23 @@ calls them as such a program does, through a scratch folder and a real trusted s
 
 The unit requirements (`PrintMark-Compiler-BinaryCompatibility-*`) are proven by the unit tests of the Compiler
 (`PrintMarkCompilerBinaryCompatibilityTests.cs`), not by this scenario.
+
+#### Text inputs
+
+The scenarios are in `PrintMarkLibraryTextInputsTests.cs`, through the public API with real files in a scratch folder
+and a trusted scope (`PrintMark-Lib-TextInputs`).
+
+- `PrintMarkLibrary_TextInputs_EveryKindOfInput_ReportsItsEncodingDefectAtItsFileAndLine`: a project reads a Markdown
+  file with an invalid byte on line 6 and a fence on line 3 that includes a log of UTF-8 then UTF-16LE, a text file
+  with a NUL byte that is listed on line 8 of the project file, a metadata file and a theme file with an invalid byte
+  in a comment on line 1, and a UTF-16LE Markdown file with a byte order mark. The compilation succeeds and makes a PDF
+  file; it has exactly five `PM0055` warnings, at `a.md` line 3 (naming `inc.log`, its line 2), `a.md` line 6,
+  `meta.yaml` line 1, `printmark.yaml` line 8, and `t.yaml` line 1, and one `PM0056` note for the UTF-16 file.
+- `PrintMarkLibrary_TextInputs_StrictProject_MakesEveryLoadedDefectAnError`: the same project with `strict: true` has
+  four `PM0055` errors (the include is read when the project is compiled), the project has errors, and the converted
+  file is still a note.
+
+The unit requirements (`PrintMark-Compiler-TextDecoder`, `PrintMark-Compiler-TextSources`,
+`PrintMark-MarkdownParser-IncludeText`, `PrintMark-ProjectLoader-TextInputs`, and `PrintMark-ThemeLayers-TextInputs`)
+are proven by the unit tests (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`), not by these
+scenarios.

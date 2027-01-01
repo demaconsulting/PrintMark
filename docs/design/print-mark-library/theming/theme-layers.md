@@ -73,7 +73,11 @@ would be a defect of the product.
 ##### ThemeLayers.FromText(text, name, diagnostics) and LoadFile(scope, path, resourcePaths, diagnostics)
 
 `FromText` reads theme text. `LoadFile` reads a theme file through the file scope (see *FileScope Integration Design*),
-so that access is decided by the scope, and then follows its `extends`. Both check that the map starts with
+so that access is decided by the scope, and then follows its `extends`. `TryRead` gets the bytes with
+`Scope.TryReadAllBytes` and decodes them with `TextDecoder`: a file that is not clean UTF-8 text adds `PM0055`, and a
+converted UTF-16 or UTF-32 file adds the note `PM0056`, at the theme file (a warning; the text is still used), to the
+diagnostics or to the separate list that `ThemeSource.FromHostFile` gives it, so that a finding never makes the file
+unusable. Both check that the map starts with
 `printmark-theme: 1` and drop the keys of the header (`printmark-theme`, `extends`, `name`) from the tree. A file that
 is missing, cannot be read, has no header of this version, is not a map, or that the YAML reader rejects gives no tree
 and an error. Theme text has no file to resolve a name against, so `FromText` accepts only `extends: default` (the
@@ -88,7 +92,8 @@ extends itself, themes that extend each other, and a chain that has reached `Max
 ##### ThemeLayers.FromSource(source, resolver, resourcePaths, diagnostics) and FromSources(sources, resolver, resourcePaths, diagnostics)
 
 `FromSource` reads a theme that the caller holds as a `ThemeSource` (see *Compiler Design*) and makes it a layer like a
-theme file that lies in the `BaseFolder` of the source. It calls `FromText` with the text and the name of the source, so
+theme file that lies in the `BaseFolder` of the source. It first reports the `ReadFindings` of the source (`PM0055` or
+`PM0056` from the decoder that the factory used). It calls `FromText` with the text and the name of the source, so
 the header, the shape, and the `extends` rules are those of `FromText` (which is not changed). `FromText` stays silent
 about text that holds nothing (empty, white space, or only comments: the YAML reader reads no node and has nothing to
 report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds a

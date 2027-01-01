@@ -11,7 +11,8 @@ files that a load and a compilation read), `GeneratedParts.cs` (the parts that t
 and the public supporting types that it accepts and returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme
 given as text), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and `DiagnosticSeverity.cs` (the report types),
 `DiagnosticCodes.cs` (the stable codes of all stages), and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the
-description of each code), and `SeverityPolicy.cs` (the final pass that applies the per-code severity overrides).
+description of each code), `SeverityPolicy.cs` (the final pass that applies the per-code severity overrides), and
+`TextDecoder.cs` (the one decoder of the bytes of every text input).
 
 ### Purpose
 
@@ -65,16 +66,21 @@ All public types are immutable and safe to share between threads.
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
   null, may be empty); `Location` (the name as a logical location: a rooted name has the root as its folder and its file
-  name); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark;
-  `FromResource(resolver, reference, referrer)` reads UTF-8 (at most 16 MiB) through a resolver and names the source by
-  the location where the resource was found, so the pictures of that Markdown are looked for next to it.
+  name); `FromFile(scope, path)` reads the bytes through the scope that the caller supplies and decodes them with
+  `TextDecoder` (UTF-8, a byte order mark honored, UTF-16 and UTF-32 with a mark converted, see *Text inputs*);
+  `FromResource(resolver, reference, referrer)` reads at most 16 MiB through a resolver, decodes the bytes the same way,
+  and names the source by the location where the resource was found, so the pictures of that Markdown are looked for
+  next to it. An internal `ReadFindings` list holds the diagnostic that the decoding produced (PM0055 or PM0056), which
+  `CompileCore` reports in front of the diagnostics of the parse.
 - `ThemeSource` (record): `Name` (not null, empty, or white space; the `Source` of every diagnostic of the theme),
   `Text` (not null; the YAML of a theme file, may be empty, which is reported when the theme is applied), `BaseFolder`
   (an `init` property, not null, empty by default; the folder, a location in the resolver, that the fonts and images of
   the theme are looked for in), and `Resources` (an `init` property, null by default: the resolver that this theme's
   fonts, images, and templates are read through, when the theme brings its own, for example in memory).
-  `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the stream open; `FromFile(scope, path)`
-  reads UTF-8 through the scope, sets `BaseFolder` to the folder of the path, and sets `Resources` to the scope.
+  `FromStream(name, stream)` decodes the rest of the stream with `TextDecoder` and leaves the stream open;
+  `FromFile(scope, path)` reads the bytes through the scope and decodes them the same way, sets `BaseFolder` to the
+  folder of the path, and sets `Resources` to the scope. An internal `ReadFindings` list holds the diagnostic of the
+  decoding (PM0055 or PM0056), which `ThemeLayers.FromSource` reports when the theme is applied.
   `FromHostFile(hostScope, path)` refers to a theme file that the invoker chose (a host input): it reads the file now
   through the host scope, sets `Name` to the path and `BaseFolder` to its folder, and does not throw for a file that is
   missing or refused (the problem is kept, internally, and reported as PM0012 when the theme is applied); it also keeps
@@ -99,8 +105,10 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0054`
-  (`PM0054`, `OutputLooksLikeTemplate`, added in 0.3.0, is reported by the command-line tool, not by this unit).
+- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0056`
+  (`PM0054`, `OutputLooksLikeTemplate`, added in 0.3.0, is reported by the command-line tool, not by this unit;
+  `PM0055`, `TextNotUtf8`, a warning that strict mode escalates, and `PM0056`, `TextConverted`, a note, added in 0.3.0,
+  are reported for text inputs).
   The promise for every release is that a code is never renumbered, never reused for another kind of problem, and never
   removed; a retired code (`PM0008`, `UnencodableCharacter`) stays defined and is marked `[Obsolete]`, a new code is
   added at the end, and the message of a diagnostic, unlike its code, may be reworded. Every producing unit names a code
@@ -314,6 +322,47 @@ With `attachments: sources` (`AttachSources`) `CollectAttachments` embeds the or
 `Content` of a listing (described as "Listing source", the media type from the name) as it embeds Markdown ("Markdown
 source"), and nothing for a figure, whose source has no text; the picture file is not an attachment.
 
+#### Text inputs (`TextDecoder`)
+
+Every text input is turned into a string by `TextDecoder.Decode(bytes)` (or `Decode(stream)`), and by nothing else: a
+banned-API list (`src/BannedSymbols.Text.txt`, enforced by the banned-API analyzer of both projects) makes a direct
+`StreamReader`, `Scope.ReadAllText`, `Scope.TryReadAllText`, or `Encoding.GetString` call a build error, and only
+`TextDecoder.cs` suppresses it. The sites are `MarkdownSource.FromFile` and `FromResource`, `ThemeSource.FromFile`,
+`FromStream`, and `FromHostFile` (through `ThemeLayers.TryRead`), `IncludeReader.TryRead`, `ProjectLoader.ReadText` (the
+project file, a defaults file and the project file of its frame, a metadata file, a Markdown file, and a code or text
+file of a part), and `ThemeLayers.TryRead` (a theme file and its `extends` chain). The decision never looks at a path.
+
+The decoder returns a `TextDecoding`: the `Text`, the `Encoding` that was read (`UTF-8`, `UTF-16LE`, `UTF-16BE`,
+`UTF-32LE`, `UTF-32BE`), and the first `TextFault` (line, byte offset, reason, hint) or null.
+
+1. A UTF-32 byte order mark (`FF FE 00 00`, `00 00 FE FF`) or a UTF-16 one (`FF FE`, `FE FF`) selects that encoding
+   (`FF FE 00 00` needs a length that is a multiple of four, else it is UTF-16LE). The text is decoded without the mark
+   by the encoding with the replacement fallback, and the units are checked: a NUL or other C0 control character (below
+   U+0020 except tab, line feed, form feed, and carriage return), an unpaired surrogate, a UTF-32 value that is not a
+   Unicode character, or bytes that end inside a unit are the fault.
+2. Any other file is UTF-8 after an optional `EF BB BF` (skipped, not part of the text). The text is decoded with the
+   replacement fallback (each invalid sequence is U+FFFD, as the readers before 0.3.0 did). The fault is the first byte
+   that is a forbidden C0 control character (bytes below 0x80 are whole characters) or where `Rune.DecodeFromUtf8`
+   reports invalid data or (at the end) a cut-off character. NUL and control characters stay in the text as read.
+3. The line of the fault counts a line feed, a carriage return not followed by a line feed, and a pair once each, before
+   the offending byte; the byte offset is from the start of the file, the byte order mark counted.
+4. The hint is chosen from the bytes of a UTF-8 fault: with NUL bytes and at least 20 percent of the bytes from the
+   first NUL on being NUL, 90 percent of them at the same parity, the text "looks like UTF-16LE" (the last NUL at the
+   end of the text), "UTF-16BE" (the last NUL before the last character), or "UTF-16" (alternating NUL bytes); with
+   other NUL bytes the file "may be binary, or UTF-16 or UTF-32 text without a byte order mark"; with no NUL byte and an
+   invalid byte it "may be text in a code page such as Windows-1252"; a control character other than NUL has no hint.
+   The parity is taken from the first NUL, never from the start of the file, because UTF-8 text may come first.
+
+`TextDecoding.ToDiagnostic(subject, source, at)` makes the diagnostic: a Warning `PM0055` for a fault (message
+`<subject> is not valid <encoding> text: it has <reason> at line L, byte offset N[; <hint>]. Save the file as UTF-8.`),
+or an Info `PM0056` for a clean converted file, or none. It is reported in the file at the line of the fault, or at `at`
+(the fence of an include, the entry of a code or text file in the project file) with the file named in the subject. A
+factory (`FromFile`, `FromResource`, `FromStream`, `FromHostFile`) keeps the diagnostic in the internal `ReadFindings`
+of the source, which `CompileCore` (Markdown sources, in front of the diagnostics of the parse) and
+`ThemeLayers.FromSource` (theme sources) report; the loader and the parser add theirs to their own lists, where strict
+mode and the severity overrides then apply (the parser makes the warning of an include an error when its links are
+strict).
+
 #### Compile overloads
 
 `Compile(sources, out result)` is the byte overload. The stream overload requires a non-null, writable stream
@@ -512,7 +561,8 @@ check at each of the five checks, which are boundaries between units of work.
 
 Requires a scope that is not null (`ArgumentNullException` naming `scope`) and a path that is not null or empty
 (`ArgumentNullException` or `ArgumentException` naming `path`), and returns a source named after the path as supplied,
-with the content of `Scope.ReadAllText` (UTF-8, a byte order mark honored). The scope decides everything about the file:
+with the content of `Scope.ReadAllBytes` decoded by `TextDecoder` (UTF-8, a byte order mark honored; see *Text
+inputs*). The scope decides everything about the file:
 a relative path is resolved against its base folder, and its link mode and roots decide whether the file may be read at
 all. A missing file is a `FileNotFoundException`, a refused path an `UnauthorizedAccessException`
 (`PathAccessException`), and a malformed path an `ArgumentException` (`PathException`).

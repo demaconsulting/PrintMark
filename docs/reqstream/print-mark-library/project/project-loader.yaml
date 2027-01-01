@@ -760,3 +760,19 @@ sections:
                   - ProjectLoader_Load_SeverityKey_BadLevel_IsAnError
                   - ProjectLoader_Load_SeverityKey_InPandocFrameAndSharedProject_IsApplied
                   - ProjectLoader_LoadFiles_SeverityOverride_IsApplied
+
+              - id: PrintMark-ProjectLoader-TextInputs
+                title: >-
+                  The ProjectLoader shall read the project file, a Pandoc defaults file and the project file that it
+                  names, a metadata file, a Markdown file, and a code or text file of a part through the decoder and
+                  report a file that is not clean UTF-8 text as PM0055 (an error in a strict project) and a converted
+                  file as the note PM0056: a Markdown, project, or metadata file at its own line, and a code or text
+                  file at its entry in the project file with the file named in the message.
+                justification: |
+                  The files of a project are the inputs that a build script generates most often, so each kind must
+                  report its encoding defects where the author fixes them, and strict mode must make them fail the
+                  build.
+                tests:
+                  - PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict
+                  - PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry
+                  - PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported

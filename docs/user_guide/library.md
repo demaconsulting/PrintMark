@@ -34,7 +34,9 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
 }
 ```
 
-`MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
+`MarkdownSource.FromFile` reads a file as UTF-8 text (a byte order mark is fine, a UTF-16 or UTF-32 file with one is
+converted, and a file that is not clean text is reported as `PM0055` when it is compiled) and uses its path as the
+source name. The output file is replaced,
 and its missing folders are created. The scope writes the PDF file to a temporary file in that folder and moves it over
 the destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
 temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through. The

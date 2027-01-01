@@ -684,3 +684,21 @@ sections:
                 tests:
                   - CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing
                   - CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles
+
+              - id: PrintMark-CompileCommand-TextInputs
+                title: >-
+                  The CompileCommand class shall print the diagnostics PM0055 and PM0056 of the library with the file
+                  and line of the fence or the Markdown file (a warning on the error channel, a note on the output
+                  channel), fail a run with `--strict` or with `--severity PM0055=error` that has a file that is not
+                  valid UTF-8 text without writing a file, let `--severity` lower it, and write the PDF file of a run
+                  that only has the warning or the note.
+                justification: |
+                  The diagnostics come from the library; this unit is where they reach the exit code and the files, so a
+                  build script that uses `--strict` fails on a corrupted input and one that does not still gets the
+                  document.
+                tests:
+                  - CompileCommand_Run_MarkdownThatMixesUtf8AndUtf16_WarnsAndStillWritesThePdf
+                  - CompileCommand_Run_StrictMakesTheEncodingWarningAnErrorAndSeverityOverridesIt
+                  - CompileCommand_Run_NulOrInvalidByte_IsReportedAtItsLineInStrictMode
+                  - CompileCommand_Run_Utf16WithAByteOrderMark_IsConvertedWithANote
+                  - CompileCommand_Run_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndFailsAStrictRun

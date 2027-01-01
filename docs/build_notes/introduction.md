@@ -26,7 +26,7 @@ This build notes report covers:
   `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
 - New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
   whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
-  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 51 codes in ordinal order. The catalog only
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 53 codes in ordinal order. The catalog only
   describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
 - The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
@@ -67,12 +67,27 @@ This build notes report covers:
   - New code `PM0054` (a warning that strict mode does not escalate), reported by the tool when the literal `--output`
     has field syntax such as `{docnumber}.pdf`. The file is still written as given; the message suggests the `output`
     of the project and `--output-dir`. `--severity PM0054=...` applies to it. It is the first code that the tool and
-    not the library reports, and it is added at the end of `DiagnosticCatalog` (so the catalog has 51 codes).
+    not the library reports, and it is added at the end of `DiagnosticCatalog` (so the catalog then had 51 codes).
   - An `--output-dir` that is an existing file is now an error that says so (`must be a folder, but it is a file`),
     before anything is read or written.
   - A collection can add typed `files` of its own next to `project` in an `x-printmark` frame (for example a listing
     with `as: code`). They are added after the input files to the part of the shared project that lists
     `${input-files}`; their paths are relative to the defaults file. Any other key beside `project` is still an error.
+- Text inputs that are not valid UTF-8 are reported (issue #126). Every input that PrintMark reads as text (a Markdown
+  file and its front matter, a metadata file, a project file, a theme file, a code or text file that a project lists,
+  and the file of a fenced `include=`) goes through one decoder. A file that is not valid UTF-8, has a NUL byte or
+  another control character below U+0020 (tab, line feed, carriage return, and form feed are text), or mixes encodings
+  (for example UTF-8 text followed by the UTF-16LE text that Windows PowerShell 5.1 appends with `>>`) is the new
+  warning `PM0055`, an error with `--strict`, that names the file, the line, and the byte offset of the first offending
+  byte, with a hint such as "the text looks like UTF-16LE (alternating NUL bytes)". A fenced `include=` is reported at
+  the file and the line of the fence and names the included file. A file that starts with a UTF-16 or UTF-32 byte order
+  mark and is clean text in that encoding is read correctly and reported as the new note `PM0056` (never an error). The
+  PDF file is still made as before (U+FFFD for an invalid byte; a NUL or control character is kept as read), so a build
+  that is not strict only sees a new warning. `--severity PM0055=...` and `PM0056=...` apply as to any code. Text that
+  is valid UTF-8 but was decoded with the wrong code page earlier (`âœ“` for a check mark) cannot be told from correct
+  text and is not reported. The two codes are added at the end of `DiagnosticCatalog`, which has 53 codes. The library
+  project and the tool project refuse a direct text read or decode at build time (`src/BannedSymbols.Text.txt`), so that
+  no input can skip the check.
 
 ## Behavior Changes in 0.2.0
 

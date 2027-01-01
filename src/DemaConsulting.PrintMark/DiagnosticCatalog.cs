@@ -134,6 +134,8 @@ public static class DiagnosticCatalog
         Row(DiagnosticCodes.FaceNotAvailable, nameof(DiagnosticCodes.FaceNotAvailable), DiagnosticSeverity.Warning, true, "A weight or slant has no face in the font family; the nearest face was drawn."),
         Row(DiagnosticCodes.IncludeProblem, nameof(DiagnosticCodes.IncludeProblem), DiagnosticSeverity.Warning, true, "A fenced code block with include= cannot be shown as asked (file, body, lines, or language)."),
         Row(DiagnosticCodes.OutputLooksLikeTemplate, nameof(DiagnosticCodes.OutputLooksLikeTemplate), DiagnosticSeverity.Warning, false, "The tool's literal output path holds {field} syntax; a project's output expands fields (0.3.0)."),
+        Row(DiagnosticCodes.TextNotUtf8, nameof(DiagnosticCodes.TextNotUtf8), DiagnosticSeverity.Warning, true, "A text input is not valid UTF-8, has a NUL or control character, or mixes encodings (0.3.0)."),
+        Row(DiagnosticCodes.TextConverted, nameof(DiagnosticCodes.TextConverted), DiagnosticSeverity.Info, false, "A text input with a UTF-16 or UTF-32 byte order mark was converted to UTF-8 text (0.3.0)."),
     ];
 
     /// <summary>

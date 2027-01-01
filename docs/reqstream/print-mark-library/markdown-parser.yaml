@@ -1358,3 +1358,17 @@ sections:
               the next source once a host cancels.
             tests:
               - MarkdownParser_Parse_CancelledWhileReadingAnInclude_StopsBeforeTheNextSource
+
+          - id: PrintMark-MarkdownParser-IncludeText
+            title: >-
+              The MarkdownParser shall read the file of a fence with `include=` through the decoder and report a file
+              that is not clean UTF-8 text as PM0055 at the file and the line of the fence, naming the included file
+              and the line and byte offset in it (an error in a strict project), and a file that was converted from
+              UTF-16 or UTF-32 as the note PM0056 at the fence, and shall still show the text of the file.
+            justification: |
+              The files that fences include are the most likely place for the raw logs of tools, so their encoding
+              defects must be reported where the author can fix them: at the fence, with the name of the file that
+              has the bad bytes.
+            tests:
+              - PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile
+              - MarkdownParser_Parse_IncludeFence_ConvertsUtf16AndEscalatesABadFileInStrictMode

@@ -98,7 +98,9 @@ PrintMark provides:
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem, never renumbered or reused, as public
   `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text; set the level of one
   code with `--severity PM0035=warning` (or a `severity` map in the project, or `SeverityOverrides` in code), which
-  beats `--strict` for that code
+  beats `--strict` for that code; an input that is not valid UTF-8 (a NUL byte, UTF-8 mixed with UTF-16 by a
+  PowerShell 5.1 `>>`) is reported at its file, line, and byte offset (`PM0055`, an error with `--strict`), and UTF-16
+  or UTF-32 with a byte order mark is converted
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
 - 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,

@@ -4825,3 +4825,34 @@ sections:
           - PrintMark-Compiler-BinaryCompatibility-LoadBinding
         tests:
           - PrintMarkLibrary_BinaryCompatibility_EarlierOverloads_LoadAndCompileTheSameDocument
+
+      - id: PrintMark-Lib-TextInputs
+        title: >-
+          The library shall read every text input (a Markdown file and its front matter, a metadata file, a project
+          file, a theme file, the file that a fenced `include=` shows, and a code or text file that a project lists)
+          through one decoder that accepts UTF-8 with or without a byte order mark, converts UTF-16 and UTF-32 text that
+          has a byte order mark and reports the conversion as an Info diagnostic (PM0056), and reports an input that is
+          not valid UTF-8, has a NUL byte or another C0 control character other than tab, line feed, carriage return,
+          and form feed, or mixes encodings as a Warning (PM0055, an error in strict mode) that names the file, the
+          line, and the byte offset of the first offending byte and says what the bytes look like when the pattern is
+          recognizable, while the document is still made with U+FFFD for each invalid byte.
+        tags: [system]
+        justification: |
+          A build script under Windows PowerShell 5.1 that appends to a UTF-8 file with `>>` writes UTF-16LE after the
+          UTF-8 text; the PDF file then shows a replacement character between the letters and nothing in the build
+          output said so, so a corrupted document could be published. An encoding defect of a generated input must be
+          visible (and fail a strict build) at the file and line, whichever kind of input it is, and the only way to
+          hold that for every kind is one decoder that no read site can bypass (a banned-API list fails the build of
+          a direct text read).
+        children:
+          - PrintMark-Compiler-TextDecoder
+          - PrintMark-Compiler-TextSources
+          - PrintMark-MarkdownParser-IncludeText
+          - PrintMark-ProjectLoader-TextInputs
+          - PrintMark-ThemeLayers-TextInputs
+        tests:
+          - PrintMarkLibrary_TextInputs_EveryKindOfInput_ReportsItsEncodingDefectAtItsFileAndLine
+          - PrintMarkLibrary_TextInputs_StrictProject_MakesEveryLoadedDefectAnError
+          - PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf
+          - PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile
+          - PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict

@@ -58,21 +58,22 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   cannot be drawn as vectors). A vector drawing was lost, and a strict build must not hide that. A filter on one element
   is only a note (`PM0026`, information).
 - `PM0044`: an option of a picture that does nothing (an attribute that nothing reads, or one that the kind of picture
-  does not use, such as `theme=dark` on a PDF page). A strict build must not publish a picture that differs from what
+  does not use, such as `theme=dark` on a PDF page), so a strict build does not publish a picture that differs from what
   was asked for.
 - `PM0053`: a fence with `include=` that fails, see [[markdown/code]]; the same in the `files` of a project is
   `PM0012`.
+- `PM0055`: a text input that is not valid UTF-8, or has a NUL or control character; a converted file is only a note.
 - `PM0045`: a TeX equation that is shown as its source instead of drawn (a syntax error, an unsupported command, a
   character that no font has, or too much TeX), in any place that lays out text. Math in the bookmarks or the title is
   plain text and reports nothing, and neither does a document with `canvasnet-math: false`.
 - `PM0052`: a weight or slant that a theme style asks for and the family has no face of, so that the nearest face is
   drawn (Light in Liberation Sans, or bold text in a custom family with only a regular face), reported once for each
-  family, weight, and slant with the theme file, style, and key. Text in pictures is never reported. The
-  text is complete but not as designed, so a strict build must not publish it; choose a weight that the family has or
-  declare the face under `fonts`, see [[theme/weights]].
+  family, weight, and slant with the theme file, style, and key. Text in pictures is never reported. The text is not
+  as designed, so a strict build must not publish it; choose a weight that the family has or declare the face under
+  `fonts`, see [[theme/weights]].
 - `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a
-  page and cannot be placed whole, so a strict build cannot publish clipped text or a split signer block. (Signers that
-  do not fit the box of a signatories layer are not reported: they continue on the next page.)
+  page and cannot be placed whole. (Signers that do not fit the box of a signatories layer are not reported: they
+  continue on the next page.)
 - `PM0034`: a finding of the PDF/A check.
 - `PM0039`, `PM0040`, and `PM0041`: a cross-reference to a label that does not exist, a label that is used twice, and
   a reference to a target without a number, so a strict build cannot publish a `Figure ??`.

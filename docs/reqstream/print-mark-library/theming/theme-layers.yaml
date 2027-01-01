@@ -350,3 +350,17 @@ sections:
                   - ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent
                   - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent
                   - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed
+
+              - id: PrintMark-ThemeLayers-TextInputs
+                title: >-
+                  The ThemeLayers shall read a theme file through the decoder and report a file that is not clean UTF-8
+                  text as PM0055 and a converted file as the note PM0056 at the theme file, and shall report the
+                  findings of a theme source that a factory read when the source is applied, without making a theme that
+                  is otherwise usable unusable.
+                justification: |
+                  A theme file is text that a person edits, so a file saved in the wrong encoding must be reported at
+                  the file and not lost in the layers.
+                tests:
+                  - PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported
+                  - ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules
+                  - ThemeSource_FromHostFile_IsDecodedAndStillApplies

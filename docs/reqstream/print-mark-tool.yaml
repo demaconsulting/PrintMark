@@ -1207,3 +1207,19 @@ sections:
         tests:
           - PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing
           - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
+
+      - id: PrintMark-Tool-TextInputs
+        title: >-
+          The tool shall report a Markdown file, or a file that a fence includes, that is not valid UTF-8 text (invalid
+          bytes, a NUL or control character, or UTF-8 mixed with UTF-16) as a warning that names the file, the line, and
+          the byte offset, shall make it an error with `--strict`, shall convert a UTF-16 or UTF-32 file with a byte
+          order mark and say so as a note, and shall let `--severity` change the codes PM0055 and PM0056 like any other.
+        tags: [system]
+        justification: |
+          The inputs of a document are often generated on build agents with varied shells and code pages; a corrupted
+          file must fail a strict build at the file and line instead of reaching a published document, and the note for
+          a converted file must not.
+        children:
+          - PrintMark-Cli-TextInputs
+        tests:
+          - PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun

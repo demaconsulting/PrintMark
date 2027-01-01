@@ -66,14 +66,16 @@ and rendering only reads the layout, which is why those are plain immutable valu
   null, empty, or white space.
 - **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space (it is the
   source of every diagnostic about the text, which is never empty); `text` non-null.
-- **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a UTF-8 file through the scope): `scope`
-  non-null; `path` non-null and not empty or white space (checked before anything is read); a relative path is resolved
-  against the base folder of the scope, and the link mode and roots of the scope decide whether the file may be read;
-  I/O and access errors surface as the standard .NET exceptions.
+- **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a file as UTF-8 text through the scope, with
+  `TextDecoder`: a byte order mark honored, a UTF-16 or UTF-32 file with one converted, and a file that is not clean
+  text reported as PM0055 when it is compiled): `scope` non-null; `path` non-null and not empty or white space (checked
+  before anything is read); a relative path is resolved against the base folder of the scope, and the link mode and
+  roots of the scope decide whether the file may be read; I/O and access errors surface as the standard .NET exceptions.
 - **`ThemeSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space; `text`
   non-null (empty text is reported when the theme is applied); the `BaseFolder` property (default the base folder of the
-  scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
-  **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
+  scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 text from a readable stream and leaves it
+  open; **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` (the
+  same decoder) and sets
   the base folder to the folder of the file. **`ThemeSource.FromHostFile(hostScope, path)`** refers to a theme file that
   the invoker chose (a host input): it is read through the host scope, which need not be the scope that confines the
   content, and a file that cannot be read is a PM0012 diagnostic when the theme is applied, not an exception. A theme

@@ -398,4 +398,27 @@ public static class DiagnosticCodes
     ///     written; the diagnostic is a hint only. Added in 0.3.0.
     /// </summary>
     public const string OutputLooksLikeTemplate = "PM0054";
+
+    /// <summary>
+    ///     A text input is not clean UTF-8 text (Warning; an error in a strict project). It is reported for a Markdown file,
+    ///     the front matter and the metadata files, a project or theme file, a code or text file that a project lists, and a
+    ///     file that a fenced <c>include=</c> shows: the bytes are not valid UTF-8, or the text has a NUL byte or another C0
+    ///     control character that text does not have (anything below U+0020 except tab, line feed, carriage return, and form
+    ///     feed), or the file mixes encodings (UTF-8 text followed by UTF-16 text, whose every other byte is NUL). A file that
+    ///     starts with a UTF-16 or UTF-32 byte order mark but is not clean text in that encoding is reported the same way.
+    ///     The message names the file, the line, and the byte offset of the first offending byte, and says what the bytes look
+    ///     like when the pattern is recognizable (for example UTF-16LE). The PDF file is still made: each invalid byte is shown
+    ///     as U+FFFD, and a NUL or control character is kept as it was read. An include is reported at the file and line of the
+    ///     fence and names the included file. Text that is valid UTF-8 but was decoded with the wrong code page earlier in a
+    ///     pipeline (<c>âœ“</c> for a check mark) cannot be told from correct text and is not reported. Added in 0.3.0.
+    /// </summary>
+    public const string TextNotUtf8 = "PM0055";
+
+    /// <summary>
+    ///     A text input that starts with a UTF-16 or UTF-32 byte order mark was converted to UTF-8 text (Info; never an error).
+    ///     The text was decoded correctly, so the output is as if the file were UTF-8; the note says which encoding the file
+    ///     has and asks for UTF-8, which every other tool reads without a conversion. A file that has the byte order mark but
+    ///     is not clean text in that encoding is <see cref="TextNotUtf8"/> instead. Added in 0.3.0.
+    /// </summary>
+    public const string TextConverted = "PM0056";
 }

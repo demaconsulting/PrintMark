@@ -704,9 +704,15 @@ internal static class ProjectLoader
                 return string.Empty;
             }
 
-            if (scope.TryReadAllText(path, out var text, out decision))
+            if (scope.TryReadAllBytes(path, out var bytes, out decision))
             {
-                return text;
+                var decoded = TextDecoder.Decode(bytes);
+                if (decoded.ToDiagnostic($"{what} '{path}'", source, place) is { } finding)
+                {
+                    diagnostics.Add(finding);
+                }
+
+                return decoded.Text;
             }
 
             diagnostics.Add(Problem($"{what} '{path}' cannot be read: {decision.Message}", source, line));
