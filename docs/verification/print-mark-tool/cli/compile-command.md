@@ -666,3 +666,26 @@ input by a bare name is compiled without the option, which reports the file as m
 outside the root, and the run has `--allow-root` for the folder of the project; the input is reported, the exit code is
 1, and no PDF file is written. This scenario is tested by
 `CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing**: `--output-dir` names an existing
+file; the run reports `--output-dir '...' must be a folder, but it is a file`, exits with code 1, writes no PDF file,
+and leaves the file as it was. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles**: An existing folder and a folder that does
+not exist yet are used as before and the PDF file is written in each. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles`.
+
+**CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName**: `--output` with `{docnumber}` in its
+name is used with Markdown files and with a project; each run reports the warning `PM0054` that suggests the `output`
+of the project and `--output-dir`, exits with code 0, and writes the file with the braces in its name. This scenario is
+tested by `CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName`.
+
+**CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint**: A plain name, a lone brace, empty braces, and braces
+that hold a space give no `PM0054`. This scenario is tested by
+`CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint`.
+
+**CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt**: With `--strict` the hint is still a
+warning and the run exits with code 0; `--severity PM0054=error` makes it an error, exits with code 1, and writes no
+file; `--severity PM0054=info` prints it as a note. This scenario is tested by
+`CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt`.

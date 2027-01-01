@@ -48,7 +48,14 @@ Steps:
    an `--output-dir` that is white space, are errors (`--output and --output-dir cannot be used together ...`,
    `--output-dir requires a folder`) that end the run with nothing read or written (the log is checked against the read
    set when the run ends, and a project run that ends before the load is over keeps an existing file at the log path).
-   The check needs only the arguments, so it precedes everything else.
+   An `--output-dir` that the file system says is an existing file is an error too
+   (`--output-dir '...' must be a folder, but it is a file`, asked of the host scope with `TryFileExists`, never from
+   the text of the path). The check needs only the arguments, so it precedes everything else. The hint `PM0054` is
+   reported next, with `ReportLiteralOutputHint`: when `--output` matches the field syntax (`{name}` or `{name|filter}`,
+   a `[GeneratedRegex]`), a `Diagnostic` of `DiagnosticCodes.OutputLooksLikeTemplate` is made with the severity of the
+   command-line override for that code (Warning by default, and never escalated by `--strict`) and written through
+   `ReportDiagnostics`; only an Error ends the run (nothing is written). The text of the path makes no decision about
+   any file: the path is used as written either way.
 2. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
 3. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
@@ -276,26 +283,26 @@ argument exception, because the message is for a user of the command line.
 Everything that a user can correct is reported through the context with `Context.WriteError` and ends the run without
 writing the output file: a missing input or output, a missing or repeated input file, an ambiguous or incomplete project
 command line (two project files, Markdown files next to a project, a project that does not exist, no output, an output
-that is a file that the command line names), a project with an error diagnostic (including every warning under
-`--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value that the library rejects, and a
-compilation with an error diagnostic. The exit code of the program is then 1, whether or not `--silent` hides the
-message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
-do not change the exit code, unless `--strict` makes the library report them as errors. Strict mode (owner decision D4)
-makes errors of the findings of the load of the project and of the references of the Markdown files: a link or anchor
-that has no target, the warnings about the project, metadata, and theme files, and a PDF/A finding (a missing field,
-`PM0015`, is a warning in strict mode and never an error; the one exception is a field of the output file name template
-that has no value, which the library refuses with an error in every mode, so that nothing is written or replaced); it
-also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and `PM0025`: a figure or a page-layer image
-such as a cover logo that is missing, unreadable, or damaged), which the library reports while the pages are laid out;
-the other warnings that arise while the pages are laid out stay warnings. It is applied when a project is loaded, and
-Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of *Run*), so the flag has
-the same effect with and without a project file. `--severity` sets the level of single codes and beats `--strict` for
-the code it names, in both directions; it does not force plain files through a project (its compile options carry it,
-see `CreateOptions`). File-system exceptions while reading an input file, creating the folder, or writing or replacing
-the output (`IOException`, `UnauthorizedAccessException` for a path that the scope refuses, or `ArgumentException` for a
-malformed path) propagate to `Program.Main`, which reports them as one `Error:` line with exit code 1; the scope has
-removed its temporary file and left an existing output file untouched by then. An unexpected exception of the library is
-not caught.
+that is a file that the command line names), an `--output-dir` that is an existing file, a project with an error
+diagnostic (including every warning under `--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value
+that the library rejects, and a compilation with an error diagnostic. The exit code of the program is then 1, whether or
+not `--silent` hides the message, and the message is in the log file when `--log` is given. Warnings are written with
+`Context.WriteWarning` and do not change the exit code, unless `--strict` makes the library report them as errors.
+Strict mode (owner decision D4) makes errors of the findings of the load of the project and of the references of the
+Markdown files: a link or anchor that has no target, the warnings about the project, metadata, and theme files, and a
+PDF/A finding (a missing field, `PM0015`, is a warning in strict mode and never an error; the one exception is a field
+of the output file name template that has no value, which the library refuses with an error in every mode, so that
+nothing is written or replaced); it also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and
+`PM0025`: a figure or a page-layer image such as a cover logo that is missing, unreadable, or damaged), which the
+library reports while the pages are laid out; the other warnings that arise while the pages are laid out stay warnings.
+It is applied when a project is loaded, and Markdown files with `--strict` are loaded as a project of one part for that
+reason (step 3 of *Run*), so the flag has the same effect with and without a project file. `--severity` sets the level
+of single codes and beats `--strict` for the code it names, in both directions; it does not force plain files through a
+project (its compile options carry it, see `CreateOptions`). File-system exceptions while reading an input file,
+creating the folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that
+the scope refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one
+`Error:` line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by
+then. An unexpected exception of the library is not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
 the output), so the same inputs and options (`--creation-date`, `--modification-date`, `--document-id`, and

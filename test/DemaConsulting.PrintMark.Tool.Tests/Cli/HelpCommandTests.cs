@@ -263,6 +263,23 @@ public class HelpCommandTests
         Assert.Contains("the same input, options, and .NET runtime give the same file", commandLine, StringComparison.Ordinal);
         Assert.DoesNotContain("identical for identical input", allText, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that the <c>project</c> topic tells a reader that a shared project outside the roots is refused by
+    ///     <c>--file-access within</c> and gives the fix: <c>--allow-root docs</c>, or the repository root.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_ProjectTopic_NamesAllowRootForASharedProject()
+    {
+        // Act: print the topic, with the line breaks of the terminal folded into spaces
+        var text = System.Text.RegularExpressions.Regex.Replace(PrintTopic("project"), @"\s+", " ");
+
+        // Assert: the refusal, the fix with the option, and the other fix
+        Assert.Contains("shared project", text, StringComparison.Ordinal);
+        Assert.Contains("--allow-root docs", text, StringComparison.Ordinal);
+        Assert.Contains("repository root", text, StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Test that an argument list that does not start with the help verb is not answered and writes nothing.
     /// </summary>

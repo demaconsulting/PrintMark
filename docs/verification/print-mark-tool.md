@@ -853,3 +853,14 @@ together`, and neither the file nor the folder is created. This scenario is test
 **PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryEmpty`): an empty
 `--output-dir` exits with 1 with the message `--output-dir requires a folder`, and no file is written. This scenario is
 tested by `PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing** (`PrintMark-Tool-MigrationHints`): the tool is
+run as a process on a project with `--output-dir` that names an existing file; it exits with 1 with the message
+`--output-dir 'out' must be a folder, but it is a file`, and the file and the folder are as they were. This scenario is
+tested by `PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing`.
+
+**PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog** (`PrintMark-Tool-MigrationHints`): the tool
+is run as a process on a document with a picture, with `--log` naming the picture; the PDF file is complete, the exit
+code is 1, the message says that the PDF file was written and only the log was refused, the console has the result line,
+the picture is unchanged, and no temporary file is left. This scenario is tested by
+`PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog`.

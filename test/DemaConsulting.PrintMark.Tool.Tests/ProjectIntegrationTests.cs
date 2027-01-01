@@ -1144,7 +1144,7 @@ public class ProjectIntegrationTests
         Assert.Equal(1, logIsProject);
         Assert.Contains("Error: Failed to open log file 'printmark.yaml': the file is also an input file named on the command line", logIsProjectOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsInput);
-        Assert.Contains("Error: The log file 'a.md' was not written because it is a file that the run read", logIsInputOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: The PDF file 'o.pdf' was written, but the log file 'a.md' was not written because it is a file that the run read; the log entries are on the console", logIsInputOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsOutput);
         Assert.Contains("Error: The log file 'o.pdf' was not written because it is a file that the run read", logIsOutputOutput, StringComparison.Ordinal);
         Assert.Equal(1, outputIsProject);

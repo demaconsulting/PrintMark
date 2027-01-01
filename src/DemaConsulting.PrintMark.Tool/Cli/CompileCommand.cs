@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace DemaConsulting.PrintMark.Tool.Cli;
 
@@ -39,7 +40,7 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 ///     (<see cref="Context.Reads"/>), and the PDF file is written to a temporary file that replaces the output only when
 ///     the output is not one of them (<see cref="Context.WriteOutputFile"/>).
 /// </remarks>
-internal static class CompileCommand
+internal static partial class CompileCommand
 {
     /// <summary>
     ///     The name of the environment variable that fixes the creation date of the PDF file, as defined by the
@@ -111,6 +112,13 @@ internal static class CompileCommand
             return;
         }
 
+        // A literal --output that looks like a field template is written as given; say so, and what to do instead. The
+        // override of the command line applies to this diagnostic, so it can be silenced to Info or made an error.
+        if (!ReportLiteralOutputHint(context))
+        {
+            return;
+        }
+
         // A project file (--project, or a positional .yaml/.yml file) takes the whole job: it names the inputs itself
         if (context.ProjectFiles.Count > 0)
         {
@@ -161,6 +169,7 @@ internal static class CompileCommand
         // output is a file that the run read
         if (context.WriteOutputFile(context.Host, context.OutputFile!, pdf))
         {
+            context.MarkPdfWritten(context.OutputFile!);
             context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
         }
     }
@@ -260,6 +269,7 @@ internal static class CompileCommand
         var outputScope = context.OutputFile is not null || context.OutputDirectory is not null ? context.Host : context.Files;
         if (context.WriteOutputFile(outputScope, output, pdf))
         {
+            context.MarkPdfWritten(output);
             context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
         }
     }
@@ -378,7 +388,54 @@ internal static class CompileCommand
             return false;
         }
 
+        // A file at the path of the folder cannot hold the PDF file; the file system says so (the path text is not used)
+        if (context.OutputDirectory is not null
+            && context.Host.TryFileExists(context.OutputDirectory, out var isFile, out _)
+            && isFile)
+        {
+            context.WriteError($"Error: --output-dir '{context.OutputDirectory}' must be a folder, but it is a file");
+            return false;
+        }
+
         return true;
+    }
+
+    /// <summary>
+    ///     Matches field syntax in a literal output path: <c>{name}</c> or <c>{name|filter}</c>, as the project's
+    ///     <c>output</c> template expands it.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex(@"\{[A-Za-z_][\w.-]*(\|[^}]*)?\}", RegexOptions.CultureInvariant)]
+    private static partial Regex FieldSyntax();
+
+    /// <summary>
+    ///     Reports <see cref="DiagnosticCodes.OutputLooksLikeTemplate"/> when the <c>--output</c> path holds field syntax.
+    /// </summary>
+    /// <param name="context">The context with the output path and the severity overrides of the command line.</param>
+    /// <returns><see langword="false"/> when the severity was raised to an error, so the run stops; otherwise <see langword="true"/>.</returns>
+    /// <remarks>
+    ///     The path is used as written, whatever it holds: this is a hint that only changes what the user is told, and no
+    ///     decision about a file is made from the text. The command-line overrides (<c>--severity PM0054=...</c>) apply to
+    ///     it like to any diagnostic; strict mode does not escalate it.
+    /// </remarks>
+    private static bool ReportLiteralOutputHint(Context context)
+    {
+        if (context.OutputFile is null || !FieldSyntax().IsMatch(context.OutputFile))
+        {
+            return true;
+        }
+
+        var severity = context.SeverityOverrides.TryGetValue(DiagnosticCodes.OutputLooksLikeTemplate, out var chosen)
+            ? chosen
+            : DiagnosticSeverity.Warning;
+        var hint = new Diagnostic(
+            severity,
+            DiagnosticCodes.OutputLooksLikeTemplate,
+            $"--output is used as written, and '{context.OutputFile}' looks like a field template; name the file with 'output' in the project and choose the folder with --output-dir",
+            null,
+            null);
+        ReportDiagnostics(context, [hint]);
+        return severity != DiagnosticSeverity.Error;
     }
 
     /// <summary>

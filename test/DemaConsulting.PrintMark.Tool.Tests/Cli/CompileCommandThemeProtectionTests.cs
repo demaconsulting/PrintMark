@@ -275,7 +275,7 @@ public class CompileCommandThemeProtectionTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("log file '", result.Error, StringComparison.Ordinal);
         Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal(Theme, File.ReadAllText(bottom));
         Assert.DoesNotContain(Directory.GetFiles(Path.GetDirectoryName(bottom)!), file => Scope.IsTemporaryName(Path.GetFileName(file)));

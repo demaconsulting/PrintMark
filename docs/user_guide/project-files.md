@@ -114,7 +114,9 @@ folder of the project file. A project with no `output`, such as an imported Pand
 sets none, has no file name for the folder to hold, and none is invented from the title: the run stops with a `PM0012`
 error that names the missing `output`, and nothing is written. Set `output` in the project, or give the exact file with
 `--output` instead of `--output-dir`. Markdown files on the command line have no project, so `--output-dir` with them is
-a usage error.
+a usage error, and a path that is an existing file is an error too (`--output-dir '...' must be a folder`). A literal
+`--output` that has field syntax, such as `--output "{docnumber}.pdf"`, is used as written and draws the warning
+`PM0054`: name the file with `output` in the project and choose the folder with `--output-dir`.
 
 The folder is chosen by you, like `--output`: it is not confined by `--file-access` and `--allow-root`, so it may lie
 outside the repository, for example a staging folder of a CI build, and it is created when it does not exist (with the

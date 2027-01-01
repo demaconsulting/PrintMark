@@ -139,6 +139,25 @@ is read:
 Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
 ```
 
+### A Shared Project Outside the Working Folder
+
+A collection of documents can share one project that holds the theme and the output name, with each collection's
+`definition.yaml` importing it through `x-printmark: {project: ../theme/shared.yaml, base: defaults-file}`. With the
+default `follow`, nothing is confined and the shared project is found wherever it is. With `--file-access within` (or
+`block`) and no `--allow-root`, the roots are only the working folder and the folders of the files that you name, so
+when you run from inside a collection folder, the shared project in `../theme/` is refused, as the contract says. Name
+the folder that holds both, or run from the repository root:
+
+```bash
+# From docs/overview: allow the docs folder, which holds the collection and the shared project
+printmark definition.yaml --file-access within --allow-root .. --output-dir ../../build
+
+# From the repository root: the working folder is a root already
+printmark docs/overview/definition.yaml --file-access within --output-dir build
+```
+
+Giving any `--allow-root` replaces the defaults, so list every root that the build needs.
+
 ### One File as a Root
 
 A document set can include one file from outside its content folder, such as the `README.md` of the repository, without
@@ -175,17 +194,20 @@ when it is not one of those files, also through a link, a hard link, or another 
 file, not the text of the path). A path that the command line names (a Markdown file, a project, a theme) is refused up
 front; the other files are found when the output is written, with the error
 `'...' was not written because it is a file that the run read` (and `The log file '...' was not written because ...` for
-the log), exit code 1, and the file left as it was. The results file must not be the output file or the log file either.
-The files are written as a whole, to a temporary file that replaces the old file, so a link or hard link at an output
-path that you chose is replaced as a name and never written through. The one exception is the `output` that a project
-names (when you give neither `--output` nor `--output-dir`), which is content and is written through the content scope,
-so the mode decides what a link at its name means: with `follow` the link is replaced as a name; with `within` a
-symbolic link is written through to the file it names when that file is under a folder root (the link stays, and the
-temporary file is made in the folder of that file, so you need to be able to write there), and a link to a file outside
-the roots is refused; with `block` a link is refused. In both contained modes a file with more than one hard link is
-refused, and the file of a file root is never written. A file name that is too long (more than 255 characters) or not
-valid is refused with one message in every mode, for example when the `title` that the `output` template uses is very
-long.
+the log), exit code 1, and the file left as it was. When the PDF file was already written, the log error says so:
+`The PDF file 'o.pdf' was written, but the log file '...' was not written because it is a file that the run read`. Only
+the log was refused, so the PDF is complete and kept; the entries of the run are on the console, and the refused log is
+not kept in a temporary file (choose another `--log` path to have them in a file). The results file must not be the
+output file or the log file either. The files are written as a whole, to a temporary file that replaces the old file, so
+a link or hard link at an output path that you chose is replaced as a name and never written through. The one exception
+is the `output` that a project names (when you give neither `--output` nor `--output-dir`), which is content and is
+written through the content scope, so the mode decides what a link at its name means: with `follow` the link is replaced
+as a name; with `within` a symbolic link is written through to the file it names when that file is under a folder root
+(the link stays, and the temporary file is made in the folder of that file, so you need to be able to write there), and
+a link to a file outside the roots is refused; with `block` a link is refused. In both contained modes a file with more
+than one hard link is refused, and the file of a file root is never written. A file name that is too long (more than 255
+characters) or not valid is refused with one message in every mode, for example when the `title` that the `output`
+template uses is very long.
 
 The guarantee has documented limits. The fonts that are installed on the machine (`--system-fonts`) are read from the
 operating system, outside the files that the run records, so an output named like an installed font is not refused (do

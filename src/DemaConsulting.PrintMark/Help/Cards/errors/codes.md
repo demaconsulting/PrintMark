@@ -23,7 +23,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
 | PM0007 | Warning | An unknown construct or too deep nesting: text is kept. Simplify. |
 | PM0050 | Warning, Error in strict | Dash-group text is no Pandoc table: it is written as text. |
-| PM0051 | Info | A heading or span attribute is unsupported and dropped; the text stays. |
+| PM0051 | Info | A heading or span attribute is unsupported and dropped. |
 | PM0009 | Info | The sources have no content: one blank page. |
 | PM0010 | Warning | A link could not be written into the PDF; its text stays. |
 | PM0028 | Warning, Error in strict | A link names a heading that does not exist. |
@@ -35,7 +35,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | --- | --- | --- |
 | PM0012 | Error, some Warning | A project, metadata, or theme problem; the message names the file and line. |
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. `x-` keys are free. |
-| PM0014 | Info | A Pandoc defaults key has no equivalent (such as `template`) and is ignored. |
+| PM0014 | Info | A Pandoc defaults key has no equivalent (`template`) and is ignored. |
 | PM0015 | Info, Warning in strict | A field has no value or is unknown in a signatory row; an error only in `output`. |
 | PM0016 | Error, some Warning | A bad field, group, or page field; a Warning for a hidden key or a bad row width. |
 | PM0017 | Warning, Error in strict | A theme key of a later release is ignored. |
@@ -60,8 +60,8 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0030 | Info | A contents page or list is empty: nothing matches. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character, so `?` is drawn. CJK: `typography.fallback-fonts`. |
-| PM0036 | Warning | A span class is not in `styles.spans`; the text is drawn without it. |
-| PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors; see the message. |
+| PM0036 | Warning | A span class is not in `styles.spans`; drawn without it. |
+| PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors. |
 | PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
 | PM0040 | Warning, Error in strict | Two targets have the same label; references go to the first. |
 | PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
@@ -69,8 +69,8 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 | PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
 | PM0045 | Warning, Error in strict | An equation cannot be drawn and is shown as TeX. |
-| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); output depends on this machine. |
-| PM0052 | Warning, Error in strict | A weight or style has no face; the nearest face is drawn. See theme/weights. |
+| PM0046 | Info | An installed font drew characters; output depends on this machine. |
+| PM0052 | Warning, Error in strict | A weight or style has no face; the nearest face is drawn. |
 
 ## Output, accessibility, and signatures
 
@@ -80,6 +80,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error: PDF/A empty fields, no box room. |
 | PM0033 | Info | PDF/A or attachments need a date; none is set, so 1970-01-01 is used. |
 | PM0034 | Warning, Error in strict | The PDF/A check found an issue. |
+| PM0054 | Warning | A literal output path has `{field}` text; use the project's `output`. |
 
 ## Notes
 

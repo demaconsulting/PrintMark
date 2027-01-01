@@ -185,6 +185,27 @@ public partial class DiagnosticCatalogTests
     }
 
     /// <summary>
+    ///     Test that the code added in 0.3.0 (<c>PM0054</c>, reported by the command-line tool) is in the catalog after the
+    ///     released codes, as a Warning that strict mode does not escalate, and is not retired.
+    /// </summary>
+    [Fact]
+    public void DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate()
+    {
+        // Act: look up the code of the constant
+        var info = DiagnosticCatalog.Find(DiagnosticCodes.OutputLooksLikeTemplate);
+
+        // Assert: appended after the released codes, a Warning, not escalated, not retired
+        Assert.NotNull(info);
+        Assert.Equal("PM0054", info.Code);
+        Assert.Equal(nameof(DiagnosticCodes.OutputLooksLikeTemplate), info.Name);
+        Assert.Equal(DiagnosticSeverity.Warning, info.DefaultSeverity);
+        Assert.False(info.EscalatesInStrict);
+        Assert.False(info.IsRetired);
+        Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
+        Assert.Same(info, DiagnosticCatalog.All[^1]);
+    }
+
+    /// <summary>
     ///     Test that the constants are reachable by a program: the code, the entry, and the catalog are public, the
     ///     catalog and the code class are static, and every constant is a public string constant.
     /// </summary>

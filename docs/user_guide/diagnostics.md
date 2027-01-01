@@ -139,6 +139,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 | `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
 | `PM0053` | Warning (Error, strict) | A fence with `include=` is not shown as asked: file, body, `lines`, or language |
+| `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
 
 ## What to Do
 
@@ -445,6 +446,11 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `--creation-date`, `SOURCE_DATE_EPOCH`, or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
+- `PM0054` is reported by the command-line tool and not by the library: the value of `--output` is used as written, so
+  `--output "{docnumber}.pdf"` gives a file whose name has the braces in it, which is almost never what was meant. The
+  warning suggests the `output` key of the project (a template that expands fields) and `--output-dir` for the folder.
+  It is a hint: the file is still written, strict mode does not make it an error, and `--severity PM0054=error` (or
+  `info`) changes its severity like any other code, see *Severity Overrides*.
 - `PM0011` reports a finding of the PDF/UA checker, which makes some checks but does not certify the file. A finding
   about a table (rows that span different numbers of columns) names the source file and the line where the table starts,
   when PrintMark can tell which table it is; a finding about the whole document (language, title, fonts, headings) has

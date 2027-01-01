@@ -600,3 +600,9 @@ before any input is read. This scenario is tested by
 output name, and a different `--log` file; the log file is opened, `WriteLine` reaches it, and the input file is
 unchanged, confirming that the check refuses only the files it names. This scenario is tested by
 `Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile`.
+
+**Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused**: A picture that the run read is
+named as the log, and the PDF file was recorded with `MarkPdfWritten`; `Finish` reports that the PDF file was written
+and only the log was refused, and that the entries are on the console, exits with 1, and leaves the picture and the PDF
+file whole. When the log is the PDF file itself, or no PDF file was recorded, the short message of the log is used. This
+scenario is tested by `Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused`.

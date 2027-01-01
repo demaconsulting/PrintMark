@@ -26,7 +26,7 @@ This build notes report covers:
   `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
 - New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
   whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
-  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 50 codes in ordinal order. The catalog only
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 51 codes in ordinal order. The catalog only
   describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
 - The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
@@ -55,6 +55,24 @@ This build notes report covers:
   PrintMark versions (the producer text carries the version), and not with `UseSystemFonts`. The tests pin the SHA-256
   digest of an uncompressed file. Without the new options nothing changes: every document that was built with the
   previous version is byte for byte the same.
+- Migration polish from the 0.2.0 check (issue #115); none of it changes a PDF:
+  - The user guide, the README, and the tool help card `project` now say that a shared project outside the
+    working folder and the folders of the named files is refused with `--file-access within` and no `--allow-root`, and
+    give the fix (`--allow-root docs`, or run from the repository root).
+  - A `--log` that turns out to be a file that the run read is found only at the end of the run. The error now says that
+    the PDF file was written and only the log was refused (`The PDF file '...' was written, but the log file '...' was
+    not written because it is a file that the run read`); the exit code is still 1. The refused log is not kept in a
+    temporary file, because the file access library does not say where its temporary file is; the entries are on the
+    console.
+  - New code `PM0054` (a warning that strict mode does not escalate), reported by the tool when the literal `--output`
+    has field syntax such as `{docnumber}.pdf`. The file is still written as given; the message suggests the `output`
+    of the project and `--output-dir`. `--severity PM0054=...` applies to it. It is the first code that the tool and
+    not the library reports, and it is added at the end of `DiagnosticCatalog` (so the catalog has 51 codes).
+  - An `--output-dir` that is an existing file is now an error that says so (`must be a folder, but it is a file`),
+    before anything is read or written.
+  - A collection can add typed `files` of its own next to `project` in an `x-printmark` frame (for example a listing
+    with `as: code`). They are added after the input files to the part of the shared project that lists
+    `${input-files}`; their paths are relative to the defaults file. Any other key beside `project` is still an error.
 
 ## Behavior Changes in 0.2.0
 

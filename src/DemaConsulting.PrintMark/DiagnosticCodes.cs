@@ -389,4 +389,13 @@ public static class DiagnosticCodes
     ///     project file.
     /// </summary>
     public const string IncludeProblem = "PM0053";
+
+    /// <summary>
+    ///     A literal output path holds field syntax such as <c>{docnumber}</c> (Warning; not an error in a strict project).
+    ///     Reported by the command-line tool, not by the compiler: an output path that a host gives is used exactly as
+    ///     written, so the braces become part of the file name. The message suggests naming the file with the
+    ///     <c>output</c> of the project (which expands fields) and choosing the folder separately. The file is still
+    ///     written; the diagnostic is a hint only. Added in 0.3.0.
+    /// </summary>
+    public const string OutputLooksLikeTemplate = "PM0054";
 }

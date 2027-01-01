@@ -228,9 +228,10 @@ printmark docs/overview/definition.yaml --allow-root docs --allow-root README.md
 ```
 
 Without `--allow-root`, `within` and `block` allow the working folder and the folder of the project file and of each
-Markdown input. The options are read by FileScope and their messages are its messages, see *Paths and File Access* in
-the user guide. A network share and a hard-linked file are refused by `within` and `block`, with no switch (use
-`--file-access follow`).
+Markdown input, so a shared project outside them (the `../theme/` of a collection that you build from its own folder) is
+refused: run from the repository root, or add `--allow-root docs`. The options are read by FileScope and their messages
+are its messages, see *Paths and File Access* in the user guide. A network share and a hard-linked file are refused by
+`within` and `block`, with no switch (use `--file-access follow`).
 
 These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data). The
 files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with the

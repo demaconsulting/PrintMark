@@ -383,7 +383,7 @@ public class CompileCommandOutputDirectoryTests
 
         // Assert: the log is refused when the run ends, the PDF file is written, and the shared project is as it was
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("log file '", result.Error, StringComparison.Ordinal);
         Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(shared));
         Assert.True(Directory.Exists(target));
@@ -406,8 +406,134 @@ public class CompileCommandOutputDirectoryTests
 
         // Assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("log file '", result.Error, StringComparison.Ordinal);
         Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("title: Kept\n", File.ReadAllText(meta));
+    }
+
+    /// <summary>
+    ///     Test that a folder that is a file is an error that says so, for a project and for a project with the other
+    ///     options, with nothing written and the file kept.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing()
+    {
+        // Arrange: the repository, and a file where the folder should be
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var definition = WriteRepository(folder);
+        var target = folder.WriteText("out", "a file");
+
+        // Act
+        var result = Run(definition, "--meta", "version=1.2.3", "--output-dir", target);
+
+        // Assert: exit code 1 with the message, and the file is as it was
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains($"Error: --output-dir '{target}' must be a folder, but it is a file", result.Error, StringComparison.Ordinal);
+        Assert.Equal("a file", File.ReadAllText(target));
+        Assert.Empty(Directory.GetFiles(Path.Join(folder.Path, "docs", "theme"), "*.pdf"));
+    }
+
+    /// <summary>
+    ///     Test that an existing folder and a folder that does not exist yet are not mistaken for a file.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles()
+    {
+        // Arrange: the repository, a folder that exists, and one that does not
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var definition = WriteRepository(folder);
+        var existing = Path.Join(folder.Path, "existing");
+        Directory.CreateDirectory(existing);
+        var missing = Path.Join(folder.Path, "missing");
+
+        // Act
+        var inExisting = Run(definition, "--meta", "version=1.2.3", "--output-dir", existing);
+        var inMissing = Run(definition, "--meta", "version=1.2.3", "--output-dir", missing);
+
+        // Assert
+        Assert.Equal([0, 0], [inExisting.ExitCode, inMissing.ExitCode]);
+        Assert.True(File.Exists(Path.Join(existing, ExpectedName)));
+        Assert.True(File.Exists(Path.Join(missing, ExpectedName)));
+    }
+
+    /// <summary>
+    ///     Test that a literal <c>--output</c> with field syntax is written as given, with the hint <c>PM0054</c> as a
+    ///     warning that suggests the <c>output</c> of the project and <c>--output-dir</c>, for Markdown files and for a
+    ///     project, and that the run still succeeds.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName()
+    {
+        // Arrange: a Markdown file, and a project, each with an output path that looks like a template
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "# Title\n");
+        var project = folder.WriteText("p/printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        folder.WriteText("p/a.md", "# Title\n");
+        var plainTarget = Path.Join(folder.Path, "{docnumber}.pdf");
+        var projectTarget = Path.Join(folder.Path, "{title}-out.pdf");
+
+        // Act
+        var plain = Run(markdown, "--output", plainTarget);
+        var viaProject = Run(project, "--output", projectTarget);
+
+        // Assert: exit code 0, the warning with the code and both suggestions, and the file with the braces in its name
+        Assert.Equal([0, 0], [plain.ExitCode, viaProject.ExitCode]);
+        Assert.Contains("Warning: PM0054: --output is used as written", plain.Error, StringComparison.Ordinal);
+        Assert.Contains("looks like a field template; name the file with 'output' in the project and choose the folder with --output-dir", plain.Error, StringComparison.Ordinal);
+        Assert.Contains("Warning: PM0054: ", viaProject.Error, StringComparison.Ordinal);
+        Assert.True(File.Exists(plainTarget));
+        Assert.True(File.Exists(projectTarget));
+    }
+
+    /// <summary>
+    ///     Test that no hint is given for an output path without field syntax, including braces that are not a field.
+    /// </summary>
+    [Theory]
+    [InlineData("plain.pdf")]
+    [InlineData("brace{.pdf")]
+    [InlineData("empty{}.pdf")]
+    [InlineData("space{a b}.pdf")]
+    public void CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint(string name)
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "# Title\n");
+
+        // Act
+        var result = Run(markdown, "--output", Path.Join(folder.Path, name));
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        Assert.DoesNotContain("PM0054", result.Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>--strict</c> does not escalate the hint, and that <c>--severity</c> changes it: to an error that
+    ///     stops the run before anything is written, and to a note.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "# Title\n");
+        var target = Path.Join(folder.Path, "{docnumber}.pdf");
+
+        // Act
+        var strict = Run(markdown, "--output", target, "--strict");
+        File.Delete(target);
+        var asError = Run(markdown, "--output", target, "--severity", "PM0054=error");
+        var errorWritten = File.Exists(target);
+        var asNote = Run(markdown, "--output", target, "--severity", "PM0054=info");
+
+        // Assert: a warning in strict mode with exit code 0; an error with exit code 1 and no file; a note with exit code 0
+        Assert.Equal(0, strict.ExitCode);
+        Assert.Contains("Warning: PM0054: ", strict.Error, StringComparison.Ordinal);
+        Assert.Equal(1, asError.ExitCode);
+        Assert.Contains("Error: PM0054: ", asError.Error, StringComparison.Ordinal);
+        Assert.False(errorWritten);
+        Assert.Equal(0, asNote.ExitCode);
+        Assert.Contains("Info: PM0054: ", asNote.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning: PM0054", asNote.Error, StringComparison.Ordinal);
     }
 }

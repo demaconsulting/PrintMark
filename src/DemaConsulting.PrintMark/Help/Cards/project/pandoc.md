@@ -13,7 +13,7 @@ examples:
     kind: source
     language: yaml
     save-as: definition.yaml
-    description: A defaults file with a contents page and metadata, and a frame with a cover, a theme, and signatories.
+    description: A defaults file with a contents page, metadata, and a frame with a cover, theme, and signatories.
     content: |
       input-files:
         - title.txt
@@ -77,7 +77,7 @@ matter, with the input files [[#title]] and [[#intro]].
 
 ## Keys that are ignored or unknown
 
-Every other key of the Pandoc defaults schema only steers Pandoc or its templates, and the theme replaces it: for
+Every other Pandoc key only steers Pandoc or its templates; the theme replaces it: for
 example `template`, `filters`, `css`, `pdf-engine`, the include keys, `standalone`, `embed-resources`, `from`, `to`,
 `citeproc`, and `highlight-style`. Each is reported once as `PM0014` information and never fails a strict build, so a
 definition written for Pandoc builds strictly without being edited. Any other key is the warning `PM0013`, except keys
@@ -89,7 +89,7 @@ host sets them through its options, or the file sets them in its `x-printmark` f
 By default, paths in a defaults file (`input-files`, `metadata-files`, `resource-path`) are relative to the working
 folder of the host, as in Pandoc. `${.}` is the folder of the defaults file, under
 either base. To resolve them against the defaults file instead, choose the base `defaults-file`: the host's choice
-(`ProjectOverrides.DefaultsFileBase`, or the option of the tool) beats the key `x-printmark: {base: defaults-file}`,
+(`ProjectOverrides.DefaultsFileBase`, or the tool option) beats the key `x-printmark: {base: defaults-file}`,
 which beats the default `working`. When an input file is not found, or a confined file scope puts it outside the
 roots, but it exists beside the defaults file, the `PM0012` message names where it was found and how to choose the
 base; nothing is guessed.
@@ -105,7 +105,8 @@ is `PM0013`); their paths are relative to the folder of the defaults file.
   frame with no `files` and no `parts` has one body part for them. Unused `input-files` are a `PM0012` warning (an
   error in strict mode); the token without `input-files`, used twice, or outside a frame is a `PM0012` error.
 - **A shared project.** `x-printmark: {project: ../printmark.yaml}` loads that native project (relative to the defaults
-  file) instead. It keeps its own folder, holds `${input-files}` in its `files`, and cannot be combined with other keys.
+  file) instead. It keeps its own folder and holds `${input-files}` in its `files`; add only `files`: typed
+  entries after the input (relative to the defaults file).
 - **Merge.** Metadata: `variables`, then `metadata`, then the `metadata` of the frame; the last wins key by key.
   `metadata-files` and `resource-path`: the Pandoc entries, then the frame's. Heading numbers: on if `number-sections`
   or the frame says so. `table-of-contents` and `toc-depth`: set the depth of each `toc` part of the frame that has

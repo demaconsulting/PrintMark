@@ -65,20 +65,24 @@ instead (see *Output Name and Output Folder* in *Project Files*). A project file
 | `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
-braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
-Files*; `--output-dir` puts that file in a folder of your choice, see *Output Name and Output Folder* in *Project
-Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
-only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
-`--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
-as well. The themes layer in
-the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so `--file-access` and
-`--allow-root` do not apply to it, and the fonts and images that it names are read from its own folder only, see *Host
-Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid is an error, and a key
-that PrintMark does not know is a warning that names the file and the line (an error with `--strict`).
+braces. When the value has field syntax such as `{docnumber}.pdf`, the tool says so with the warning `PM0054` (it still
+writes the file with the braces in its name; strict mode does not make it an error, and `--severity PM0054=error` does):
+name the file with `output` in the project, which is a template, and choose the folder with `--output-dir`. The `output`
+key of a project is a template that is written relative to the project folder instead, see *Project Files*;
+`--output-dir` puts that file in a folder of your choice, see *Output Name and Output Folder* in *Project Files*.
+`--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file only (a
+native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more `--theme` files
+turn a list of Markdown files into a project of one content part, so the theme layering applies to them as well. The
+themes layer in the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so
+`--file-access` and `--allow-root` do not apply to it, and the fonts and images that it names are read from its own
+folder only, see *Host Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid
+is an error, and a key that PrintMark does not know is a warning that names the file and the line (an error with
+`--strict`).
 
 `--output-dir` always names a file through a project, so it needs a project file whose `output` is set: for Markdown
 files on the command line (which have no project) it is a usage error, and for a project without `output` it is an error
-that names the missing `output`; use `--output <file.pdf>` instead in both cases.
+that names the missing `output`; use `--output <file.pdf>` instead in both cases. The folder must be a folder: a path
+that is an existing file is an error (`--output-dir '...' must be a folder, but it is a file`), and nothing is written.
 
 ## Options That Set Document Values
 
@@ -266,9 +270,11 @@ FileScope; the values `any`, `roots`, and `no-symlinks` of an earlier version, a
 (`roots,no-symlinks` and `no-symlinks,roots`), are refused with the value to write instead (`block` for both comma
 forms). They confine the content of a document and not the files that you chose for the run (`--theme`, `--project`,
 `--output`, `--output-dir`, `--log`, and `--results`), and they do not change how diagrams are drawn (vector graphics in
-every mode). The order of the actions is fixed: `--version`, when all arguments are valid, prints only the version and
-skips everything else. Without it, the tool prints its banner and then handles the first of `--help`, `--validate`, or
-the compilation.
+every mode). With `within` or `block`, a shared project that a Pandoc defaults file names outside the working folder and
+the folders of the files that you name is refused unless its folder is a root: run from the repository root or add
+`--allow-root docs`, see *A Shared Project Outside the Working Folder* in *Paths and File Access*. The order of the
+actions is fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without
+it, the tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 
 ## Messages and Diagnostics
 
@@ -399,9 +405,14 @@ read: an input file, the project file, a theme file (a file that a theme extends
 an include, a picture, the data of a diagram, a font, or a file that the project names. A path that the command line
 names is refused with `Failed to open log file` before anything is created; any other file is found when the run ends:
 the log is then not written, the file is left as it was, and the tool reports
-`The log file '...' was not written because it is a file that the run read` and exits with code 1. A run with a project
-or a theme that ends before the project is loaded (a usage error, a missing project) cannot know the files that the
-project names, so it does not replace an existing file with its log. They combine:
+`The log file '...' was not written because it is a file that the run read` and exits with code 1. When that is found
+after the PDF file was written, which is the usual case for a file that the document reads, the message says which file
+succeeded:
+`The PDF file 'guide.pdf' was written, but the log file '...' was not written because it is a file that the run read; the log entries are on the console, so choose another --log path`.
+The PDF is complete and kept and only the log was refused; the refused log is not kept in a temporary file, so take the
+entries from the console, or run again with another `--log` path. A run with a project or a theme that ends before the
+project is loaded (a usage error, a missing project) cannot know the files that the project names, so it does not
+replace an existing file with its log. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log

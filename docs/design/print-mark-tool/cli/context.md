@@ -232,6 +232,9 @@ cannot be used.
 **MarkReadsComplete**: Says that the load of the project is over, so that every file that the run reads is known (see
 `_readsComplete` and *Finish*). `CompileCommand` calls it after `PrintMarkProject.Load` or `LoadFiles` returns.
 
+**MarkPdfWritten**: Records the path of the PDF file that `CompileCommand` has written, so that `Finish` can say that
+the PDF succeeded when only the log is refused. It changes no decision about a file.
+
 **WriteOutputFile**: Writes the PDF file or the results file to a staged output and replaces the target only when it is
 not a file that the run read.
 
@@ -257,9 +260,15 @@ not a file that the run read.
   file already exists there that the project might read" is reported. Otherwise the staged log is committed unless the
   log path is a file in the read set, in which case the temporary file is removed, the log path is untouched, and
   "Error: The log file '{path}' was not written because it is a file that the run read" is reported (on the console
-  only: the log is closed), which sets the exit code to 1. A failure of the replacement itself (a locked destination, a
-  full disk) propagates as `IOException` or `UnauthorizedAccessException` after FileScope has removed the temporary file
-  and kept the destination. `Program.Execute` calls it before it reads `ExitCode`.
+  only: the log is closed), which sets the exit code to 1. When `MarkPdfWritten` recorded a PDF file (by its path, which
+  is used only in the message) and the log path is not that file by identity (`IsPdfFile`; a path whose identity cannot
+  be found counts as another file), the error is "Error: The PDF file '{pdf}' was written, but the log file '{path}' was
+  not written because it is a file that the run read; the log entries are on the console, so choose another --log path":
+  the PDF succeeded and only the log was refused. The refused log is not kept under a temporary name, because
+  FileScope's staged stream removes its temporary file on disposal and does not expose its path (decision D2 of the plan
+  of #115); the console already has every entry. A failure of the replacement itself (a locked destination, a full disk)
+  propagates as `IOException` or `UnauthorizedAccessException` after FileScope has removed the temporary file and kept
+  the destination. `Program.Execute` calls it before it reads `ExitCode`.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 

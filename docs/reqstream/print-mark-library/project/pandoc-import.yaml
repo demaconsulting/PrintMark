@@ -159,12 +159,28 @@ sections:
               - id: PrintMark-PandocImport-FrameProject
                 title: >-
                   The PandocImport shall read the project file that the key project names instead of inline keys, and
-                  refuse to combine project with native keys.
+                  refuse to combine project with native keys other than files.
                 justification: |
                   A defaults file that points at a project must not also carry a second description of it.
                 tests:
                   - PandocFrame_ProjectPointer_LoadsNativeProject
                   - PandocFrame_ProjectAndInlineKeys_Error
+
+              - id: PrintMark-PandocImport-FrameProjectFiles
+                title: >-
+                  The PandocImport shall add the typed entries of the files key of a frame that has a project key after
+                  the input files, to the one content part of the shared project that lists ${input-files}, with paths
+                  relative to the defaults file, shall report an error when the project has no such part or when the
+                  frame lists the token itself, and shall leave the project as it is for an empty list.
+                justification: |
+                  A collection that imports a shared project can need a listing or a picture of its own; without this
+                  the only way was to copy the shared project. The entries are read by the same code as the files of a
+                  native part, so the types, the options, and the messages are the ones that the author already knows.
+                tests:
+                  - PandocFrame_ProjectWithFiles_AddsTypedEntriesAfterTheInputFiles
+                  - PandocFrame_ProjectWithFiles_ReportsWhatCannotBeAdded
+                  - PandocFrame_ProjectWithEmptyFiles_LeavesTheSharedProjectAsItIs
+                  - PandocFrame_InlineFilesWithToken_StillReadAsBefore
 
               - id: PrintMark-PandocImport-FrameBody
                 title: >-

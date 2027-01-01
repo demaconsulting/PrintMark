@@ -90,8 +90,8 @@ control of the key check or of the fact check that does not fail are failures.
 
 #### Diagnostic codes
 
-- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 50 codes, `PM0001` to `PM0046`,
-  `PM0050` to `PM0053`, the catalog lists the same codes in the same order, and the card `errors/codes` names every one
+- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 51 codes, `PM0001` to `PM0046`,
+  `PM0050` to `PM0054`, the catalog lists the same codes in the same order, and the card `errors/codes` names every one
   and no other.
 - `PrintMarkHelp_ErrorCodes_CardMatchesTheDiagnosticCatalog` (`PrintMark-PrintMarkHelp-ErrorCodesCatalog`): the card has
   exactly one row for each catalog entry; the level of the row starts with the default severity of the code (or

@@ -123,3 +123,7 @@ empty. This scenario is tested by `HelpCommand_TryRun_LibraryTopic_PrintsTheCard
 `HelpCommand.TryRun`, created with a fixed, long prerelease version in place of the build's version, with its links and
 tokens expanded; each exits with code 0 and has no line longer than 120 characters. This scenario is tested by
 `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
+
+**HelpCommand_TryRun_ProjectTopic_NamesAllowRootForASharedProject**: The topic `project` is printed; it names a shared
+project, the fix `--allow-root docs`, and running from the repository root. This scenario is tested by
+`HelpCommand_TryRun_ProjectTopic_NamesAllowRootForASharedProject`.

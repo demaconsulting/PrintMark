@@ -207,6 +207,13 @@ file and `--output-dir`; the exit code is 1, the error stream says that `--outpu
 of a project names, and the folder does not exist. This scenario is tested by
 `CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
 
+**PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing** and
+**PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog** (`PrintMark-Cli-MigrationHints`): the
+subsystem is verified through the tool as a process: an `--output-dir` that is a file is an error that says it must be a
+folder, and a `--log` that names a file that the document read is refused at the end with the message that the PDF file
+was written and only the log was refused. The literal `--output` with field syntax (`PM0054`) is verified by the
+scenarios of the CompileCommand unit. These scenarios are tested by the tests of those names.
+
 **CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
 file and `--output-dir " "`; the exit code is 1, the error stream says that `--output-dir` requires a folder, and no PDF
 file is written. This scenario is tested by

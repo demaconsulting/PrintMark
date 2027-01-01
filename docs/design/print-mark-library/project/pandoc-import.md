@@ -84,10 +84,22 @@ are read by `ProjectFile.Parse` from a synthetic root map (`printmark: 1` plus t
 errors, the line numbers, and the unknown-key hints are those of a project file; their paths are relative to the folder
 of the defaults file, which is the folder of the model. `x-printmark.project` names a native project file instead (a
 path relative to the defaults file, read by the loader through the scope and handed in as `loadProject`); the two forms
-cannot be combined. The model of that file keeps its own path and folder. `anchors` is a setting of the defaults file,
-not a key of a native project (a project file reports it as an unknown key); it is set on the model of the frame, also
-when `project` names the native file, and also when `x-printmark` holds only `base` and `anchors` (which is not a
-frame).
+cannot be combined, except for `files`. The model of that file keeps its own path and folder. `anchors` is a setting of
+the defaults file, not a key of a native project (a project file reports it as an unknown key); it is set on the model
+of the frame, also when `project` names the native file, and also when `x-printmark` holds only `base` and `anchors`
+(which is not a frame).
+
+**Files next to `project`.** `x-printmark.files` may be written beside `project` (`WithFrameFiles`, called by
+`ReadFrame` for the native project that `loadProject` returned). The entries are read by `ProjectFile.ReadFileEntries`
+(internal, the reader of a native part, with the token allowed so that it can be refused with its own message), relative
+to the folder of the defaults file whatever `base` is, so the types (`as`), the options, and the messages are those of a
+native part. They are appended to the `Sources` and the `Entries` of the one content part of the shared project that
+lists `${input-files}`, after the token, so that `Merge` puts them after the input files. The token among them is an
+error; a shared project without such a part is an error ("the project has none"); more than one such part is left to
+`Merge`, which reports it; an empty list changes nothing. A path that the part lists already is found by the loader's
+check for a file listed twice. Every other native key next to `project` is still an error
+(`cannot be combined ... except 'files'`). Without `project`, the inline frame already read its own `files`, and that is
+unchanged.
 
 **Input.** The text `${input-files}` as an entry of the `files` of one content part stands for the `input-files`, in the
 order written, among any other entries. A frame with neither `files` nor `parts` gets one `body` part with the token.

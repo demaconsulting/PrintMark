@@ -61,6 +61,17 @@ internal sealed class Context : IDisposable
     ///     Indicates whether <see cref="Finish"/> has run.
     /// </summary>
     private bool _finished;
+
+    /// <summary>
+    ///     The path of the PDF file as given on the command line or in the project, once <see cref="MarkPdfWritten"/> said it
+    ///     was written; otherwise <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    ///     It only lets <see cref="Finish"/> tell a user that the PDF file succeeded when the log is refused; no decision
+    ///     about a file is made from its text.
+    /// </remarks>
+    private string? _pdfWritten;
+
     /// <summary>
     ///     Indicates whether errors have been reported.
     /// </summary>
@@ -535,6 +546,12 @@ internal sealed class Context : IDisposable
     public void MarkReadsComplete() => _readsComplete = true;
 
     /// <summary>
+    ///     Says that the PDF file was written, so that a log that is refused afterwards can say that only the log failed.
+    /// </summary>
+    /// <param name="path">The path of the PDF file as it was written.</param>
+    public void MarkPdfWritten(string path) => _pdfWritten = path;
+
+    /// <summary>
     ///     Opens the log: a new temporary file beside the log path that <see cref="Finish"/> turns into the log.
     /// </summary>
     /// <param name="logFile">Log file path</param>
@@ -627,7 +644,9 @@ internal sealed class Context : IDisposable
     ///         this is where it appears at its path. It is replaced in one step, so the previous log is never truncated and a
     ///         reader never sees a part of it. When the path is a file that the run read (an input, an include, a picture,
     ///         a theme, ...) nothing is replaced, the temporary file is removed, and an error is reported on the console
-    ///         only (the log is closed) with exit code 1.
+    ///         only (the log is closed) with exit code 1. When the PDF file was already written (see
+    ///         <see cref="MarkPdfWritten"/>), the error says so: the PDF succeeded and only the log was refused. The
+    ///         temporary file is not kept, because FileScope does not expose where it is; the entries are on the console.
     ///     </para>
     ///     <para>
     ///         A run with a project or a theme file that ended before the load is over cannot tell whether the path is one
@@ -676,7 +695,16 @@ internal sealed class Context : IDisposable
 
             if (!log.TryCommit(Reads))
             {
-                WriteError($"Error: The log file '{log.Path}' was not written because it is a file that the run read");
+                // A log that names another file than the PDF only loses the log: the PDF file succeeded and is kept. FileScope
+                // removes the temporary log and does not say where it was, so the entries are on the console only.
+                if (_pdfWritten is not null && !IsPdfFile(log.Path))
+                {
+                    WriteError($"Error: The PDF file '{_pdfWritten}' was written, but the log file '{log.Path}' was not written because it is a file that the run read; the log entries are on the console, so choose another --log path");
+                }
+                else
+                {
+                    WriteError($"Error: The log file '{log.Path}' was not written because it is a file that the run read");
+                }
             }
         }
         finally
@@ -690,6 +718,26 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <param name="message">The line to write.</param>
     private void WriteToLog(string message) => _logWriter?.WriteLine(message);
+
+    /// <summary>
+    ///     Asks whether a path is the PDF file that was written, by file identity.
+    /// </summary>
+    /// <param name="path">The path to ask about.</param>
+    /// <returns>
+    ///     <see langword="true"/> when it is the PDF file; <see langword="false"/> when it is another file or when the
+    ///     answer cannot be found (the message then names both files, which is also true).
+    /// </returns>
+    private bool IsPdfFile(string path)
+    {
+        try
+        {
+            return IsSameFile(path, _pdfWritten!);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     ///     Helper class for parsing command-line arguments

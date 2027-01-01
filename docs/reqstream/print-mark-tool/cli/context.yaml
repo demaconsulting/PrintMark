@@ -466,6 +466,21 @@ sections:
                   - Program_Execute_RunThrowsUnexpected_PdfUntouchedAndLogCommitted
                   - Program_Execute_RunThrowsIOException_PdfUntouchedAndLogCommitted
 
+              - id: PrintMark-Context-LateLogRefusal
+                title: >-
+                  The Context class shall say, when the log is refused at the end of the run after the PDF file was
+                  written, that the PDF file was written and only the log was refused and that the entries are on the
+                  console, and shall keep the short message when no PDF file was written or when the log path is the PDF
+                  file itself; the exit code stays 1, and no temporary log is kept.
+                justification: |
+                  The files that a document reads are known only at the end, so the refusal comes after the work; the
+                  user must not take a finished PDF file for a failure. FileScope removes its temporary file and does
+                  not say where it was, so the entries are on the console and nothing new is written.
+                tests:
+                  - Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused
+                  - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
+                  - PrintMarkTool_LogIsThePdfFile_KeepsTheShortMessage
+
               - id: PrintMark-Context-StagedOutputs
                 title: >-
                   The Context class shall write the PDF file and the results file to a new temporary file beside the

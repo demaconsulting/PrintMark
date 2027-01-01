@@ -1469,7 +1469,8 @@ sections:
               The Compiler shall list every diagnostic code, retired codes included, in an immutable DiagnosticCatalog,
               in ordinal order, with the name of its constant, its usual severity, whether strict mode makes its
               warnings errors, and a one-line meaning, and shall find the entry of a code by ordinal comparison without
-              throwing for an unknown code.
+              throwing for an unknown code. A code that the command-line tool reports (PM0054, added in 0.3.0) is in the
+              catalog like any other.
             justification: |
               Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
               catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
@@ -1479,6 +1480,7 @@ sections:
               - DiagnosticCatalog_All_IsOrderedAndReadOnly
               - DiagnosticCatalog_Find_KnownAndUnknownCodes
               - DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep
+              - DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate
 
           - id: PrintMark-Compiler-DiagnosticCodesEmitted
             title: >-

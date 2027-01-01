@@ -99,7 +99,8 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0053`.
+- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0054`
+  (`PM0054`, `OutputLooksLikeTemplate`, added in 0.3.0, is reported by the command-line tool, not by this unit).
   The promise for every release is that a code is never renumbered, never reused for another kind of problem, and never
   removed; a retired code (`PM0008`, `UnencodableCharacter`) stays defined and is marked `[Obsolete]`, a new code is
   added at the end, and the message of a diagnostic, unlike its code, may be reworded. Every producing unit names a code

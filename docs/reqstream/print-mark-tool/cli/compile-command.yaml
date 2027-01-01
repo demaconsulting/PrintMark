@@ -656,3 +656,31 @@ sections:
                   - CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile
                   - CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled
                   - CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered
+
+              - id: PrintMark-CompileCommand-LiteralOutputHint
+                title: >-
+                  The CompileCommand class shall report the warning PM0054 when the literal output path contains field
+                  syntax (a name in braces, with or without a filter), suggesting the output of the project and the
+                  output folder, shall still write the file under the name as given, shall not let strict mode make it
+                  an error, shall give no hint for braces that are not a field, and shall apply the severity override
+                  of the command line to it, where an error stops the run before anything is written.
+                justification: |
+                  The path of --output is literal by design, and the mistake of writing a template there is easy to
+                  make; a hint costs a line, and the severity rule is the one of every other code. No decision about a
+                  file is made from the text of the path.
+                tests:
+                  - CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName
+                  - CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint
+                  - CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt
+
+              - id: PrintMark-CompileCommand-OutputDirectoryIsFile
+                title: >-
+                  The CompileCommand class shall report an output folder that is an existing file as an error that says
+                  the folder must be a folder, before anything is read or written, and shall not take an existing
+                  folder or a folder that does not exist yet for a file.
+                justification: |
+                  The file system answers whether a path is a file; the message then names the option and the mistake
+                  instead of a failure to create a folder that the user cannot relate to.
+                tests:
+                  - CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing
+                  - CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles

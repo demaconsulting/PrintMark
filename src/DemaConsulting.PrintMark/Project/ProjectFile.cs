@@ -1008,7 +1008,7 @@ internal sealed record ProjectFile(
     ///     it is; anywhere else the token is an error.
     /// </param>
     /// <returns>The entries in the order written as paths or patterns, and what each says (the type, the options, and its line) by entry text.</returns>
-    private static (List<string> Paths, Dictionary<string, FileEntry> Entries) ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
+    internal static (List<string> Paths, Dictionary<string, FileEntry> Entries) ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
     {
         var result = new List<string>();
         var entries = new Dictionary<string, FileEntry>(StringComparer.Ordinal);

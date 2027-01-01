@@ -85,6 +85,24 @@ sections:
               - CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing
               - CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing
 
+          - id: PrintMark-Cli-MigrationHints
+            title: >-
+              The Cli subsystem shall warn with PM0054 when the literal output path has field syntax, shall report an
+              output folder that is a file as an error that says it must be a folder, and shall say, when only the log
+              is refused at the end of the run, that the PDF file was written.
+            justification: |
+              The pre-release check of 0.2.0 found three places where the tool was right but the message was not
+              helpful: a template written where a literal path is meant, a file where a folder is meant, and a log
+              refused after a finished PDF file. Each is a message of the tool, and no decision about a file is made
+              from the text of a path.
+            children:
+              - PrintMark-CompileCommand-LiteralOutputHint
+              - PrintMark-CompileCommand-OutputDirectoryIsFile
+              - PrintMark-Context-LateLogRefusal
+            tests:
+              - PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing
+              - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
+
           - id: PrintMark-Cli-CompileOptions
             title: >-
               The Cli subsystem shall apply the title, author, subject, keywords, and language of the command line
@@ -710,6 +728,7 @@ sections:
               - PrintMark-HelpCommand-StrictScope
               - PrintMark-HelpCommand-StrictCodes
               - PrintMark-HelpCommand-OptionInventory
+              - PrintMark-HelpCommand-SharedProjectRoots
               - PrintMark-HelpCommand-LibraryCards
               - PrintMark-HelpCommand-LibraryTopic
             tests:

@@ -1214,7 +1214,7 @@ public class ProjectCommandTests
 
         // Assert: exit code 1 with the reason, the input is unchanged, and no temporary file is left
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("The log file '", result.Error, StringComparison.Ordinal);
+        Assert.Contains("log file '", result.Error, StringComparison.Ordinal);
         Assert.Contains("a file that the run read", result.Error, StringComparison.Ordinal);
         Assert.Equal("Text of the input.\n", File.ReadAllText(input));
         Assert.DoesNotContain(Directory.GetFiles(folder.Path), file => Scope.IsTemporaryName(Path.GetFileName(file)));

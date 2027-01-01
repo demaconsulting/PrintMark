@@ -798,6 +798,9 @@ removed without a named test failing is a failure of the verification.
 - `DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep` (`PrintMark-Compiler-DiagnosticCatalog`): a
   warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
   the flag in its entry; no note has the flag.
+- `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the last entry,
+  is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and is not retired.
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and

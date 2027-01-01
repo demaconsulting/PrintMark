@@ -184,7 +184,8 @@ public class OutputCollisionIntegrationTests
         // Assert: refused with exit code 1 and the wording for its kind (a named file when the log is opened, the others
         // when the run ends), the file is intact, and nothing is left behind
         Assert.Equal(1, run.Exit);
-        Assert.Contains(document.Named ? "Failed to open log file" : $"The log file '{document.ReadFile}' was not written {ReadFileMessage}", run.Error, StringComparison.Ordinal);
+        Assert.Contains(document.Named ? "Failed to open log file" : $"The PDF file 'out.pdf' was written, but the log file '{document.ReadFile}' was not written {ReadFileMessage}", run.Error, StringComparison.Ordinal);
+        Assert.Equal(!document.Named, File.Exists(Path.Join(folder.Path, "out.pdf")));
         Assert.Equal(before, File.ReadAllBytes(path));
         Assert.Empty(Temporaries(folder.Path));
     }
@@ -273,10 +274,79 @@ public class OutputCollisionIntegrationTests
 
         // Assert
         Assert.Equal(1, run.Exit);
-        Assert.Contains("The log file 'run.log' was not written", run.Error, StringComparison.Ordinal);
+        Assert.Contains("The PDF file 'out.pdf' was written, but the log file 'run.log' was not written", run.Error, StringComparison.Ordinal);
         Assert.Equal(Svg, File.ReadAllText(link));
         Assert.Equal(Svg, File.ReadAllText(Path.Join(folder.Path, "pic.svg")));
         Assert.Empty(Temporaries(folder.Path));
+    }
+
+    /// <summary>
+    ///     Test that a log that collides with a file that the document reads, found only at the end of the run, is reported
+    ///     as a log problem only: the message says that the PDF file was written, the PDF file is complete, the file that
+    ///     the log named keeps its bytes, the entries of the run are on the console, and no temporary log is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog()
+    {
+        // Arrange: a picture of the document, named as the log (known to be read only when the document is compiled)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var document = Build(folder, "image");
+
+        // Act
+        var run = Run(folder, [.. document.Arguments, "--output", "out.pdf", "--log", "pic.svg"]);
+
+        // Assert: exit code 1, the PDF file exists and is a PDF, the message names both files, the console has the result
+        // line that the log would have held, and the picture and the folder are as they were
+        Assert.Equal(1, run.Exit);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "out.pdf")));
+        Assert.Contains($"Error: The PDF file 'out.pdf' was written, but the log file 'pic.svg' was not written {ReadFileMessage}; the log entries are on the console, so choose another --log path", run.Error, StringComparison.Ordinal);
+        Assert.Contains("Wrote out.pdf", run.Output, StringComparison.Ordinal);
+        Assert.Equal(Svg, File.ReadAllText(Path.Join(folder.Path, "pic.svg")));
+        Assert.Empty(Temporaries(folder.Path));
+        Assert.Equal(["a.md", "out.pdf", "pic.svg"], Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a log whose path is the PDF file that the run wrote keeps the short message of the log alone (the PDF
+    ///     file is the file that the log collides with, so there is no separate success to report).
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_LogIsThePdfFile_KeepsTheShortMessage()
+    {
+        // Arrange: a project whose own output is the file that the log names (known only when the PDF file is written)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# A\n\nText.\n");
+        Write(folder, "printmark.yaml", "printmark: 1\noutput: o.pdf\nfiles: [a.md]\n");
+
+        // Act
+        var run = Run(folder, "printmark.yaml", "--log", "o.pdf");
+
+        // Assert
+        Assert.Equal(1, run.Exit);
+        Assert.Contains($"Error: The log file 'o.pdf' was not written {ReadFileMessage}", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("was written, but", run.Error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that an output folder that is a file is reported as such, before anything is read or written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing()
+    {
+        // Arrange: a project, and a file at the path of the output folder
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Build(folder, "project");
+        Write(folder, "out", "I am a file");
+
+        // Act
+        var run = Run(folder, "printmark.yaml", "--output-dir", "out");
+
+        // Assert: exit code 1 with the clear message, and the file and the folder are as they were
+        Assert.Equal(1, run.Exit);
+        Assert.Contains("Error: --output-dir 'out' must be a folder, but it is a file", run.Error, StringComparison.Ordinal);
+        Assert.Equal("I am a file", File.ReadAllText(Path.Join(folder.Path, "out")));
+        Assert.Equal(["a.md", "out", "printmark.yaml"], Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     /// <summary>

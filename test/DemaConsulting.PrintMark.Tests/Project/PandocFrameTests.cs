@@ -226,6 +226,112 @@ public class PandocFrameTests
     }
 
     /// <summary>
+    ///     Proves that the <c>files</c> of the frame next to <c>project</c> are added after the input files to the part of
+    ///     the shared project that lists the token, as typed entries, relative to the defaults file.
+    /// </summary>
+    [Fact]
+    public void PandocFrame_ProjectWithFiles_AddsTypedEntriesAfterTheInputFiles()
+    {
+        // Arrange: a collection with a typed file of its own, and a shared project whose body lists the token and a tail
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "d/definition.yaml", "input-files: [d/a.md]\nx-printmark:\n  project: ../shared/printmark.yaml\n  files:\n    - {path: rules.inc, as: code, caption: The rules, lines: \"1-2\"}\n    - notes.md\n");
+        Write(scratch, "shared/printmark.yaml", "printmark: 1\nparts:\n  - {id: body, files: [\"${input-files}\", tail.md]}\n");
+        Write(scratch, "shared/tail.md", "Tail\n");
+        Write(scratch, "d/a.md", "A\n");
+        Write(scratch, "d/rules.inc", "one\ntwo\nthree\n");
+        Write(scratch, "d/notes.md", "Notes\n");
+
+        // Act
+        var project = Load(scratch, "d/definition.yaml");
+
+        // Assert: the entries follow the input files and the files of the project, in order, with the options of the entry
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["d/a.md", "shared/tail.md", "d/rules.inc", "d/notes.md"], project.InputFiles);
+        var entries = Assert.Single(project.Model!.Parts, part => part.Id == "body").Entries!;
+        Assert.Equal(FileKind.Code, entries["d/rules.inc"].Kind);
+        Assert.Equal("The rules", entries["d/rules.inc"].Caption);
+        Assert.Equal(FileKind.Markdown, entries["d/a.md"].Kind);
+    }
+
+    /// <summary>
+    ///     Proves the errors of <c>files</c> next to <c>project</c>: the shared project has no part with the token, the
+    ///     token is listed in the frame, and another native key is still refused.
+    /// </summary>
+    [Fact]
+    public void PandocFrame_ProjectWithFiles_ReportsWhatCannotBeAdded()
+    {
+        // Arrange: a project with no token, a project with one, and a frame with the token or a theme
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "none.yaml", "input-files: [a.md]\nx-printmark: {project: no-token.yaml, files: [b.md]}\n");
+        Write(scratch, "no-token.yaml", "printmark: 1\nfiles: [c.md]\n");
+        Write(scratch, "token.yaml", "input-files: [a.md]\nx-printmark: {project: with-token.yaml, files: [\"${input-files}\"]}\n");
+        Write(scratch, "with-token.yaml", "printmark: 1\nfiles: [\"${input-files}\"]\n");
+        Write(scratch, "twice.yaml", "input-files: [a.md]\nx-printmark: {project: with-token.yaml, files: [a.md]}\n");
+        Write(scratch, "theme.yaml", "input-files: [a.md]\nx-printmark: {project: with-token.yaml, files: [b.md], theme: [t.yaml]}\n");
+        foreach (var name in new[] { "a.md", "b.md", "c.md" })
+        {
+            Write(scratch, name, "Text\n");
+        }
+
+        // Act
+        var none = Load(scratch, "none.yaml");
+        var token = Load(scratch, "token.yaml");
+        var twice = Load(scratch, "twice.yaml");
+        var theme = Load(scratch, "theme.yaml");
+
+        // Assert: each is an error of the project file, and the message says what to do
+        Assert.Contains(none.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("and the project has none", StringComparison.Ordinal));
+        Assert.Contains(token.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("cannot list '${input-files}' itself", StringComparison.Ordinal));
+        Assert.Contains(twice.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("more than once", StringComparison.Ordinal));
+        Assert.Contains(theme.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("except 'files'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that <c>files</c> next to <c>project</c> reads through the import when a loader is given, and that an
+    ///     empty list leaves the shared project as it is.
+    /// </summary>
+    [Fact]
+    public void PandocFrame_ProjectWithEmptyFiles_LeavesTheSharedProjectAsItIs()
+    {
+        // Arrange: a shared project and a frame with an empty list
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "d.yaml", "input-files: [a.md]\nx-printmark: {project: shared.yaml, files: []}\n");
+        Write(scratch, "shared.yaml", "printmark: 1\nfiles: [\"${input-files}\"]\n");
+        Write(scratch, "a.md", "A\n");
+
+        // Act
+        var project = Load(scratch, "d.yaml");
+
+        // Assert
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["a.md"], project.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that the <c>files</c> of a frame that has no <c>project</c> still read as before (the inline
+    ///     frame), with the token and a typed entry.
+    /// </summary>
+    [Fact]
+    public void PandocFrame_InlineFilesWithToken_StillReadAsBefore()
+    {
+        // Arrange: an inline frame that lists the token and a typed file
+        const string Yaml = """
+            input-files: [a.md]
+            x-printmark:
+              files: ["${input-files}", {path: rules.inc, as: code}]
+            """;
+
+        // Act
+        var (model, diagnostics) = Import(Yaml);
+
+        // Assert: the input and the typed entry, in order, with no problem
+        Assert.NotNull(model);
+        Assert.Empty(diagnostics);
+        Assert.Equal(["a.md", "docs/x/rules.inc"], model.Parts[0].Sources);
+        Assert.Equal(FileKind.Code, model.Parts[0].Entries!["docs/x/rules.inc"].Kind);
+    }
+
+    /// <summary>
     ///     Proves the metadata precedence: <c>variables</c>, then <c>metadata</c>, then the metadata of the frame; the lists
     ///     of the metadata files and the resource path put the Pandoc entries first.
     /// </summary>

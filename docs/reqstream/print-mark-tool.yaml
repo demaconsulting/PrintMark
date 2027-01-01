@@ -1190,3 +1190,20 @@ sections:
           - PrintMark-Cli-OutputDirectoryUsage
         tests:
           - PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing
+
+      - id: PrintMark-Tool-MigrationHints
+        title: >-
+          The tool shall warn with PM0054 when the literal `--output` has field syntax such as `{docnumber}.pdf` and
+          still write the file as named, shall report an `--output-dir` that is an existing file as an error that says
+          it must be a folder, and shall say, when a `--log` is refused only at the end of the run, that the PDF file
+          was written and only the log was refused.
+        tags: [system]
+        justification: |
+          The pre-release check of 0.2.0 showed that a user who moves a collection to a shared project makes these three
+          mistakes; a message that names the cause and the fix saves the time that a silent literal name, an unclear
+          folder error, or a failure that looks like a lost PDF file would cost.
+        children:
+          - PrintMark-Cli-MigrationHints
+        tests:
+          - PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing
+          - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog

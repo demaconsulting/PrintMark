@@ -66,6 +66,14 @@ failure.
 - `PandocFrame_ProjectPointer_LoadsNativeProject` and `PandocFrame_ProjectAndInlineKeys_Error`: the project file that
   `project` names is read relative to the defaults file and receives the input at its token, with the metadata of the
   defaults merged in; `project` with native keys, a file that is not a native project, and a missing file are errors.
+- `PandocFrame_ProjectWithFiles_AddsTypedEntriesAfterTheInputFiles`,
+  `PandocFrame_ProjectWithFiles_ReportsWhatCannotBeAdded`,
+  `PandocFrame_ProjectWithEmptyFiles_LeavesTheSharedProjectAsItIs`, and
+  `PandocFrame_InlineFilesWithToken_StillReadAsBefore` (`PrintMark-PandocImport-FrameProjectFiles`): the typed `files`
+  of a frame next to `project` (a code listing with a caption and a range, and a plain Markdown file) follow the input
+  files and the files of the shared project, in order, with their options, relative to the defaults file; a shared
+  project with no token part, a token in the frame `files`, a path that the part lists already, and another native key
+  next to `project` are errors; an empty list changes nothing; the inline frame is read as before.
 - `PandocFrame_InputFilesToken_ReplacedByInputFiles`,
   `PandocFrame_FrameWithoutToken_InputFilesUnused_WarningErrorInStrict`,
   `PandocFrame_TokenWithoutInputFilesOrUsedTwice_Error`, and `PandocFrame_TokenInNativeProject_Error`: the token is
