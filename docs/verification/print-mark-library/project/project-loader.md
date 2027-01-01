@@ -195,6 +195,18 @@ diagnostic is a failure.
   font loaded and its layer image read from its own folder with a confined content scope, and the project file (a host
   input) and the theme file are embedded with names relative to the project; a theme whose font path leaves its folder
   is a PM0018 error of the load.
+- `ProjectLoader_IsRootFile_OtherSpellingsOfTheRootFile_AreDecidedByIdentity`,
+  `ProjectLoader_IsRootFile_LinkToTheRootFile_IsTheRootFile`, and
+  `ProjectLoader_IsRootFile_ShortNameOfTheRootFile_IsTheRootFile` (`PrintMark-ProjectLoader-HostFilesAttached`): whether
+  a project file is the root project file is decided by file identity. `.` and `..` segments, a doubled or trailing
+  separator, another letter case (where the file system ignores case), a symbolic link, a hard link, a folder link or
+  junction, and an 8.3 short name each name the root file; a different file of the same name, a missing file, a path
+  with a NUL character, and no root path do not (the decision fails closed and the confined reader is used). The link
+  and short-name scenarios are skipped where the machine cannot create them and fail where the run requires links
+  (`FILESCOPE_REQUIRE_LINKS=1`).
+- `ProjectLoader_Load_RootProjectFileWithDotSegments_IsEmbeddedThroughTheHostScope`
+  (`PrintMark-ProjectLoader-HostFilesAttached`): a root project file outside the content root and spelled with `.` and
+  `..` segments is embedded through the host scope.
 - `ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains`: the root project file, the theme file
   of the project and the file it extends, and a host theme source and its chain (one file that both chains extend counts
   once) are listed in the order they were read; a project with no theme lists its project file only; a host theme that

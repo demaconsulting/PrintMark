@@ -354,8 +354,8 @@ internal static class ProjectLoader
             if (model.Path.Length > 0)
             {
                 // The root project file is a host input; a file that the root file names (the frame project of a Pandoc
-                // defaults file) is content
-                var isRoot = hostScope is not null && rootPath is not null && string.Equals(model.Path, rootPath, StringComparison.Ordinal);
+                // defaults file) is content. Which one this is is decided by the identity of the file, never by its path text
+                var isRoot = hostScope is not null && IsRootFile(hostScope, rootPath, model.Path);
                 Add(isRoot ? hostScope! : scope, model.Path, null, "The project file", null, spec.Relationship);
             }
 
@@ -376,6 +376,41 @@ internal static class ProjectLoader
         }
 
         return result;
+    }
+
+    /// <summary>
+    ///     Tells whether a project file is the root project file, the one file that the invoker chose and that the host scope
+    ///     read, so that it may be read again through the host scope and not through the scope that confines the content.
+    /// </summary>
+    /// <param name="hostScope">The scope through which the root project file was read.</param>
+    /// <param name="rootPath">The path of the root project file as written, or <see langword="null"/> when there is none.</param>
+    /// <param name="path">The path of the project file that is about to be read, as the model records it.</param>
+    /// <returns>
+    ///     <see langword="true"/> only when both paths name the same file by file identity (<see cref="Scope.TryIsSameFile"/>,
+    ///     which sees through links, hard links, letter-case variants, and <c>.</c> and <c>..</c> segments). It fails closed: when the
+    ///     host scope cannot tell (a path that is malformed or not found, a refusal, a file system without identities) the answer
+    ///     is <see langword="false"/>, and the file is read through the content scope with its confinement.
+    /// </returns>
+    /// <remarks>
+    ///     The decision is never made from the text of the paths. Reading the root file through the host scope is the one
+    ///     relaxation of confinement here; it is safe because the file is, by identity, the file that the host scope has read
+    ///     already. A file that only another spelling or link of it names gets the confined reader unless it is that very file.
+    /// </remarks>
+    internal static bool IsRootFile(Scope hostScope, string? rootPath, string path)
+    {
+        if (rootPath is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return hostScope.TryIsSameFile(path, rootPath, out var same, out _) && same;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

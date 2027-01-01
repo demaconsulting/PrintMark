@@ -1976,4 +1976,156 @@ public class ProjectLoaderTests
         Assert.True(unreadable.HasErrors);
         Assert.Equal(["plain/printmark.yaml", "themes/missing.yaml"], unreadable.ConfigurationFiles);
     }
+
+    /// <summary>
+    ///     Proves that the decision to read a project file through the host scope (it is the root project file) is made by
+    ///     file identity and not by path text: spellings that a text comparison would call different (<c>.</c> and <c>..</c>
+    ///     segments, a doubled or a trailing separator, and, where the file system ignores case, another letter case) name the
+    ///     root file, and a different file of the same name, a missing file, and a path with no root are not the root file.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_IsRootFile_OtherSpellingsOfTheRootFile_AreDecidedByIdentity()
+    {
+        // Arrange: the root project file, a file of the same name in another folder, and a scope that sees all of them
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\n");
+        Write(scratch, "other/printmark.yaml", "printmark: 1\n");
+        using var host = Scope.Trusted(scratch.Path);
+        const string root = "build/printmark.yaml";
+
+        // Act & Assert: the same spelling, and spellings that differ in text
+        Assert.True(ProjectLoader.IsRootFile(host, root, root));
+        Assert.True(ProjectLoader.IsRootFile(host, root, "./build/printmark.yaml"));
+        Assert.True(ProjectLoader.IsRootFile(host, root, "other/../build/printmark.yaml"));
+        Assert.True(ProjectLoader.IsRootFile(host, root, "build//printmark.yaml"));
+        Assert.True(ProjectLoader.IsRootFile(host, root, "build/printmark.yaml/"));
+        Assert.True(ProjectLoader.IsRootFile(host, root, Path.Join(scratch.Path, "build", ".", "printmark.yaml")));
+        Assert.True(ProjectLoader.IsRootFile(host, "build/../build/printmark.yaml", root));
+
+        // Act & Assert: another letter case is the root file exactly where the file system ignores case
+        var ignoresCase = PathIdentity.Comparer.Equals("a", "A");
+        Assert.Equal(ignoresCase, ProjectLoader.IsRootFile(host, root, "BUILD/PrintMark.YAML"));
+
+        // Act & Assert: a different file, even of the same name, is not the root file
+        Assert.False(ProjectLoader.IsRootFile(host, root, "other/printmark.yaml"));
+        Assert.False(ProjectLoader.IsRootFile(host, root, "build/missing.yaml"));
+
+        // Act & Assert: a file that cannot be examined fails closed, also when both paths are the same text
+        Assert.False(ProjectLoader.IsRootFile(host, "missing.yaml", "missing.yaml"));
+        Assert.False(ProjectLoader.IsRootFile(host, root, "build/print\0mark.yaml"));
+        Assert.False(ProjectLoader.IsRootFile(host, null, root));
+    }
+
+    /// <summary>
+    ///     Proves that the decision is made by identity for a symbolic link to the root project file, a hard link to it,
+    ///     and a path through a linked folder (each skipped where the machine cannot create the kind), and that a link to
+    ///     another file is not the root file.
+    /// </summary>
+    /// <param name="kind">The kind of link.</param>
+    [Theory]
+    [InlineData(LinkKind.SymbolicLinkFile)]
+    [InlineData(LinkKind.HardLink)]
+    [InlineData(LinkKind.SymbolicLinkFolder)]
+    public void ProjectLoader_IsRootFile_LinkToTheRootFile_IsTheRootFile(LinkKind kind)
+    {
+        // Arrange: a link of the kind to the root project file (a junction instead of a folder link on Windows)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\n");
+        Write(scratch, "other/printmark.yaml", "printmark: 1\n");
+        var folder = kind == LinkKind.SymbolicLinkFolder;
+        var actual = folder && OperatingSystem.IsWindows() ? LinkKind.Junction : kind;
+        if (!scratch.CanCreateLink(actual, out var reason))
+        {
+            if (ScratchDirectory.IsLinkRequired(actual))
+            {
+                Assert.Fail(reason);
+            }
+
+            Assert.Skip(reason);
+        }
+
+        Assert.True(scratch.TryCreateLink(actual, folder ? "linked" : "alias.yaml", folder ? "build" : "build/printmark.yaml", out _, out reason), reason);
+        Assert.True(scratch.TryCreateLink(actual, folder ? "linked-other" : "alias-other.yaml", folder ? "other" : "other/printmark.yaml", out _, out reason), reason);
+        using var host = Scope.Trusted(scratch.Path);
+        const string root = "build/printmark.yaml";
+
+        // Act & Assert: the link names the root file; the link to the other file does not
+        Assert.True(ProjectLoader.IsRootFile(host, root, folder ? "linked/printmark.yaml" : "alias.yaml"));
+        Assert.True(ProjectLoader.IsRootFile(host, folder ? "linked/printmark.yaml" : "alias.yaml", root));
+        Assert.False(ProjectLoader.IsRootFile(host, root, folder ? "linked-other/printmark.yaml" : "alias-other.yaml"));
+    }
+
+    /// <summary>
+    ///     Proves that the 8.3 short name of the root project file (Windows, where the volume makes short names) names the
+    ///     root file, as a comparison of the text of the two spellings would not.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_IsRootFile_ShortNameOfTheRootFile_IsTheRootFile()
+    {
+        // Arrange: a file whose long name has a short name on the volume (skipped where there is none)
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("8.3 short names exist on Windows only.");
+        }
+
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "build/a-long-project-file-name.yaml", "printmark: 1\n");
+        var longName = Path.Join(scratch.Path, "build", "a-long-project-file-name.yaml");
+        var shortName = ShortPath(longName);
+        if (shortName is null || string.Equals(shortName, longName, StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Skip("The volume of the scratch folder makes no 8.3 short names.");
+        }
+
+        using var host = Scope.Trusted(scratch.Path);
+
+        // Act & Assert
+        Assert.True(ProjectLoader.IsRootFile(host, "build/a-long-project-file-name.yaml", shortName));
+        Assert.True(ProjectLoader.IsRootFile(host, shortName, "build/a-long-project-file-name.yaml"));
+    }
+
+    /// <summary>
+    ///     Proves that a native project that attaches its project files embeds the root project file, when it is spelled
+    ///     with <c>.</c> and <c>..</c> segments and lies outside the folders of a confined content scope.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_RootProjectFileWithDotSegments_IsEmbeddedThroughTheHostScope()
+    {
+        // Arrange: the root project file is outside the content root, so only the host scope can read it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nattachments: {project-files: true}\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "docs/../build/./printmark.yaml", null, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["printmark.yaml"], project.Attachments.Select(a => a.Name));
+    }
+
+    /// <summary>
+    ///     Finds the 8.3 short path of a file.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>The short path, or <see langword="null"/> when there is none.</returns>
+    private static string? ShortPath(string path)
+    {
+        var buffer = new System.Text.StringBuilder(1024);
+        var length = NativeMethods.GetShortPathName(path, buffer, buffer.Capacity);
+        return length > 0 && length < buffer.Capacity ? buffer.ToString() : null;
+    }
+
+    /// <summary>
+    ///     The one Windows function that the short name test needs.
+    /// </summary>
+    private static class NativeMethods
+    {
+#pragma warning disable SYSLIB1054 // A test helper: a generated marshaller would need unsafe code for one call
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "GetShortPathNameW")]
+        internal static extern int GetShortPathName(string longPath, System.Text.StringBuilder shortPath, int bufferLength);
+#pragma warning restore SYSLIB1054
+    }
 }
