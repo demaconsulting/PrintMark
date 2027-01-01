@@ -1559,7 +1559,7 @@ public class ContextTests
     ///     Test that an unknown --file-access value, or a missing one, is reported with the message of FileScope.
     /// </summary>
     [Fact]
-    public void Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException()
+    public void Context_Create_FileAccessFlag_BadValue_ThrowsPathException()
     {
         // Act & Assert
         var unknown = Assert.Throws<PathException>(() => Context.Create(["--file-access", "everything"]));
@@ -1611,7 +1611,7 @@ public class ContextTests
         Assert.Equal(
             "Path '--silent' does not exist; pass an existing regular file or folder as a root.",
             root.Message);
-        Assert.Contains("--log requires", log.Message);
+        Assert.Equal("--log requires a filename argument", log.Message);
     }
 
     /// <summary>
@@ -1619,7 +1619,7 @@ public class ContextTests
     ///     file.
     /// </summary>
     [Fact]
-    public void Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException()
+    public void Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException()
     {
         // Act & Assert
         var follow = Assert.Throws<PathException>(() =>

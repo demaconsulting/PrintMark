@@ -532,10 +532,10 @@ sections:
                   confinement the user asked for is worse than no build. The words are the ones that every tool of the
                   program gives.
                 tests:
-                  - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
+                  - Context_Create_FileAccessFlag_BadValue_ThrowsPathException
                   - Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement
                   - Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue
-                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
+                  - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException
                   - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
                   - PrintMarkTool_FileAccessLegacyValueAndMissingRoot_ReportTheMessageOfFileScope
 

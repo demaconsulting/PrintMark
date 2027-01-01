@@ -522,10 +522,10 @@ either order; a nested root below a link inside the outer root that leaves it is
 with a message that names the root and the link (skipped where links cannot be created). This scenario is
 tested by `Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts`.
 
-**Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException**: An unknown mode gives exactly `Option value
+**Context_Create_FileAccessFlag_BadValue_ThrowsPathException**: An unknown mode gives exactly `Option value
 'everything' is not valid; --file-access takes follow, within, or block.`, and a missing value gives `Option value
 '--file-access' is not valid; it needs a mode: follow, within, or block.`. This scenario is tested by
-`Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException`.
+`Context_Create_FileAccessFlag_BadValue_ThrowsPathException`.
 
 **Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement**: `any`, `ROOTS`, `no-symlinks`,
 `roots,no-symlinks`, and `no-symlinks,roots` are each refused with the message of FileScope that names the value to
@@ -537,11 +537,11 @@ is tested by `Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacem
 is still a missing value of `--log`. This scenario is tested by
 `Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue`.
 
-**Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException**: `--allow-root` with
+**Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException**: `--allow-root` with
 `--file-access follow`, in either order, gives exactly
 `Option value '--allow-root' is not valid; it cannot be used with --file-access follow.`, and a missing value gives
 `Option value '--allow-root' is not valid; it needs a folder or file.`. This scenario is tested by
-`Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException`.
+`Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsPathException`.
 
 **Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException**: A root that does not exist is refused by the
 scope with a `PathException` whose fault is `NotFound` and whose message asks for an existing regular file or folder,
