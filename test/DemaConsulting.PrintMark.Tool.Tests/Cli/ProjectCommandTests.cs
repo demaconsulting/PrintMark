@@ -727,13 +727,14 @@ public class ProjectCommandTests
 
         // Act
         var input = Run(outsideInput, "-o", folder.PathOf("out/i.pdf"), "--allow-root", root);
-        var own = Record.Exception(() => Run(ownOutput, "--allow-root", root));
+        var own = Assert.Throws<PathAccessException>(() => Run(ownOutput, "--allow-root", root));
 
         // Assert: the input is refused and nothing is written; the output that the project names is refused by the scope
         Assert.Equal(1, input.ExitCode);
         Assert.Contains("b.md", input.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(folder.PathOf("out/i.pdf")));
-        Assert.IsAssignableFrom<UnauthorizedAccessException>(own);
+        Assert.Equal(PathFault.OutsideRoots, own.Fault);
+        Assert.Contains("own.pdf", own.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(folder.PathOf("build/own.pdf")));
     }
 
@@ -990,24 +991,15 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Runs the compile command like <see cref="Run"/> and returns what it throws instead of letting it escape, for a
-    ///     refusal that the program reports as an <c>Error:</c> line and exit code 1.
+    ///     Runs the compile command like <see cref="Run"/> and returns the exception of FileScope that it throws, for a
+    ///     refusal that the program reports as an <c>Error:</c> line and exit code 1. The exception must be exactly of the
+    ///     type that the caller names: no other exception and no other type satisfies the caller.
     /// </summary>
+    /// <typeparam name="TException"><see cref="PathAccessException"/> for a refusal of the scope, <see cref="PathException"/> for an invalid path.</typeparam>
     /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exception, or <see langword="null"/> when the command returned.</returns>
-    private static Exception? RunRefused(params string[] args) => Record.Exception(() => Run(args));
-
-    /// <summary>
-    ///     Gets the fault of an exception that FileScope throws for a refused path.
-    /// </summary>
-    /// <param name="exception">The exception.</param>
-    /// <returns>The fault, or <see langword="null"/> when it is not one of FileScope's.</returns>
-    private static PathFault? FaultOf(Exception? exception) => exception switch
-    {
-        PathException invalid => invalid.Fault,
-        PathAccessException refused => refused.Fault,
-        _ => null
-    };
+    /// <returns>The exception.</returns>
+    private static TException RunRefused<TException>(params string[] args)
+        where TException : Exception => Assert.Throws<TException>(() => Run(args));
 
     /// <summary>
     ///     Creates a project whose PDF file is named by the project (<c>output: result.pdf</c>), which is written through
@@ -1036,12 +1028,13 @@ public class ProjectCommandTests
         var output = LinkGate.Create(folder, LinkKind.HardLink, "p/result.pdf", "p/other.pdf");
 
         // Act: a contained run, then a run that follows links
-        var refused = RunRefused(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
         var refusedContent = File.ReadAllText(other);
         var followed = Run(project);
 
         // Assert: the contained run refuses with the hard-link fault and changes neither name; the other run replaces the name
-        Assert.Equal(PathFault.HardLinkRefused, FaultOf(refused));
+        Assert.Equal(PathFault.HardLinkRefused, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
         Assert.Equal("keep", refusedContent);
         Assert.Equal(0, followed.ExitCode);
         Assert.Equal("keep", File.ReadAllText(other));
@@ -1062,10 +1055,11 @@ public class ProjectCommandTests
         LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "p/other.pdf");
 
         // Act
-        var refused = RunRefused(project, "--file-access", "block", "--allow-root", folder.PathOf("p"));
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "block", "--allow-root", folder.PathOf("p"));
 
         // Assert
-        Assert.Equal(PathFault.LinkRefused, FaultOf(refused));
+        Assert.Equal(PathFault.LinkRefused, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
         Assert.Equal("keep", File.ReadAllText(target));
     }
 
@@ -1105,10 +1099,11 @@ public class ProjectCommandTests
         LinkGate.Create(folder, LinkKind.SymbolicLinkFile, "p/result.pdf", "outside/secret.pdf");
 
         // Act
-        var refused = RunRefused(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
+        var refused = RunRefused<PathAccessException>(project, "--file-access", "within", "--allow-root", folder.PathOf("p"));
 
-        // Assert
-        Assert.IsAssignableFrom<UnauthorizedAccessException>(refused);
+        // Assert: the scope refuses the target outside the roots, and the message names the path
+        Assert.Equal(PathFault.OutsideRoots, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
         Assert.Equal("secret", File.ReadAllText(target));
     }
 
@@ -1131,7 +1126,7 @@ public class ProjectCommandTests
         // Assert: the file that the link names is a file that the run read, so nothing is written (the project loader
         // finds it by file identity when the project is loaded, and the read set would find it when the output is committed)
         Assert.Equal(1, result.ExitCode);
-        Assert.Matches("also an input file|was not written because it is a file that the run read", result.Error);
+        Assert.Contains("also an input file", result.Error, StringComparison.Ordinal);
         Assert.Equal("# Intro\n\nHello world.\n", File.ReadAllText(input));
     }
 
@@ -1148,10 +1143,11 @@ public class ProjectCommandTests
         var output = folder.WriteText("p/result.pdf", "keep");
 
         // Act
-        var refused = RunRefused(project, "--allow-root", folder.PathOf("p"), "--allow-root", output);
+        var refused = RunRefused<PathAccessException>(project, "--allow-root", folder.PathOf("p"), "--allow-root", output);
 
         // Assert
-        Assert.Equal(PathFault.Denied, FaultOf(refused));
+        Assert.Equal(PathFault.Denied, refused.Fault);
+        Assert.Contains("result.pdf", refused.Message, StringComparison.Ordinal);
         Assert.Equal("keep", File.ReadAllText(output));
     }
 
@@ -1171,10 +1167,11 @@ public class ProjectCommandTests
         string[] options = contained ? ["--file-access", "within", "--allow-root", folder.PathOf("p")] : [];
 
         // Act
-        var refused = RunRefused([project, .. options]);
+        var refused = RunRefused<PathException>([project, .. options]);
 
-        // Assert: the fault is TooLong and no PDF file or temporary file is left
-        Assert.Equal(PathFault.TooLong, FaultOf(refused));
+        // Assert: the fault is TooLong, the message names the name, and no PDF file or temporary file is left
+        Assert.Equal(PathFault.TooLong, refused.Fault);
+        Assert.Contains(new string('T', 300), refused.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.GetFiles(folder.PathOf("p"), "*.pdf"));
         Assert.Empty(Directory.GetFiles(folder.PathOf("p"), ".fs-*"));
     }

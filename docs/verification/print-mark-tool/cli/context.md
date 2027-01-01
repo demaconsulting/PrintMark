@@ -517,8 +517,9 @@ files and that file, and nothing else. This scenario is tested by
 `Context_Create_AllowRootFlag_FolderAndFile_AllowsBoth`.
 
 **Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts**: A real nested folder is accepted in
-either order; a nested root below a link inside the outer root that leaves it is refused by `within` and by `block` when
-the context is created, as an argument or access error (skipped where links cannot be created). This scenario is
+either order; a nested root below a link inside the outer root that leaves it is refused by `within` (a
+`PathAccessException` with the fault `OutsideRoots`) and by `block` (`LinkRefused`) when the context is created, each
+with a message that names the root and the link (skipped where links cannot be created). This scenario is
 tested by `Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheRunStarts`.
 
 **Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException**: An unknown mode gives exactly `Option value
@@ -526,8 +527,9 @@ tested by `Context_Create_AllowRootFlag_NestedRootThroughALink_IsRefusedWhenTheR
 '--file-access' is not valid; it needs a mode: follow, within, or block.`. This scenario is tested by
 `Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException`.
 
-**Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement**: `any`, `ROOTS`, `no-symlinks`, and
-`roots,no-symlinks` are each refused with the message of FileScope that names the value to write instead. This scenario
+**Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement**: `any`, `ROOTS`, `no-symlinks`,
+`roots,no-symlinks`, and `no-symlinks,roots` are each refused with the message of FileScope that names the value to
+write instead (`block` for both comma forms). This scenario
 is tested by `Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement`.
 
 **Context_Create_FileAccessFlag_OptionAfterOption_TakesTheNextArgumentAsItsValue**: `--file-access --silent` reports

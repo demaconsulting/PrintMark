@@ -523,7 +523,8 @@ sections:
               - id: PrintMark-Context-FileAccessInvalid
                 title: >-
                   The Context class shall reject, with the message of FileScope and before any input is read, an unknown
-                  `--file-access` value, a value of the earlier tool (`any`, `roots`, `no-symlinks`) with the value to
+                  `--file-access` value, a value of the earlier tool (`any`, `roots`, `no-symlinks`, and both spellings
+                  of the combination, `roots,no-symlinks` and `no-symlinks,roots`) with the value to
                   write instead, a missing value, `--allow-root` with `follow` in either order, and a root that is not
                   an existing regular file or folder.
                 justification: |

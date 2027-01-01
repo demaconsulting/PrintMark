@@ -198,8 +198,9 @@ same as in the other tools of the program; the error envelope (`Error: ...`, exi
   another folder, now reads beside the project; name the roots with `--allow-root` (an explicit root replaces the
   defaults) to keep it closed. The folders of the `--theme` files, the outputs, the log, and the results file are
   not roots. An input in a folder that does not exist is refused up front, with a message that names the input.
-- Messages: the values `any`, `roots`, `no-symlinks`, and `roots,no-symlinks` of earlier tools are refused with the
-  value to write instead, a missing value is
+- Messages: the values `any`, `roots`, `no-symlinks`, and both spellings of the combination, `roots,no-symlinks` and
+  `no-symlinks,roots`, of earlier tools are refused with the value to write instead (`follow`, `within`, or `block`;
+  `block` for both comma forms), a missing value is
   `Option value '--file-access' is not valid; it needs a mode: follow, within, or block.` (and
   `... '--allow-root' is not valid; it needs a folder or file.`), and a root that does not exist is
   `Path '...' does not exist; pass an existing regular file or folder as a root.`. The next argument is always the value

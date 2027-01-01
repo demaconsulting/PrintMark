@@ -333,7 +333,8 @@ key ("--meta requires key=value, not '{value}'"), a missing `--project`, `--them
 level argument", or "a base argument"), and the values of the two file access options: `--file-access` and
 `--allow-root` are parsed by `FileAccessCommandLine` of FileScope, which takes the next argument as the value whatever
 it looks like and throws `PathException` (an `ArgumentException`) with its messages for a value that is not `follow`,
-`within`, or `block`, for a value of the earlier tool (`any`, `roots`, `no-symlinks`, `roots,no-symlinks`, each with the
+`within`, or `block`, for a value of the earlier tool (`any`, `roots`, `no-symlinks`, `roots,no-symlinks`, and
+`no-symlinks,roots`, each with the
 value to write instead), for a missing value, for `--allow-root` combined with `--file-access follow` (in either order),
 and for a root that is not an existing regular file or folder ("Path '{root}' does not exist; pass an existing regular
 file or folder as a root."); a root on a network share or a nested root reached through a link is a

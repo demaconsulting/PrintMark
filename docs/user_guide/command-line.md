@@ -226,12 +226,13 @@ off by default, so a default build gives the same file on every machine. With it
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
 `--file-access` and `--allow-root` are described in *Paths and File Access*, and their words and messages are those of
-FileScope; the values `any`, `roots`, and `no-symlinks` of an earlier version are refused with the value to write
-instead. They confine the content of a document and
-not the files that you chose for the run (`--theme`, `--project`, `--output`, `--output-dir`, `--log`, and `--results`),
-and they do not change how diagrams are drawn (vector graphics in every mode). The order of the actions is fixed:
-`--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the tool
-prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
+FileScope; the values `any`, `roots`, and `no-symlinks` of an earlier version, and both spellings of their combination
+(`roots,no-symlinks` and `no-symlinks,roots`), are refused with the value to write instead (`block` for both comma
+forms). They confine the content of a document and not the files that you chose for the run (`--theme`, `--project`,
+`--output`, `--output-dir`, `--log`, and `--results`), and they do not change how diagrams are drawn (vector graphics in
+every mode). The order of the actions is fixed: `--version`, when all arguments are valid, prints only the version and
+skips everything else. Without it, the tool prints its banner and then handles the first of `--help`, `--validate`, or
+the compilation.
 
 ## Messages and Diagnostics
 

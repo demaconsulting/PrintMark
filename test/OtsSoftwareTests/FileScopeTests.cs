@@ -544,12 +544,19 @@ public class FileScopeTests
         CreateLink(scratch, FolderKind, "docs/vendor", "outside");
 
         // Act: a nested root reached through that link is refused when the scope is created, for within and for block
-        var within = Assert.ThrowsAny<Exception>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Within));
-        var block = Assert.ThrowsAny<Exception>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Block));
+        var within = Assert.Throws<PathAccessException>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Within));
+        var block = Assert.Throws<PathAccessException>(() => Scope.Contained(root, ["docs", "docs/vendor/styles"], LinkMode.Block));
 
-        // Assert: both are the scope's own refusals (an argument or an access exception), never a scope over the folder
-        Assert.True(within is ArgumentException or UnauthorizedAccessException, within.GetType().FullName);
-        Assert.True(block is ArgumentException or UnauthorizedAccessException, block.GetType().FullName);
+        // Assert: both are the scope's own refusals with their faults (never a scope over the folder), and each message
+        // names the root and the link that it is reached through, and tells to name the real path
+        Assert.Equal(PathFault.OutsideRoots, within.Fault);
+        Assert.Equal(PathFault.LinkRefused, block.Fault);
+        foreach (var refused in new[] { within, block })
+        {
+            Assert.Contains("docs/vendor/styles", refused.Message, StringComparison.Ordinal);
+            Assert.Contains("docs/vendor", refused.Message, StringComparison.Ordinal);
+            Assert.Contains("name the root by its real path", refused.Message, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
@@ -610,8 +617,10 @@ public class FileScopeTests
         Assert.Equal("through", File.ReadAllText(scratch.PathOf("root/real.md")));
         Assert.NotNull(new FileInfo(inside).LinkTarget);
 
-        // Act / Assert: within refuses a target outside the roots and leaves that file alone
-        Assert.Throws<PathAccessException>(() => within.WriteAllText(outside, "changed"));
+        // Act / Assert: within refuses a target outside the roots, names the link, and leaves that file alone
+        var refusedOutside = Assert.Throws<PathAccessException>(() => within.WriteAllText(outside, "changed"));
+        Assert.Equal(PathFault.OutsideRoots, refusedOutside.Fault);
+        Assert.Contains("outside.md", refusedOutside.Message, StringComparison.Ordinal);
         Assert.Equal("secret", File.ReadAllText(scratch.PathOf("outside/secret.md")));
     }
 
@@ -645,11 +654,21 @@ public class FileScopeTests
         var looksLikeAnOption = Assert.Throws<PathException>(() => new FileAccessCommandLine().Consume(["--file-access", "--silent"], 0));
         Assert.Equal("Option value '--silent' is not valid; --file-access takes follow, within, or block.", looksLikeAnOption.Message);
 
-        // Act / Assert: the legacy values are refused with the replacement, never mapped
-        var legacy = Assert.Throws<PathException>(() => new FileAccessCommandLine().Accept("--file-access", "no-symlinks"));
-        Assert.Equal(
-            "Option value 'no-symlinks' is not valid; --file-access takes follow, within, or block: write block instead of no-symlinks (block also keeps files inside the allowed roots).",
-            legacy.Message);
+        // Act / Assert: every legacy value, in both spellings of the combination, is refused with the replacement and never mapped
+        (string Value, string Replacement)[] legacyValues =
+        [
+            ("any", "write follow instead of any."),
+            ("roots", "write within instead of roots."),
+            ("no-symlinks", "write block instead of no-symlinks (block also keeps files inside the allowed roots)."),
+            ("roots,no-symlinks", "write block instead of roots,no-symlinks."),
+            ("no-symlinks,roots", "write block instead of no-symlinks,roots.")
+        ];
+        foreach (var (value, replacement) in legacyValues)
+        {
+            var legacy = Assert.Throws<PathException>(() => new FileAccessCommandLine().Accept("--file-access", value));
+            Assert.Equal(PathFault.InvalidOption, legacy.Fault);
+            Assert.Equal($"Option value '{value}' is not valid; --file-access takes follow, within, or block: {replacement}", legacy.Message);
+        }
 
         // Act / Assert: a root with an explicit follow is a conflict, in either order, found when the scope is created
         const string conflict = "Option value '--allow-root' is not valid; it cannot be used with --file-access follow.";
@@ -699,9 +718,13 @@ public class FileScopeTests
         using var follow = Scope.Trusted(root);
         using var within = Scope.Contained(root, ["."], LinkMode.Within);
 
-        // Act / Assert: both scopes refuse the write with the same fault and create nothing
-        Assert.Equal(PathFault.TooLong, FaultOf(Assert.ThrowsAny<Exception>(() => follow.WriteAllText(tooLong, "x"))));
-        Assert.Equal(PathFault.TooLong, FaultOf(Assert.ThrowsAny<Exception>(() => within.WriteAllText(tooLong, "x"))));
+        // Act / Assert: both scopes refuse the write with the same fault and the name in the message, and create nothing
+        var followed = Assert.Throws<PathException>(() => follow.WriteAllText(tooLong, "x"));
+        var contained = Assert.Throws<PathException>(() => within.WriteAllText(tooLong, "x"));
+        Assert.Equal(PathFault.TooLong, followed.Fault);
+        Assert.Equal(PathFault.TooLong, contained.Fault);
+        Assert.Contains(tooLong, followed.Message, StringComparison.Ordinal);
+        Assert.Contains(tooLong, contained.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.GetFileSystemEntries(root));
 
         // Act / Assert: a name of exactly 255 characters is accepted
@@ -709,21 +732,11 @@ public class FileScopeTests
         follow.WriteAllText(longest, "x");
         Assert.True(File.Exists(Path.Combine(root, longest)));
 
-        // Act / Assert: a name with a NUL character is never valid
-        Assert.Equal(PathFault.InvalidName, FaultOf(Assert.ThrowsAny<Exception>(() => within.WriteAllText("a\0b.pdf", "x"))));
+        // Act / Assert: a name with a NUL character is never valid (the message shows the name with the character replaced)
+        var invalid = Assert.Throws<PathException>(() => within.WriteAllText("a\0b.pdf", "x"));
+        Assert.Equal(PathFault.InvalidName, invalid.Fault);
+        Assert.Contains("b.pdf", invalid.Message, StringComparison.Ordinal);
     }
-
-    /// <summary>
-    ///     Gets the fault of an exception that FileScope throws for a refused path.
-    /// </summary>
-    /// <param name="exception">The exception.</param>
-    /// <returns>The fault, or <see langword="null"/> when the exception is not one of FileScope's.</returns>
-    private static PathFault? FaultOf(Exception exception) => exception switch
-    {
-        PathException invalid => invalid.Fault,
-        PathAccessException refused => refused.Fault,
-        _ => null
-    };
 
     /// <summary>
     ///     Proves that the existence check answers for a file, a folder, and a missing path, and answers a refused path

@@ -118,9 +118,10 @@ These rules apply:
 - With `within` or `block`, a network share or a file system that FileScope does not know to be local is refused, and so
   is a file with more than one hard link. There is no switch for either: use local files, or `--file-access follow`.
 - The values are not case-sensitive, and if you give `--file-access` twice, the last value wins. The values `any`,
-  `roots`, and `no-symlinks` of an earlier version are refused with the value to write instead (`follow`, `within`,
-  and `block`). The next argument is always the value of the option, so `--file-access --silent` reports `--silent` as
-  an invalid mode.
+  `roots`, and `no-symlinks` of an earlier version, and both spellings of their combination (`roots,no-symlinks` and
+  `no-symlinks,roots`), are refused with the value to write instead (`follow` for `any`, `within` for `roots`, and
+  `block` for `no-symlinks` and for both comma forms). The next argument is always the value of the option, so
+  `--file-access --silent` reports `--silent` as an invalid mode.
 
 ```bash
 # Read the content only below the working folder, and follow only links that stay inside it

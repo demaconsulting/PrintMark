@@ -160,7 +160,8 @@ PrintMark does not use these features and does not claim them.
   the content resolver as before.
 - **The file access options.** The tool hands `--file-access` and `--allow-root` to `FileAccessCommandLine` (`Consume`,
   which takes the next argument as the value), so the values, the messages, the refusal of the legacy values (`any`,
-  `roots`, `no-symlinks`), and the help lines are FileScope's, and the error envelope (`Error: {message}`, exit code 1)
+  `roots`, `no-symlinks`, and both spellings of the combination, `roots,no-symlinks` and `no-symlinks,roots`, whose
+  replacement is `block`), and the help lines are FileScope's, and the error envelope (`Error: {message}`, exit code 1)
   is the tool's. `Context` creates the trusted host scope first (`Scope.Trusted()`: follow, no roots, base folder the
   working directory taken once) and then the content scope with `CreateContentScope(host.BaseDirectory, sourceFiles)`,
   where the source files are the documents and configuration files of the command line: the project or Pandoc defaults

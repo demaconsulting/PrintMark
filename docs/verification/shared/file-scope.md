@@ -83,8 +83,10 @@ sibling and the path below it with `OutsideRoots`, refuses to write it with `Den
 and refuses a file that replaced it. Tested by `FileScope_Contained_FileRoot_AllowsExactlyThatFileReadOnly`.
 
 **Nested Roots** (`PrintMark-Shared-FileScope-NestedRoots`): a folder inside another root works in either order, and a
-nested root reached through a link that leaves the outer root is refused when the scope is created, for `within` and
-for `block`. Tested by `FileScope_Contained_NestedRoot_IsPlacedByIdentityAndRefusedThroughALink`.
+nested root reached through a link that leaves the outer root is refused when the scope is created with a
+`PathAccessException`, `OutsideRoots` for `within` and `LinkRefused` for `block`, whose message names the root and the
+link and tells to name the real path. Tested by
+`FileScope_Contained_NestedRoot_IsPlacedByIdentityAndRefusedThroughALink`.
 
 **Hard Link Policy** (`PrintMark-Shared-FileScope-HardLinkPolicy`): a file with a second hard link is refused by a
 `within` and a `block` scope with the fault `HardLinkRefused`, is read when the options allow hard links, and is read by
@@ -97,7 +99,8 @@ unchanged. Tested by `FileScope_ContainedModes_FileWithSeveralHardLinks_IsRefuse
 NUL character is refused with `InvalidName`. Tested by `FileScope_Scope_NameWithMoreThan255Units_IsRefusedAtEveryLevel`.
 
 **Command Line Contract** (`PrintMark-Shared-FileScope-CommandLineContract`): the helper recognizes the two options,
-takes the next argument as the value, refuses a legacy value with its replacement and a root with `follow` in either
+takes the next argument as the value, refuses each legacy value (`any`, `roots`, `no-symlinks`, `roots,no-symlinks`, and
+`no-symlinks,roots`) with its replacement and a root with `follow` in either
 order, creates the content scope with the working folder and the folder of each source file as the default roots, names
 the source file of a missing folder, and lets an explicit file root replace the defaults. Tested by
 `FileScope_FileAccessCommandLine_OptionsMessagesHelpAndDefaultRoots_FollowTheContract`.

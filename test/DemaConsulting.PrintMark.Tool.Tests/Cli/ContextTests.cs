@@ -1581,6 +1581,7 @@ public class ContextTests
     [InlineData("ROOTS", "write within instead of ROOTS.")]
     [InlineData("no-symlinks", "write block instead of no-symlinks (block also keeps files inside the allowed roots).")]
     [InlineData("roots,no-symlinks", "write block instead of roots,no-symlinks.")]
+    [InlineData("no-symlinks,roots", "write block instead of no-symlinks,roots.")]
     public void Context_Create_FileAccessFlag_LegacyValue_IsRefusedWithTheReplacement(string value, string replacement)
     {
         // Act
@@ -1693,7 +1694,9 @@ public class ContextTests
         // Assert
         Assert.Equal("a", context.Files.ReadAllText(included));
         Assert.Equal("readme", context.Files.ReadAllText(readme));
-        Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(other));
+        var refusedOther = Assert.Throws<PathAccessException>(() => context.Files.ReadAllText(other));
+        Assert.Equal(PathFault.OutsideRoots, refusedOther.Fault);
+        Assert.Contains(other, refusedOther.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -1811,14 +1814,20 @@ public class ContextTests
         using var nestedFirst = Context.Create(["--allow-root", folder.PathOf("docs/shared"), "--allow-root", docs]);
 
         // Act: the nested root through the link is refused, by either mode
-        var within = Assert.ThrowsAny<Exception>(() =>
-            Context.Create(["--allow-root", docs, "--allow-root", folder.PathOf("docs/vendor/styles")]));
-        var block = Assert.ThrowsAny<Exception>(() =>
-            Context.Create(["--file-access", "block", "--allow-root", docs, "--allow-root", folder.PathOf("docs/vendor/styles")]));
+        var nested = folder.PathOf("docs/vendor/styles");
+        var within = Assert.Throws<PathAccessException>(() => Context.Create(["--allow-root", docs, "--allow-root", nested]));
+        var block = Assert.Throws<PathAccessException>(() => Context.Create(["--file-access", "block", "--allow-root", docs, "--allow-root", nested]));
 
-        // Assert: both are reported as expected errors of the program (an argument or an access error)
-        Assert.True(within is ArgumentException or UnauthorizedAccessException, within.GetType().FullName);
-        Assert.True(block is ArgumentException or UnauthorizedAccessException, block.GetType().FullName);
+        // Assert: both are FileScope's own refusals of the nested root at scope creation, each with its fault and a message
+        // that names the root and the link that it is reached through (the tool reports them as expected errors)
+        Assert.Equal(PathFault.OutsideRoots, within.Fault);
+        Assert.Equal(PathFault.LinkRefused, block.Fault);
+        foreach (var refused in new[] { within, block })
+        {
+            Assert.Contains(nested, refused.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("vendor", refused.Message, StringComparison.Ordinal);
+            Assert.Contains("name the root by its real path", refused.Message, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
