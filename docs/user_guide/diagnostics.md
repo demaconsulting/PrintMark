@@ -148,7 +148,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
 | `PM0053` | Warning (Error, strict) | A fence with `include=` is not shown as asked: file, body, `lines`, or language |
 | `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
-| `PM0055` | Warning (Error, strict) | A text input is not valid UTF-8 or has a NUL or control character (0.3.0) |
+| `PM0055` | Warning (Error, strict) | A text is not valid UTF-8, has a NUL, or mixes encodings (0.3.0) |
 | `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
 | `PM0057` | Info | A project's `severity` was refused: below host `--strict` or a load error (0.3.0) |
 

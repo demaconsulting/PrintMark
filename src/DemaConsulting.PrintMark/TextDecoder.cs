@@ -103,8 +103,9 @@ internal static class TextDecoder
     /// <returns>The text and what was found out about the bytes.</returns>
     public static TextDecoding Decode(ReadOnlySpan<byte> bytes)
     {
-        // A UTF-32 byte order mark starts like a UTF-16LE one, so it is tried first (and needs whole four-byte units to count)
-        if (bytes.StartsWith<byte>([0xFF, 0xFE, 0x00, 0x00]) && bytes.Length % 4 == 0)
+        // A UTF-32LE byte order mark starts like a UTF-16LE one, so it is tried first. The four bytes are unambiguous: a
+        // file that starts with them is UTF-32, also when its last unit is cut off (the fault names the incomplete unit)
+        if (bytes.StartsWith<byte>([0xFF, 0xFE, 0x00, 0x00]))
         {
             return DecodeWide(bytes, 4, false, "UTF-32LE");
         }

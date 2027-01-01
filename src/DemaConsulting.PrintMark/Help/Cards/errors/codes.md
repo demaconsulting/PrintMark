@@ -28,7 +28,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0010 | Warning | A link could not be written into the PDF; text stays. |
 | PM0028 | Warning, Error in strict | A link names a heading that does not exist. |
 | PM0053 | Warning, Error in strict | A fence with `include=` fails: its file, body, lines, or language. |
-| PM0055 | Warning, Error in strict | A text input is not valid UTF-8 or has a NUL or control character. |
+| PM0055 | Warning, Error in strict | Not UTF-8, has a NUL, or mixes encodings; file, line, byte offset, hint. |
 | PM0056 | Info | A UTF-16 or UTF-32 file with a byte order mark was converted. |
 
 ## Project, theme, and fields

@@ -60,7 +60,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   on a PDF page), so a strict build does not publish a picture that differs from what was asked for.
 - `PM0053`: a fence with `include=` that fails, see [[markdown/code]]; the same in the `files` of a project is
   `PM0012`.
-- `PM0055`: a text input that is not valid UTF-8, or has a NUL or control character; a converted file is only a note.
+- `PM0055`: a text input that is not valid UTF-8, has a NUL or control character, or mixes encodings (UTF-8 with UTF-16
+  appended, as Windows PowerShell 5.1 writes it). The message gives the file, line, byte offset, and a hint; a
+  converted file is only a note.
 - `PM0045`: a TeX equation that is shown as its source instead of drawn (a syntax error, an unsupported command, a
   character that no font has, or too much TeX). Math in the bookmarks or the title is
   plain text and reports nothing, and neither does a document with `canvasnet-math: false`.

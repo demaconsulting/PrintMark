@@ -87,13 +87,15 @@ This build notes report covers:
   warning `PM0055`, an error with `--strict`, that names the file, the line, and the byte offset of the first offending
   byte, with a hint such as "the text looks like UTF-16LE (alternating NUL bytes)". A fenced `include=` is reported at
   the file and the line of the fence and names the included file. A file that starts with a UTF-16 or UTF-32 byte order
-  mark and is clean text in that encoding is read correctly and reported as the new note `PM0056` (never an error). The
-  PDF file is still made as before (U+FFFD for an invalid byte; a NUL or control character is kept as read), so a build
-  that is not strict only sees a new warning. `--severity PM0055=...` and `PM0056=...` apply as to any code. Text that
-  is valid UTF-8 but was decoded with the wrong code page earlier (`âœ“` for a check mark) cannot be told from correct
-  text and is not reported. The two codes are added at the end of `DiagnosticCatalog`, which has 53 codes. The library
-  project and the tool project refuse a direct text read or decode at build time (`src/BannedSymbols.Text.txt`), so that
-  no input can skip the check.
+  mark and is clean text in that encoding is read correctly and reported as the new note `PM0056` (never an error); the
+  mark decides the encoding, so a file that starts with a UTF-32LE mark and ends in the middle of a unit is `PM0055` for
+  UTF-32LE (the incomplete unit, with its byte offset), not text in UTF-16LE. The PDF file is still made as before
+  (U+FFFD for an invalid byte; a NUL or control character is kept as read), so a build that is not strict only sees a
+  new warning. `--severity PM0055=...` and `PM0056=...` apply as to any code. Text that is valid UTF-8 but was decoded
+  with the wrong code page earlier (`âœ“` for a check mark) cannot be told from correct text and is not reported. The
+  two codes are added at the end of `DiagnosticCatalog`, which then had 53 codes. The library project and the tool
+  project refuse a direct text read or decode at build time (`src/BannedSymbols.Text.txt`), so that no input can skip
+  the check.
 
 ## Behavior Changes in 0.2.0
 

@@ -2140,6 +2140,8 @@ sections:
               - TextDecoder_Decode_WideTextWithAByteOrderMark_IsConverted
               - TextDecoder_Decode_Utf16TextThatIsNotClean_IsReportedWithItsOffset
               - TextDecoder_Decode_Utf32_ReportsAValueThatIsNotACharacter
+              - TextDecoder_Decode_WideTextCutOffInAUnit_IsReadInItsEncodingAndReportsTheUnit
+              - TextDecoder_Decode_Utf32LittleEndianMarkAlone_IsAnEmptyCleanFile
               - TextDecoder_Decode_Utf16Fault_CountsTheLineOfTheUnits
               - TextDecoder_ToDiagnostic_Fault_IsAWarningAtTheFileOrAtTheGivenPlace
               - TextDecoder_Decode_Stream_MatchesTheBytes

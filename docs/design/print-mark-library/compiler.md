@@ -346,8 +346,9 @@ file of a part), and `ThemeLayers.TryRead` (a theme file and its `extends` chain
 The decoder returns a `TextDecoding`: the `Text`, the `Encoding` that was read (`UTF-8`, `UTF-16LE`, `UTF-16BE`,
 `UTF-32LE`, `UTF-32BE`), and the first `TextFault` (line, byte offset, reason, hint) or null.
 
-1. A UTF-32 byte order mark (`FF FE 00 00`, `00 00 FE FF`) or a UTF-16 one (`FF FE`, `FE FF`) selects that encoding
-   (`FF FE 00 00` needs a length that is a multiple of four, else it is UTF-16LE). The text is decoded without the mark
+1. A UTF-32 byte order mark (`FF FE 00 00`, `00 00 FE FF`) or a UTF-16 one (`FF FE`, `FE FF`) selects that encoding;
+   the mark decides, whatever the length after it (`FF FE 00 00` is UTF-32LE even when a unit is cut off at the end, and
+   the fault names the incomplete unit). The text is decoded without the mark
    by the encoding with the replacement fallback, and the units are checked: a NUL or other C0 control character (below
    U+0020 except tab, line feed, form feed, and carriage return), an unpaired surrogate, a UTF-32 value that is not a
    Unicode character, or bytes that end inside a unit are the fault.

@@ -348,6 +348,46 @@ public class TextDecoderTests
     }
 
     /// <summary>
+    ///     Proves that a file that starts with the byte order mark of UTF-16 or UTF-32 is read in that encoding even when it
+    ///     ends in the middle of a unit: the fault names that encoding, the incomplete unit, and its offset (a UTF-32LE mark
+    ///     is four bytes that cannot be mistaken for UTF-16LE, so it counts whatever follows it).
+    /// </summary>
+    [Theory]
+    [InlineData("UTF-32LE", new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0x61, 0x00, 0x00, 0x00, 0x62, 0x00 }, 8)]
+    [InlineData("UTF-32LE", new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0x61 }, 4)]
+    [InlineData("UTF-32BE", new byte[] { 0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x61, 0x00, 0x00 }, 8)]
+    [InlineData("UTF-32BE", new byte[] { 0x00, 0x00, 0xFE, 0xFF, 0x00 }, 4)]
+    [InlineData("UTF-16LE", new byte[] { 0xFF, 0xFE, 0x61, 0x00, 0x62 }, 4)]
+    [InlineData("UTF-16BE", new byte[] { 0xFE, 0xFF, 0x00, 0x61, 0x00 }, 4)]
+    public void TextDecoder_Decode_WideTextCutOffInAUnit_IsReadInItsEncodingAndReportsTheUnit(string name, byte[] bytes, int offset)
+    {
+        // Act
+        var decoded = TextDecoder.Decode(bytes);
+
+        // Assert: the encoding of the mark, and the fault at the incomplete unit in the first line
+        var fault = decoded.Fault!;
+        Assert.Equal(name, decoded.Encoding);
+        Assert.Equal(("a character cut off at the end of the file", offset, 1), (fault.Reason, fault.ByteOffset, fault.Line));
+        Assert.Equal(DiagnosticCodes.TextNotUtf8, decoded.ToDiagnostic("Input file 'a.md'", "a.md")!.Code);
+        Assert.StartsWith($"Input file 'a.md' is not valid {name} text: ", decoded.ToDiagnostic("Input file 'a.md'", "a.md")!.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the four bytes of the UTF-32LE byte order mark with nothing after them are an empty UTF-32LE file,
+    ///     clean, and not a UTF-16LE file with a NUL character.
+    /// </summary>
+    [Fact]
+    public void TextDecoder_Decode_Utf32LittleEndianMarkAlone_IsAnEmptyCleanFile()
+    {
+        // Act
+        var decoded = TextDecoder.Decode([0xFF, 0xFE, 0x00, 0x00]);
+
+        // Assert
+        Assert.Equal(("UTF-32LE", string.Empty), (decoded.Encoding, decoded.Text));
+        Assert.Null(decoded.Fault);
+    }
+
+    /// <summary>
     ///     Proves that a line and an offset in converted text count the byte order mark and the units that came before.
     /// </summary>
     [Fact]

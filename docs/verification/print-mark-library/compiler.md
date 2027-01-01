@@ -993,8 +993,10 @@ the file was removed.
   UTF-16LE mark in the middle (the fault is the byte 0xFF), UTF-16 without a mark in both byte orders (the hint names
   the byte order), scattered NUL bytes (the binary hint), ESC (no hint), UTF-16LE, UTF-16BE, UTF-32LE, and UTF-32BE with
   a mark (converted, no fault, the text without the mark, the note), UTF-16 that is not clean (a NUL, an unpaired high
-  surrogate, an unpaired low surrogate, and a byte left over), UTF-32 with a value past U+10FFFF, the line of a fault in
-  UTF-16, the text of the diagnostics (a file and at a given place), and a stream read from its position.
+  surrogate, an unpaired low surrogate, and a byte left over), UTF-32 with a value past U+10FFFF, each mark with data
+  cut off in the last unit (UTF-32LE, UTF-32BE, UTF-16LE, and UTF-16BE: read in the encoding of the mark, the fault
+  names the incomplete unit and its offset), the four bytes of the UTF-32LE mark alone (an empty clean file), the line
+  of a fault in UTF-16, the text of the diagnostics (a file and at a given place), and a stream read from its position.
 - `PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf`
   (`PrintMark-Compiler-TextSources`): the file of the issue read by `MarkdownSource.FromFile` compiles to a PDF file
   with success, and the one `PM0055` warning names the file, line 2, and the byte offset, with the UTF-16LE hint.
