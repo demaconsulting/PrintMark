@@ -173,11 +173,24 @@ public class CompileCommandTextEncodingTests
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("guide.md", "# Guide\n\n```text {include=\"build.log\"}\n```\n");
         folder.Write("build.log", PowerShellMix());
-        var markdown = Path.Join(folder.Path, "guide.md");
 
-        // Act
-        var lenient = Run(markdown, "--output", Path.Join(folder.Path, "lenient.pdf"));
-        var strict = Run(markdown, "--strict", "--output", Path.Join(folder.Path, "strict.pdf"));
+        // Act: the working directory is the folder of the document, as it is for a person who runs the tool there. The base
+        // folder of the file scope is the working directory, and a file on another volume than the working directory cannot
+        // be read through it, so the test must not depend on where the temporary folder is. The paths are relative, so the
+        // messages name the files as the run was given them
+        RunResult lenient;
+        RunResult strict;
+        var originalDirectory = Environment.CurrentDirectory;
+        try
+        {
+            Environment.CurrentDirectory = folder.Path;
+            lenient = Run("guide.md", "--output", "lenient.pdf");
+            strict = Run("guide.md", "--strict", "--output", "strict.pdf");
+        }
+        finally
+        {
+            Environment.CurrentDirectory = originalDirectory;
+        }
 
         // Assert: a warning that names both files and the line of the fence; an error when strict, with no PDF file
         Assert.Equal(0, lenient.ExitCode);
