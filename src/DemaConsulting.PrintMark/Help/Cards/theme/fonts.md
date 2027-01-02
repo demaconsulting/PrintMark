@@ -91,6 +91,12 @@ build that cannot rely on installed fonts.
 A font that you ship must have a license that allows embedding in a PDF file. Noto Sans JP (SIL Open Font License) is
 large; a subset of the characters of your documents keeps the project small.
 
+## Fallback fonts from the host
+
+A program with no theme folder gives font bytes in `CompileOptions.FallbackFonts`. They come after the theme fonts and
+before installed fonts, the file scope never reads them, and no name selects one. `PM0018` reports one that cannot be
+used.
+
 ## Installed fonts, on request
 
 Installed fonts are never used unless the host sets `CompileOptions.UseSystemFonts` (the command-line tool has an option

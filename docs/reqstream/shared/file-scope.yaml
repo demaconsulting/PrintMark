@@ -45,6 +45,25 @@ sections:
               - PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase
               - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
 
+          - id: PrintMark-Shared-FileScope-OtherVolume
+            title: >-
+              FileScope shall open a file by its rooted path when the file is on another volume than the base folder of
+              the scope (on Windows, another drive), under the roots and the link mode of the scope like any other
+              file, and shall give the resource an anchored location (`X:/docs/build.log`) that names the file and that
+              `ContentLocation.Parse` refuses as rooted.
+            justification: |
+              A build may run in a working folder on one drive while the documents are on another, for example a
+              documentation tree on a secondary disk or a network-mapped build drive. Without this feature the include
+              and the pictures of such a document cannot be read; with it, the scope decides by identity as it does
+              for every file, and a consumer that keeps the location of a resource is never handed a wrong file.
+            tags: [shared]
+            tests:
+              - FileScope_TryOpen_RootedPathOnAnotherVolume_OpensWithAnAnchoredLocation
+              - PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages
+              - PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages
+              - PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages
+              - PrintMarkTool_CrossVolume_DocumentOnAnotherDrive_RendersIncludeAndImage
+
           - id: PrintMark-Shared-FileScope-LinkPolicy
             title: >-
               FileScope shall let the creator of a scope choose how symbolic links and junctions are treated: followed

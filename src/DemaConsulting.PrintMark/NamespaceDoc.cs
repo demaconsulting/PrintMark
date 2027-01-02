@@ -279,7 +279,12 @@ namespace DemaConsulting.PrintMark;
 ///         <c>attachments</c> covers the files that a project embeds). Both need a document date and PrintMark never reads
 ///         the clock, so the date comes from <c>CreationDate</c>, else from the <c>date</c> metadata of the project, else
 ///         the fixed date 1970-01-01, which is reported as <c>PM0033</c>. The finished PDF/A file is checked, and the
-///         findings are reported as <c>PM0034</c>.
+///         findings are reported as <c>PM0034</c>. A host that holds a machine-readable record of its own (a JSON or XML
+///         file, a data set) gives it as an <c>AttachmentSource</c> in <c>CompileOptions.Attachments</c>: the bytes are
+///         embedded as an associated file after the sources and the files of the project, in list order, with the
+///         document date, so the same input gives the same file. An entry that cannot be embedded (a name that is not a
+///         relative path of names, a media type that is not <c>type/subtype</c>, or a name that is already used) is left out
+///         and reported as <c>PM0058</c>, an error by default.
 ///     </para>
 ///     <code language="csharp">
 /// using System;
@@ -293,6 +298,27 @@ namespace DemaConsulting.PrintMark;
 /// };
 /// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("spec.md", "# Specification")], out var result);
 /// Console.WriteLine($"{pdf.Length} bytes, findings: {result.Diagnostics.Count}");
+/// </code>
+///     <para>
+///         Fonts for other scripts. The bundled fonts cover Latin, Greek, Cyrillic, symbols, mathematics, and emoji, not the
+///         ideographs of Chinese and Japanese, Hangul, or the scripts that need shaping; a character that no font has is
+///         replaced by a question mark and reported (<c>PM0035</c>). A theme that ships a font names it in
+///         <c>typography.fallback-fonts</c>. A host with no theme folder (a web server, for example) gives the bytes of a
+///         font as a <c>FontSource</c> in <c>CompileOptions.FallbackFonts</c>: the compiler loads it once, the content
+///         scope never reads it, and no name selects it. The order is the bundled fonts, the fonts of the theme, the fonts
+///         of the host, the installed fonts (only with <c>CompileOptions.UseSystemFonts</c>), and then the question mark, so
+///         the output is the same on every machine and text that the bundled fonts cover is drawn as before. A font that
+///         cannot be used (a collection, a damaged file, a license that forbids embedding) is reported as <c>PM0018</c>.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.IO;
+/// using DemaConsulting.PrintMark;
+///
+/// using var stream = File.OpenRead("NotoSansJP-Regular.ttf");
+/// var options = new CompileOptions { FallbackFonts = [FontSource.FromStream("NotoSansJP-Regular.ttf", stream)] };
+/// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", "Japanese \u65E5\u672C\u8A9E")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
 /// </code>
 ///     <para>
 ///         Signatories and revisions. They are parts of a project (<c>kind: signatories</c> and <c>kind: revisions</c>,

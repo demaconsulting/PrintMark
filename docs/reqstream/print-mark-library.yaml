@@ -93,6 +93,7 @@ sections:
           - PrintMark-Compiler-FileScope
           - PrintMark-Compiler-FileScopeBase
           - PrintMark-Compiler-FileScopeRoots
+          - PrintMark-Compiler-FileScopeOtherVolume
           - PrintMark-Compiler-FileScopeErrors
           - PrintMark-Compiler-ResourceReads
           - PrintMark-Compiler-VectorScope
@@ -117,6 +118,9 @@ sections:
           - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
           - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
           - PrintMarkLibrary_Compile_FilePath_ContainedScope_DecidesLinksAtTheDestinationByTheMode
+          - PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages
+          - PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages
+          - PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages
 
       - id: PrintMark-Lib-HostInputs
         title: >-
@@ -919,6 +923,35 @@ sections:
           - PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont
           - PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey
 
+      - id: PrintMark-Lib-HostFallbackFonts
+        title: >-
+          The library shall let a host give fonts in `CompileOptions.FallbackFonts` (bytes, a stream, or a file that the
+          host reads through its own scope) that draw the characters that no bundled font and no fallback font of the
+          theme has, in list order, after the bundled fonts and the fonts of the theme and before the installed fonts
+          (when the caller chose them), embedded as subsets with correct text mapping and identical on every machine,
+          without the content scope reading them and without any name selecting them, reporting a font that cannot be
+          used as PM0018, and reporting a character that no fallback covers as PM0035.
+        tags: [system]
+        justification: |
+          A program that compiles in process, such as a web server, has no theme folder to put a CJK font next to, and
+          relying on installed fonts would make the output depend on the machine. Font bytes that the host holds, used
+          only for the characters nothing else has, close the gap with output that depends on nothing but the input.
+          The content must not be able to reach or select a font that the host chose, and a font that cannot be used
+          must be visible to the build while the characters stay reported.
+        children:
+          - PrintMark-Compiler-FontSourceType
+          - PrintMark-Compiler-HostFallbackFonts
+          - PrintMark-Compiler-HostFallbackFontsOrder
+          - PrintMark-Compiler-HostFallbackFontsDiagnostics
+          - PrintMark-Compiler-HostFallbackFontsDeterministic
+          - PrintMark-FontLibrary-HostFallbackFonts
+          - PrintMark-FontLibrary-HostFallbackFontsLoading
+          - PrintMark-BlockLayouter-MissingGlyphHostFallback
+        tests:
+          - PrintMarkLibrary_HostFallbackFonts_CjkTitleAndBody_IsCleanPdfA3AndPdfUaValid
+          - PrintMarkLibrary_HostFallbackFonts_OutputIsByteIdenticalAcrossRuns
+          - PrintMarkLibrary_HostFallbackFonts_DocumentWithoutTheCharacters_OutputIsUnchanged
+          - PrintMarkLibrary_HostFallbackFonts_AcceptanceText_IsCleanAndLatinKeepsStyleFont
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
@@ -4860,3 +4893,31 @@ sections:
           - PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf
           - PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile
           - PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict
+
+      - id: PrintMark-Lib-InMemoryAttachments
+        title: >-
+          The library shall embed the files that a host passes in `CompileOptions.Attachments` (name, media type,
+          description, relationship, and bytes) as PDF/A-3 associated files in list order after the Markdown sources and
+          the files of the project, so that a file that a host holds in memory travels inside the document, shall leave
+          out an entry that has a bad name, a bad media type, or a name that is already used and report it as PM0058,
+          and shall keep the output identical for identical input.
+        tags: [system]
+        justification: |
+          A host that produces a document and a machine-readable record together (a JSON file, a data set) has the
+          record in memory, not in a file next to a project; making it a file only to attach it would cost a temporary
+          folder and a race. A PDF/A-3 file that lacks the record that was meant for it must be visible to the build,
+          and
+          the result must be the same for the same input so that a document that is stored and sealed can be rebuilt.
+        children:
+          - PrintMark-Compiler-AttachmentSourceType
+          - PrintMark-Compiler-AttachmentSources
+          - PrintMark-Compiler-AttachmentSourcesOrder
+          - PrintMark-Compiler-AttachmentSourcesInvalid
+          - PrintMark-Compiler-AttachmentSourcesDeterministic
+          - PrintMark-ProjectFile-AttachmentMediaType
+          - PrintMark-Compiler-AttachmentProblemCode
+        tests:
+          - PrintMarkLibrary_InMemoryAttachments_JsonRecordBesideThePdf_IsPdfA3AndPdfUaValid
+          - PrintMarkLibrary_InMemoryAttachments_OutputIsByteIdenticalAcrossRuns
+          - PrintMarkLibrary_InMemoryAttachments_NoAttachments_OutputIsUnchanged
+          - PrintMarkLibrary_InMemoryAttachments_BadEntry_IsReportedAndTheFileStaysValid

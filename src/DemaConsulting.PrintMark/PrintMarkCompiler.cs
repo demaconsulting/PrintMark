@@ -55,6 +55,17 @@ namespace DemaConsulting.PrintMark;
 ///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
+///         <b>Fonts.</b> The bundled fonts cover Latin, Greek, Cyrillic, symbols, mathematics, and emoji, not the ideographs of
+///         Chinese and Japanese, Hangul, or the scripts that need shaping. A character that no font has is replaced by a
+///         question mark and reported (<c>PM0035</c>). To draw such a character, name a font of the theme in
+///         <c>typography.fallback-fonts</c> (read through the content scope) or give the bytes of a font in
+///         <see cref="CompileOptions.FallbackFonts"/> (the host route, for a program with no theme folder; the compiler
+///         loads them once and applies them to compilations of sources and of a project). The order is the bundled fonts, the
+///         fonts of the theme, the fonts of the host, the installed fonts (only with
+///         <see cref="CompileOptions.UseSystemFonts"/>), and then the question mark, so the output is the same on every
+///         machine unless installed fonts are on.
+///     </para>
+///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes for one PrintMark version
 ///         on any machine and operating system, and on the same .NET runtime: nothing depends on the clock, the machine,
 ///         the user, the time zone, the culture, or random values, and a creation date is recorded only
@@ -138,6 +149,12 @@ public sealed class PrintMarkCompiler
     private readonly CompileOptions _options;
 
     /// <summary>
+    ///     The fallback fonts of the host, loaded on the first compilation that has the option (once for the compiler) with
+    ///     the diagnostics of loading, which every compilation reports so that each result is self-contained. The loaded fonts are
+    ///     immutable, so concurrent compilations share them as they share the fonts of a loaded project.
+    /// </summary>
+    private readonly Lazy<(CustomFonts Fonts, IReadOnlyList<Diagnostic> Diagnostics)> _hostFonts;
+    /// <summary>
     ///     Initializes a new instance of the <see cref="PrintMarkCompiler"/> class.
     /// </summary>
     /// <param name="options">
@@ -153,7 +170,14 @@ public sealed class PrintMarkCompiler
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
-
+        _hostFonts = new Lazy<(CustomFonts, IReadOnlyList<Diagnostic>)>(
+            () =>
+            {
+                var problems = new List<Diagnostic>();
+                var fonts = CustomFonts.LoadHost(_options.FallbackFonts, problems, _options.ResourceLimits);
+                return (fonts, problems);
+            },
+            LazyThreadSafetyMode.ExecutionAndPublication);
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
         _ = SeverityPolicy.Validated(_options.SeverityOverrides, nameof(options));
         if (_options.ResourceLimits is { } limits)
@@ -667,6 +691,18 @@ public sealed class PrintMarkCompiler
             {
                 FileReadLog.Note(reads, source.Origin);
             }
+
+            // So are the files that the attachments of the host were read from, so an output cannot overwrite one of them
+            foreach (var attachment in _options.Attachments)
+            {
+                FileReadLog.Note(reads, attachment.Origin);
+            }
+
+            // And the font files that the fallback fonts of the host were read from, for the same reason
+            foreach (var font in _options.FallbackFonts)
+            {
+                FileReadLog.Note(reads, font.Origin);
+            }
         }
 
         // Programming errors keep their own exception type, so a token that is cancelled already is only noticed after the
@@ -777,6 +813,15 @@ public sealed class PrintMarkCompiler
         var themeResolver = FileReadLog.Watch(reads, themeAssets.In(assets));
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
+
+        // The fallback fonts of the host (loaded once by the compiler, their problems reported in every compilation) come after
+        // the fonts of the theme; they are bytes, so the content scope is not involved
+        if (_options.FallbackFonts.Count > 0)
+        {
+            var host = _hostFonts.Value;
+            diagnostics.AddRange(host.Diagnostics);
+            customFonts = (customFonts ?? CustomFonts.None).WithHostFallback(host.Fonts);
+        }
 
         // A boundary after the font files are read (reading them cannot be interrupted): the layout does not start once cancelled
         control.Check();
@@ -1418,6 +1463,8 @@ public sealed class PrintMarkCompiler
             DocumentId = _options.DocumentId,
             PdfA = _options.PdfA,
             AttachSources = _options.AttachSources,
+            Attachments = _options.Attachments,
+            FallbackFonts = _options.FallbackFonts,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
             Resources = _options.Resources,
@@ -1545,8 +1592,18 @@ public sealed class PrintMarkCompiler
         };
 
     /// <summary>
-    ///     Collects the files to embed: the Markdown sources when asked for, then the files of the project.
+    ///     Collects the files to embed, in the order that is the contract of <see cref="CompileOptions.Attachments"/>: the
+    ///     Markdown sources when asked for, then the files of the project, then the attachments of the host.
     /// </summary>
+    /// <remarks>
+    ///     The first file that has a name keeps it (names compare as ordinal text). A later file of the project with a used
+    ///     name is left out as <see cref="DiagnosticCodes.SignatoryProblem"/> (PM0032, a warning) as it always was; an entry
+    ///     of the host that is not usable (a bad name, a bad media type, or a used name) is left out as
+    ///     <see cref="DiagnosticCodes.AttachmentProblem"/> (PM0058, an error) with the name as given as its source. A
+    ///     non-empty list of the host is embedded whatever <see cref="CompileOptions.AttachSources"/> says, because the
+    ///     list is itself the request. The order is the order of the list, with no sorting, so the bytes of the PDF file
+    ///     depend on nothing but the input.
+    /// </remarks>
     /// <param name="sources">The sources.</param>
     /// <param name="project">The project, or <see langword="null"/> for plain sources.</param>
     /// <param name="options">The options that apply.</param>
@@ -1563,7 +1620,9 @@ public sealed class PrintMarkCompiler
         List<Diagnostic> diagnostics)
     {
         var attachments = new List<AttachmentFile>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
+
+        // What holds each name, so that a duplicate can say what it collides with
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
         if (options.AttachSources ?? project?.Model?.Attachments?.Sources ?? false)
         {
             // Names are relative to the folder of the project file, or to the common folder of the inputs when there is no
@@ -1575,7 +1634,7 @@ public sealed class PrintMarkCompiler
             foreach (var source in sources.Where(source => source.Content is not FigureContent))
             {
                 var name = AttachmentFile.NameIn(folder, AttachmentFile.FullPath(scope, source.Name));
-                if (names.Add(name))
+                if (names.TryAdd(name, "a Markdown source"))
                 {
                     var description = source.Content is null ? "Markdown source" : "Listing source";
                     attachments.Add(new AttachmentFile(name, new System.Text.UTF8Encoding(false).GetBytes(source.Text), AttachmentFile.MediaTypeOf(name), description, relationship));
@@ -1585,7 +1644,7 @@ public sealed class PrintMarkCompiler
 
         foreach (var file in project?.Attachments ?? [])
         {
-            if (names.Add(file.Name))
+            if (names.TryAdd(file.Name, "a file of the project"))
             {
                 attachments.Add(file);
             }
@@ -1600,8 +1659,36 @@ public sealed class PrintMarkCompiler
             }
         }
 
+        // The attachments of the host come last, in list order; a problem leaves the entry out and the rest is still embedded
+        foreach (var entry in options.Attachments)
+        {
+            var file = entry.ToAttachmentFile(out var problem);
+            if (file is null)
+            {
+                diagnostics.Add(AttachmentProblem(entry, $"{problem} The attachment was left out."));
+            }
+            else if (names.TryGetValue(file.Name, out var holder))
+            {
+                diagnostics.Add(AttachmentProblem(entry, $"The attachment '{entry.Name}' has the name of {holder} and was left out."));
+            }
+            else
+            {
+                names.Add(file.Name, "an earlier entry of CompileOptions.Attachments");
+                attachments.Add(file);
+            }
+        }
+
         return attachments;
     }
+
+    /// <summary>
+    ///     Makes the diagnostic for an entry of <see cref="CompileOptions.Attachments"/> that cannot be embedded.
+    /// </summary>
+    /// <param name="entry">The entry; its name as given is the source of the diagnostic.</param>
+    /// <param name="message">What is wrong and that the entry was left out.</param>
+    /// <returns>The diagnostic, an error by default (<see cref="DiagnosticCodes.AttachmentProblem"/>).</returns>
+    private static Diagnostic AttachmentProblem(AttachmentSource entry, string message) =>
+        new(DiagnosticSeverity.Error, DiagnosticCodes.AttachmentProblem, message, entry.Name, null);
 
     /// <summary>
     ///     Gets the date that PDF/A and the attachments record when the options give none: the <c>date</c> metadata, else

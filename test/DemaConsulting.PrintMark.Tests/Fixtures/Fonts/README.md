@@ -38,4 +38,7 @@ is not committed (9.6 MB); `make_cjk_font.py` (fontTools) regenerates the file f
 the Google Fonts repository (the script names the address and the SHA-256 of the file that was used):
 `python make_cjk_font.py NotoSansJP-variable.ttf`. The glyphs are real CJK outlines, so the tests
 prove the embedding and the text mapping of a real CJK font. The license text and the copyright notice of Noto Sans JP
-are appended to `OFL-LICENSE.txt`.
+are appended to `OFL-LICENSE.txt`. The font is also the host fallback font of the tests of
+`CompileOptions.FallbackFonts` (`CustomFontsHostFallbackTests`, `PrintMarkCompilerHostFallbackFontTests`, and
+`PrintMarkLibraryHostFallbackFontsTests`), which also use the script, CFF, locked, and broken fixtures above as host
+fonts; no binary was added for them.

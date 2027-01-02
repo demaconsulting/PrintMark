@@ -749,6 +749,18 @@ scenario is tested by `PrintMarkTool_LogIsWrittenAtTheEndOfTheRun_HoldsTheWholeR
 file exits with code 1 with `Failed to write results file: the file is also an input file named on the command line`,
 and the file keeps its content. This scenario is tested by `PrintMarkTool_ResultsFile_IsAFileTheRunRead_IsRefused`.
 
+**PrintMarkTool_CrossVolume_DocumentOnAnotherDrive_RendersIncludeAndImage**,
+**PrintMarkTool_CrossVolume_WithinAndAllowRootOnAnotherDrive_RendersIncludeAndImage**, and
+**PrintMarkTool_CrossVolume_ProjectOnAnotherDrive_RendersIncludeAndImage**: On Windows, a Markdown file (an include and
+a PNG picture next to it) or a project file is on a `subst` drive and the tool runs as a process whose working
+directory is a folder on another drive, given the full path on the drive, `-o out.pdf`, and `--strict` (so any warning
+that the include or the picture was refused is an error); the second test adds `--file-access within` and
+`--allow-root` with the folder on the drive. The tool exits with code 0, the error output has no warning and no `PM0053`
+or `PM0024`, and the PDF file in the working directory has the text of the include and `Figure 1: A red square`. The
+tests skip, with the reason, where the machine is not Windows, has no `subst` command, or has no free drive letter. With
+FileScope 0.4.0 the tool refuses every file of the document (`Path 'X:/docs/inc.txt' is not supported here`). These
+scenarios are tested by the three tests of the same names.
+
 **PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused**: A project in the working folder lists a file outside it
 and `--file-access within` is passed; the tool exits with code 1, names the file, and writes no output. This scenario is
 tested by `PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused`.

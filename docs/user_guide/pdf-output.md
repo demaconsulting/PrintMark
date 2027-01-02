@@ -46,11 +46,12 @@ pdfa: a3u
 
 PrintMark writes the identification and the document-level entries that PDF/A requires, embeds every font, tags the
 structure, and records the creation and modification date. Part 3 of the standard allows the associated files that
-`attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. After writing the file, the compiler asks the
-PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error with
-`--strict` or in a strict project, in which case no file is written. The checker finds common problems but is not a full
-validator. The build of PrintMark itself compiles its sample documents at each level, and its own documents as
-PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
+`attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. A program that uses the library can attach files
+that it holds in memory too (`CompileOptions.Attachments`, see *Library Usage*). After writing the file, the compiler
+asks the PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an
+error with `--strict` or in a strict project, in which case no file is written. The checker finds common problems but is
+not a full validator. The build of PrintMark itself compiles its sample documents at each level, and its own documents
+as PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
 documents and does not certify yours.
 
 PDF/A needs a date that is part of the file. PrintMark takes it from `--creation-date`, the `SOURCE_DATE_EPOCH`
@@ -97,7 +98,10 @@ is the same on every machine is a font of your own: define it under `fonts` in t
 it in `typography.fallback-fonts`. It goes after the bundled fonts in the chain, so it draws only the characters that no
 bundled font has, and the Latin text keeps the font of its style; it works in body text, tables, headers and footers,
 mathematics, and the text of diagrams and SVG pictures, and the file stays reproducible, PDF/A, and PDF/UA valid, see
-*Fallback Fonts* in *Themes*. For an occasional example when you have no font to ship,
+*Fallback Fonts* in *Themes*. A program that compiles in process and has no theme folder gives the bytes of a font in
+`CompileOptions.FallbackFonts`: those fonts come after the fonts of the theme and before the installed fonts, the output
+is the same on every machine, and the file stays PDF/A and PDF/UA valid, see *Fallback Fonts from the Host* in *Library
+Usage*. For an occasional example when you have no font to ship,
 `--system-fonts` (`CompileOptions.UseSystemFonts` in the library) lets a font that is installed on the machine draw the
 character, as the very last resort: the bundled and theme fonts (also the fallback fonts) still decide everything they
 have, only a font whose license
@@ -134,6 +138,7 @@ The same bytes come out:
 - With another PrintMark version: not promised. The producer text carries the version, and a release may change the
   output.
 - With `--system-fonts`: only on machines with the same fonts; each font that was used is reported as `PM0046`.
+- With `CompileOptions.FallbackFonts` (library): yes. The fonts are input, so the same fonts give the same bytes.
 - With another offset of the same instant in a date: no. The date is kept with its offset, so it is another file.
 
 The processor architecture is not part of the claim.
@@ -170,6 +175,7 @@ document.
 The names of the destinations in the file come from the position of a Markdown file in the document, not from its path,
 so the same content gives the same file wherever the project is stored. The names of attachments are paths relative to
 the folder of the project file (or to the common folder of the Markdown files), not to the folder in which the build
-runs, and every attachment carries the fixed date of the file, so a build that embeds files gives the same bytes from
+runs, and every attachment carries the fixed date of the file (also the files that a program attaches from memory, which
+are embedded in list order), so a build that embeds files gives the same bytes from
 any folder. The self-validation test `PrintMark_DeterministicOutput` checks the repeatability on the machine where it
 runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is identical on every runtime.

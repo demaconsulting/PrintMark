@@ -329,6 +329,10 @@ cannot be read or used is `PM0018`; in both cases the characters stay question m
 font whose license allows embedding in a PDF file (a font that forbids it is `PM0018`); Noto Sans JP, for example, is
 licensed under the SIL Open Font License.
 
+A program that compiles in process and has no theme folder gives the bytes of a font in `CompileOptions.FallbackFonts`
+instead (a `FontSource`). Those fonts come after the fonts of the theme, are never read through the content scope, and
+cannot be selected by name; see *Fallback Fonts from the Host* in *Library Usage*.
+
 ## Constants
 
 The `constants` key holds fixed texts that belong to the theme, not to a document: the identity of a document template,

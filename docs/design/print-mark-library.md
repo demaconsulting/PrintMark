@@ -12,9 +12,9 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
 - **Compiler (unit)**: the public entry point. It validates the sources and options, loads a project through the
   `Project` subsystem, runs the stages in order, collects their diagnostics, identifies the file as PDF/A and embeds
   attachments when asked, checks the finished file for accessibility problems, and delivers the PDF file. It also owns
-  the public supporting types (`MarkdownSource`, `ThemeSource`, `CompileOptions`, `CompileResult`, `Diagnostic`,
-  `DiagnosticSeverity`,
-  `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
+  the public supporting types (`MarkdownSource`, `ThemeSource`, `AttachmentSource`, `FontSource`, `CompileOptions`,
+  `CompileResult`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and
+  `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
 - **PandocPreprocessor (unit)**: rewrites the Pandoc list markers that Markdown does not know into ordinary ones of the
@@ -46,11 +46,12 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   fields.
 
 The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
-`ThemeSource`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`,
-all described by *Compiler Design*, and `PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other
-type is internal, so that the model, theme, and the stages can evolve without an API commitment. Each source file of the
-system is described by the design document of the unit that owns it. Layout only reads the document model and the theme,
-and rendering only reads the layout, which is why those are plain immutable values.
+`ThemeSource`, `AttachmentSource`, `AttachmentRelationship`, `FontSource`, `Diagnostic`, `DiagnosticSeverity`,
+`PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`, all described by *Compiler Design*, and
+`PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other type is internal, so that the model,
+theme, and the stages can evolve without an API commitment. Each source file of the system is described by the design
+document of the unit that owns it. Layout only reads the document model and the theme, and rendering only reads the
+layout, which is why those are plain immutable values.
 
 ## External Interfaces
 
@@ -83,8 +84,28 @@ and rendering only reads the layout, which is why those are plain immutable valu
   compilation; those of a host file are read from the folder of the file (and of each theme it extends) only.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
-  scope for pictures, the base address for links, and the themes given as text (for compilations without a project),
-  all optional.
+  scope for pictures, the base address for links, the themes given as text (for compilations without a project), the
+  files held in memory that are embedded as associated files (`Attachments`), and the fonts held in memory that draw
+  the characters no bundled font has (`FallbackFonts`; both for compilations with and without a
+  project), all optional.
+- **`FontSource(name, content)`** (inbound, constructor call): `name` non-null and not empty or white space (the source
+  of the diagnostics about the font); `content` is copied. **`FontSource.FromStream(name, stream)`** reads the rest of a
+  readable stream and leaves it open; **`FontSource.FromFile(scope, path)`** reads the file through the scope of the
+  host (never the scope of the content) and keeps its identity for the read log. The fonts go in
+  `CompileOptions.FallbackFonts`: they draw the characters that no bundled font and no fallback font of the theme has,
+  after the fonts of the theme and before the installed fonts, are never read through the content scope, and are not
+  families that a name can select. A font that cannot be used is not an exception but the diagnostic PM0018 of the
+  compilation, and the font is left out.
+- **`AttachmentSource(name, content)`** (inbound, constructor call): `name` non-null and not empty or white space;
+  `content` is copied (a later change of the caller's array has no effect); the `MediaType` (default: from the extension
+  of the name), `Description`, and `Relationship` (default `Supplement`; a value that is not defined throws) are
+  `init` properties. **`AttachmentSource.FromStream(name, stream)`** reads the rest of a readable stream and leaves it
+  open; **`AttachmentSource.FromFile(scope, path, name)`** reads the file through the scope (the scope decides; a
+  refusal is an exception) and keeps its identity for the read log. The bytes are read when the source is made, so a
+  compilation does no input or output for them. A name that is not a relative path of names, a media type that is
+  not `type/subtype`, or a name that is already used is not an exception but the diagnostic PM0058 of the compilation,
+  and the entry is left out. The entries are embedded after the Markdown sources and the files of the project, in list
+  order, with the date of the document.
 - **`PrintMarkProject.Load(scope, path, overrides)`**,
   **`PrintMarkProject.Load(hostScope, contentScope, path, overrides)`**, and
   **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound, method calls reading a native project file or a Pandoc
@@ -101,6 +122,8 @@ and rendering only reads the layout, which is why those are plain immutable valu
 - **`DiagnosticSeverity`** (outbound, enumeration `Info`, `Warning`, `Error`): ordered from least to most serious.
 - **`PageSize`** (inbound, enumeration `Letter`, `A4`): only the listed values are supported.
 - **`PdfALevel`** (inbound, enumeration `None`, `A3a`, `A3b`, `A3u`): the PDF/A-3 conformance level to write.
+- **`AttachmentRelationship`** (inbound, enumeration `Unspecified`, `Source`, `Data`, `Alternative`, `Supplement`): how
+  an attached file relates to the document.
 - **`PrintMarkHelp`** and **`HelpTags`** (outbound, static classes): `PrintMarkHelp.Source` is the `HelpSource` of the
   help cards that are embedded in the assembly, `PrintMarkHelp.Catalog` is a ready, immutable `HelpCatalog` of them,
   `PrintMarkHelp.Configure(builder)` adds the source and the closed tag vocabulary to the catalog builder of a host, and
@@ -113,7 +136,8 @@ and rendering only reads the layout, which is why those are plain immutable valu
   empty signature fields is an error and the file then carries no PDF/A identification, because an empty field has no
   appearance.
 
-The result and value types of the API (`CompileResult`, `Diagnostic`, `MarkdownSource`, and `ThemeSource`) are
+The result and value types of the API (`CompileResult`, `Diagnostic`, `MarkdownSource`, `ThemeSource`,
+`AttachmentSource`, and `FontSource`) are
 immutable, and `CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot
 change them afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same
 output (the compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees
@@ -210,16 +234,18 @@ destination inside the document.
   operating system, and on the same .NET runtime. A creation date is recorded only when the caller supplies one (the
   command-line tool takes it from `--creation-date`, else `SOURCE_DATE_EPOCH`); the one exception is PDF/A and
   attachments, which need a date and then record the date of the metadata, else the fixed date 1970-01-01 with an
-  information (PM0033), so that the clock is still never used. `CompileOptions.ModificationDate` (default: the
-  effective creation date, written to the information dictionary and the XMP packet alike) and
-  `CompileOptions.DocumentId` (32 hexadecimal digits, validated when the compiler is created, the permanent part of the
-  file identifier; the changing part stays derived from the content by the PDF library) fix the other values that a
-  host wants to control. Across runtimes the output is byte-identical only with `CompileOptions.CompressStreams`
-  `false`: .NET 10 and .NET 11 can compress the streams of the file differently (both results are valid and decode to
-  the same content), so with compression only the decoded content is promised across runtimes. The library does not
-  work around this with its own compression encoder. The fonts are part of the guarantee (the bundled subsets), the
-  fonts of the machine (`UseSystemFonts`) are not, and neither is a comparison across library versions. A test pins the
-  SHA-256 digest of an uncompressed file, which CI checks on Windows, Linux, and macOS with both runtimes.
+  information (PM0033), so that the clock is still never used (the files of `CompileOptions.Attachments` get that date,
+  and are embedded in list order, so they add no clock, random value, or ordering by time).
+  `CompileOptions.ModificationDate` (default: the effective creation date, written to the information dictionary and the
+  XMP packet alike) and `CompileOptions.DocumentId` (32 hexadecimal digits, validated when the compiler is created, the
+  permanent part of the file identifier; the changing part stays derived from the content by the PDF library) fix the
+  other values that a host wants to control. Across runtimes the output is byte-identical only with
+  `CompileOptions.CompressStreams` `false`: .NET 10 and .NET 11 can compress the streams of the file differently (both
+  results are valid and decode to the same content), so with compression only the decoded content is promised across
+  runtimes. The library does not work around this with its own compression encoder. The fonts are part of the guarantee
+  (the bundled subsets), the fonts of the machine (`UseSystemFonts`) are not, and neither is a comparison across library
+  versions. A test pins the SHA-256 digest of an uncompressed file, which CI checks on Windows, Linux, and macOS with
+  both runtimes.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
   text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
   and theme files are reported with a file and a line. A character that none of the fonts has (neither the font of the

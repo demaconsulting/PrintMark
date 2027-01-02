@@ -562,6 +562,7 @@ sections:
               - PrintMark-ProjectFile-Attachments
               - PrintMark-ProjectFile-AttachmentErrors
               - PrintMark-ProjectFile-AttachmentName
+              - PrintMark-ProjectFile-AttachmentMediaType
               - PrintMark-ProjectFile-PdfALevel
               - PrintMark-ProjectLoader-Attachments
               - PrintMark-ProjectLoader-AttachmentNames

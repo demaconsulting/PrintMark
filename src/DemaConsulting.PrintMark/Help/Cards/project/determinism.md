@@ -39,7 +39,8 @@ The same input and options give the same bytes when all of these are the same:
 - **The .NET runtime, when `CompressStreams` is true** (the default). The runtime compresses the streams, and two builds
   of it can produce different bytes for the same content. With `CompressStreams = false` the file is also the same on
   every runtime.
-- **The fonts.** The bundled fonts are embedded as subsets and are part of the guarantee. `UseSystemFonts` reads the
+- **The fonts.** The bundled fonts and the fonts of `CompileOptions.FallbackFonts` are embedded as subsets and are part
+  of the guarantee. `UseSystemFonts` reads the
   fonts of the machine (see `PM0046`), so it is outside the guarantee.
 - **The offset of a date.** A date is kept with its offset from UTC: the same instant with another offset is a different
   file.

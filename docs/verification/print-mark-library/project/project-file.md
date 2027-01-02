@@ -64,6 +64,13 @@ that is refused, or a diagnostic with the wrong severity or line is a failure.
 - `ProjectFile_Parse_InvalidAttachmentName_IsErrorWithLine` and `ProjectFile_Parse_RelativeAttachmentName_IsAccepted`:
   a rooted, drive-relative, parent, empty-part, or colon or control-character name is a PM0012 error at the line of the
   name when the file is read, with no model; a relative name is kept as written (finding ProjectFile#2).
+- `AttachmentFile_IsValidMediaType_*` and `AttachmentFile_NormalizeMediaType_WritesLowerCase`
+  (`PrintMark-ProjectFile-AttachmentMediaType`, in `AttachmentFileMediaTypeTests.cs`): the usual types
+  (`application/json`, `application/vnd.api+json`, `image/svg+xml`, `text/plain`, and a type in capitals) are valid;
+  empty and white space text, a text without a slash, with more than one slash, with an empty part, with parameters,
+  with white space inside or at an end, with a non-ASCII or control character, a part that starts with a symbol, and a
+  part of 128 characters are not; 127 characters are; null is a mistake of the program; the type is written in lower
+  case.
 - `ProjectFile_Parse_HeadingNumbersAndTocDefaults_AreBoundAndRangeChecked`: the heading numbers and their depth, the
   default depth and title of the contents and the part that overrides them, and the refusals of a heading depth of 0,
   a contents depth of 7, and a quoted heading depth, each with the message "whole number from 1 to 6" (finding

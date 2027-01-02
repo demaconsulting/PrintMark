@@ -105,6 +105,44 @@ mathematics, and the text of pictures (the same instance goes to the paginator a
 chain covers every place that draws text. The result is deterministic: the chain depends only on the theme, and no
 installed font is consulted unless the caller chose them (and then only for what the theme fonts also lack).
 
+*Host fallback fonts* (`CompileOptions.FallbackFonts`) extend the same chain after the theme fonts. They come from the
+host as bytes, so `CustomFonts.LoadHost` makes them (no resolver and no scope is involved) and `WithHostFallback` adds
+them to a copy of the custom fonts of the compilation; the constructor of the library is unchanged (it reads
+`CustomFonts.HostFallbackFaces` from the set it is given, so every existing caller is unchanged). The chain is
+`StandardChain`, then `Append(theme faces)` when the theme names usable fallback families, then
+`Append(host faces)` when the host gave usable fonts. The order is the design decision: the content's own choice (the
+theme) comes before the host's backstop, and both before the machine's installed fonts, so the result stays independent
+of the machine and a document that the bundled and theme fonts cover is byte for byte what it is without host fonts (a
+font that draws nothing is not embedded).
+
+- **Not resolvable by name.** The host faces are in `HostFallbackFaces` only, not in `Faces`, `Families`, or `Contains`,
+  so they are not `AdditionalFaces` of the resolver, and no `font-family` of a theme or an SVG (`ResolveList`) and no
+  `Resolve` finds one. Each face is relabeled (`CustomFonts.Relabel`) with the family `host-fallback: ` plus the family
+  that the file declares, so it cannot even join the stage of a bundled or theme family that has the same name: the
+  chain makes one stage for each family label. The faces of one declared family share a label and so make one stage, in
+  the order of the list, and the stage offers the face nearest in weight and slant to the text (the matching of the
+  chain), so a regular, a bold, and an italic file of one family give bold and italic text the right face. The weight
+  and slant are those of the font file (a host gives no slot, as a theme does). A family that has a bold face only for
+  some characters draws only those with it (the chain asks one face of a stage): a stage offers one face for a request,
+  so list complete faces.
+- **Same data once.** The chain does not add a face whose font data it holds already, so a host font that equals a
+  font of the theme is not a second stage.
+- **Embedding.** `PdfFontOf` finds the PDF font of a host face through `CustomFonts.TryGetFont` like a custom face of
+  the theme, so the same `PdfEmbeddedFont` path does the subset, the text mapping (ToUnicode), and the whole embedding
+  of a font whose license forbids subsetting; the tests repeat the proof of the theme fonts for PDF/A-3 and PDF/UA with
+  host fonts.
+- **Accessors.** `HasHostFallbackFonts` is for the wording of the message about a missing character, and the internal
+  `FallbackChain` gives the one chain that draws the text of the document.
+- **Deferred: #82 (CanvasNet#331).** The text of a picture that CanvasNet draws as pixels has its own font lookup and
+  does not use this chain. Issue #82 (pass the theme fonts, `typography.fallback-fonts`, and the host fonts to
+  CanvasNet, and make installed fonts opt-out) waits for a CanvasNet release that accepts fonts of the caller
+  (CanvasNet#331 is open; 0.4.2 is the latest release). It is not implemented here. #120 is shaped so that it builds on
+  this: the theme key is the name #82 uses (no second key), there is one chain per compilation that holds the bundled,
+  theme, and host faces in the order that CanvasNet should see, `FallbackChain` (with
+  `FontFallbackChain.GetCandidates(serif, fixedPitch, weight, italic)`, which the Fonts documentation names for a caller
+  whose font is not a `FontFace`) is the handle to give it, and `UseSystemFonts` and `PM0046` are untouched, so flipping
+  the default of installed fonts later is a one-option change.
+
 The design does not append the installed faces to the fallback chain (`FontFallbackChain.Append`, which the Fonts
 documentation names as the route for glyph fallback from installed fonts, and which the theme fonts above do use) and
 does not set the resolver options `UseSystemFonts` and `EmbeddableOnly`: the options only make the resolver find a
@@ -242,7 +280,22 @@ CFF outlines is subset like a TrueType face. A family without a usable regular f
 are not offered to the resolver either. With a null resolver (a compilation of Markdown sources that has no resolver) no
 face can be read: each face the specifications name is added as `PM0018` (Error) "cannot be read: there is no file
 scope" and the family is not defined, so that text in it is drawn with the bundled sans-serif face; the path with a
-resolver is unchanged. Preconditions: the `specs` and `diagnostics` arguments are not null.
+resolver is unchanged. Preconditions: the `specs` and `diagnostics` arguments are not null. The byte-level part of the
+load (collection, license, font loading, the whole-embedding note) is `LoadFaceBytes`, shared with `LoadHost`.
+
+##### CustomFonts.LoadHost(sources, diagnostics, limits) and WithHostFallback(host)
+
+`LoadHost` makes the host fallback faces from the bytes of `FontSource` values, in list order, with the same
+`LoadFaceBytes` as the fonts of a theme and the same size limit (`ResourceLimits.MaxBytes`, else 128 MiB). It reports as
+`PM0018` (Error, the source is the name of the `FontSource`) content that is empty, content over the limit (checked
+before the font is parsed), and what `LoadFaceBytes` finds (a collection, a damaged font, an unsupported feature, a
+license that forbids embedding), all with the phrase "The fallback font 'name' cannot be used: ..."; a license that
+forbids subsetting is the `PM0018` Info note as for a theme font. A bad font is skipped and the rest load. Each face
+keeps the weight and slant of its file and is relabeled by `Relabel`. The result is a set whose only faces are
+`HostFallbackFaces` (its `Faces`, `Families`, and `Count` are empty). `WithHostFallback(host)` returns a new set with
+this set's families, faces, PDF fonts, and unusable names and the faces of `host` added (the same instance when `host`
+has none, so a compilation without host fonts shares exactly what it shared before); it never changes the set it is
+called on, because a loaded project shares its set between compilations. Preconditions: the arguments are not null.
 
 ##### FontFace.MakeShowable(text, missing) (FontLibrary.MakeShowable)
 

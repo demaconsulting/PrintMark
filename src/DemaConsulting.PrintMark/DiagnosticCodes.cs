@@ -150,8 +150,10 @@ public static class DiagnosticCodes
     public const string LaterFeature = "PM0017";
 
     /// <summary>
-    ///     A font file of a theme cannot be used (Error: it cannot be read, is not a font, uses an unsupported feature, or
-    ///     its license forbids embedding), or is embedded whole because it cannot be subset (Info).
+    ///     A font file of a theme, or a font that the host gave in <see cref="CompileOptions.FallbackFonts"/>, cannot be used
+    ///     (Error: it cannot be read, has no content, is over the size limit, is not a font, uses an unsupported feature, or its
+    ///     license forbids embedding), or is embedded whole because it cannot be subset (Info). The source of the diagnostic
+    ///     is the font file, or the name of the <see cref="FontSource"/>.
     /// </summary>
     public const string FontProblem = "PM0018";
 
@@ -266,7 +268,9 @@ public static class DiagnosticCodes
     ///     <see cref="CompileOptions.UseSystemFonts"/> is off, the option (<c>--system-fonts</c> of the tool) with the note that
     ///     the output then depends on the installed fonts; with the
     ///     option on, a character that no installed font that may be embedded has is reported without the suggestion of the option. A
-    ///     font of <c>typography.fallback-fonts</c> that has the character draws it, so it is not reported. Before
+    ///     font of <c>typography.fallback-fonts</c> that has the character draws it, so it is not reported. When the host gave
+    ///     fallback fonts (<see cref="CompileOptions.FallbackFonts"/>) the message names the fonts of the compilation as
+    ///     searched and the advice names that option too; without host fonts the message never mentions them. Before
     ///     version 0.1.1 this code reported a symbol replaced by a look-alike, and a
     ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
@@ -436,4 +440,19 @@ public static class DiagnosticCodes
     ///     and the report must not add a second failure in strict mode. Added in 0.3.0.
     /// </summary>
     public const string SeverityOverrideRefused = "PM0057";
+
+    /// <summary>
+    ///     An entry of <see cref="CompileOptions.Attachments"/> cannot be embedded, so it is left out (Error by default, and
+    ///     not changed by strict mode, which has nothing to raise): its name is not a relative path of names (it is rooted
+    ///     or has a drive, has an empty, <c>.</c>, or <c>..</c> part, or contains a colon or a control character), its media
+    ///     type is not <c>type/subtype</c> without parameters, or its name is already used by an earlier attachment (a
+    ///     Markdown source, a file of the project, or an earlier entry of the list; the first name wins). The PDF file and
+    ///     the other attachments are still produced, but a PDF/A-3 file that lacks the record that was meant for it must
+    ///     not pass unnoticed, so the code is an error; a host that accepts the loss (or wants to tell this case from the
+    ///     shared <see cref="SignatoryProblem"/>) sets it in <see cref="CompileOptions.SeverityOverrides"/>. The source of
+    ///     the diagnostic is the name as given, and the message says which rule the entry broke and, for a duplicate, what
+    ///     holds the name. The duplicate names among the files of a project keep <see cref="SignatoryProblem"/> (a warning).
+    ///     Added in 0.3.0.
+    /// </summary>
+    public const string AttachmentProblem = "PM0058";
 }

@@ -16,6 +16,15 @@ package PrintMarkLibrary_Compiler {
         enum A3u;
     }
 
+    enum def AttachmentRelationship {
+        doc /* How a file that is embedded in the PDF file relates to the document: the relationship of a PDF/A-3 associated file. */
+        enum Unspecified;
+        enum Source;
+        enum Data;
+        enum Alternative;
+        enum Supplement;
+    }
+
     enum def DiagnosticSeverity {
         doc /* How serious a diagnostic is, from least to most serious. */
         enum Info;
@@ -35,6 +44,21 @@ package PrintMarkLibrary_Compiler {
         attribute text : String;
         attribute baseFolder : String;
         attribute resources : SharedPackages::FileScope [0..1];
+    }
+
+    attribute def AttachmentSource {
+        doc /* A file that the host holds in memory and that is embedded in the PDF file as an associated file of PDF/A-3: a name that is not empty (as given, the source of the diagnostics about it), a private copy of the bytes (so that a change of the host's array has no effect and the value is safe to share between threads), a media type (absent by default: taken from the extension of the name), a description (absent by default), and a relationship (Supplement by default). The bytes are read when the value is made, from a stream or through a scope (which keeps the identity of the file for the read log), so that a compilation does no input or output and gives the same bytes for the same input. A name that is not a relative path of names, a media type that is not type/subtype, or a name that an earlier attachment has is reported by the compilation as PM0058 and the entry is left out. */
+        attribute name : String;
+        attribute content : String;
+        attribute mediaType : String [0..1];
+        attribute description : String [0..1];
+        attribute relationship : AttachmentRelationship;
+    }
+
+    attribute def FontSource {
+        doc /* A font that the host holds in memory and offers as a fallback font for the characters that no bundled font and no fallback font of the theme has: a name that is not empty (the source of the diagnostics about it), and a private copy of the bytes of the font file (so that a change of the host's array has no effect and the value is safe to share between threads). The bytes are read when the value is made, from a stream or through a scope of the host (which keeps the identity of the file for the read log), so that a compilation does no input or output and gives the same bytes for the same input. The content scope never reads a host font and no name selects it. A font that cannot be used (empty, a collection, damaged, a license that forbids embedding, over the size limit) is reported by the compilation as PM0018 and left out. */
+        attribute name : String;
+        attribute content : String;
     }
 
     attribute def ResourceLimits {
@@ -82,6 +106,15 @@ package PrintMarkLibrary_Compiler {
         // The themes given as text for a compilation of Markdown sources, layered in list order above the built-in theme
         // and below the page size, justification, and heading number options; a project compilation does not use them
         attribute themes : ThemeSource [0..*];
+        // The files held in memory that are embedded as associated files, in list order after the Markdown sources and the
+        // files of the project; a non-empty list is embedded also when the sources are not; applies to a compilation of
+        // sources and of a project alike; the first name wins and an entry that cannot be embedded is left out as PM0058
+        attribute attachments : AttachmentSource [0..*];
+        // The fonts held in memory that draw the characters that no bundled font and no fallback font of the theme has, in
+        // list order after the fallback fonts of the theme and before the installed fonts; loaded once by the compiler;
+        // applies to a compilation of sources and of a project alike; never read through the content resolver, and not a
+        // family that a name selects; a font that cannot be used is left out as PM0018
+        attribute fallbackFonts : FontSource [0..*];
         // The severities that replace the severity of the diagnostics of the named codes, modeled as parallel code and
         // severity lists; the top layer of the severity overrides (above the severity key of the project file and the
         // overrides of the project); it beats strict mode for its codes in both directions, also below what the stage
@@ -185,7 +218,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, CompilePhase, CompileProgress, Diagnostic, DiagnosticSeverity, DiagnosticInfo, DiagnosticCatalog, DiagnosticCodes, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (public constants that are never renumbered, reused, or removed, described one by one in the catalog; among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode, and PM0055 for a text input that is not valid UTF-8 (invalid bytes, a NUL or control character, mixed encodings), an error in strict mode, and PM0056 for a UTF-16 or UTF-32 file with a byte order mark that was converted, a note, and PM0057 for an entry of the severity key of a project file that asked to lower a code below the level that it has (or an error of loading), which was refused, a note that strict mode never escalates), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. Every text input (Markdown, front matter, metadata, project, and theme files, the files of includes, and the code and text files of a project) is decoded by the one TextDecoder, which reads UTF-8 with or without a byte order mark, converts UTF-16 and UTF-32 with a byte order mark, and reports the line and byte offset of the first byte that is invalid, a NUL or control character, or part of a mixed encoding, with a hint; a build-time list of banned calls keeps any read site from bypassing it, and the factories of the sources keep the finding for the compilation to report. The Compile overloads take an optional progress callback and a cancellation token (the loading of a project takes the token): a token that is cancelled before the call or while it runs ends the call with an OperationCanceledException (never a diagnostic) at the next boundary of a part, a page, a block, a file, or a picture, a callback that cancels takes effect at its own boundary when it is a synchronous IProgress implementation (a Progress of T posts its handler to the context that it captured, so its cancellation is cooperative, is seen at a later boundary, and after the writing report may be too late to stop the write), and a cancelled compilation writes nothing (no stream byte, no file, no temporary file, an existing file untouched; the last check is made when the writing is reported, and a write that has started is not interrupted). */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, AttachmentSource, AttachmentRelationship, FontSource, CompileOptions, CompileResult, CompilePhase, CompileProgress, Diagnostic, DiagnosticSeverity, DiagnosticInfo, DiagnosticCatalog, DiagnosticCodes, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (public constants that are never renumbered, reused, or removed, described one by one in the catalog; among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode, and PM0055 for a text input that is not valid UTF-8 (invalid bytes, a NUL or control character, mixed encodings), an error in strict mode, and PM0056 for a UTF-16 or UTF-32 file with a byte order mark that was converted, a note, and PM0057 for an entry of the severity key of a project file that asked to lower a code below the level that it has (or an error of loading), which was refused, a note that strict mode never escalates, and PM0058 for an entry of the attachments of the host that cannot be embedded (a bad name or media type, or a name that is already used), which is left out, an error by default), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. Every text input (Markdown, front matter, metadata, project, and theme files, the files of includes, and the code and text files of a project) is decoded by the one TextDecoder, which reads UTF-8 with or without a byte order mark, converts UTF-16 and UTF-32 with a byte order mark, and reports the line and byte offset of the first byte that is invalid, a NUL or control character, or part of a mixed encoding, with a hint; a build-time list of banned calls keeps any read site from bypassing it, and the factories of the sources keep the finding for the compilation to report. The Compile overloads take an optional progress callback and a cancellation token (the loading of a project takes the token): a token that is cancelled before the call or while it runs ends the call with an OperationCanceledException (never a diagnostic) at the next boundary of a part, a page, a block, a file, or a picture, a callback that cancels takes effect at its own boundary when it is a synchronous IProgress implementation (a Progress of T posts its handler to the context that it captured, so its cancellation is cooperative, is seen at a later boundary, and after the writing report may be too late to stop the write), and a cancelled compilation writes nothing (no stream byte, no file, no temporary file, an existing file untouched; the last check is made when the writing is reported, and a write that has started is not interrupted). */
 
         attribute options : CompileOptions;
 
@@ -197,6 +230,9 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/MarkdownSource.cs",
                 "src/DemaConsulting.PrintMark/SourceContent.cs",
                 "src/DemaConsulting.PrintMark/ThemeSource.cs",
+                "src/DemaConsulting.PrintMark/AttachmentSource.cs",
+                "src/DemaConsulting.PrintMark/AttachmentRelationship.cs",
+                "src/DemaConsulting.PrintMark/FontSource.cs",
                 "src/DemaConsulting.PrintMark/PageSize.cs",
                 "src/DemaConsulting.PrintMark/Diagnostic.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs",
@@ -233,6 +269,10 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/AttachmentSourceTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs",

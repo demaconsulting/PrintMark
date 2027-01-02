@@ -442,6 +442,62 @@ if (!project.HasErrors)
 A project given as text is not offered: the project is tied to its folder (the output name, the link root, and the files
 that it names). A host that builds a project from generated YAML writes it into the folder of its scope.
 
+## Attach Data from Memory
+
+A host that produces a document and a machine-readable record together (a JSON file, a data set, the source of a chart)
+often holds the record in memory. Give it as an `AttachmentSource` in `CompileOptions.Attachments`, and it travels
+inside the PDF file as a PDF/A-3 associated file, with no temporary file:
+
+```csharp
+using System;
+using System.Text;
+using DemaConsulting.PrintMark;
+
+var record = new AttachmentSource("record.json", Encoding.UTF8.GetBytes("{\"id\": 42}"))
+{
+    MediaType = "application/json",
+    Description = "Machine-readable record",
+    Relationship = AttachmentRelationship.Data
+};
+
+var options = new CompileOptions
+{
+    PdfA = PdfALevel.A3u,
+    CreationDate = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero),
+    Attachments = [record]
+};
+var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("report.md", "# Report")], out CompileResult result);
+Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+```
+
+- **Making a source.** `new AttachmentSource(name, bytes)` copies the bytes, so the array can be reused or changed
+  afterwards and one source can be shared by any number of compilations and threads. `AttachmentSource.FromStream(name,
+  stream)` reads the rest of a stream and leaves it open; `AttachmentSource.FromFile(scope, path, name)` reads a file
+  through your scope (the scope decides, and a refusal throws) and names the attachment by the file name unless you give
+  a name. The bytes are read when the source is made, so a compilation does no input or output for them. A source made
+  from a file keeps the identity of the file, so a `ReadLog` makes a build refuse to overwrite it with the output.
+- **Name, media type, description, relationship.** The name is a relative path of names inside the PDF file
+  (`data/record.json`; a backslash is written as a slash). The media type is `type/subtype` without parameters (RFC 6838
+  names: letters, digits, and `!#$&^_.+-`), written in lower case; without one it comes from the extension of the name
+  (`application/octet-stream` for an unknown extension), as for a file of a project. The relationship is `Supplement`
+  unless you set `Unspecified`, `Source`, `Data`, or `Alternative`. The attachments take no `ResourceLimits`: the bytes
+  are in your memory already.
+- **Order and duplicates.** The file gets the Markdown sources first (when `AttachSources` or the project asks for
+  them), then the files of the project, then your list in list order. The first file that has a name keeps it. A later
+  entry whose name is taken is left out and reported as `PM0058`, which says what holds the name.
+  `AttachSources = false` does not suppress the list: a non-empty list is itself the request. The list works with plain
+  Markdown and with a loaded project.
+- **Problems are diagnostics.** A name that is rooted or has a drive, a `.` or `..` or empty part, a colon, or a control
+  character, a media type that is not valid, or a used name leaves that entry out and reports `PM0058`, an error by
+  default with the name as given as its `Source`. The PDF file and the other attachments are still produced. Because a
+  PDF/A-3 file that lacks the record that was meant for it should not pass unnoticed, the code is an error; a host that
+  accepts the loss sets it in `SeverityOverrides`. Only mistakes of the program throw: a name that is null, empty, or
+  white space, and a relationship that is not defined.
+- **Reproducible.** Every attachment gets the document date (`CreationDate`, else the `date` of the metadata, else
+  1970-01-01 with the note `PM0033`), the order is the list order, and nothing reads the clock, so equal input gives
+  equal bytes whichever array the bytes came from. With `PdfA` the finished file is checked for PDF/A-3 and PDF/UA like
+  every other file; an attached PDF file is checked too, so one that does not conform can raise `PM0034`.
+
 ## Compile Options
 
 `CompileOptions` holds the choices of a compilation. Every one is optional and has a default that gives a complete,
@@ -468,6 +524,8 @@ readable document:
 | `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
+| `Attachments` | empty | Files held in memory, embedded as PDF/A-3 associated files; see *Attach Data from Memory* |
+| `FallbackFonts` | empty | Fonts in memory for characters no bundled font has; see *Fallback Fonts from the Host* |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 | `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 
@@ -490,9 +548,11 @@ PrintMark reads no clock, machine, user, time zone, culture, working folder, or 
 fixed order, so one PrintMark version (with the package versions it was built with) gives the same bytes for the same
 sources and options on every run, machine, and operating system, and on one .NET runtime. Across .NET runtimes the bytes
 are the same only with `CompressStreams = false`, because runtimes can compress the same streams differently. Across
-PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. `CreationDate`,
-`ModificationDate`, and `DocumentId` fix the fields that a host that stores and seals documents wants to control; the
-tests pin the SHA-256 digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
+PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. The files of `Attachments`
+keep the promise: they get the document date and are embedded in list order. So do the fonts of `FallbackFonts`: they
+are input, so the same fonts give the same bytes on every machine. `CreationDate`, `ModificationDate`, and
+`DocumentId` fix the fields that a host that stores and seals documents wants to control; the tests pin the SHA-256
+digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
 
 ```csharp
 using DemaConsulting.PrintMark;
@@ -513,16 +573,65 @@ file identifier come from the content; with it the first part is yours and the s
 no counterpart: they belong to one build, and every compilation of a loaded project follows the options of its compiler.
 See *Reproducible Output* in *PDF Output* for the full statement, and the help card `project/determinism`.
 
+### Fallback Fonts from the Host
+
+The bundled fonts have no CJK ideographs, kana, or Hangul. A theme that ships a font names it in
+`typography.fallback-fonts`, and the font file is read through the content scope (`CompileOptions.Resources` or the
+project scope). A program with no theme folder to put a font next to (a web server, for example) gives the bytes of a
+font in `CompileOptions.FallbackFonts` instead. A `FontSource` is made from bytes (`new FontSource(name, bytes)`), from
+a stream (`FontSource.FromStream(name, stream)`, read to the end, the stream stays open), or from a file that the
+host reads through its own scope (`FontSource.FromFile(scope, path)`, which also records the file so that an output
+cannot replace it). The bytes are copied when the source is made, so one source can be given to any number of
+compilations and threads. The compiler loads the fonts once, on its first compilation, and the option applies to
+compilations of Markdown sources and of a loaded project alike.
+
+```csharp
+using DemaConsulting.PrintMark;
+
+using var stream = File.OpenRead("NotoSansJP-Regular.ttf");
+var options = new CompileOptions { FallbackFonts = [FontSource.FromStream("NotoSansJP-Regular.ttf", stream)] };
+var pdf = new PrintMarkCompiler(options).Compile(
+    [new MarkdownSource("note.md", "Japanese \u65E5\u672C\u8A9E and Chinese \u4E2D\u6587.\n")],
+    out var result);
+Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+```
+
+- **Order.** A character is drawn with the first font that has it: the face of its style, the bundled fonts, the
+  `typography.fallback-fonts` of the theme (in the order of the theme), the fonts of `FallbackFonts` (in list order),
+  the installed fonts (only with `UseSystemFonts`), and at last a question mark (`PM0035`). Text that the bundled and
+  theme fonts cover is drawn as it is without the option (the same bytes), and the Latin text keeps the font of its
+  style. A font that draws nothing is not embedded.
+- **Not content.** The content scope never reads these fonts, so a font file that a document names cannot reach them,
+  and a host font is not a family that a theme, a `font-family` of an SVG, or a style can select by name. It draws only
+  what nothing before it has.
+- **Families.** Fonts that declare the same family name (a regular, a bold, and an italic file) make one stage, in which
+  the face that best matches the weight and slant of the text is used; list the files of a family together. The weight
+  and slant come from the font file. Use a separate file for each face: a font collection is not supported.
+- **Output.** The same fonts give the same bytes on every machine. A font is embedded as a subset with the text mapping
+  (ToUnicode) of the characters drawn, so the text can be searched and copied, and the file stays valid PDF/UA and
+  PDF/A-3 (levels a, b, and u). A font whose license forbids subsetting is embedded whole (an information note); one
+  whose license forbids embedding cannot be used.
+- **Problems.** A font that cannot be used (empty content, a collection, a damaged file, a feature that the PDF library
+  does not support, a license that forbids embedding, or more than `ResourceLimits.MaxBytes`, 128 MiB when no limit is
+  set) is reported as `PM0018` (an error) with the name of the `FontSource`, in every compilation of the compiler, and
+  is left out; the PDF file is still produced. The characters that only that font had are then reported as `PM0035`. The
+  message of `PM0035` names the fonts of the compilation and the option only when the host gave fonts.
+
+The text of a picture that the diagram tool draws as pixels (`PM0038`) does not use these fonts yet; that waits for a
+release of CanvasNet that accepts the fonts of the caller (deferred: issue #82). Vector pictures, diagrams, and SVG text
+use them like the text of the page.
+
 ### Installed Fonts
 
 `UseSystemFonts` is off by default: no installed font is consulted, and the output is the same on every machine. A
 character that no bundled and no theme font has (a CJK ideograph, a Hangul syllable, a Thai letter) is then replaced by
 a question mark and reported as `PM0035`, whose message suggests, first, naming a font in `typography.fallback-fonts` of
 the theme (the font is read through `CompileOptions.Resources` or the project like any font of a theme, so the output
-stays the same on every machine; see *Fallback Fonts* in *Themes*) and then the option. With `UseSystemFonts = true`, an
-installed font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts
-and the fonts of the theme (also its fallback fonts) still decide everything they have, so a document that they cover
-gives the same bytes with and without the option. Each installed font that was used is reported once as
+stays the same on every machine; see *Fallback Fonts* in *Themes*), or giving the bytes of a font in
+`CompileOptions.FallbackFonts` (see *Fallback Fonts from the Host*), and then the option. With `UseSystemFonts = true`,
+an installed font that may be embedded in a PDF file draws such a character, and only such a character: the bundled
+fonts and the fonts of the theme (also its fallback fonts) still decide everything they have, so a document that they
+cover gives the same bytes with and without the option. Each installed font that was used is reported once as
 `DiagnosticCodes.SystemFontUsed` (`PM0046`, severity `Info`, never an error in a strict project), with the family, the
 file name, and the characters, because the document now depends on the machine that builds it. A character that no
 installed font has stays `PM0035`.

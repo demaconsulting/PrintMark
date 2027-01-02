@@ -171,6 +171,16 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   (`PrintMark-BlockLayouter-MissingGlyphThemeFallback`): with installed (fixture) fonts on as well, the Hangul syllable
   is drawn with the installed font, and the one character that nothing has is reported with the text "or the fallback
   fonts of the theme or of the installed fonts that may be embedded" and without `--system-fonts`.
+- `BlockLayouter_MakeShowable_HostFallbackFonts_AreSearchedAndSuggested`,
+  `_ThemeAndHostFallbackFonts_NamesBothAsSearched`, `_HostFallbackFontsAndInstalledFonts_NamesAllThatWereSearched`, and
+  `_WithoutHostFallbackFonts_MessageIsUnchanged` (`BlockLayouterHostFallbackTests.cs`,
+  `PrintMark-BlockLayouter-MissingGlyphHostFallback`): with the fixture CJK font as a host font, an ideograph that it
+  has is not replaced or reported and a Hangul syllable is reported with "or the fallback fonts of the compilation", the
+  advice to add a font to `typography.fallback-fonts` or to `CompileOptions.FallbackFonts`, and then `--system-fonts`;
+  with a theme font and a host font the text is "the fallback fonts of the theme and of the compilation"; with installed
+  fonts on it is "or the fallback fonts of the compilation or of the installed fonts that may be embedded" without the
+  advice; and without host fonts the two messages (a Hangul syllable with the advice and a private-use character without
+  it) equal the full text that they had before host fonts existed.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.

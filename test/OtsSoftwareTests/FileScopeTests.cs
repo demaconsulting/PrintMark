@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Tests;
 
 namespace OtsSoftwareTests;
 
@@ -66,6 +67,44 @@ public class FileScopeTests
         Assert.Equal(Path.GetFullPath(Environment.CurrentDirectory), trusted.BaseDirectory, PathIdentity.Comparer);
         Assert.Equal(LinkMode.Follow, trusted.LinkMode);
         Assert.Empty(trusted.Roots);
+    }
+
+    /// <summary>
+    ///     Proves that a file on another volume than the base folder of the scope (on Windows, a <c>subst</c> drive) is opened
+    ///     by its rooted path under the allowed roots of a contained scope, and refused outside them, and that the resource
+    ///     has an anchored location (<c>X:/docs/build.log</c>) that names the file and is never parsed back as a relative one.
+    /// </summary>
+    [Fact]
+    public void FileScope_TryOpen_RootedPathOnAnotherVolume_OpensWithAnAnchoredLocation()
+    {
+        // Arrange: a file on the other volume, and a scope whose base folder is on this volume and that allows the folder
+        using var disk = ScratchDirectory.Create(Prefix);
+        disk.WriteText("docs/build.log", "built\n");
+        disk.WriteText("other/secret.log", "secret\n");
+        using var working = ScratchDirectory.Create(Prefix);
+        using var drive = SubstDrive.CreateOrSkip(disk.Path);
+        var file = Path.Join(drive.Root, "docs", "build.log");
+        using var contained = Scope.Contained(working.Path, [Path.Join(drive.Root, "docs")], LinkMode.Within);
+        using var trusted = Scope.Trusted(working.Path);
+
+        // Act: open it through the contained and the trusted scope as a resource, and try a file outside the root
+        Assert.True(contained.TryOpen(file, ContentLocation.Root, out var resource, out var decision), decision.Message);
+        using var inside = resource;
+        Assert.True(trusted.TryOpen(file, ContentLocation.Root, out var trustedResource, out decision), decision.Message);
+        using var followed = trustedResource;
+        var outside = contained.TryOpen(Path.Join(drive.Root, "other", "secret.log"), ContentLocation.Root, out var refused, out var refusal);
+        refused?.Dispose();
+
+        // Assert: the location is anchored and names the file, and the parse of its path is refused as rooted
+        Assert.Equal($"{drive.Root[..2]}/docs/build.log", inside.Location.Path);
+        Assert.Equal("build.log", inside.Location.Name);
+        Assert.Equal(inside.Location, followed.Location);
+        Assert.Equal(PathFault.Rooted, Assert.Throws<PathException>(() => ContentLocation.Parse(inside.Location.Path)).Fault);
+        Assert.False(ContentLocation.TryParse(inside.Location.Path, out _, out _));
+        using var reader = new StreamReader(inside.Stream);
+        Assert.Equal("built\n", reader.ReadToEnd());
+        Assert.False(outside);
+        Assert.Equal(PathFault.OutsideRoots, refusal.Fault);
     }
 
     /// <summary>

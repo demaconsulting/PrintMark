@@ -163,6 +163,10 @@ removed without a named test failing is a failure of the verification.
   of the scope (not the working folder) and the name of the source stays the path as supplied.
 - `MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead`: a file outside the roots of the scope is refused with
   an `UnauthorizedAccessException` and a file inside is read.
+- `PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`,
+  `_ProjectOnAnotherVolume_RendersIncludeAndImages`, and
+  `_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`
+  (`PrintMark-Compiler-FileScopeOtherVolume`): see *Other volume* below.
 - `MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is rejected with an
   `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions`: a missing file is a
@@ -799,17 +803,20 @@ removed without a named test failing is a failure of the verification.
   warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
   the flag in its entry; no note has the flag.
 - `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fourth
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fifth
   entry from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and
   is not retired.
 - `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
   (`TextNotUtf8`, a Warning that escalates in strict mode) and `PM0056` (`TextConverted`, an Info that never escalates)
-  are the third and second entries from the end, are not among the codes released through 0.2.0, and are not retired.
+  are the fourth and third entries from the end, are not among the codes released through 0.2.0, and are not retired.
 - `DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the last entry, an
-  Info that never escalates (the code that was kept already fails a strict build, and the note must not add a second
-  failure), is not among the codes released through 0.2.0, is not retired, and the catalog has four entries more than
-  the released table (54 in all).
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the entry before the
+  last, an Info that never escalates (the code that was kept already fails a strict build, and the note must not add a
+  second failure), is not among the codes released through 0.2.0, and is not retired.
+- `DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd` (`PrintMark-Compiler-AttachmentProblemCode` and
+  `PrintMark-Compiler-DiagnosticCatalog`): `PM0058` (`AttachmentProblem`, added in 0.3.0) is the last entry, an Error
+  (strict mode has nothing to raise), is not among the codes released through 0.2.0, is not retired, and the catalog
+  has five entries more than the released table (55 in all).
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
@@ -975,6 +982,155 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
+
+#### In-memory attachments (`AttachmentSourceTests.cs`, `PrintMarkCompilerAttachmentTests.cs`, and `PrintMarkLibraryAttachmentsTests.cs`)
+
+The files that a host holds in memory (`CompileOptions.Attachments`) are tested in memory without a scope, except for
+the factory that reads a file, which uses a scratch folder. The compilations use `CompressStreams = false` and a given
+creation date, so that the bytes can be compared, and the embedded files are read back from the PDF file by PdfKit
+(`PdfReadback`); the order is read from the `/AF` array of the catalog, because the name tree that `EmbeddedFiles` lists
+is sorted by name.
+
+- `AttachmentSource_*` (`PrintMark-Compiler-AttachmentSourceType`): a name that is null, empty, or white space is
+  refused; the constructor copies the bytes (changing the array afterwards, also a segment of a larger array, changes
+  nothing); the defaults are no media type, no description, and `Supplement`; an undefined relationship throws
+  `ArgumentOutOfRangeException` and every defined one is kept; `FromStream` reads from the current position to the end,
+  leaves the stream open, and refuses an unreadable stream and null arguments; `FromFile` reads through the scope, names
+  the source by the file name unless a name is given, lets a refusal of the scope and a missing file propagate, and
+  keeps the identity of the file so that an output path that is the file is refused and the file is left as it was;
+  `CompileOptions_Attachments_NullListNullEntryAndCopy_AreChecked` proves that a null list and a null entry are refused
+  and that changing the list afterwards has no effect.
+- `AttachmentFile_IsValidMediaType_*` and `AttachmentFile_NormalizeMediaType_WritesLowerCase` (the media type rule of
+  the ProjectFile unit, `PrintMark-ProjectFile-AttachmentMediaType`, verified in `project/project-file.md`) decide what
+  `CompileOptions.Attachments` accepts as a media type.
+- `PrintMarkCompiler_Compile_Attachments_EmbedsEachWithNameMediaTypeDescriptionRelationshipAndBytes`
+  (`PrintMark-Compiler-AttachmentSources`): one entry of every relationship, a name with a non-ASCII letter, empty
+  content, and binary content with NUL bytes are embedded with the name, media type, description, relationship, and
+  exact bytes, a valid checksum, and the given date as creation and modification date.
+  `_MediaTypeFromTheExtensionWhenNotGiven` takes `application/json` from the name and `application/octet-stream` for an
+  unknown extension; `_MediaTypeIsWrittenInLowerCase` gives the same bytes for a type in capitals and in lower case;
+  `_BackslashInName_BecomesASlash`; `_ProjectCompile_AppliesTheListToo` is the guard against a field that the merge of
+  the options with a project leaves out.
+- `PrintMarkCompiler_Compile_Attachments_Order_SourcesThenProjectThenList`, `_AttachSourcesFalse_StillEmbedsTheList`,
+  `_DuplicateOfASource_TheSourceKeepsTheName`, and `_DuplicateOfAProjectAttachment_TheProjectKeepsTheName`
+  (`PrintMark-Compiler-AttachmentSourcesOrder`): a project that attaches its source and a file, and a list whose names
+  sort after and before them, give the order source, project file, list entries in list order; the list is embedded with
+  `AttachSources = false`; an entry with the name of a source or of a file of the project is left out with `PM0058`
+  that says what holds the name, and the project attachment keeps its bytes (and no `PM0032` is reported).
+- `PrintMarkCompiler_Compile_Attachments_InvalidMediaType_*`, `_InvalidName_LeftOutWithPM0058` (ten names: rooted, a
+  backslash root, a drive, `..` at the start and inside, `.`, an empty part, a trailing slash, a colon, a control
+  character), `_DuplicateNameInTheList_TheSecondIsLeftOut` (a backslash spelling is the same name), and
+  `_SeverityOverrideOfPM0058ToWarning_SucceedsAndTheEntryStaysOut` (`PrintMark-Compiler-AttachmentSourcesInvalid`): the
+  entry is left out, `PM0058` is an Error whose source is the name as given, the other entries and the page are
+  produced, the result is not successful, and a host that sets the code to Warning gets a successful result.
+- `PrintMarkCompiler_Compile_Attachments_NoDate_RecordsTheFixedDateWithPM0033`, `_MetadataDate_IsUsed`,
+  `_PdfANone_AttachmentIsDatedAndTheDocumentHasNoCreationDate`, `_IsByteIdenticalForEqualContentFromDifferentArrays`,
+  and `_ParallelCompiles_GiveTheSameBytes` (`PrintMark-Compiler-AttachmentSourcesDeterministic`): no date gives
+  1970-01-01 and one `PM0033` note; the date of the front matter is used without a note; with no PDF/A the attachment
+  is dated but the document records no creation date; equal content in two arrays gives equal bytes; no list gives the
+  bytes of a compilation that never had the option; eight compilations of one compiler on four threads give equal
+  bytes.
+- `PrintMarkLibrary_InMemoryAttachments_JsonRecordBesideThePdf_IsPdfA3AndPdfUaValid`
+  (`PrintMark-Lib-InMemoryAttachments`; a theory over `a3a`, `a3b`, and `a3u`): a JSON record with the relationship
+  `Data` is embedded, read back with its bytes, description, checksum, and date, named in `/AF`, the XMP identification
+  is PDF/A-3 of the level, the PDF/A checker and the accessibility checker find nothing, and no diagnostic above
+  information is reported (so neither `PM0034` nor `PM0011`). The veraPDF step of the build validates the PDF/A-3 sample
+  projects that the tool compiles (among them the build notes, which embed attachments through the same renderer), but
+  the tool has no in-memory route, so this test asserts the checks that the library runs itself.
+  `_OutputIsByteIdenticalAcrossRuns`, `_NoAttachments_OutputIsUnchanged`, and `_BadEntry_IsReportedAndTheFileStaysValid`
+  prove the identical bytes of two runs with equal records made apart, that an empty list changes no byte, and that a
+  duplicate and a rooted name give two `PM0058` errors while the file has the one good entry and no finding.
+
+#### Host fallback fonts (`FontSourceTests.cs`, `PrintMarkCompilerHostFallbackFontTests.cs`, and `PrintMarkLibraryHostFallbackFontsTests.cs`)
+
+The fonts that a host holds in memory (`CompileOptions.FallbackFonts`) are tested with fixture fonts and without any
+installed font: most compilations give a face source that throws when asked (`SystemFaceSource`), so a test that
+consults an installed font fails. The content of every compilation is in memory (no scope) except the tests that prove
+the split between the content scope and the host (a scratch folder with a contained scope and a host scope) and the
+factory that reads a file. The fixtures are the ones of `Fixtures/Fonts` (see *FontLibrary Verification*); the CJK font
+is `PrintMarkTestCjk-Regular.ttf`, 3,880 bytes, a 14-character subset of Noto Sans JP under the SIL Open Font License
+1.1 (the license and the reserved-name notice are in `OFL-LICENSE.txt` of the same folder, and the provenance and the
+regeneration script in its `README.md`); no new binary is added. The theme route is the one that existed before
+(`typography.fallback-fonts`, read through the content scope, requirement `PrintMark-Lib-ThemeFallbackFonts` with
+`PrintMarkLibrary_FallbackFonts_*` and `PrintMarkCompiler_ThemeFallbackFonts_*`), which runs a strict project through a
+`Scope` (FileScope) and is unchanged; the host tests below repeat its proofs for the host route and add the proof that
+the two routes are separate.
+
+- `FontSource_*` and `CompileOptions_FallbackFonts_NullListNullEntryAndCopy_AreChecked`
+  (`PrintMark-Compiler-FontSourceType`): a name that is null, empty, or white space is refused; the constructor copies
+  the bytes (also a segment of a larger array) and accepts empty content (the compilation reports it); `FromStream`
+  reads from the current position to the end, leaves the stream open, and refuses an unreadable stream and null
+  arguments; `FromFile` reads through the scope, names the source by the path, lets a refusal of the scope and a missing
+  file propagate, and keeps the identity of the file so that an output path that is the file is refused and the file is
+  left as it was; a null list and a null entry of the option are refused and changing the list afterwards has no effect.
+- `PrintMarkLibrary_HostFallbackFonts_AcceptanceText_IsCleanAndLatinKeepsStyleFont`,
+  `PrintMarkCompiler_HostFallbackFonts_ProjectCompile_AppliesTheFontsToo`,
+  `_ProjectFontsAreNotChanged_ByACompilationWithHostFonts`, `_HostFontIsNotReadByTheContentScope`,
+  `_BadFontDoesNotThrow_AndTheContentResolverIsNeverAsked`,
+  `PrintMarkLibrary_HostFallbackFonts_HostFontIsNotSelectableByName`, `_EveryPlaceThatDrawsText_UsesTheHostFont`, and
+  `_WithoutSystemFonts_NeverConsultsTheInstalledFonts` (`PrintMark-Compiler-HostFallbackFonts`): plain sources with a
+  host CJK font, no theme, no resolver for fonts, and no installed font draw the text "Japanese", the three ideographs
+  U+65E5 U+672C U+8A9E, "and Chinese", and the two ideographs U+4E2D U+6587 (given here by code point, because the
+  documentation theme has no CJK font) with no diagnostic above information, the text of the file has the ideographs
+  (the text mapping is right), the Latin letters are Liberation Sans and the ideographs one font named after the host
+  font, and the embedded subset of every font holds what is drawn; a strict project with the option is clean and a
+  project with a font that cannot be used reports it (the guard against a field that the merge of the options with a
+  project leaves out); a project that the compiler compiles with and without host fonts has its own fonts unchanged (the
+  second compilation reports the characters again); a theme font outside the roots of the content scope is refused as
+  `PM0018` while the same bytes given by the host are not read through the scope and draw the characters in the same
+  compilation; a resolver that fails when asked is never asked for a host font and a font that cannot be used does not
+  make the constructor throw; an SVG that asks for the declared family and for the relabeled family of the host font
+  gets a bundled face and the host font is not even embedded; body text, a heading, a table, a list, a quotation, an
+  admonition, inline code, a caption, the header and footer of the page template, and the text of an SVG picture all
+  draw with the host font with no `PM0038`; and the face source that throws is never asked.
+- `PrintMarkCompiler_HostFallbackFonts_ThemeFontsComeFirstThenHostFonts`,
+  `_WithSystemFonts_HostFontDrawsWhatItHasAndInstalledFontTheRest`, and
+  `PrintMarkLibrary_HostFallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheOption`
+  (`PrintMark-Compiler-HostFallbackFontsOrder`): with a theme font (CJK) and a host font (scripts) an ideograph that
+  both have is drawn with the theme font and a Hangul syllable that only the host font has with the host font; with a
+  host font and an installed font the installed font draws only what the host font lacks and is reported once (`PM0046`)
+  for that character alone; Latin text with a check mark and an accented letter gives the same bytes with and without
+  the option.
+- `PrintMarkCompiler_HostFallbackFonts_FontProblems_AreReportedOncePerCompilationAsPM0018` and
+  `_UncoveredCharacter_StillPM0035AndNamesTheHostFonts` (`PrintMark-Compiler-HostFallbackFontsDiagnostics`): a font
+  whose license forbids embedding, a damaged font, and empty content are each `PM0018` (Error) with the name of the
+  font, in the order of the list, once in each of two compilations of one compiler (same bytes), the font that can be
+  used still draws, and the character that only the locked font had is `PM0035`; a Hangul syllable that the host font
+  lacks is one `PM0035` warning (an error in a strict project) that names the fonts of the compilation and the option.
+- `PrintMarkCompiler_HostFallbackFonts_OutputIsDeterministicAndValid` (a theory over no PDF/A, `a3a`, `a3b`, and `a3u`),
+  `_ParallelCompiles_SharedFontsGiveTheSameBytes`, and
+  `PrintMarkLibrary_HostFallbackFonts_CjkTitleAndBody_IsCleanPdfA3AndPdfUaValid`, `_OutputIsByteIdenticalAcrossRuns`,
+  and `_DocumentWithoutTheCharacters_OutputIsUnchanged` (`PrintMark-Compiler-HostFallbackFontsDeterministic` and
+  `PrintMark-Lib-HostFallbackFonts`): compiling twice, with a second compiler, and from eight threads of one compiler
+  gives the same bytes; no diagnostic above information is reported (so neither `PM0034` nor `PM0011`), the PDF/A
+  checker and the accessibility checker find nothing, the characters are in the text of the file including a CJK title
+  of the front matter and a heading, and the embedded subsets equal the drawn characters. The veraPDF step of the build
+  validates the sample projects that the tool compiles; the tool has no route for host fonts, so these tests assert the
+  checks that the library runs itself (the embedding path is the one of the theme fonts, which the tests of the theme
+  route prove with the same checks).
+
+#### Other volume (`PrintMarkLibraryCrossVolumeTests.cs`)
+
+A file on another volume than the base folder of the scope is tested on Windows with a `subst` drive (`SubstDrive.cs`):
+the document, its include, its pictures, and the data of its chart are in a folder that the drive shows, and the scope
+has a base folder in another scratch folder, so the working folder of the scope and the document are on different
+volumes. The tests skip, with the reason, where the machine is not Windows, has no `subst` command, or has no free drive
+letter; on Linux and macOS every path has a location below the base folder (a mount is a folder), so the case does not
+exist there. With FileScope 0.4.0 the same tests fail: every file of the document is refused with `PM0053` and `PM0024`
+(`Path 'X:/docs/inc.txt' is not supported here`), which is the defect that FileScope 0.4.1 fixes (FileScope issue 71).
+
+- `PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`
+  (`PrintMark-Compiler-FileScopeOtherVolume`): the document is read by its full path on the drive through a contained
+  scope that allows the folder of the document; compiled with the same scope as the resolver, the file has the text of
+  the include (`include="inc.txt"`), a PNG and an SVG picture as figures with their captions, and the bars of a chart
+  whose data is a CSV file next to the document; there is not one diagnostic, and the PDF has the one image object (the
+  PNG).
+- `_ProjectOnAnotherVolume_RendersIncludeAndImages`: the same with a project file on the drive that lists the document;
+  the project loads without an error and the result is the same.
+- `_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`: `MarkdownSource.FromResource` reads the
+  document through the scope; the location that the scope gives the resource is anchored, so the source is named
+  `X:/docs/a.md` (the drive, forward slashes) and is not parsed again as a relative location, and the compilation finds
+  the include, the pictures, and the chart data next to it with no diagnostic.
 
 #### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
 

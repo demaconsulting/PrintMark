@@ -128,6 +128,22 @@ sections:
           - PrintMarkTool_AllowRootFile_OneIncludedFileOutsideTheContentFolder_IsAllowedWithoutOpeningItsFolder
           - PrintMarkTool_FileAccessWithin_ProjectOutsideTheWorkingFolder_FolderOfTheProjectIsADefaultRoot
 
+      - id: PrintMark-Tool-FileAccessOtherVolume
+        title: >-
+          The tool shall compile a document (a Markdown file or a project file) that is on another volume than its
+          working folder (on Windows, another drive), under the default file access and under `--file-access within`
+          with `--allow-root`, with the include and the pictures of the document rendered and no warning that a file
+          was refused.
+        tags: [system]
+        justification: |
+          The working folder of a build and the folder of the documents need not be on one drive, and a path of the
+          command line that names a file on another drive is a legitimate input; the choice of the user still decides
+          which files may be read.
+        tests:
+          - PrintMarkTool_CrossVolume_DocumentOnAnotherDrive_RendersIncludeAndImage
+          - PrintMarkTool_CrossVolume_WithinAndAllowRootOnAnotherDrive_RendersIncludeAndImage
+          - PrintMarkTool_CrossVolume_ProjectOnAnotherDrive_RendersIncludeAndImage
+
       - id: PrintMark-Tool-FileAccessRefusal
         title: >-
           The tool shall refuse a file that the choice does not allow before it writes anything.

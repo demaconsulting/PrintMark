@@ -154,6 +154,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0055` | Warning (Error, strict) | A text is not valid UTF-8, has a NUL, or mixes encodings (0.3.0) |
 | `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
 | `PM0057` | Info | A project's `severity` tried to lower a code; the level stays (0.3.0) |
+| `PM0058` | Error | A host's in-memory attachment has a bad name or type or a used name; left out (0.3.0) |
 
 ## What to Do
 
@@ -251,13 +252,16 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes*. For a character of a
+  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes* (a program that
+  compiles in process can give font bytes in `CompileOptions.FallbackFonts`, see *Library Usage*). For a character of a
   script that fonts commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts
   of India) the message names the script and suggests, first, naming a font that has it in `typography.fallback-fonts`
   of the theme (the output stays the same on every machine) and then `--system-fonts` (`CompileOptions.UseSystemFonts`
   in the library), and warns that the output then depends on the fonts installed on the machine that builds the
   document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
-  fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
+  fallback font of the theme, or a font of `CompileOptions.FallbackFonts`, has is not reported; when the host gave such
+  fonts the message names them as searched and the advice names the option as well, and without them the message never
+  mentions them. It is a warning, and an error in a strict build, like `PM0019`,
   `PM0024`, and `PM0025`.
 - `PM0052` means that a style of the theme asks for a weight or a slant that its font family has no face of, so that the
   nearest face of the family is drawn instead: a Light subtitle in Liberation Sans, a Light italic in Montserrat, or
@@ -287,7 +291,10 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   status symbol that was replaced by a look-alike; those symbols are drawn as written now.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported
   feature, or has a license that forbids embedding, and when a style names a font that is neither bundled nor defined.
-  As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger.
+  As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger. The
+  same rules apply to a font that the host gave in `CompileOptions.FallbackFonts`: the source of the diagnostic is the
+  name of its `FontSource`, it is reported in every compilation of the compiler, an empty font or one over
+  `ResourceLimits.MaxBytes` is refused, and the font is left out (the characters that only it had are `PM0035`).
 
 ### Project, Theme, and Fields
 
@@ -493,7 +500,16 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   `strict`, because none of its signers could be printed: widen the box or reduce the padding.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `--creation-date`, `SOURCE_DATE_EPOCH`, or a `date` in the metadata.
-- `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
+- `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator. It also
+  reads an attached PDF file, so a file that does not conform can raise it.
+- `PM0058` is reported by the library for a file that a program attaches from memory with `CompileOptions.Attachments`.
+  The entry is left out and the PDF file, with the other attachments, is still written. The message names the entry and
+  the rule that it broke: a name that is rooted or has a drive, a `.`, `..`, or empty part, a colon, or a control
+  character; a media type that is not `type/subtype` (no parameters, no white space); or a name that a Markdown source,
+  a file of the project, or an earlier entry already has (the first name wins). It is an error by default, because a
+  PDF/A-3 file that lacks the record that was meant for it should not pass a build that fails on errors. A program that
+  accepts the loss sets `CompileOptions.SeverityOverrides` for the code; strict mode has nothing to raise. The duplicate
+  names among the files of a project keep `PM0032`.
 - `PM0054` is reported by the command-line tool and not by the library: the value of `--output` is used as written, so
   `--output "{docnumber}.pdf"` gives a file whose name has the braces in it, which is almost never what was meant. The
   warning suggests the `output` key of the project (a template that expands fields) and `--output-dir` for the folder.

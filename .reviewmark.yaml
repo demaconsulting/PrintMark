@@ -121,6 +121,10 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextInputsTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAttachmentsTests.cs"  # integration (in-memory attachments)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCrossVolumeTests.cs"  # integration (another volume)
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"                     # test support (another volume)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHostFallbackFontsTests.cs"  # integration (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"        # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
@@ -175,6 +179,9 @@ reviews:
       - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/SourceContent.cs"                               # unit source
       - "src/DemaConsulting.PrintMark/ThemeSource.cs"                                 # unit source
+      - "src/DemaConsulting.PrintMark/AttachmentSource.cs"                            # unit source (attachments)
+      - "src/DemaConsulting.PrintMark/AttachmentRelationship.cs"                      # unit source (attachments)
+      - "src/DemaConsulting.PrintMark/FontSource.cs"                                  # unit source (host fonts)
       - "src/DemaConsulting.PrintMark/PageSize.cs"                                    # unit source
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
@@ -212,6 +219,10 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs"     # unit tests (TeX math places)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/AttachmentSourceTests.cs"                # unit tests (attachments)
+      - "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs"                      # unit tests (host fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs"  # unit tests (host fonts)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs"     # unit tests (attachments)
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
@@ -383,6 +394,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs"                        # unit source
       - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs"  # unit tests (media type rule)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs"   # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileSeverityTests.cs"     # unit tests (severity key)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs"     # unit tests
@@ -697,6 +709,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryFaceFallbackTests.cs"  # unit tests (missing faces)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/CustomFontsHostFallbackTests.cs"  # unit tests (host fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
 
   # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)
@@ -767,6 +780,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHostFallbackTests.cs"  # unit tests (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCancellationTests.cs"    # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
@@ -1097,6 +1111,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputCollisionIntegrationTests.cs"  # integration (read files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TextInputIntegrationTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/CrossVolumeIntegrationTests.cs"  # integration (another volume)
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"                     # test helper: subst drive (linked)
+      - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                     # test helper: pictures (linked)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
       - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
@@ -1321,6 +1338,7 @@ reviews:
       - "docs/design/shared/file-scope.md"                          # Shared Package integration design
       - "docs/verification/shared/file-scope.md"                    # Shared Package verification
       - "test/OtsSoftwareTests/FileScopeTests.cs"                   # Shared Package integration tests
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"         # test helper: subst drive (linked)
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark
     title: Review that ApiMark Provides Required Functionality

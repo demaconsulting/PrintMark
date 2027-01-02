@@ -445,6 +445,16 @@ internal sealed class FontFace
 ///         mathematics, and the text of pictures, so the one chain covers them all.
 ///     </para>
 ///     <para>
+///         <b>Host fallback fonts</b> (<see cref="CompileOptions.FallbackFonts"/>) come next: after the fonts of the theme
+///         and before the installed fonts, one stage for each family that the font files declare, in list order. They are
+///         bytes that the host gave, so the content scope never reads them, and their faces are relabeled
+///         <c>host-fallback: family</c> and held apart from the families of the theme (<see cref="CustomFonts.HostFallbackFaces"/>):
+///         no name selects one, and one can never join the stage of a bundled or theme family. The output is the same on
+///         every machine, like that of the fonts of the theme. <b>Deferred: #82</b> (CanvasNet#331): the text of a picture
+///         that is drawn as pixels does not use this chain yet; when CanvasNet accepts fonts of the caller, the chain
+///         (<see cref="FallbackChain"/>) is what it is given.
+///     </para>
+///     <para>
 ///         A character that no face of the chain has would be drawn as an empty box and make the PDF file inaccessible,
 ///         so <see cref="FontFace.MakeShowable"/> replaces it with a question mark before the text is measured or drawn,
 ///         and reports what it replaced so that the caller can warn the author.
@@ -530,7 +540,8 @@ internal sealed class FontLibrary
 
     /// <summary>
     ///     The fallback chain of this library: the standard chain, then the theme's fallback fonts (one stage for each
-    ///     family, in the order of the theme), and no installed font (those come last, after the chain, see
+    ///     family, in the order of the theme), then the host's fallback fonts (one stage for each declared family), and no
+    ///     installed font (those come last, after the chain, see
     ///     <see cref="ChooseSystemFace"/>).
     /// </summary>
     private readonly FontFallbackChain _chain;
@@ -609,9 +620,30 @@ internal sealed class FontLibrary
         _resolver = _customFonts.Faces.Count == 0 ? BundledResolver : CreateResolver(_customFonts.Faces);
         var fallbackFaces = fallbackFamilies is { Count: > 0 } ? _customFonts.FacesOf(fallbackFamilies) : [];
         HasThemeFallbackFonts = fallbackFaces.Count > 0;
-        _chain = HasThemeFallbackFonts ? StandardChain.Append(fallbackFaces) : StandardChain;
+        HasHostFallbackFonts = _customFonts.HostFallbackFaces.Count > 0;
+
+        // The order of the chain: the bundled fonts, the fallback fonts of the theme, then the fonts of the host (each family
+        // of the host is a stage of its own), so the content chooses before the host and both before the machine
+        var chain = HasThemeFallbackFonts ? StandardChain.Append(fallbackFaces) : StandardChain;
+        _chain = HasHostFallbackFonts ? chain.Append(_customFonts.HostFallbackFaces) : chain;
         _originIndex = new Lazy<FaceOriginIndex?>(CreateOriginIndex, LazyThreadSafetyMode.ExecutionAndPublication);
     }
+
+    /// <summary>
+    ///     Gets the fallback chain of this library: the standard chain, then the fallback fonts of the theme, then the
+    ///     fallback fonts of the host, and no installed font.
+    /// </summary>
+    /// <remarks>
+    ///     The one chain that draws the text of the document, so that whoever else has to draw text the same way (the text
+    ///     of a picture drawn as pixels) can ask it for the faces to try (<see cref="FontFallbackChain.GetCandidates(bool, bool, int, bool)"/>).
+    /// </remarks>
+    internal FontFallbackChain FallbackChain => _chain;
+
+    /// <summary>
+    ///     Gets a value indicating whether the host gave fallback fonts that are usable, so that they come after the
+    ///     fallback fonts of the theme in the fallback chain of this library.
+    /// </summary>
+    public bool HasHostFallbackFonts { get; }
 
     /// <summary>
     ///     Gets a value indicating whether the theme names fallback fonts that are usable, so that they come after the

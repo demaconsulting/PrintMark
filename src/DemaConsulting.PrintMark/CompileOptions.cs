@@ -20,8 +20,9 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="CompressStreams"/> set to <see langword="false"/>, because the runtimes can compress the same
 ///         streams differently. Across PrintMark versions they are not promised to be identical (the producer text
 ///         carries the version), and they are not with <see cref="UseSystemFonts"/>, which reads the fonts of the
-///         machine. The PDF file records a creation date only when <see cref="CreationDate"/> is set, with one
-///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/> or <see cref="AttachSources"/> and
+///         machine (the fonts of <see cref="FallbackFonts"/> are input, so they keep the output the same). The PDF file records a creation date only when <see cref="CreationDate"/> is set, with one
+///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/>, <see cref="AttachSources"/>, or
+///         <see cref="Attachments"/> and
 ///         no date from the options or the <c>date</c> metadata the fixed date 1970-01-01 is recorded (and reported as
 ///         PM0033). <see cref="ModificationDate"/> and <see cref="DocumentId"/> fix the other two values that a host
 ///         that stores and seals documents usually wants to control. The help card <c>project/determinism</c> states
@@ -350,7 +351,8 @@ public sealed class CompileOptions
     ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible. A source is
     ///     named by its path relative to the folder of the project file, or to the folder that all the sources share when
     ///     there is no project file (a source outside that folder keeps only its file name), so the names, and the file, do
-    ///     not depend on the folder that the build runs in.
+    ///     not depend on the folder that the build runs in. This option decides only whether the sources are embedded:
+    ///     the files of <see cref="Attachments"/> are embedded whatever its value.
     /// </remarks>
     public bool? AttachSources { get; init; }
 
@@ -499,6 +501,113 @@ public sealed class CompileOptions
             }
 
             _themes = copy;
+        }
+    }
+
+    /// <summary>
+    ///     The copied attachment sources.
+    /// </summary>
+    private IReadOnlyList<AttachmentSource> _attachments = [];
+
+    /// <summary>
+    ///     Gets the files, held in memory, that are embedded in the PDF file as associated files of PDF/A-3: the
+    ///     machine-readable record that belongs to the document.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
+    ///         The list must not be null and must not contain null entries. The option applies to compilations of Markdown
+    ///         sources and of a loaded project alike, and a non-empty list is itself the request to attach: it is not
+    ///         switched off by <see cref="AttachSources"/> set to <see langword="false"/>.
+    ///     </para>
+    ///     <para>
+    ///         <b>Order and names.</b> The files are embedded in this order: the Markdown sources (when
+    ///         <see cref="AttachSources"/>, else <c>attachments.sources</c> of the project, asks for them), in the order of
+    ///         the sources; then the files of the project (the project file, the theme files, and <c>attachments.files</c>),
+    ///         in the order of the project; then this list, in list order. The first file that has a name keeps it. A later
+    ///         entry of this list whose name is taken (by a source, by a file of the project, or by an earlier entry) is
+    ///         left out and reported as <see cref="DiagnosticCodes.AttachmentProblem"/> (PM0058, an error by default); an
+    ///         entry with a name or media type that is not valid is reported the same way. The other attachments and the
+    ///         PDF file are still produced. A host that wants to accept a duplicate sets that code in
+    ///         <see cref="SeverityOverrides"/>.
+    ///     </para>
+    ///     <para>
+    ///         <b>Reproducible output.</b> The list order is the embedded order (nothing is sorted), the bytes are those of
+    ///         the sources, and every file gets the document date (<see cref="CreationDate"/>, else the <c>date</c> metadata,
+    ///         else 1970-01-01, reported as PM0033), so the same input gives the same file whichever array instance or moment
+    ///         the bytes came from. The files are written as they are, but an attached PDF file is checked by the PDF/A
+    ///         checker when <see cref="PdfA"/> is set.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>
+    public IReadOnlyList<AttachmentSource> Attachments
+    {
+        get => _attachments;
+        init
+        {
+            var copy = ReadOnlyCopy.Of(value);
+            if (copy.Any(attachment => attachment is null))
+            {
+                throw new ArgumentException("The attachments must be a list without null entries.", nameof(value));
+            }
+
+            _attachments = copy;
+        }
+    }
+
+    /// <summary>
+    ///     The copied fallback font sources.
+    /// </summary>
+    private IReadOnlyList<FontSource> _fallbackFonts = [];
+
+    /// <summary>
+    ///     Gets the fonts, held in memory, that draw the characters that no bundled font and no fallback font of the theme
+    ///     has (Chinese and Japanese ideographs, Hangul, and other scripts that the bundled fonts lack).
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
+    ///         The list must not be null and must not contain null entries. The fonts are loaded once by the compiler, not
+    ///         once per compilation, and the option applies to compilations of Markdown sources and of a loaded project
+    ///         alike. This is the route for a program that has no theme folder to put a font file next to (a web server,
+    ///         for example); a document whose theme ships its own fonts names them in <c>typography.fallback-fonts</c>
+    ///         instead.
+    ///     </para>
+    ///     <para>
+    ///         <b>Order.</b> A character is drawn with the first of these that has it: the face of its style, the bundled
+    ///         fonts, the <c>typography.fallback-fonts</c> of the theme (in the order of the theme), the fonts of this list
+    ///         (in list order), the installed fonts (only with <see cref="UseSystemFonts"/>), and at last a question mark
+    ///         (<see cref="DiagnosticCodes.MissingGlyph"/>, PM0035). So a text that the bundled fonts and the fonts of the
+    ///         theme cover is drawn exactly as it is without this option, and the Latin text keeps the font of its style.
+    ///         Fonts of one family (a regular, a bold, and an italic file that declare the same family name) make one stage
+    ///         of the chain in which the face that matches the weight and slant of the text best is used, so list the
+    ///         files of a family together.
+    ///     </para>
+    ///     <para>
+    ///         <b>Not content.</b> The fonts are never read through <see cref="Resources"/> or a scope (the host gave the
+    ///         bytes), so a font file that the document names cannot reach them, and a host font is not a family that a
+    ///         theme or a picture can select by name. Unlike the installed fonts, the fonts of this list are part of the
+    ///         input: the output is the same on every machine. A font that cannot be used (a collection, a damaged file, a
+    ///         license that forbids embedding, or a file over the size limit of <see cref="ResourceLimits"/>) is reported
+    ///         as <see cref="DiagnosticCodes.FontProblem"/> (PM0018) with the name of the <see cref="FontSource"/>, in every
+    ///         compilation of the compiler, and the characters that only it had are reported as PM0035.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>
+    public IReadOnlyList<FontSource> FallbackFonts
+    {
+        get => _fallbackFonts;
+        init
+        {
+            var copy = ReadOnlyCopy.Of(value);
+            if (copy.Any(font => font is null))
+            {
+                throw new ArgumentException("The fallback fonts must be a list without null entries.", nameof(value));
+            }
+
+            _fallbackFonts = copy;
         }
     }
 }

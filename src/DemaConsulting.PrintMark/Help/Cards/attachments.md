@@ -55,8 +55,7 @@ examples:
 An attachment is a file that the PDF file carries inside it, so a reader can extract the sources or the data
 next to the document. The project [[#project]] lists the attachments of the document [[#survey]], with
 the files [[#readings]] and [[#export]]. The key is `attachments` in the project; Markdown files given
-without a project have no such key, and a host can switch the Markdown sources on for them through its
-options.
+without a project have no such key, and a host gives them through its options (see below).
 
 ## Keys
 
@@ -80,9 +79,20 @@ The date of the attachments is the document date. A project that sets none gets 
 information `PM0033`; set the metadata `date`, see [[metadata]]. A PDF/A-3 file allows attachments, see
 [[pdfa]].
 
+## From code
+
+A host that holds a record in memory gives `CompileOptions.Attachments`, a list of `AttachmentSource` (name, bytes,
+optional `MediaType`, `Description`, and `Relationship`, which is `Supplement` unless set; `FromStream` and
+`FromFile(scope, path, name)` read now). It works with or without a project, and a list is embedded even when
+`AttachSources` is `false`. The order is: the Markdown sources, then the files of the project, then the list; the
+first file with a name keeps it. The media type is `type/subtype` without parameters, written in lower case, else it
+comes from the extension. The date is the document date, so the same input gives the same file.
+
 ## Diagnostics
 
 - `PM0012`: a name that is not valid or used twice, an entry with no `path`, or a file that is missing or unreadable.
 - `PM0013`: an unknown key in `attachments` or in an entry.
 - `PM0032` (warning): a source and a project file with the same name; the second one is left out.
 - `PM0033` (information): no document date.
+- `PM0058` (error): an entry of the host list has a bad name (same rule as above) or media type, or a name that is
+  already used; it is left out, the PDF file is still written, and a host may set the code in `SeverityOverrides`.

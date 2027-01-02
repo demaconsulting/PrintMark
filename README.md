@@ -78,12 +78,14 @@ PrintMark provides:
   chain that
   draws symbols and emoji), so the output does not depend on
   installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,
-  Hangul) with `typography.fallback-fonts`, drawn only for those characters and the same on every machine, and
+  Hangul) with `typography.fallback-fonts`, and a program that uses the library can give the bytes of such a font with
+  `CompileOptions.FallbackFonts`, drawn only for those characters and the same on every machine, and
   `--system-fonts` lets an installed font that may be embedded draw what is still missing, as the last resort, with a
   note for each font used; the
   sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
-  sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
+  sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; a program that
+  uses the library can attach files from memory with `CompileOptions.Attachments`; the sample
   documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
