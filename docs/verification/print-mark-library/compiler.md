@@ -1069,19 +1069,20 @@ the two routes are separate.
   `_BadFontDoesNotThrow_AndTheContentResolverIsNeverAsked`,
   `PrintMarkLibrary_HostFallbackFonts_HostFontIsNotSelectableByName`, `_EveryPlaceThatDrawsText_UsesTheHostFont`, and
   `_WithoutSystemFonts_NeverConsultsTheInstalledFonts` (`PrintMark-Compiler-HostFallbackFonts`): plain sources with a
-  host CJK font, no theme, no resolver for fonts, and no installed font draw `Japanese 日本語 and Chinese 中文.` with no
-  diagnostic above information, the text of the file has the ideographs (the text mapping is right), the Latin letters
-  are Liberation Sans and the ideographs one font named after the host font, and the embedded subset of every font holds
-  what is drawn; a strict project with the option is clean and a project with a font that cannot be used reports it (the
-  guard against a field that the merge of the options with a project leaves out); a project that the compiler compiles
-  with and without host fonts has its own fonts unchanged (the second compilation reports the characters again); a theme
-  font outside the roots of the content scope is refused as `PM0018` while the same bytes given by the host are not read
-  through the scope and draw the characters in the same compilation; a resolver that fails when asked is never asked for
-  a host font and a font that cannot be used does not make the constructor throw; an SVG that asks for the declared
-  family and for the relabeled family of the host font gets a bundled face and the host font is not even embedded; body
-  text, a heading, a table, a list, a quotation, an admonition, inline code, a caption, the header and footer of the
-  page template, and the text of an SVG picture all draw with the host font with no `PM0038`; and the face source that
-  throws is never asked.
+  host CJK font, no theme, no resolver for fonts, and no installed font draw the text "Japanese", the three ideographs
+  U+65E5 U+672C U+8A9E, "and Chinese", and the two ideographs U+4E2D U+6587 (given here by code point, because the
+  documentation theme has no CJK font) with no diagnostic above information, the text of the file has the ideographs
+  (the text mapping is right), the Latin letters are Liberation Sans and the ideographs one font named after the host
+  font, and the embedded subset of every font holds what is drawn; a strict project with the option is clean and a
+  project with a font that cannot be used reports it (the guard against a field that the merge of the options with a
+  project leaves out); a project that the compiler compiles with and without host fonts has its own fonts unchanged (the
+  second compilation reports the characters again); a theme font outside the roots of the content scope is refused as
+  `PM0018` while the same bytes given by the host are not read through the scope and draw the characters in the same
+  compilation; a resolver that fails when asked is never asked for a host font and a font that cannot be used does not
+  make the constructor throw; an SVG that asks for the declared family and for the relabeled family of the host font
+  gets a bundled face and the host font is not even embedded; body text, a heading, a table, a list, a quotation, an
+  admonition, inline code, a caption, the header and footer of the page template, and the text of an SVG picture all
+  draw with the host font with no `PM0038`; and the face source that throws is never asked.
 - `PrintMarkCompiler_HostFallbackFonts_ThemeFontsComeFirstThenHostFonts`,
   `_WithSystemFonts_HostFontDrawsWhatItHasAndInstalledFontTheRest`, and
   `PrintMarkLibrary_HostFallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheOption`

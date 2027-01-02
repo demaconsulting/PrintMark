@@ -308,8 +308,9 @@ sections:
               - id: PrintMark-ProjectFile-AttachmentMediaType
                 title: >-
                   The ProjectFile shall accept as the media type of an attachment (its `AttachmentFile`, also one that a
-                  host gives in memory) only `type/subtype` with parts of 1 to 127 ASCII letters, digits, and
-                  `!#$&^_.+-` that start with a letter or digit (the restricted names of RFC 6838, no parameters, no
+                  host gives in memory) only `type/subtype` with parts of 1 to 127 ASCII letters, digits, and the
+                  symbols exclamation mark, number sign, dollar sign, ampersand, caret, underscore, period, plus, and
+                  hyphen that start with a letter or digit (the restricted names of RFC 6838, no parameters, no
                   white space), and shall write it in lower case.
                 justification: |
                   The media type is written as the `/Subtype` name of the embedded file, which PDF/A-3 requires to be a
