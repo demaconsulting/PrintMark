@@ -133,6 +133,8 @@ This build notes report covers:
   a resource back into a relative one. `MarkdownSource.FromResource` names the source after the anchored location, so a
   source read from another drive is named `X:/docs/a.md` (forward slashes, not the path as written). Nothing changes on
   Linux and macOS, where no location is anchored. No code, severity, or exit code changes.
+- PrintMark 0.3.0 uses DemaConsulting.PdfKit 0.2.0 (Core and Signing). No existing PDF changes: the pinned digest of
+  the determinism test is the same.
 
 ## Behavior Changes in 0.2.0
 
