@@ -201,6 +201,19 @@ sections:
             children:
               - PrintMark-PdfRenderer-CreationDate
 
+          - id: PrintMark-Rendering-ModificationDateAndId
+            title: >-
+              The Rendering subsystem shall record a modification date of its own (the creation date when none is
+              given) and the permanent part of the file identifier when they are given, in the information dictionary,
+              the XMP metadata, and the trailer.
+            justification: |
+              A host that seals documents fixes these values; the renderer is where they reach the file.
+            tests:
+              - RenderingSubsystem_Render_ModificationDateAndDocumentId_ReachTheFile
+            children:
+              - PrintMark-PdfRenderer-ModificationDate
+              - PrintMark-PdfRenderer-DocumentId
+
           - id: PrintMark-Rendering-MetadataEscaping
             title: >-
               The Rendering subsystem shall escape the text of the metadata so that no input can make the metadata

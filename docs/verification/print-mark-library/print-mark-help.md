@@ -90,8 +90,15 @@ control of the key check or of the fact check that does not fail are failures.
 
 #### Diagnostic codes
 
-- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 49 codes, `PM0001` to `PM0046`,
-  `PM0050` to `PM0052`, and the card `errors/codes` names every one and no other.
+- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 54 codes, `PM0001` to `PM0046`,
+  `PM0050` to `PM0057`, the catalog lists the same codes in the same order, and the card `errors/codes` names every one
+  and no other.
+- `PrintMarkHelp_ErrorCodes_CardMatchesTheDiagnosticCatalog` (`PrintMark-PrintMarkHelp-ErrorCodesCatalog`): the card has
+  exactly one row for each catalog entry; the level of the row starts with the default severity of the code (or
+  `Not raised` for the retired `PM0008`); a code whose default severity is Warning says `Error in strict` exactly
+  when the entry says that strict mode escalates it; and the card says that codes are never renumbered or reused.
+- `PrintMarkHelp_ErrorCodes_CatalogCheckFindsARowThatDisagrees`: with the strict marker removed from the row of
+  `PM0006`, the row no longer agrees with the entry (the negative control of the comparison).
 - `PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode`: the comparison reports `PM0007` when the card text lacks it and
   `PM0099` when the text names it without a constant.
 - `PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode`: no title, summary, body, or example (name, file name,
@@ -123,11 +130,13 @@ control of the key check or of the fact check that does not fail are failures.
 
 - `PrintMarkHelp_SourceExamples_CompileWithoutErrorsOrWarnings`: for each card that has files, the files are saved, the
   project (`printmark.yaml`, a Pandoc `definition.yaml`, or else the Markdown files) is loaded and compiled in strict
-  mode, and the diagnostics have nothing above information and the file has at least one page.
+  mode, and the diagnostics have nothing above information and the file has at least one page; every code that the
+  diagnostics carry is in the `DiagnosticCatalog`.
 - `PrintMarkHelp_SourceExamples_AreComplete`: every source example has a file name and content, the names are unique in
   a card, and every YAML example is read by the YAML reader without a diagnostic.
 - `PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported`: a project with the version 2 is an error and is not
-  compiled, a document with an HTML block gives `PM0003`, and a document with an undefined span class gives `PM0036`.
+  compiled, a document with an HTML block gives `PM0003`, and a document with an undefined span class gives `PM0036`;
+  all their codes are in the catalog.
 - `PrintMarkHelp_SourceExamples_CompileDeterministically`: the same card compiled twice gives the same bytes.
 
 #### Theme keys

@@ -55,13 +55,18 @@ namespace DemaConsulting.PrintMark;
 ///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
-///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
-///         nothing depends on the clock, the machine, the user, or random values, and a creation date is recorded only
+///         <b>Reproducible output.</b> The same sources and options always give the same bytes for one PrintMark version
+///         on any machine and operating system, and on the same .NET runtime: nothing depends on the clock, the machine,
+///         the user, the time zone, the culture, or random values, and a creation date is recorded only
 ///         when the options supply one (or the <c>date</c> metadata does, for PDF/A and attachments). PDF/A and embedded
 ///         files need a date: without any, the fixed date 1970-01-01 is recorded and reported as PM0033; the clock is
-///         never used. Two runtimes can compress the streams of the file differently, so the output of
-///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical; see
-///         <see cref="CompileOptions.CompressStreams"/>.
+///         never used. <see cref="CompileOptions.ModificationDate"/> and <see cref="CompileOptions.DocumentId"/> fix the
+///         modification date and the first part of the file identifier. Two runtimes can compress the streams of the file
+///         differently, so with compressed streams the output of
+///         two runtimes is equivalent (the same decoded content) but not necessarily byte-identical, while with
+///         <c>CompressStreams</c> <see langword="false"/> it is the same; see
+///         <see cref="CompileOptions.CompressStreams"/>. Identical bytes are not promised across PrintMark versions, or
+///         with <see cref="CompileOptions.UseSystemFonts"/>. The help card <c>project/determinism</c> has the full statement.
 ///     </para>
 ///     <para>
 ///         <b>Cancellation and progress.</b> Every <c>Compile</c> overload has a twin that takes an
@@ -139,8 +144,10 @@ public sealed class PrintMarkCompiler
     ///     The options of every compilation of this compiler, or <see langword="null"/> for the defaults.
     /// </param>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
-    ///     the link base address is not an absolute http or https address.
+    ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, the
+    ///     link base address is not an absolute http or https address, the document identifier is not 32 hexadecimal digits,
+    ///     or <see cref="CompileOptions.SeverityOverrides"/>
+    ///     names a code that <see cref="DiagnosticCatalog"/> does not define or a severity that is not defined.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value, or a resource limit is negative.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
@@ -148,6 +155,7 @@ public sealed class PrintMarkCompiler
         _options = options ?? new CompileOptions();
 
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
+        _ = SeverityPolicy.Validated(_options.SeverityOverrides, nameof(options));
         if (_options.ResourceLimits is { } limits)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(limits.MaxBytes);
@@ -189,7 +197,21 @@ public sealed class PrintMarkCompiler
         {
             throw new ArgumentException("The keywords must be a list without null entries.", nameof(options));
         }
+
+        if (_options.DocumentId is not null && !IsDocumentId(_options.DocumentId))
+        {
+            throw new ArgumentException(
+                $"The document identifier must be exactly 32 hexadecimal digits, not '{_options.DocumentId}'.",
+                nameof(options));
+        }
     }
+
+    /// <summary>
+    ///     Tests whether a text is a document identifier: exactly 32 hexadecimal digits (16 bytes), in either case.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns><see langword="true"/> for 32 ASCII hexadecimal digits.</returns>
+    internal static bool IsDocumentId(string value) => value.Length == 32 && value.All(char.IsAsciiHexDigit);
 
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and writes it to a stream.
@@ -679,7 +701,8 @@ public sealed class PrintMarkCompiler
         }
 
         control.Check();
-        var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
+        var diagnostics = new List<Diagnostic>(sources.SelectMany(source => source.ReadFindings));
+        diagnostics.AddRange(parsed.Diagnostics);
 
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
         // lowest level of a project, read the same way); the options still win over it, as they win over a project
@@ -792,7 +815,9 @@ public sealed class PrintMarkCompiler
             ToConformance(pdfa),
             attachments,
             attachments.Count > 0 ? documentDate : null,
-            options.ProducerOverride);
+            options.ProducerOverride,
+            options.ModificationDate,
+            options.DocumentId);
         var rendered = PdfRenderer.Render(layout, settings, control);
         diagnostics.AddRange(rendered.Diagnostics);
 
@@ -815,7 +840,20 @@ public sealed class PrintMarkCompiler
 
         // The last boundary of the pipeline: a compilation that was cancelled while the checkers ran returns nothing
         control.Check();
-        result = new CompileResult(diagnostics, layout.PageCount);
+
+        // Every stage has reported, strict mode included, so the severity overrides are applied once to the finished list: those
+        // of the host (the project loaded with, then the options, which win) beat strict mode for the codes they name, in both
+        // directions; those of the project file only raise a code, never lower it below the level the stages gave it
+        var hostSeverities = SeverityPolicy.Layered(project?.HostSeverityOverrides ?? SeverityPolicy.None, _options.SeverityOverrides);
+        var settled = SeverityPolicy.Settle(
+            diagnostics,
+            static d => d.Severity,
+            strict: false,
+            project?.ContentSeverityOverrides ?? SeverityPolicy.None,
+            hostSeverities,
+            loadStage: false,
+            string.IsNullOrEmpty(project?.Model?.Path) ? null : project.Model.Path);
+        result = new CompileResult(settled, layout.PageCount);
         return rendered.Bytes;
     }
 
@@ -1336,7 +1374,14 @@ public sealed class PrintMarkCompiler
         }
 
         var bytes = CompileCore(project.Sources, project, null, control, out var compiled);
-        result = new CompileResult([.. project.Diagnostics, .. compiled.Diagnostics], compiled.PageCount);
+
+        // The diagnostics of loading were settled with the overrides of the project; the options of this compiler are the top level.
+        // A refusal of the project file that the load already reported is not reported again by the compilation
+        var loaded = SeverityPolicy.Apply(project.Diagnostics, _options.SeverityOverrides, loadStage: true);
+        var compilation = compiled.Diagnostics
+            .Where(d => d.Code != DiagnosticCodes.SeverityOverrideRefused || !loaded.Any(known => known.Code == d.Code && known.Message == d.Message))
+            .ToList();
+        result = new CompileResult([.. loaded, .. compilation], compiled.PageCount);
         return bytes;
     }
 
@@ -1369,6 +1414,8 @@ public sealed class PrintMarkCompiler
             Justify = _options.Justify,
             NumberHeadings = _options.NumberHeadings,
             CreationDate = _options.CreationDate,
+            ModificationDate = _options.ModificationDate,
+            DocumentId = _options.DocumentId,
             PdfA = _options.PdfA,
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
@@ -1376,6 +1423,7 @@ public sealed class PrintMarkCompiler
             Resources = _options.Resources,
             ResourceLimits = _options.ResourceLimits,
             LinkBaseUrl = _options.LinkBaseUrl,
+            SeverityOverrides = _options.SeverityOverrides,
             ProducerOverride = _options.ProducerOverride
         };
 

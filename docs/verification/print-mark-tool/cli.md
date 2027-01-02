@@ -28,10 +28,10 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 - Invalid arguments produce exit code 1 and an error message.
 - Log files and results files are created at the specified paths when the corresponding flags are used.
 - The `help` command prints a requested topic from the built-in help cards.
-- A compilation that is started from the command-line arguments writes the PDF file, with every document, page size,
-  and layout option of the command line applied; warnings go to standard error without changing the exit code of 0,
-  and errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`) go to standard error with exit code
-  1 and no PDF file.
+- A compilation that is started from the command-line arguments writes the PDF file, with every document, page size, and
+  layout option of the command line applied; warnings go to standard error without changing the exit code of 0, and
+  errors (a missing input, a rejected option value, a bad `SOURCE_DATE_EPOCH`, a date or identifier option that is not
+  in its form) go to standard error with exit code 1 and no PDF file.
 - A project file given with `--project` or as a YAML argument is compiled, and the output, title, author, subject,
   keywords, language, and `--meta` values of the command line win over the project.
 - A `--theme` file is applied, and a page size given with `--page-size` beats the theme only when it is given.
@@ -207,6 +207,13 @@ file and `--output-dir`; the exit code is 1, the error stream says that `--outpu
 of a project names, and the folder does not exist. This scenario is tested by
 `CliSubsystem_OutputDirectoryFlow_MarkdownFiles_IsAUsageErrorAndWritesNothing`.
 
+**PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing** and
+**PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog** (`PrintMark-Cli-MigrationHints`): the
+subsystem is verified through the tool as a process: an `--output-dir` that is a file is an error that says it must be a
+folder, and a `--log` that names a file that the document read is refused at the end with the message that the PDF file
+was written and only the log was refused. The literal `--output` with field syntax (`PM0054`) is verified by the
+scenarios of the CompileCommand unit. These scenarios are tested by the tests of those names.
+
 **CliSubsystem_OutputDirectoryFlow_EmptyFolder_IsAUsageErrorAndWritesNothing**: `Program.Main` is run with a Markdown
 file and `--output-dir " "`; the exit code is 1, the error stream says that `--output-dir` requires a folder, and no PDF
 file is written. This scenario is tested by
@@ -271,6 +278,24 @@ link to a heading that does not exist, without and with `--strict`; the first ru
 second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. This scenario is tested by
 `CliSubsystem_StrictFlow_PlainFiles_BrokenLinkBecomesError`.
 
+**CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing**,
+**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**,
+**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey**, and
+**CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**
+(`PrintMark-Cli-Severity`): the `--severity` option of the command line reaches the compilation of plain Markdown files
+and of a project through the context and the compile command, so that the report, the exit code, and whether the file is
+written follow the final severity, and the `severity` key of a project file can only raise a code; the
+scenarios are described in *Context Verification* and *CompileCommand Verification*, and the test names are those of the
+scenarios, so the subsystem requirement is traced to the tests that run the two units together on real files.
+
+**CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile**,
+**CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails**, and
+**Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue** (`PrintMark-Cli-DeterminismOptions`): the
+`--creation-date`, `--modification-date`, and `--document-id` options reach the file through the context and the compile
+command, the creation date of the option beats `SOURCE_DATE_EPOCH` while an invalid variable is still an error, and a
+value in another form is refused before any file is read; the scenarios are described in *Context Verification* and
+*CompileCommand Verification*, and the test names are those of the scenarios.
+
 **CliSubsystem_CompileErrors_DuplicateInputAndBadOptionValues_ExitOneAndKeepOutput**: `Program.Main` is run with a file
 named twice and with an unknown page size, an unknown PDF/A level, a `--depth` of 9, a `--meta` without a value, an
 unknown `--file-access` value, and a `--keywords` without a value; each writes an `Error:` line and exits with 1, the
@@ -310,3 +335,8 @@ the error for the named theme says `is also an input file named on the command l
 says `was not written because it is a file that the run read`, and the one for the log says log file; no PDF file is
 written for the two output runs, and both theme files keep their text. This scenario is tested by
 `CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.
+
+The text inputs (`PM0055` and `PM0056`, `PrintMark-Cli-TextInputs`) are verified by the unit scenarios of the
+CompileCommand class and by the system test `PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun`
+(see *PrintMarkTool System Verification*): the subsystem only prints what the library reports and maps strict mode to
+the exit code.

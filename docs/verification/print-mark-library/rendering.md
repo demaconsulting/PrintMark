@@ -88,6 +88,9 @@ decoration text that is in the structure is a failure.
   information dictionary, the XMP packet, and the document language.
 - `RenderingSubsystem_Render_CreationDate_IsWrittenOnlyWhenGiven`: a given date is in both places with its offset, and
   without one no date is in either.
+- `RenderingSubsystem_Render_ModificationDateAndDocumentId_ReachTheFile` (`PrintMark-Rendering-ModificationDateAndId`):
+  a creation date, a modification date of its own, and a document identifier reach the information dictionary, the XMP
+  packet, and the trailer, and rendering twice gives the same bytes.
 - `RenderingSubsystem_Render_MetadataText_IsEscapedSoThatXmpStaysValid`: markup that would end the packet, control
   characters, and an unpaired surrogate leave the XMP well-formed, and the valid text is kept.
 - `RenderingSubsystem_Render_PageRunsAndTemplates_WriteLabelsAndPageSizes`: a landscape front page and a portrait body

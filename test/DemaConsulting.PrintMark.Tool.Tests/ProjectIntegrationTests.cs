@@ -353,6 +353,73 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that --severity beats --strict for the code it names in both directions: a strict
+    ///     project with a character that no font has (PM0035) exits 1 and writes nothing, the same project with
+    ///     <c>--severity PM0035=warning</c> exits 0 and writes the file (with the warning and the question mark), and a
+    ///     code that no release defines is an error before any file is read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode()
+    {
+        // Arrange: a strict project whose only problem is one character that no bundled font has
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nstrict: true\nmetadata: {title: Demo}\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Page\n\nA private-use character \uE000 here.\n");
+
+        // Act
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "strict.pdf");
+        var lowered = Runner.RunSeparately(out _, out var loweredError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--severity", "PM0035=warning", "-o", "lowered.pdf");
+        var typo = Runner.RunSeparately(out _, out var typoError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--severity", "PM9999=warning", "-o", "typo.pdf");
+
+        // Assert
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: ", strictError, StringComparison.Ordinal);
+        Assert.Contains("PM0035", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.Equal(0, lowered);
+        Assert.Matches(@"Warning: .*a\.md:3: PM0035: ", loweredError);
+        using var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lowered.pdf")));
+        Assert.Contains("A private-use character ? here.", Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5)), StringComparison.Ordinal);
+        Assert.Equal(1, typo);
+        Assert.Contains("Error: Unknown diagnostic code 'PM9999'; see help errors/codes", typoError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "typo.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that the <c>severity</c> key of a project file can only raise: a project that sets
+    ///     PM0006 to information with a broken link keeps it a warning without <c>--strict</c> (exit 0, the file is written,
+    ///     with the note PM0057 that names the level that stays), keeps it an error with <c>--strict</c> (exit 1, nothing is
+    ///     written, with the note), and <c>--strict --severity PM0006=info</c>, the host's own choice, exits 0 and writes
+    ///     the file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt()
+    {
+        // Arrange: a project whose file lowers the broken link, and a document with one
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nseverity: {PM0006: info}\nmetadata: {title: Demo}\nfiles: [a.md]\n");
+        Write(folder, "docs/a.md", "# Page\n\nSee [the other file](other/file.md).\n");
+
+        // Act
+        var lenient = Runner.RunSeparately(out var lenientOutput, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
+        var strict = Runner.RunSeparately(out var strictOutput, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "-o", "strict.pdf");
+        var chosen = Runner.RunSeparately(out var chosenOutput, out var chosenError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "--severity", "PM0006=info", "-o", "chosen.pdf");
+
+        // Assert
+        Assert.Equal(0, lenient);
+        Assert.Matches(@"Warning: .*a\.md:3: PM0006: ", lenientError);
+        Assert.Contains("PM0057: The project file sets PM0006 to info, but it stays warning", lenientOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Matches(@"Error: .*a\.md:3: PM0006: ", strictError);
+        Assert.Contains("PM0057: The project file sets PM0006 to info, but it stays error", strictOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.Equal(0, chosen);
+        Assert.DoesNotContain("PM0057", chosenOutput + chosenError, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "chosen.pdf")));
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.
@@ -1111,7 +1178,7 @@ public class ProjectIntegrationTests
         Assert.Equal(1, logIsProject);
         Assert.Contains("Error: Failed to open log file 'printmark.yaml': the file is also an input file named on the command line", logIsProjectOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsInput);
-        Assert.Contains("Error: The log file 'a.md' was not written because it is a file that the run read", logIsInputOutput, StringComparison.Ordinal);
+        Assert.Contains("Error: The PDF file 'o.pdf' was written, but the log file 'a.md' was not written because it is a file that the run read; the log entries are on the console", logIsInputOutput, StringComparison.Ordinal);
         Assert.Equal(1, logIsOutput);
         Assert.Contains("Error: The log file 'o.pdf' was not written because it is a file that the run read", logIsOutputOutput, StringComparison.Ordinal);
         Assert.Equal(1, outputIsProject);

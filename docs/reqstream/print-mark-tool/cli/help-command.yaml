@@ -183,3 +183,15 @@ sections:
                 tests:
                   - HelpCommand_TryRun_CommandLineTopic_ListsEveryOption
                   - HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias
+
+              - id: PrintMark-HelpCommand-SharedProjectRoots
+                title: >-
+                  The HelpCommand class shall say in the topic `project` that a shared project outside the
+                  roots is refused with the contained file access modes, and name the fixes: `--allow-root docs`, or
+                  running from the repository root.
+                justification: |
+                  The default roots are the working folder and the folders of the files that the command line names, so
+                  a collection built from its own folder does not reach its shared project; the reader of the help must
+                  find the cause and the fix without reading the file access contract.
+                tests:
+                  - HelpCommand_TryRun_ProjectTopic_NamesAllowRootForASharedProject

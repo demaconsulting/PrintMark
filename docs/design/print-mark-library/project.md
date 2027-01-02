@@ -154,6 +154,15 @@ link (`PM0006`) and a missing link target (`PM0028`) errors, which is described 
 file that cannot be used at all still gets the strict rule for its diagnostics: the loader reads `strict` from the root
 of the file (or the command line) before it gives up, and returns the failed project with its warnings made into errors.
 
+A per-code severity override (the `severity` key of the project file, then `ProjectOverrides.SeverityOverrides`) is the
+last step of loading, after strict mode: the code that it names has the asked severity, whatever strict mode made of
+it, in both directions, and the loader keeps the maps for the compilation. The overrides of the host may set any level;
+the key of the file is content, so it may only raise a code, never lower one below the level that the stage gives it,
+with or without `ProjectOverrides.Strict`, with the note `PM0057` for an entry that was refused). An error of
+loading is never lowered, because a project with an error is not compiled and the error may stand for a model that is
+missing; a warning raised to an error makes the project have errors. See *ProjectLoader Design* and *ProjectFile
+Design*.
+
 The units depend only downward: `ProjectLoader` uses `ProjectFile`, `PandocImport`, `YamlReader`, and
 `DocumentMetadata`; `ProjectFile` and `PandocImport` use `YamlReader` and `DocumentMetadata`; `YamlReader` uses only the
 YAML library. The subsystem keeps no state between calls; each call works on its own data, so loading is safe from

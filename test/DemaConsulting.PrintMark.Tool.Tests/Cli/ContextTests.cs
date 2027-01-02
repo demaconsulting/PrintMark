@@ -1328,6 +1328,57 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that Finish, when the log is refused after the PDF file was written (<see cref="Context.MarkPdfWritten"/>),
+    ///     says that the PDF file was written and only the log was not; that a log that is the PDF file keeps the short
+    ///     message; and that without a written PDF the short message is used.
+    /// </summary>
+    [Fact]
+    public void Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused()
+    {
+        // Arrange: a picture that the run read, and a PDF file that it wrote
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var picture = folder.WriteText("figure.png", "picture bytes");
+        var pdf = folder.WriteText("out.pdf", "%PDF");
+        var originalError = Console.Error;
+        try
+        {
+            string Finish(string log, string? written)
+            {
+                using var error = new StringWriter();
+                Console.SetError(error);
+                using var context = Context.Create(["--log", log]);
+                context.Reads.Add(context.Host, picture);
+                context.Reads.Add(context.Host, pdf);
+                if (written is not null)
+                {
+                    context.MarkPdfWritten(written);
+                }
+
+                context.Finish();
+                Assert.Equal(1, context.ExitCode);
+                return error.ToString();
+            }
+
+            // Act: the three cases
+            var otherFile = Finish(picture, pdf);
+            var thePdfItself = Finish(pdf, pdf);
+            var noPdf = Finish(picture, null);
+
+            // Assert: the long message names both files and the console; the other two are the short one
+            Assert.Contains($"Error: The PDF file '{pdf}' was written, but the log file '{picture}' was not written because it is a file that the run read; the log entries are on the console", otherFile, StringComparison.Ordinal);
+            Assert.Contains($"Error: The log file '{pdf}' was not written because it is a file that the run read", thePdfItself, StringComparison.Ordinal);
+            Assert.DoesNotContain("was written, but", thePdfItself, StringComparison.Ordinal);
+            Assert.Contains($"Error: The log file '{picture}' was not written because it is a file that the run read", noPdf, StringComparison.Ordinal);
+            Assert.Equal("picture bytes", File.ReadAllText(picture));
+            Assert.Equal("%PDF", File.ReadAllText(pdf));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
     ///     Test that a project run that ends before the load is over does not replace an existing file with the log (the
     ///     project might list it), keeps the file whole, and reports exit code 1; and that it still creates a new log.
     /// </summary>

@@ -99,7 +99,7 @@ examples before writing a key.
 | Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |
-| Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |
+| Diagnostics, strict mode, severity | `errors`, `errors/codes`, `errors/strict`, `errors/severity` |
 | Hard limits, and file access | `limits`, `files` |
 | Every command-line option | `command-line` |
 
@@ -167,8 +167,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   `x-printmark: {base: defaults-file}` (the missing-file error says so), and `x-printmark` can carry a theme, a cover,
   signatories, and revisions, with `${input-files}` marking where the input goes.
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
-- **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
-  same input must give the same bytes (`help command-line --example reproducible`).
+- **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC), or `--creation-date`,
+  `--modification-date`, and `--document-id`, when the same input must give the same bytes
+  (`help command-line --example reproducible`; the guarantee is in `help project/determinism`).
 - **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build. It also fails on a picture
   option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`, a `dpi` outside 36 to 1200), so a picture
   never differs silently from what was asked for. A TeX equation that cannot be drawn is shown as its source and fails

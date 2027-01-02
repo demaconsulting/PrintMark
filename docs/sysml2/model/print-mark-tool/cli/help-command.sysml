@@ -14,6 +14,7 @@ package PrintMarkTool_HelpCommand {
                 "src/DemaConsulting.PrintMark.Tool/Help/project.md",
                 "src/DemaConsulting.PrintMark.Tool/Help/metadata.md",
                 "src/DemaConsulting.PrintMark.Tool/Help/errors.md",
+                "src/DemaConsulting.PrintMark.Tool/Help/errors/severity.md",
                 "src/DemaConsulting.PrintMark.Tool/Help/files.md",
                 "src/DemaConsulting.PrintMark.Tool/Help/theme.md",
                 "src/DemaConsulting.PrintMark.Tool/Help/pdfa.md",

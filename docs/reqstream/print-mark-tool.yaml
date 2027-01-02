@@ -562,6 +562,27 @@ sections:
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
+      - id: PrintMark-Tool-Severity
+        title: >-
+          The tool shall, with `--severity CODE=level` (repeatable; the level info, warning, or error in any letter
+          case), set the severity of that code for Markdown files and for a project, above the severity key of the
+          project file, so that it beats `--strict` for that code in both directions, the exit code and the output file
+          follow the final severity, the severity key of the project file can only raise a code, never lower it below
+          the level it has, with or without `--strict` (the note PM0057 reports the refusal), and an undefined code or
+          level is an error with exit code 1 before any file is read.
+        tags: [system]
+        justification: |
+          A release build that runs with `--strict` must be able to accept one finding (a character that no font has)
+          without giving up the others, and a draft build must be able to fail on one that strict mode leaves alone;
+          the command line is where a pipeline states that, and a typo in a code must not silently do nothing. The
+          document that the build compiles is content, so it cannot turn off a check, and lowering is the build's
+          choice alone.
+        children:
+          - PrintMark-Cli-Severity
+        tests:
+          - PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode
+          - PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt
+
       - id: PrintMark-Tool-StrictPictures
         title: >-
           The tool shall, with `--strict`, treat a picture or page-layer image that was not found or cannot be read, and
@@ -745,9 +766,9 @@ sections:
 
       - id: PrintMark-Tool-Deterministic
         title: >-
-          The tool shall write a creation date only when `SOURCE_DATE_EPOCH` gives one, so that compiling the same
-          files with the same options and the same `SOURCE_DATE_EPOCH` twice on the same .NET runtime gives
-          byte-identical PDF files.
+          The tool shall write a creation date only when `--creation-date` or `SOURCE_DATE_EPOCH` gives one, so that
+          compiling the same files with the same options and the same dates and identifier twice on the same .NET
+          runtime gives byte-identical PDF files, whatever the time zone, the working folder, and the process.
         tags: [system]
         justification: |
           Regulated and automated documentation builds compare files byte for byte. The tool adds no clock, machine,
@@ -758,6 +779,24 @@ sections:
         tests:
           - PrintMarkTool_CompileTwice_SameInputs_ProducesIdenticalFiles
           - PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles
+          - PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes
+
+      - id: PrintMark-Tool-DeterminismOptions
+        title: >-
+          The tool shall, with `--creation-date`, `--modification-date`, and `--document-id`, fix the creation date, the
+          modification date, and the permanent part of the file identifier of the PDF file for Markdown files and for a
+          project, a date being `2026-03-01T12:00:00Z`, with an offset, or `2026-03-01` (midnight UTC), to the whole
+          second, and the identifier 32 hexadecimal digits, so that `--creation-date` beats `SOURCE_DATE_EPOCH` and a
+          value in another form is an error with exit code 1 before any file is read.
+        tags: [system]
+        justification: |
+          A build that stores and seals documents needs to fix every value that would otherwise vary, and the command
+          line is where it says so; an environment variable cannot carry a second date or an identifier, and a value
+          that is silently ignored would make the build not reproducible without a sign.
+        children:
+          - PrintMark-Cli-DeterminismOptions
+        tests:
+          - PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes
 
       - id: PrintMark-Tool-Version
         title: The tool shall display version information when the version flag is provided.
@@ -1155,3 +1194,36 @@ sections:
           - PrintMark-Cli-OutputDirectoryUsage
         tests:
           - PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing
+
+      - id: PrintMark-Tool-MigrationHints
+        title: >-
+          The tool shall warn with PM0054 when the literal `--output` has field syntax such as `{docnumber}.pdf` and
+          still write the file as named, shall report an `--output-dir` that is an existing file as an error that says
+          it must be a folder, and shall say, when a `--log` is refused only at the end of the run, that the PDF file
+          was written and only the log was refused.
+        tags: [system]
+        justification: |
+          The pre-release check of 0.2.0 showed that a user who moves a collection to a shared project makes these three
+          mistakes; a message that names the cause and the fix saves the time that a silent literal name, an unclear
+          folder error, or a failure that looks like a lost PDF file would cost.
+        children:
+          - PrintMark-Cli-MigrationHints
+        tests:
+          - PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing
+          - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
+
+      - id: PrintMark-Tool-TextInputs
+        title: >-
+          The tool shall report a Markdown file, or a file that a fence includes, that is not valid UTF-8 text (invalid
+          bytes, a NUL or control character, or UTF-8 mixed with UTF-16) as a warning that names the file, the line, and
+          the byte offset, shall make it an error with `--strict`, shall convert a UTF-16 or UTF-32 file with a byte
+          order mark and say so as a note, and shall let `--severity` change the codes PM0055 and PM0056 like any other.
+        tags: [system]
+        justification: |
+          The inputs of a document are often generated on build agents with varied shells and code pages; a corrupted
+          file must fail a strict build at the file and line instead of reaching a published document, and the note for
+          a converted file must not.
+        children:
+          - PrintMark-Cli-TextInputs
+        tests:
+          - PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun

@@ -99,6 +99,12 @@
     <InternalsVisibleTo Include="DemaConsulting.PrintMark.Tool.Tests" />
   </ItemGroup>
 
+  <!-- Banned-API list of the text decoder: the tool reads no text input itself (the library decodes them all), so a direct
+       read or decode of text is an error here too -->
+  <ItemGroup>
+    <AdditionalFiles Include="..\BannedSymbols.Text.txt" Link="BannedSymbols.Text.txt" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />

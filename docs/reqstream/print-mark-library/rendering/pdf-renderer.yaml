@@ -212,6 +212,32 @@ sections:
                   - PdfRenderer_Render_CreationDate_IsWrittenToTheSecondWithOffset
                   - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
 
+              - id: PrintMark-PdfRenderer-ModificationDate
+                title: >-
+                  The PdfRenderer shall write the modification date of its settings, to the whole second with its offset
+                  from UTC, to the information dictionary and to the XMP metadata, write the creation date as the
+                  modification date when the settings give none, write a modification date alone when there is no
+                  creation date, and write no modification date when there is neither.
+                justification: |
+                  The modification date is a value of its own that a caller may fix; following the creation date by
+                  default keeps the files that were written before the setting unchanged, and the information dictionary
+                  and the XMP metadata must agree for PDF/A.
+                tests:
+                  - PdfRenderer_Render_ModificationDate_IsItsOwnValueDefaultsToCreationAndCanStandAlone
+                  - PdfRenderer_Render_NoOptionalMetadata_WritesNoDatesAndNoOptionalFields
+
+              - id: PrintMark-PdfRenderer-DocumentId
+                title: >-
+                  The PdfRenderer shall write the document identifier of its settings (32 hexadecimal digits) as the
+                  permanent part of the file identifier of the trailer and leave the changing part to the PDF library,
+                  which derives it from the content, and shall leave both parts to the library when the settings give
+                  none.
+                justification: |
+                  The permanent part of the file identifier is the part that a caller can keep stable for a document;
+                  the changing part stays derived from the content, so the identifier still distinguishes two files.
+                tests:
+                  - PdfRenderer_Render_DocumentId_IsThePermanentPartOfTheFileIdentifier
+
               - id: PrintMark-PdfRenderer-MetadataEscaping
                 title: >-
                   The PdfRenderer shall write user text in the metadata with markup characters escaped, drop the

@@ -139,13 +139,28 @@ options and project overrides and library diagnostics into messages.
 - *Contract*: A whole number of seconds since 1970-01-01T00:00:00Z, written as decimal digits only (no sign,
   fraction, exponent, or separator; leading zeros and surrounding white space are accepted), from 0 to
   253402300799 (9999-12-31T23:59:59Z, the last second that `DateTimeOffset` can represent). When it is set, the
-  creation date of the PDF file is that instant. When it is not set, empty, or only white space, the file carries no
-  creation date. The tool adds no clock, machine, or random value of its own, so compiling the same files with the
+  creation date of the PDF file is that instant, unless `--creation-date` is given, which wins. When it is not set,
+  empty, or only white space, the file carries no creation date (unless `--creation-date` gives one). The tool
+  adds no clock, machine, or random value of its own, so compiling the same files with the
   same options and the same variable twice on the same .NET runtime gives byte-identical files. Another runtime may
   compress the same content to other bytes, so across runtimes the files hold the same decoded content but are not
-  necessarily byte-identical.
+  necessarily byte-identical (they are with the library option `CompressStreams` `false`, which the tool does not
+  expose).
 - *Constraints*: Any other value is an error (exit code 1) that names the variable, the range, and the value, and
-  nothing is written.
+  nothing is written; this holds even when `--creation-date` is given, so a bad environment is never hidden.
+
+**Determinism options** (`--creation-date`, `--modification-date`, `--document-id`): the command-line values that fix
+the dates and the first part of the file identifier.
+
+- *Type*: CLI.
+- *Role*: Provider.
+- *Contract*: A date is `yyyy-MM-ddTHH:mm:ssZ`, `yyyy-MM-ddTHH:mm:ss±hh:mm` (the offset is kept), or `yyyy-MM-dd`
+  (midnight UTC), to the whole second; the identifier is exactly 32 hexadecimal digits in either case. A repeated option
+  keeps the last value. The values reach the library as `CompileOptions.CreationDate`, `ModificationDate`, and
+  `DocumentId`, for Markdown files and for a project alike; the creation date is `--creation-date`, else
+  `SOURCE_DATE_EPOCH`, else none. A project file has no key for them: they belong to one build.
+- *Constraints*: A value that is not one of those forms (a time without an offset, a fraction of a second, a date that
+  does not exist, a missing value) is an `Error:` with exit code 1 before any file is read, and nothing is written.
 
 **Help Command**: Built-in help, answered from the help cards of the library and the help cards embedded in the tool
 assembly.
@@ -252,7 +267,8 @@ after an error, and produces the same bytes for the same inputs on the same runt
      - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command, then return.
      - `--validate` flag → `Validation.Run(context)`.
      - No such flag → `CompileCommand.Run(context)`.
-5. `CompileCommand.Run` checks the input and output files (or the project and its output), reads `SOURCE_DATE_EPOCH`,
+5. `CompileCommand.Run` checks the input and output files (or the project and its output), reads `--creation-date` or
+   `SOURCE_DATE_EPOCH`,
    loads a project through the library with the overrides of the command line, or reads every input file as UTF-8 text
    through the content scope, compiles with the library (the theme files and the project file through the host scope),
    reports each diagnostic through the context, and, when there is no error, has the host scope write the PDF file (the
@@ -267,8 +283,8 @@ after an error, and produces the same bytes for the same inputs on the same runt
 - Platform: multi-targets net10.0 and net11.0 framework compatibility specifications on Windows, Linux, and macOS.
 - Threading: single-threaded console application; no shared mutable state between invocations.
 - Determinism: the output file depends on the input files and the options only. The tool adds no clock, machine, or
-  user information; the only date is the one in `SOURCE_DATE_EPOCH`. The guarantee of identical bytes is for one .NET
-  runtime; see *SOURCE_DATE_EPOCH* above for the meaning across runtimes.
+  user information; the only dates are those of `--creation-date`, `--modification-date`, and `SOURCE_DATE_EPOCH`. The
+  guarantee of identical bytes is for one .NET runtime; see *SOURCE_DATE_EPOCH* above for the meaning across runtimes.
 - Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter;
   the lists of input files and keywords are copies of the parsed lists, exposed as read-only lists.
 - Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to close any open log file handle and

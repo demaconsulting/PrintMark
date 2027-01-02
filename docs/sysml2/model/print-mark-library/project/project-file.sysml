@@ -126,6 +126,10 @@ package PrintMarkLibrary_ProjectFile {
         attribute headingDepth : Integer [0..1];
         attribute firstPageSide : String [0..1];
         attribute strict : Boolean;
+        // The severities of the severity key, modeled as parallel code and level (info, warning, or error) lists; only
+        // codes that the catalog defines are kept
+        attribute severityOverride_code : String [0..*];
+        attribute severityOverride_level : String [0..*];
         attribute hasPageRuns : Boolean;
         attribute tocDepth : Integer [0..1];
         attribute tocTitle : String [0..1];
@@ -151,6 +155,7 @@ package PrintMarkLibrary_ProjectFile {
                 "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileSeverityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs",

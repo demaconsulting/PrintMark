@@ -6,7 +6,7 @@ package PrintMarkTool_Program {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Program.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tool.Tests/ProgramTests.cs");
+            testFiles = ("test/DemaConsulting.PrintMark.Tool.Tests/ProgramTests.cs", "test/DemaConsulting.PrintMark.Tool.Tests/ProgramSeverityTests.cs", "test/DemaConsulting.PrintMark.Tool.Tests/ProgramDeterminismTests.cs");
             designFiles = ("docs/design/print-mark-tool/program.md");
             verificationFiles = ("docs/verification/print-mark-tool/program.md");
             requirementFiles = ("docs/reqstream/print-mark-tool/program.yaml");

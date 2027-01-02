@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Text;
 using DemaConsulting.FileScope;
 
@@ -60,6 +61,17 @@ internal sealed class Context : IDisposable
     ///     Indicates whether <see cref="Finish"/> has run.
     /// </summary>
     private bool _finished;
+
+    /// <summary>
+    ///     The path of the PDF file as given on the command line or in the project, once <see cref="MarkPdfWritten"/> said it
+    ///     was written; otherwise <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    ///     It only lets <see cref="Finish"/> tell a user that the PDF file succeeded when the log is refused; no decision
+    ///     about a file is made from its text.
+    /// </remarks>
+    private string? _pdfWritten;
+
     /// <summary>
     ///     Indicates whether errors have been reported.
     /// </summary>
@@ -115,6 +127,37 @@ internal sealed class Context : IDisposable
     ///     Gets a value indicating whether <c>--strict</c> was given: warnings are errors.
     /// </summary>
     public bool Strict { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--severity</c> overrides by diagnostic code, or an empty map when none was given.
+    /// </summary>
+    /// <remarks>
+    ///     Every entry was checked when the command line was parsed: the code is defined in <see cref="DiagnosticCatalog"/>
+    ///     (written in upper case here whatever the case on the command line) and the level is <c>info</c>,
+    ///     <c>warning</c>, or <c>error</c>. An option that repeats a code replaces the earlier one. An override beats
+    ///     <see cref="Strict"/> for its code in both directions; the other codes follow strict mode.
+    /// </remarks>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides { get; private init; } = new Dictionary<string, DiagnosticSeverity>();
+
+    /// <summary>
+    ///     Gets the <c>--creation-date</c> value, or <see langword="null"/> when it was not given.
+    /// </summary>
+    /// <remarks>
+    ///     The value was checked when the command line was parsed: whole seconds, with an offset or <c>Z</c>, or a plain
+    ///     date that means midnight UTC. It takes precedence over the <c>SOURCE_DATE_EPOCH</c> environment variable.
+    /// </remarks>
+    public DateTimeOffset? CreationDate { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--modification-date</c> value, or <see langword="null"/> when it was not given (the PDF file then
+    ///     carries its creation date as the modification date).
+    /// </summary>
+    public DateTimeOffset? ModificationDate { get; private init; }
+
+    /// <summary>
+    ///     Gets the <c>--document-id</c> value (32 hexadecimal digits), or <see langword="null"/> when it was not given.
+    /// </summary>
+    public string? DocumentId { get; private init; }
 
     /// <summary>
     ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to when <c>--pandoc-base</c> was
@@ -322,6 +365,10 @@ internal sealed class Context : IDisposable
             ProjectFiles = [.. parser.ProjectFiles],
             Meta = [.. parser.Meta],
             Strict = parser.Strict,
+            SeverityOverrides = new Dictionary<string, DiagnosticSeverity>(parser.SeverityOverrides, StringComparer.Ordinal),
+            CreationDate = parser.CreationDate,
+            ModificationDate = parser.ModificationDate,
+            DocumentId = parser.DocumentId,
             PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
@@ -499,6 +546,12 @@ internal sealed class Context : IDisposable
     public void MarkReadsComplete() => _readsComplete = true;
 
     /// <summary>
+    ///     Says that the PDF file was written, so that a log that is refused afterwards can say that only the log failed.
+    /// </summary>
+    /// <param name="path">The path of the PDF file as it was written.</param>
+    public void MarkPdfWritten(string path) => _pdfWritten = path;
+
+    /// <summary>
     ///     Opens the log: a new temporary file beside the log path that <see cref="Finish"/> turns into the log.
     /// </summary>
     /// <param name="logFile">Log file path</param>
@@ -591,7 +644,9 @@ internal sealed class Context : IDisposable
     ///         this is where it appears at its path. It is replaced in one step, so the previous log is never truncated and a
     ///         reader never sees a part of it. When the path is a file that the run read (an input, an include, a picture,
     ///         a theme, ...) nothing is replaced, the temporary file is removed, and an error is reported on the console
-    ///         only (the log is closed) with exit code 1.
+    ///         only (the log is closed) with exit code 1. When the PDF file was already written (see
+    ///         <see cref="MarkPdfWritten"/>), the error says so: the PDF succeeded and only the log was refused. The
+    ///         temporary file is not kept, because FileScope does not expose where it is; the entries are on the console.
     ///     </para>
     ///     <para>
     ///         A run with a project or a theme file that ended before the load is over cannot tell whether the path is one
@@ -640,7 +695,16 @@ internal sealed class Context : IDisposable
 
             if (!log.TryCommit(Reads))
             {
-                WriteError($"Error: The log file '{log.Path}' was not written because it is a file that the run read");
+                // A log that names another file than the PDF only loses the log: the PDF file succeeded and is kept. FileScope
+                // removes the temporary log and does not say where it was, so the entries are on the console only.
+                if (_pdfWritten is not null && !IsPdfFile(log.Path))
+                {
+                    WriteError($"Error: The PDF file '{_pdfWritten}' was written, but the log file '{log.Path}' was not written because it is a file that the run read; the log entries are on the console, so choose another --log path");
+                }
+                else
+                {
+                    WriteError($"Error: The log file '{log.Path}' was not written because it is a file that the run read");
+                }
             }
         }
         finally
@@ -654,6 +718,26 @@ internal sealed class Context : IDisposable
     /// </summary>
     /// <param name="message">The line to write.</param>
     private void WriteToLog(string message) => _logWriter?.WriteLine(message);
+
+    /// <summary>
+    ///     Asks whether a path is the PDF file that was written, by file identity.
+    /// </summary>
+    /// <param name="path">The path to ask about.</param>
+    /// <returns>
+    ///     <see langword="true"/> when it is the PDF file; <see langword="false"/> when it is another file or when the
+    ///     answer cannot be found (the message then names both files, which is also true).
+    /// </returns>
+    private bool IsPdfFile(string path)
+    {
+        try
+        {
+            return IsSameFile(path, _pdfWritten!);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     ///     Helper class for parsing command-line arguments
@@ -692,6 +776,10 @@ internal sealed class Context : IDisposable
             "--system-fonts",
             "--meta",
             "--strict",
+            "--severity",
+            "--creation-date",
+            "--modification-date",
+            "--document-id",
             "--pandoc-base",
             "--theme",
             FileAccessCommandLine.ModeOption,
@@ -782,6 +870,26 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether <c>--strict</c> was given.
         /// </summary>
         public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets the <c>--severity</c> overrides by code; a repeated code keeps the last level.
+        /// </summary>
+        public Dictionary<string, DiagnosticSeverity> SeverityOverrides { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     Gets the date given with <c>--creation-date</c>, or <see langword="null"/>.
+        /// </summary>
+        public DateTimeOffset? CreationDate { get; private set; }
+
+        /// <summary>
+        ///     Gets the date given with <c>--modification-date</c>, or <see langword="null"/>.
+        /// </summary>
+        public DateTimeOffset? ModificationDate { get; private set; }
+
+        /// <summary>
+        ///     Gets the identifier given with <c>--document-id</c>, or <see langword="null"/>.
+        /// </summary>
+        public string? DocumentId { get; private set; }
 
         /// <summary>
         ///     Gets the base of the paths of a Pandoc defaults file given with <c>--pandoc-base</c>: <see langword="true"/>
@@ -960,8 +1068,27 @@ internal sealed class Context : IDisposable
                     Strict = true;
                     return index;
 
+                case "--severity":
+                    {
+                        var (code, severity) = ParseSeverity(arg, GetRequiredStringArgument(arg, args, index, "a CODE=level argument"));
+                        SeverityOverrides[code] = severity;
+                        return index + 1;
+                    }
+
                 case "--pandoc-base":
                     PandocBaseDefaultsFile = ParsePandocBase(arg, GetRequiredStringArgument(arg, args, index, "a base argument"));
+                    return index + 1;
+
+                case "--creation-date":
+                    CreationDate = ParseDate(arg, GetRequiredStringArgument(arg, args, index, "a date argument"));
+                    return index + 1;
+
+                case "--modification-date":
+                    ModificationDate = ParseDate(arg, GetRequiredStringArgument(arg, args, index, "a date argument"));
+                    return index + 1;
+
+                case "--document-id":
+                    DocumentId = ParseDocumentId(arg, GetRequiredStringArgument(arg, args, index, "a 32-digit hexadecimal argument"));
                     return index + 1;
 
                 case "--theme":
@@ -1022,12 +1149,97 @@ internal sealed class Context : IDisposable
         }
 
         /// <summary>
+        ///     Splits the value of <c>--severity</c> at the first equals sign and checks both halves.
+        /// </summary>
+        /// <remarks>
+        ///     A code that is not defined is refused here, before any file is read, so that a typo does not silently do
+        ///     nothing (a project file is more lenient, because it may be written for another version). The case of the
+        ///     code and of the level does not matter, as for the other options that take a word.
+        /// </remarks>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">The option value, <c>CODE=level</c>.</param>
+        /// <returns>The code in upper case and the severity.</returns>
+        /// <exception cref="ArgumentException">
+        ///     Thrown when there is no equals sign or no code, the code is not defined in <see cref="DiagnosticCatalog"/>, or
+        ///     the level is not <c>info</c>, <c>warning</c>, or <c>error</c>.
+        /// </exception>
+        private static (string Code, DiagnosticSeverity Severity) ParseSeverity(string arg, string value)
+        {
+            // The code is trimmed before it is validated, so a code of only white space is as empty as no code
+            var separator = value.IndexOf('=', StringComparison.Ordinal);
+            var written = separator < 0 ? string.Empty : value[..separator].Trim();
+            if (written.Length == 0)
+            {
+                throw new ArgumentException($"{arg} requires CODE=level, not '{value}'");
+            }
+
+            // A code that no release defines is a typo; the catalog is the list of every code
+            var code = written.ToUpperInvariant();
+            if (!DiagnosticCatalog.Contains(code))
+            {
+                throw new ArgumentException($"Unknown diagnostic code '{written}'; see help errors/codes");
+            }
+
+            var level = value[(separator + 1)..].Trim();
+            return level.ToLowerInvariant() switch
+            {
+                "info" => (code, DiagnosticSeverity.Info),
+                "warning" => (code, DiagnosticSeverity.Warning),
+                "error" => (code, DiagnosticSeverity.Error),
+                _ => throw new ArgumentException($"{arg} level must be info, warning, or error, not '{level}'")
+            };
+        }
+
+        /// <summary>
         ///     Splits a comma-separated list of keywords.
         /// </summary>
         /// <param name="value">The option value.</param>
         /// <returns>The trimmed entries that are not empty.</returns>
         private static IEnumerable<string> SplitKeywords(string value) =>
             value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>
+        ///     Converts the value of <c>--creation-date</c> or <c>--modification-date</c> to a date.
+        /// </summary>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">
+        ///     The option value: <c>yyyy-MM-ddTHH:mm:ssZ</c>, <c>yyyy-MM-ddTHH:mm:ss+hh:mm</c> (whole seconds, with the
+        ///     offset from UTC), or <c>yyyy-MM-dd</c> for midnight UTC.
+        /// </param>
+        /// <returns>The date.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is none of those forms or is not a real date.</exception>
+        private static DateTimeOffset ParseDate(string arg, string value)
+        {
+            // Exact formats only: no culture, no fraction, no date without an offset (which would mean the local time zone)
+            const string Seconds = "yyyy-MM-dd'T'HH:mm:ss";
+            string[] formats = [Seconds + "'Z'", Seconds + "zzz", "yyyy-MM-dd"];
+            if (DateTimeOffset.TryParseExact(
+                    value.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+            {
+                return date;
+            }
+
+            throw new ArgumentException(
+                $"{arg} requires a date such as 2026-03-01T12:00:00Z, 2026-03-01T12:00:00+01:00, or 2026-03-01, not '{value}'");
+        }
+
+        /// <summary>
+        ///     Checks the value of <c>--document-id</c>.
+        /// </summary>
+        /// <param name="arg">Argument name.</param>
+        /// <param name="value">The option value: 32 hexadecimal digits.</param>
+        /// <returns>The identifier as given, without surrounding white space.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is not exactly 32 hexadecimal digits.</exception>
+        private static string ParseDocumentId(string arg, string value)
+        {
+            var id = value.Trim();
+            if (id.Length != 32 || !id.All(char.IsAsciiHexDigit))
+            {
+                throw new ArgumentException($"{arg} requires exactly 32 hexadecimal digits, not '{value}'");
+            }
+
+            return id;
+        }
 
         /// <summary>
         ///     Converts the value of <c>--page-size</c> to a page size.

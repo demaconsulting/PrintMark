@@ -145,6 +145,7 @@ sections:
             children:
               - PrintMark-PandocImport-Frame
               - PrintMark-PandocImport-FrameProject
+              - PrintMark-PandocImport-FrameProjectFiles
               - PrintMark-PandocImport-FrameBody
               - PrintMark-PandocImport-FrameInput
               - PrintMark-PandocImport-FrameMerge

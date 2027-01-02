@@ -133,6 +133,9 @@ internal static class ThemeLayers
         // The file that the factory read the text from is one that an output must not replace, whichever way the source is used
         FileReadLog.Note(reads, source.Origin);
 
+        // What reading the bytes of the source found out about them (a source made by a factory)
+        diagnostics.AddRange(source.ReadFindings);
+
         // A theme the invoker chose is read through the host scope with its own chain and its own assets; the resource
         // folders of the project and the content resolver are not consulted for it
         if (source.HostScope is { } host)
@@ -798,8 +801,9 @@ internal static class ThemeLayers
     /// <param name="diagnostics">Receives the problem.</param>
     /// <param name="text">Receives the text.</param>
     /// <param name="reads">Receives the identity of the file when it is read, or <see langword="null"/> to record none.</param>
+    /// <param name="findings">Receives what the bytes of the file turned out to be (not clean UTF-8 text, or converted), or <see langword="null"/> to put it in <paramref name="diagnostics"/>.</param>
     /// <returns><see langword="true"/> when the file was read.</returns>
-    internal static bool TryRead(Scope scope, string path, string name, List<Diagnostic> diagnostics, out string text, FileReadLog? reads = null)
+    internal static bool TryRead(Scope scope, string path, string name, List<Diagnostic> diagnostics, out string text, FileReadLog? reads = null, List<Diagnostic>? findings = null)
     {
         text = string.Empty;
         try
@@ -818,9 +822,15 @@ internal static class ThemeLayers
 
             // The file is about to be read, so it is one that an output must not replace
             FileReadLog.Note(reads, scope, path);
-            if (scope.TryReadAllText(path, out var read, out decision))
+            if (scope.TryReadAllBytes(path, out var bytes, out decision))
             {
-                text = read;
+                var decoded = TextDecoder.Decode(bytes);
+                if (decoded.ToDiagnostic($"Theme file '{path}'", name) is { } finding)
+                {
+                    (findings ?? diagnostics).Add(finding);
+                }
+
+                text = decoded.Text;
                 return true;
             }
 

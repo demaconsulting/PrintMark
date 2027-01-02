@@ -53,9 +53,10 @@ validator. The build of PrintMark itself compiles its sample documents at each l
 PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
 documents and does not certify yours.
 
-PDF/A needs a date that is part of the file. PrintMark takes it from the `SOURCE_DATE_EPOCH` environment variable of the
-tool, or from the `date` metadata, for example `date: 2026-11-30`. When neither is given, 1970-01-01 is recorded so that
-the output stays reproducible, and a note says so (`PM0033`). Set a date for a document that people will keep.
+PDF/A needs a date that is part of the file. PrintMark takes it from `--creation-date`, the `SOURCE_DATE_EPOCH`
+environment variable of the tool, or the `date` metadata, for example `date: 2026-11-30`. When none is given, 1970-01-01
+is recorded so that the output stays reproducible, and a note says so (`PM0033`). Set a date for a document that people
+will keep.
 
 A document that combines `pdfa` with empty signature fields is an error (`PM0032`) and no PDF file is written: the
 fields have no appearance, which PDF/A requires of a visible field, so the file could not conform. Turn off `pdfa` or
@@ -69,8 +70,9 @@ the document information of the file. The title of the information and of the XM
 `pdf-title` template when the metadata has one (such as a document number and a title); the two always agree. The
 author, the subject, and the keywords are likewise the `pdf-author`, `pdf-subject`, and `pdf-keywords` templates when
 the metadata has them (an author who does not sign, for example), else `author`, `subject`, and `keywords`. The creation
-date is written only when it is known: from `SOURCE_DATE_EPOCH`, from the library option `CreationDate`, or, with PDF/A
-or attachments, from the `date` metadata.
+date is written only when it is known: from `--creation-date`, `SOURCE_DATE_EPOCH`, the library option `CreationDate`,
+or, with PDF/A or attachments, from the `date` metadata; the modification date is the creation date unless you set it
+(see *Reproducible Output*).
 
 ## Fonts
 
@@ -115,25 +117,59 @@ warning `PM0038`, so that no empty glyph is ever written.
 
 ## Reproducible Output
 
-PrintMark never reads the clock, the machine name, the user name, or a random value, so the same sources and options
-give the same bytes on the same .NET runtime and the same PrintMark version, which the file records as its producer (for
-example `DemaConsulting.PrintMark 0.1.0`). The one exception is the option you choose for it: with `--system-fonts` the
-installed fonts of the machine take part, so the same input gives the same bytes only on machines with the same fonts
-(each font that was used is reported as `PM0046`). The PDF file records a creation date only when you set one. The tool
-sets it from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so
+PrintMark never reads the clock, the machine name, the user name, the time zone, the culture, the working folder, or a
+random value, and the file is written in a fixed order (the objects, the subset fonts, and the named destinations follow
+the content). So the same sources and options give the same bytes, with the limits below. The help card
+`project/determinism` (`printmark help project/determinism`) states the same guarantee.
+
+The same bytes come out:
+
+- On another run, machine, user, time zone, culture, or working folder: yes.
+- On Windows, Linux, and macOS: yes. The tests pin the SHA-256 digest of an uncompressed file on all three.
+- On the same .NET runtime: yes.
+- On another .NET runtime (for example .NET 10 and .NET 11): only with `CompressStreams = false` (library). The runtimes
+  can compress the same streams differently, so with compression the files are equivalent (the same text, structure,
+  and pages once decoded) but not necessarily byte-identical.
+- With the same PrintMark version and the package versions it was built with: yes.
+- With another PrintMark version: not promised. The producer text carries the version, and a release may change the
+  output.
+- With `--system-fonts`: only on machines with the same fonts; each font that was used is reported as `PM0046`.
+- With another offset of the same instant in a date: no. The date is kept with its offset, so it is another file.
+
+The processor architecture is not part of the claim.
+
+The fields that would otherwise vary are under your control:
+
+| Field | Default | Set it with |
+| --- | --- | --- |
+| Creation date | none, see below | `--creation-date`, else `SOURCE_DATE_EPOCH`; `CreationDate` |
+| Modification date | the creation date | `--modification-date`; `ModificationDate` |
+| File identifier, first part | from the content | `--document-id`; `DocumentId` |
+| File identifier, second part | from the content | not settable |
+
+Without a creation date the file has none; with PDF/A or attachments it takes the `date` metadata, else 1970-01-01
+(`PM0033`). The options `CreationDate`, `ModificationDate`, and `DocumentId` belong to `CompileOptions` in the library.
+
+The dates are whole seconds, with `Z`, an offset, or a plain date that means midnight UTC on the command line. A
+modification date needs no creation date. The identifier of a PDF file has two parts: the first is the permanent part,
+which you can keep for a document across revisions; the second changes with the content. Without `--document-id` both
+come from the content, so the same content has the same identifier and any change gives a new one. The document
+identifier is 32 hexadecimal digits (16 bytes), in either case. The tool sets the creation date from `--creation-date`,
+else from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so
 that a rebuild of a documentation set gives the same files:
 
 ```bash
+printmark guide.md --output guide.pdf --creation-date 2026-03-01T12:00:00Z --modification-date 2026-03-01T12:00:00Z \
+  --document-id 0123456789abcdef0123456789abcdef
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
+
+A project file has no key for these values, because the dates and the identifier belong to one build and not to a
+document.
 
 The names of the destinations in the file come from the position of a Markdown file in the document, not from its path,
 so the same content gives the same file wherever the project is stored. The names of attachments are paths relative to
 the folder of the project file (or to the common folder of the Markdown files), not to the folder in which the build
 runs, and every attachment carries the fixed date of the file, so a build that embeds files gives the same bytes from
-any folder. Two .NET runtimes can compress the streams of a file differently, so the output of .NET 10 and .NET 11 is
-equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one runtime and
-one PrintMark version, the
-same input and options always give the same bytes. The self-validation test `PrintMark_DeterministicOutput` checks this
-on the machine where it runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is
-identical on every runtime.
+any folder. The self-validation test `PrintMark_DeterministicOutput` checks the repeatability on the machine where it
+runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is identical on every runtime.

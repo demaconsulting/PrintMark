@@ -514,6 +514,49 @@ sections:
           - PrintMarkLibrary_Diagnostics_Construction_ExposesAllFields
           - PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct
 
+      - id: PrintMark-Lib-DiagnosticCatalog
+        title: >-
+          The library shall publish its diagnostic codes as public constants that are never renumbered or reused, and a
+          catalog that describes each code with its usual severity and a one-line meaning.
+        tags: [system]
+        justification: |
+          A host that acts on a kind of problem (a broken link fails the build, a remote image does not) must name the
+          code without writing its text and must be able to rely on it across releases; a tool that lists or filters
+          diagnostics needs the table of the codes, its severities, and its strict mode without keeping a copy.
+        children:
+          - PrintMark-Compiler-DiagnosticCodesPublic
+          - PrintMark-Compiler-DiagnosticCatalog
+          - PrintMark-Compiler-DiagnosticCodesEmitted
+          - PrintMark-PrintMarkHelp-ErrorCodesCatalog
+        tests:
+          - PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed
+
+      - id: PrintMark-Lib-SeverityOverrides
+        title: >-
+          The library shall let a host, a project file, and the command line set the severity of single diagnostic
+          codes, so that an override beats strict mode in both directions for the code it names, every other code
+          follows strict mode, an error of loading a project is never lowered, and the severity key of a project file
+          can only raise a severity, never lower it below the level that the stage gives it, with or without strict mode
+          (the overrides of the host can lower it).
+        tags: [system]
+        justification: |
+          Strict mode treats every code alike, but a build decides code by code what it accepts: a missing glyph may be
+          tolerated in a release build that must otherwise be clean, and a broken word may be a failure in a draft. One
+          rule (the last layer that names a code wins, and an override beats strict mode) that is the same for the
+          options of the compiler, the overrides of a project, and the project file lets a host state that without
+          filtering the diagnostics itself. The project file is content, which the host that runs the build did not
+          write, so it can only raise a code and never take one below the level it has, or a document could switch off a
+          check that the build requires; lowering is reserved for the host. Lowering an error of loading would compile
+          a project whose model is missing, so that one case is excluded for the host too.
+        children:
+          - PrintMark-Compiler-SeverityPolicy
+          - PrintMark-Compiler-SeverityOverrides
+          - PrintMark-Compiler-SeverityOverridesChecked
+          - PrintMark-ProjectLoader-SeverityOverrides
+          - PrintMark-ProjectFile-SeverityKey
+        tests:
+          - PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode
+
       - id: PrintMark-Lib-PageSize
         title: The library shall lay a document out on US Letter or ISO A4 pages.
         tags: [system]
@@ -907,22 +950,29 @@ sections:
 
       - id: PrintMark-Lib-Deterministic
         title: >-
-          The library shall produce byte-identical output for identical sources and options on the same .NET runtime
-          and the same library version (the version is written to the file as the producer), without reading the
-          clock, the machine, the user, or random values (a creation date is recorded only when the
+          The library shall produce byte-identical output for identical sources and options on every machine and
+          operating system, for one library version (the version is written to the file as the producer) with the
+          package versions it was built with, on the same .NET runtime, and on different .NET runtimes when the streams
+          are not compressed (`CompressStreams` false), without reading the clock, the machine, the user, the time zone,
+          the culture, or random values (a creation date is recorded only when the
           options supply one, with the single exception that PDF/A and attachments need a date: then the date of the
           metadata, else the fixed date 1970-01-01 with an information, PM0033, is recorded), and shall produce
           equivalent output, with the same decoded content, but not necessarily the same bytes, on different .NET
-          runtimes.
+          runtimes when the streams are compressed, and shall not promise identical bytes across library versions or
+          with `UseSystemFonts`.
         tags: [system]
         justification: |
-          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
+          Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on, and a host
+          that stores and seals documents needs to know exactly what it can rely on. The output
           records a creation date only when the caller supplies one, so no clock reading can make two runs differ; a
           PDF/A file and embedded files cannot do without a date, so a fixed date stands in, reported to the author,
           instead of the clock. The producer names the library version, which is fixed for one build, so it never
-          makes two runs of the same build differ; a new version of the library changes it on purpose.
-          Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
-          the same content, so the library promises identical bytes per runtime and identical content across runtimes.
+          makes two runs of the same build differ; a new version of the library changes it on purpose. Two .NET
+          runtimes can compress the streams of a file differently while both results are valid and decode to
+          the same content, so the library promises identical bytes per runtime, identical bytes across runtimes
+          without compression (which one pinned digest of an uncompressed file, checked on every operating system and
+          both runtimes, demonstrates), and identical content across runtimes with it. The fonts of the machine are
+          outside the promise because they are the one input that the library does not bundle.
         children:
           - PrintMark-Layout-Determinism
           - PrintMark-Rendering-Determinism
@@ -935,6 +985,32 @@ sections:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
           - PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
+          - PrintMarkLibrary_Determinism_FixedInputs_TwoCompilesGiveIdenticalBytes
+          - PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes
+          - PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes
+          - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
+
+      - id: PrintMark-Lib-DeterminismOptions
+        title: >-
+          The library shall let a host fix the modification date and the document identifier of the PDF file
+          (`CompileOptions.ModificationDate` and `CompileOptions.DocumentId`) next to the creation date: the
+          modification date defaults to the effective creation date and is written to the information dictionary and
+          the XMP metadata, the document identifier is exactly 32 hexadecimal digits that become the permanent part of
+          the file identifier while its changing part stays derived from the content, a value that is not 32
+          hexadecimal digits is refused with an ArgumentException, and a host that sets neither gets the bytes that it
+          got before.
+        tags: [system]
+        justification: |
+          A host that stores and seals documents needs the fields that would otherwise vary under its control: a
+          modification date that differs from the creation date, and an identifier that is stable across revisions of
+          one document. The permanent part of the file identifier is what a PDF file offers for that, and keeping the
+          changing part derived from the content means that two files with one identifier are still told apart.
+        children:
+          - PrintMark-Compiler-ModificationDate
+          - PrintMark-Compiler-DocumentId
+          - PrintMark-Rendering-ModificationDateAndId
+        tests:
+          - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
 
       - id: PrintMark-Lib-Metadata
         title: >-
@@ -4753,3 +4829,34 @@ sections:
           - PrintMark-Compiler-BinaryCompatibility-LoadBinding
         tests:
           - PrintMarkLibrary_BinaryCompatibility_EarlierOverloads_LoadAndCompileTheSameDocument
+
+      - id: PrintMark-Lib-TextInputs
+        title: >-
+          The library shall read every text input (a Markdown file and its front matter, a metadata file, a project
+          file, a theme file, the file that a fenced `include=` shows, and a code or text file that a project lists)
+          through one decoder that accepts UTF-8 with or without a byte order mark, converts UTF-16 and UTF-32 text that
+          has a byte order mark and reports the conversion as an Info diagnostic (PM0056), and reports an input that is
+          not valid UTF-8, has a NUL byte or another C0 control character other than tab, line feed, carriage return,
+          and form feed, or mixes encodings as a Warning (PM0055, an error in strict mode) that names the file, the
+          line, and the byte offset of the first offending byte and says what the bytes look like when the pattern is
+          recognizable, while the document is still made with U+FFFD for each invalid byte.
+        tags: [system]
+        justification: |
+          A build script under Windows PowerShell 5.1 that appends to a UTF-8 file with `>>` writes UTF-16LE after the
+          UTF-8 text; the PDF file then shows a replacement character between the letters and nothing in the build
+          output said so, so a corrupted document could be published. An encoding defect of a generated input must be
+          visible (and fail a strict build) at the file and line, whichever kind of input it is, and the only way to
+          hold that for every kind is one decoder that no read site can bypass (a banned-API list fails the build of
+          a direct text read).
+        children:
+          - PrintMark-Compiler-TextDecoder
+          - PrintMark-Compiler-TextSources
+          - PrintMark-MarkdownParser-IncludeText
+          - PrintMark-ProjectLoader-TextInputs
+          - PrintMark-ThemeLayers-TextInputs
+        tests:
+          - PrintMarkLibrary_TextInputs_EveryKindOfInput_ReportsItsEncodingDefectAtItsFileAndLine
+          - PrintMarkLibrary_TextInputs_StrictProject_MakesEveryLoadedDefectAnError
+          - PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf
+          - PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile
+          - PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict

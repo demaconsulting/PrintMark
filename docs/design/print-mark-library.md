@@ -66,14 +66,16 @@ and rendering only reads the layout, which is why those are plain immutable valu
   null, empty, or white space.
 - **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space (it is the
   source of every diagnostic about the text, which is never empty); `text` non-null.
-- **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a UTF-8 file through the scope): `scope`
-  non-null; `path` non-null and not empty or white space (checked before anything is read); a relative path is resolved
-  against the base folder of the scope, and the link mode and roots of the scope decide whether the file may be read;
-  I/O and access errors surface as the standard .NET exceptions.
+- **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a file as UTF-8 text through the scope, with
+  `TextDecoder`: a byte order mark honored, a UTF-16 or UTF-32 file with one converted, and a file that is not clean
+  text reported as PM0055 when it is compiled): `scope` non-null; `path` non-null and not empty or white space (checked
+  before anything is read); a relative path is resolved against the base folder of the scope, and the link mode and
+  roots of the scope decide whether the file may be read; I/O and access errors surface as the standard .NET exceptions.
 - **`ThemeSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space; `text`
   non-null (empty text is reported when the theme is applied); the `BaseFolder` property (default the base folder of the
-  scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
-  **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
+  scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 text from a readable stream and leaves it
+  open; **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` (the
+  same decoder) and sets
   the base folder to the folder of the file. **`ThemeSource.FromHostFile(hostScope, path)`** refers to a theme file that
   the invoker chose (a host input): it is read through the host scope, which need not be the scope that confines the
   content, and a file that cannot be read is a PM0012 diagnostic when the theme is applied, not an exception. A theme
@@ -201,16 +203,23 @@ destination inside the document.
 
 ## Design Constraints
 
-- **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names, or
-  locale influence the result. Identical sources and options on the same .NET runtime and the same library version
-  give byte-identical output (the version is written to the file as the producer). A
-  creation date is recorded only when the caller supplies one (the command-line tool takes it from
-  `SOURCE_DATE_EPOCH`); the one exception is PDF/A and attachments, which need a date and then record the date of the
-  metadata, else the fixed date 1970-01-01 with an information (PM0033), so that the clock is still never used. Across
-  runtimes the output is equivalent but not necessarily byte-identical: .NET 10 and .NET 11
-  can compress the streams of the file differently (both results are valid and decode to the same content), so only
-  the decoded content is promised across runtimes. The library does not work around this with its own compression
-  encoder.
+- **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names,
+  time zone, culture, or working folder influence the result, and the file is written in creation order. Identical
+  sources and options give byte-identical output for one library version (the version is written to the file as the
+  producer, so two versions never write the same file) with the package versions it was built with, on every machine and
+  operating system, and on the same .NET runtime. A creation date is recorded only when the caller supplies one (the
+  command-line tool takes it from `--creation-date`, else `SOURCE_DATE_EPOCH`); the one exception is PDF/A and
+  attachments, which need a date and then record the date of the metadata, else the fixed date 1970-01-01 with an
+  information (PM0033), so that the clock is still never used. `CompileOptions.ModificationDate` (default: the
+  effective creation date, written to the information dictionary and the XMP packet alike) and
+  `CompileOptions.DocumentId` (32 hexadecimal digits, validated when the compiler is created, the permanent part of the
+  file identifier; the changing part stays derived from the content by the PDF library) fix the other values that a
+  host wants to control. Across runtimes the output is byte-identical only with `CompileOptions.CompressStreams`
+  `false`: .NET 10 and .NET 11 can compress the streams of the file differently (both results are valid and decode to
+  the same content), so with compression only the decoded content is promised across runtimes. The library does not
+  work around this with its own compression encoder. The fonts are part of the guarantee (the bundled subsets), the
+  fonts of the machine (`UseSystemFonts`) are not, and neither is a comparison across library versions. A test pins the
+  SHA-256 digest of an uncompressed file, which CI checks on Windows, Linux, and macOS with both runtimes.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
   text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
   and theme files are reported with a file and a line. A character that none of the fonts has (neither the font of the

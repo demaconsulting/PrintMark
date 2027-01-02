@@ -416,3 +416,20 @@ sections:
                   - ProjectFile_Parse_UnusableValue_IsAWarningAtTheLineAndIsIgnored
                   - ProjectFile_Parse_OptionOfAnotherType_IsAWarningNamingWhatTheTypeTakes
                   - ProjectFile_Parse_UnknownKeyOfAnEntry_IsPM0013WithASuggestion
+
+              - id: PrintMark-ProjectFile-SeverityKey
+                title: >-
+                  The ProjectFile shall read the severity key as a map from diagnostic codes to the lower-case words
+                  info, warning, and error, in a native project file and in the frame of a Pandoc defaults file, and
+                  shall report a code that is written as one but that the catalog does not define as a PM0012 warning
+                  at the value, leaving the entry out, and a key that is not a code, a level that is not one of the
+                  three words, a value that is not text, and a value that is not a map as PM0012 errors at the value.
+                justification: |
+                  A project file is written for other versions of the library, so a code of a later release must not
+                  fail an older build (it is a warning, which strict mode still makes an error), while a mistake in the
+                  shape of the key is an error of the file that the author fixes at the line.
+                tests:
+                  - ProjectFile_Parse_SeverityKey_IsReadByCode
+                  - ProjectFile_Parse_SeverityKey_QuotedLevelAndRetiredCodeAreAccepted
+                  - ProjectFile_Parse_SeverityKey_UnknownButWellFormedCode_IsAWarningAndIgnored
+                  - ProjectFile_Parse_SeverityKey_BadShape_IsAnError

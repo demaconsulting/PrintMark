@@ -114,7 +114,10 @@ public sealed class PrintMarkProject
     /// </summary>
     /// <remarks>
     ///     The problems and notes of loading; empty when there are none. Strict mode has already turned warnings into
-    ///     errors here.
+    ///     errors here, and the per-code severity overrides (the <c>severity</c> key of the project file, which can only raise a
+    ///     code, and <see cref="ProjectOverrides.SeverityOverrides"/>, which can also lower one) have already replaced the
+    ///     severity of the codes they name, so
+    ///     <see cref="HasErrors"/> follows the final severity.
     /// </remarks>
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
 
@@ -205,6 +208,20 @@ public sealed class PrintMarkProject
     ///     Gets the theme files that were applied in order: those of the project, then those of the command line.
     /// </summary>
     internal IReadOnlyList<string> ThemeFiles { get; }
+
+    /// <summary>
+    ///     Gets the severity overrides that the file of the project asks for (its <c>severity</c> key): content, which ranks
+    ///     below the host and can only raise a code. The compilation applies them to its own diagnostics, as the load applied
+    ///     them to the diagnostics of loading.
+    /// </summary>
+    internal IReadOnlyDictionary<string, DiagnosticSeverity> ContentSeverityOverrides { get; init; } = SeverityPolicy.None;
+
+    /// <summary>
+    ///     Gets the severity overrides that the host gave when it loaded the project
+    ///     (<see cref="ProjectOverrides.SeverityOverrides"/>): they beat the file of the project, and the compilation applies
+    ///     them too, so a host does not repeat them.
+    /// </summary>
+    internal IReadOnlyDictionary<string, DiagnosticSeverity> HostSeverityOverrides { get; init; } = SeverityPolicy.None;
 
     /// <summary>
     ///     Loads a project that consists of Markdown files only (no project file): the files are one content part, and

@@ -60,10 +60,16 @@ internal static partial class MarkdownParser
                 Report(DiagnosticCodes.IncludeProblem, $"The fence that includes '{reference}' has a body; a fence with include= has none, so the body was ignored.", line, severity);
             }
 
-            if (!_includes.TryRead(_source, reference, out var text, out var problem))
+            if (!_includes.TryRead(_source, reference, out var text, out var problem, out var decoding))
             {
                 Report(DiagnosticCodes.IncludeProblem, $"{problem} The block was left out.", line, severity);
                 return true;
+            }
+
+            // The file that is shown is not clean text: the warning is reported at this fence and names the included file
+            if (decoding?.ToDiagnostic($"The included file '{reference}'", _source, (_source, line)) is { } finding)
+            {
+                _diagnostics.Add(finding.Severity == DiagnosticSeverity.Warning ? finding with { Severity = severity } : finding);
             }
 
             if (language is { Length: > 0 } && !CodeHighlighter.IsKnown(language))

@@ -34,7 +34,9 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
 }
 ```
 
-`MarkdownSource.FromFile` reads a file as UTF-8 text and uses its path as the source name. The output file is replaced,
+`MarkdownSource.FromFile` reads a file as UTF-8 text (a byte order mark is fine, a UTF-16 or UTF-32 file with one is
+converted, and a file that is not clean text is reported as `PM0055` when it is compiled) and uses its path as the
+source name. The output file is replaced,
 and its missing folders are created. The scope writes the PDF file to a temporary file in that folder and moves it over
 the destination only when the compilation and the write succeeded, so a failure leaves an existing file as it was and no
 temporary file behind, and a symbolic link or hard link at the destination is replaced and never written through. The
@@ -108,11 +110,11 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`,
-`Themes` (themes given as text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a
-Pandoc defaults file,
-`false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
-offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
+`Meta` (a dictionary of dotted paths), `Strict`, `SeverityOverrides` (codes to severities, see *Severity Overrides*),
+`Output` (used literally), `OutputDirectory` (see below), `ThemeFiles`, `Themes` (themes given as text, see *Style a
+Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file, `false` for the working
+folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also offers `Metadata`,
+`InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
 
@@ -147,7 +149,8 @@ The diagnostics of loading are part of the `CompileResult` of a project, followe
 strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an
 unresolved link (`PM0006`) or anchor (`PM0028`) in its Markdown files and a picture or a layer image that is missing or
 cannot be read (`PM0024`, `PM0025`, `PM0019`). Compiling Markdown sources without a project has
-no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors.
+no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors, or set
+`CompileOptions.SeverityOverrides` for the codes that you do not accept (see *Severity Overrides*).
 
 ### Signers and Revisions from Code
 
@@ -454,8 +457,10 @@ readable document:
 | `PageSize` | the theme (US Letter) | `PageSize.Letter` or `PageSize.A4`; replaces the size of every theme |
 | `Justify` | the theme (off) | `true` or `false` overrides every theme |
 | `NumberHeadings` | the project and theme (off) | `true` or `false` overrides them |
-| `CreationDate` | none | Creation date to record; none keeps the output identical |
-| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
+| `CreationDate` | none | Creation date to record, to the whole second, with its offset; none leaves it undated |
+| `ModificationDate` | the creation date | Modification date to record; needs no creation date |
+| `DocumentId` | from the content | First part of the file identifier: 32 hexadecimal digits |
+| `CompressStreams` | `true` | Compress the streams; `false` gives a larger file, the same on every .NET runtime |
 | `Resources` | none | The resolver (a `Scope` or `MemoryResources`) for the files that the content names |
 | `ResourceLimits` | 16 MiB for each resource | Limits for every resource read through `Resources` |
 | `ImageScope` | none | Superseded by `Resources`: the scope for picture files |
@@ -464,6 +469,7 @@ readable document:
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
+| `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 
 Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
 heading, then the name of the first source without its
@@ -477,6 +483,35 @@ change later has no effect. The PDF title is the `Title` option, else (and also 
 `ProjectOverrides`, which wins too) the `pdf-title` template of the metadata, else the title above; see *Metadata and
 Fields*. The `Author`, `Subject`, and `Keywords` options likewise win over the `pdf-author`, `pdf-subject`, and
 `pdf-keywords` templates of the metadata, which win over the `author`, `subject`, and `keywords` keys.
+
+### Reproducible Output
+
+PrintMark reads no clock, machine, user, time zone, culture, working folder, or random value, and writes the file in a
+fixed order, so one PrintMark version (with the package versions it was built with) gives the same bytes for the same
+sources and options on every run, machine, and operating system, and on one .NET runtime. Across .NET runtimes the bytes
+are the same only with `CompressStreams = false`, because runtimes can compress the same streams differently. Across
+PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. `CreationDate`,
+`ModificationDate`, and `DocumentId` fix the fields that a host that stores and seals documents wants to control; the
+tests pin the SHA-256 digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var options = new CompileOptions
+{
+    CreationDate = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero),
+    ModificationDate = new DateTimeOffset(2026, 3, 2, 8, 30, 0, TimeSpan.Zero),
+    DocumentId = "0123456789ABCDEF0123456789ABCDEF",
+    CompressStreams = false
+};
+var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("note.md", "# Note\n\nText.\n")], out _);
+```
+
+A date keeps its offset, so the same instant with another offset is another file. Without `DocumentId` both parts of the
+file identifier come from the content; with it the first part is yours and the second still comes from the content.
+`DocumentId` is checked when the compiler is created. A project file has no key for these values and `ProjectOverrides`
+no counterpart: they belong to one build, and every compilation of a loaded project follows the options of its compiler.
+See *Reproducible Output* in *PDF Output* for the full statement, and the help card `project/determinism`.
 
 ### Installed Fonts
 
@@ -518,9 +553,104 @@ diagnostic has the severity `Error`. A `Diagnostic` has a `Severity` (`Info`, `W
 such as `PM0013`, a `Message`, and, where it applies, the `Source` name and the `Line` of the text that caused it. Match
 on the `Code` rather than on the message text, see *Diagnostics*.
 
+### Match on the Code Constants and Read the Catalog
+
+`DiagnosticCodes` has one public constant for each code (`DiagnosticCodes.UnsupportedLinkTarget` is `"PM0006"`), so a
+host compares a code without writing its text. The promise is that a code is never renumbered, never reused for another
+kind of problem, and never removed; a retired code (`PM0008`, `DiagnosticCodes.UnencodableCharacter`) stays defined and
+is marked `[Obsolete]`, and a new code is added at the end. `DiagnosticCatalog.All` lists every code as a
+`DiagnosticInfo`, in ordinal order, with the `Name` of its constant, its `DefaultSeverity` (the severity that a
+diagnostic of the code usually has), `EscalatesInStrict` (a warning of the code is an error in a strict project), a
+one-line `Summary`, and `IsRetired`. `DiagnosticCatalog.Find(code)` returns the entry, or `null` for a code that
+PrintMark does not define, and `Contains(code)` tells whether it exists. The catalog only describes; it changes no
+behavior. What raises each code and how to fix it is the help card `errors/codes`.
+
+```csharp
+using System;
+using System.Linq;
+using DemaConsulting.PrintMark;
+
+var compiler = new PrintMarkCompiler();
+compiler.Compile([new MarkdownSource("doc.md", "See [other](other.md).\n")], out var result);
+
+// Decide by the constant, and describe by the catalog
+foreach (var diagnostic in result.Diagnostics)
+{
+    var info = DiagnosticCatalog.Find(diagnostic.Code);
+    Console.WriteLine($"{diagnostic.Code} {info?.Name}: {info?.Summary}");
+}
+
+bool brokenLink = result.Diagnostics.Any(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+
+// The codes that a strict build turns from warnings into errors
+foreach (var info in DiagnosticCatalog.All.Where(i => i.EscalatesInStrict))
+{
+    Console.WriteLine($"{info.Code} {info.Name}");
+}
+```
+
 A compilation never fails because of the content of the Markdown. Markdown has no syntax errors, and constructs that
 PrintMark cannot render are replaced by readable text and reported as diagnostics. The file is still produced when
 `Success` is `true`; when it is `false` the caller decides what to do with the bytes, and the tool writes nothing.
+
+### Severity Overrides
+
+An override sets the severity of every diagnostic of one code, so that a host decides what fails its build code by code
+instead of all or nothing. `CompileOptions.SeverityOverrides` is a dictionary from code to `DiagnosticSeverity`, and so
+is `ProjectOverrides.SeverityOverrides`, which a loaded project remembers for the load and for every compilation of it;
+a project file can raise a code with its `severity` key, but cannot lower one (see below). The dictionary is copied when
+it is set, and a code that is not in `DiagnosticCatalog` makes the compiler (or the load) throw `ArgumentException`, so
+that a typo does not silently do nothing (`DiagnosticSeverity` has no level that hides a diagnostic: lower it to `Info`
+and filter).
+
+```csharp
+using System;
+using System.Collections.Generic;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// A strict build that accepts a missing glyph as a warning and fails on a broken word
+var overrides = new ProjectOverrides
+{
+    Strict = true,
+    SeverityOverrides = new Dictionary<string, DiagnosticSeverity>
+    {
+        [DiagnosticCodes.MissingGlyph] = DiagnosticSeverity.Warning,
+        [DiagnosticCodes.TableTooNarrow] = DiagnosticSeverity.Error
+    }
+};
+using var scope = Scope.Trusted();
+var project = PrintMarkProject.Load(scope, "printmark.yaml", overrides);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, scope);
+}
+```
+
+The rules are the same as for the command line:
+
+- For one code the last layer that names it wins: the severity that the stage reports (with strict mode), the `severity`
+  key of the project file, `ProjectOverrides.SeverityOverrides`, then `CompileOptions.SeverityOverrides`. The two
+  dictionaries are the host's choice and may set any level. The `severity` key of the file is content, so it may only
+  raise a code: it never takes one below the level that the stage gives it (strict mode included), with or without
+  `ProjectOverrides.Strict` (the refused entry is reported once as the note `PM0057`,
+  `DiagnosticCodes.SeverityOverrideRefused`, which names the code and the level that stays), and a compiler that
+  compiles a project keeps that rule. The `strict: true` of the file still raises as before.
+- An override beats strict mode in both directions, for the code it names only. With `Strict = true`, a `MissingGlyph`
+  override of `Warning` keeps a missing glyph a warning, and a `TableTooNarrow` override of `Error` fails on a broken
+  word that strict mode alone would leave a warning. A code without an override follows strict mode as before.
+- The override is applied after every stage, to every diagnostic of the code, so `CompileResult.Success`,
+  `PrintMarkProject.HasErrors`, and the `Diagnostic.Severity` that the host reads all follow the final level. It changes
+  the level only: the fallback that was applied (the `?` of a missing glyph, the broken word) is still applied.
+- An error that is found while a project is loaded is never lowered (by the host or by the file), because a project with
+  an error is not compiled and
+  the error may stand for a model that is missing; a warning or a note of loading that is raised to `Error` makes
+  `HasErrors` true, so `Compile` throws `InvalidOperationException`. An error after the load can be lowered: the file is
+  still produced.
+- `CompileOptions.SeverityOverrides` is also applied to the diagnostics of loading that a compilation of a project
+  carries, so it can raise one of them in the result (the project was already loaded and is still compiled).
+- A project file may name a code that only a later release defines, so there it is a `PM0012` warning (an error in
+  strict mode) and the entry is ignored.
 
 ## Error Handling
 

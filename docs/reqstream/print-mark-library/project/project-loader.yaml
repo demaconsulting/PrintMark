@@ -734,3 +734,61 @@ sections:
                   not take the token would run through all of them for a load that was cancelled.
                 tests:
                   - ProjectLoader_Load_CancelledAtTheParserCheckOfTheMetadata_ParsesNoFurtherFile
+
+              - id: PrintMark-ProjectLoader-SeverityOverrides
+                title: >-
+                  The ProjectLoader shall settle the diagnostics of loading with strict mode and the severity overrides
+                  together, the severity key of the project file below ProjectOverrides.SeverityOverrides, so that an
+                  override of the host beats strict mode in both directions for its code, a code without an override
+                  follows strict mode, an error of loading is never lowered by the host or by the file, a warning or a
+                  note raised to an error makes the project have errors so that it is not compiled, the severity key of
+                  the project file can only raise a severity, never lower it below the level that the stage gives it
+                  (strict mode of the project or of the host included, with or without ProjectOverrides.Strict), in a
+                  native project, an inline frame, and the shared project of a frame (the refusal is reported once for
+                  each code as the note PM0057 at the project file, naming the code and the level that stays), and the
+                  maps of the file and of the host are kept by the project for its compilation, also when the project
+                  file is unusable and for a list of Markdown files.
+                justification: |
+                  A project with an error is not compiled, and an error of loading may stand for a missing file or
+                  model, so it must never be lowered; raising a warning is what lets a host refuse a project for a
+                  code that strict mode alone would accept. The loader is where strict mode is applied to the load, so
+                  it is also where the override replaces it. The project file is content, so it cannot withdraw a demand
+                  of the build: a file that lowered a warning, or an error that --strict made, would give the build a
+                  success that the host did not allow; lowering is reserved for the host.
+                tests:
+                  - ProjectLoader_Load_UnknownKey_IsAWarningAndAnErrorWhenStrict
+                  - ProjectLoader_Load_SeverityOverride_LowersWhatStrictRaised
+                  - ProjectLoader_Load_SeverityOverride_InfoInAStrictProject_OtherCodesFollowStrict
+                  - ProjectLoader_Load_SeverityOverride_RaisesAWarningToAnError_ProjectIsNotCompiled
+                  - ProjectLoader_Load_SeverityOverride_HostOverridesWinOverTheProjectFile
+                  - ProjectLoader_Load_SeverityOverride_ErrorOfTheLoadIsNeverLowered
+                  - ProjectLoader_Load_SeverityOverride_UnusableFile_KeepsItsErrors
+                  - ProjectLoader_Load_SeverityKey_UnknownCode_IsAWarningAndAnErrorWhenStrict
+                  - ProjectLoader_Load_SeverityKey_BadLevel_IsAnError
+                  - ProjectLoader_Load_SeverityKey_InPandocFrameAndSharedProject_IsApplied
+                  - ProjectLoader_LoadFiles_SeverityOverride_IsApplied
+                  - ProjectLoader_Load_ProjectFileLowering_WithoutStrict_IsRefusedAndReported
+                  - ProjectLoader_Load_ProjectFileLowering_UnderHostStrict_IsRefusedAndReported
+                  - ProjectLoader_Load_ProjectFileLowering_UnderProjectStrict_IsRefusedAndReported
+                  - ProjectLoader_Load_ProjectFileRaising_IsAllowedWithAndWithoutStrict
+                  - ProjectLoader_Load_HostOverride_MayLowerAndWinsOverTheFile
+                  - ProjectLoader_Load_ProjectFileLowering_ErrorOfTheLoad_IsRefusedAndReported
+                  - ProjectLoader_Load_HostOverride_ErrorOfTheLoad_IsNeverLowered
+                  - ProjectLoader_Load_RefusalNote_FollowsAHostOverrideOfItsOwnCode
+                  - ProjectLoader_Load_ProjectFileLowering_InPandocFrameAndSharedProject_IsRefused
+
+              - id: PrintMark-ProjectLoader-TextInputs
+                title: >-
+                  The ProjectLoader shall read the project file, a Pandoc defaults file and the project file that it
+                  names, a metadata file, a Markdown file, and a code or text file of a part through the decoder and
+                  report a file that is not clean UTF-8 text as PM0055 (an error in a strict project) and a converted
+                  file as the note PM0056: a Markdown, project, or metadata file at its own line, and a code or text
+                  file at its entry in the project file with the file named in the message.
+                justification: |
+                  The files of a project are the inputs that a build script generates most often, so each kind must
+                  report its encoding defects where the author fixes them, and strict mode must make them fail the
+                  build.
+                tests:
+                  - PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict
+                  - PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry
+                  - PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported

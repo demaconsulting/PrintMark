@@ -91,10 +91,16 @@ PrintMark provides:
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use; paths can
   start at the defaults file (`--pandoc-base`), and an `x-printmark` key can carry a cover, signatories, revisions, and
   a theme
-- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
-  PrintMark version, and
+- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on any machine and operating
+  system, on one .NET runtime (on any runtime with uncompressed streams) and one PrintMark version, with a fixed
+  creation date, modification date, and document ID, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
-- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem, never renumbered or reused, as public
+  `DiagnosticCodes` constants described by `DiagnosticCatalog`; HTML falls back to readable text; set the level of one
+  code with `--severity PM0035=warning` (or `SeverityOverrides` in code), which beats `--strict` for that code (a
+  `severity` map in the project can only raise a code, never lower one); an input that is not valid UTF-8 (a NUL byte,
+  UTF-8 mixed with UTF-16 by a PowerShell 5.1 `>>`) is reported at its file, line, and byte offset (`PM0055`, an error
+  with `--strict`), and UTF-16 or UTF-32 with a byte order mark is converted
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
 - 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,
@@ -182,6 +188,9 @@ printmark --project printmark.yaml
 # Add a theme file after the project's themes, embed the sources, and write PDF/A-3u; warnings become errors
 printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --strict -o build/guide.pdf
 
+# Strict, but a character that no font has stays a warning; a broken word in a table fails the build
+printmark printmark.yaml --strict --severity PM0035=warning --severity PM0027=error -o build/guide.pdf
+
 # Set metadata values from the command line
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 
@@ -190,15 +199,17 @@ printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 printmark printmark.yaml --meta docnumber=GW-0042 --output-dir build/documents
 ```
 
-PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime and the
-same PrintMark version (which the file records as its producer). The PDF
-file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata (PDF/A and
-attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent files that are not necessarily
-byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
-files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
-Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
-reported. Its paths are relative to the working folder as in Pandoc, or to the defaults file with `--pandoc-base
-defaults-file`, and its `x-printmark` key can hold the project settings of a full document.
+PrintMark never reads the clock, so the same sources and options give the same bytes on any machine and operating
+system, on the same .NET runtime, and with the same PrintMark version (which the file records as its producer). The PDF
+file gets a creation date only from `--creation-date`, the `SOURCE_DATE_EPOCH` environment variable, or a `date` in the
+metadata (PDF/A and attachments record 1970-01-01 without one); `--modification-date` and `--document-id` fix the
+modification date and the first part of the file identifier. .NET 10 and .NET 11 give equivalent files that are
+byte-identical only with uncompressed streams (`CompressStreams = false` in the library). The names of attachments are
+paths relative to the project folder (or the common folder of the input files), so they do not depend on the folder in
+which you build (see [Reproducible output][link-guide-reproducible]). A Pandoc `definition.yaml` defaults file can be
+given in place of a `printmark.yaml`; keys that PrintMark cannot use are reported. Its paths are relative to the working
+folder as in Pandoc, or to the defaults file with `--pandoc-base defaults-file`, and its `x-printmark` key can hold the
+project settings of a full document.
 
 The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
@@ -219,9 +230,10 @@ printmark docs/overview/definition.yaml --allow-root docs --allow-root README.md
 ```
 
 Without `--allow-root`, `within` and `block` allow the working folder and the folder of the project file and of each
-Markdown input. The options are read by FileScope and their messages are its messages, see *Paths and File Access* in
-the user guide. A network share and a hard-linked file are refused by `within` and `block`, with no switch (use
-`--file-access follow`).
+Markdown input, so a shared project outside them (the `../theme/` of a collection that you build from its own folder) is
+refused: run from the repository root, or add `--allow-root docs`. The options are read by FileScope and their messages
+are its messages, see *Paths and File Access* in the user guide. A network share and a hard-linked file are refused by
+`within` and `block`, with no switch (use `--file-access follow`).
 
 These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data). The
 files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with the

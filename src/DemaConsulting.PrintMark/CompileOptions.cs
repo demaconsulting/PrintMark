@@ -13,12 +13,19 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="NumberHeadings"/>) decide how the pages look.
 ///     </para>
 ///     <para>
-///         <b>Reproducible output.</b> PrintMark never reads the clock. The PDF file records a creation date only when
-///         <see cref="CreationDate"/> is set, with one exception: PDF/A and embedded files need a date, so with
-///         <see cref="PdfA"/> or <see cref="AttachSources"/> and no date from the options or the <c>date</c> metadata the
-///         fixed date 1970-01-01 is recorded (and reported as PM0033). Either way the same input and options give the
-///         same bytes on every run on the same .NET runtime. Two runtimes can compress the streams of the file
-///         differently: the output is then equivalent (the same decoded content) but not necessarily byte-identical.
+///         <b>Reproducible output.</b> PrintMark never reads the clock, the machine, the user, the time zone, the
+///         culture, or the working folder, and uses no random numbers. The same input and options give the same bytes on
+///         every run of one PrintMark version (with the package versions it was built with) on the same .NET runtime, on
+///         any operating system. Across .NET runtimes the bytes are identical only with
+///         <see cref="CompressStreams"/> set to <see langword="false"/>, because the runtimes can compress the same
+///         streams differently. Across PrintMark versions they are not promised to be identical (the producer text
+///         carries the version), and they are not with <see cref="UseSystemFonts"/>, which reads the fonts of the
+///         machine. The PDF file records a creation date only when <see cref="CreationDate"/> is set, with one
+///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/> or <see cref="AttachSources"/> and
+///         no date from the options or the <c>date</c> metadata the fixed date 1970-01-01 is recorded (and reported as
+///         PM0033). <see cref="ModificationDate"/> and <see cref="DocumentId"/> fix the other two values that a host
+///         that stores and seals documents usually wants to control. The help card <c>project/determinism</c> states
+///         the guarantees in full.
 ///     </para>
 ///     <para>
 ///         <b>Defaults and precedence.</b> Every option has a default that is documented on its property. Of the
@@ -28,7 +35,11 @@ namespace DemaConsulting.PrintMark;
 ///         layout options, <see cref="PageSize"/>, <see cref="Justify"/>, and <see cref="NumberHeadings"/> are the highest
 ///         level of the theme (above the built-in theme, theme files, and <see cref="Themes"/>), and are
 ///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
-///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
+///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="SeverityOverrides"/> is the top level of the
+///         severity layers (the project file, then <see cref="ProjectOverrides.SeverityOverrides"/>, then this option), and
+///         beats strict mode for the codes it names; as a choice of the host it may lower a code below what strict mode or
+///         the stage gives it, which the <c>severity</c> key of a project file may not (that key only raises).
+///         <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
 ///         supersedes) and <see cref="Themes"/> apply
 ///         to compilations without a project.
 ///     </para>
@@ -202,9 +213,35 @@ public sealed class CompileOptions
     /// <remarks>
     ///     The date, or <see langword="null"/> (the default) to record no date, which keeps the output identical from run to
     ///     run. A caller that wants a date can pass a fixed one, for example from the <c>SOURCE_DATE_EPOCH</c>
-    ///     environment variable. The date is stored to the whole second.
+    ///     environment variable. The date is stored to the whole second and with its offset from UTC: the same instant
+    ///     with another offset is a different file. It is also the default of <see cref="ModificationDate"/>.
     /// </remarks>
     public DateTimeOffset? CreationDate { get; init; }
+
+    /// <summary>
+    ///     Gets the modification date to record in the PDF file.
+    /// </summary>
+    /// <remarks>
+    ///     The date, or <see langword="null"/> (the default) to record the effective creation date as the modification
+    ///     date (<see cref="CreationDate"/>, or the date that PDF/A and embedded files need), or none when the file has no
+    ///     creation date. The date is written to the information dictionary and to the XMP packet, to the whole second and
+    ///     with its offset from UTC. It does not change the date of the embedded files.
+    /// </remarks>
+    public DateTimeOffset? ModificationDate { get; init; }
+
+    /// <summary>
+    ///     Gets the permanent part of the file identifier of the PDF file, as exactly 32 hexadecimal digits (16 bytes; upper
+    ///     or lower case).
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> (the default) leaves the identifier to the PDF library, which derives it from the content
+    ///     of the file: the same content gives the same identifier and any change gives a new one. A value sets the first
+    ///     element of the <c>/ID</c> array of the file, the permanent part, which a host can use as a stable identity of a
+    ///     document across revisions; the second element stays derived from the content, so it still tells two
+    ///     different files with the same identifier apart. The compiler rejects a value that is not 32 hexadecimal digits
+    ///     with an <see cref="ArgumentException"/>.
+    /// </remarks>
+    public string? DocumentId { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether the streams of the PDF file are compressed.
@@ -316,6 +353,56 @@ public sealed class CompileOptions
     ///     not depend on the folder that the build runs in.
     /// </remarks>
     public bool? AttachSources { get; init; }
+
+    /// <summary>
+    ///     The copied severity overrides.
+    /// </summary>
+    private IReadOnlyDictionary<string, DiagnosticSeverity> _severityOverrides = SeverityPolicy.None;
+
+    /// <summary>
+    ///     Gets the severities that replace the severity of the diagnostics of the named codes, by code: the top level of
+    ///     the severity layers.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Empty by default (no override). A read-only copy of the dictionary that was set, compared by ordinal keys,
+    ///         so changing that dictionary afterwards has no effect; it must not be null
+    ///         (<see cref="ArgumentNullException"/>). Each key is a code of <see cref="DiagnosticCatalog"/> written as in
+    ///         <see cref="DiagnosticCodes"/> (<c>PM0027</c>); a code that is not defined is refused when the compiler is
+    ///         created (<see cref="ArgumentException"/>), so that a typo does not silently do nothing. Each value is
+    ///         <see cref="DiagnosticSeverity.Info"/>, <see cref="DiagnosticSeverity.Warning"/>, or
+    ///         <see cref="DiagnosticSeverity.Error"/>; there is no level that hides a diagnostic (lower it to Info and
+    ///         filter).
+    ///     </para>
+    ///     <para>
+    ///         <b>Layers.</b> For one code, the last layer that names it wins: the severity that the stage reports (with
+    ///         strict mode applied), then the <c>severity</c> key of the project file, then
+    ///         <see cref="ProjectOverrides.SeverityOverrides"/>, then this option. The two overrides are the host's choice,
+    ///         so they may set any code to any level, also below what the stage or strict mode gives it. The project file is
+    ///         content, and it may only raise a code: it never takes one below the level the stage gives it (strict mode of
+    ///         the project or of the host included), with or without <see cref="ProjectOverrides.Strict"/> (the refusal is
+    ///         reported once as <see cref="DiagnosticCodes.SeverityOverrideRefused"/>, information, which names the code and
+    ///         the level that stays). A project that was loaded keeps that rule when it is compiled by this compiler. An
+    ///         override beats strict mode in both directions, for the code it names only: with a strict project,
+    ///         <c>PM0035 = Warning</c> leaves a missing
+    ///         glyph a warning that does not fail the build, and <c>PM0027 = Error</c> makes a broken word an error that
+    ///         strict mode alone would not; every other code follows strict mode as before. The override applies to every
+    ///         diagnostic of that code, after all stages, so <see cref="CompileResult.Success"/> follows the final
+    ///         severity. It changes the severity only: the fallback that was applied (the <c>?</c> of PM0035, the broken
+    ///         word of PM0027) is still applied.
+    ///     </para>
+    ///     <para>
+    ///         The diagnostics of loading a project were already settled when the project was loaded; this option is also
+    ///         applied to them (so a load warning can be raised to an error of the result, and the project is still
+    ///         compiled), and to every diagnostic of the compilation.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides
+    {
+        get => _severityOverrides;
+        init => _severityOverrides = new Dictionary<string, DiagnosticSeverity>(value ?? throw new ArgumentNullException(nameof(value)), StringComparer.Ordinal);
+    }
 
     /// <summary>
     ///     Gets the text that replaces the producer and the creator tool of the PDF file, a seam for tests.

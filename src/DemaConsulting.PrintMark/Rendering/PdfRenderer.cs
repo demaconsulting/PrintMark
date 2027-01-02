@@ -32,6 +32,13 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///     The text written as the producer and the creator tool, or <see langword="null"/> for the name and version of this
 ///     library (<see cref="PdfRenderer.Producer"/>). A fixed text lets a test pin the output across builds.
 /// </param>
+/// <param name="ModificationDate">
+///     The modification date to record, or <see langword="null"/> for the creation date (and none when there is none).
+/// </param>
+/// <param name="DocumentId">
+///     The permanent part of the file identifier as 32 hexadecimal digits, or <see langword="null"/> to leave it to the PDF
+///     library, which derives it from the content.
+/// </param>
 internal sealed record RenderSettings(
     string Title,
     string? Author,
@@ -43,7 +50,9 @@ internal sealed record RenderSettings(
     PdfAConformance? PdfA = null,
     IReadOnlyList<AttachmentFile>? Attachments = null,
     DateTimeOffset? AttachmentDate = null,
-    string? Producer = null);
+    string? Producer = null,
+    DateTimeOffset? ModificationDate = null,
+    string? DocumentId = null);
 
 /// <summary>
 ///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
@@ -309,7 +318,20 @@ internal sealed class PdfRenderer
         if (settings.CreationDate is { } date)
         {
             info.CreationDate = date;
-            info.ModificationDate = date;
+        }
+
+        // The modification date is its own value, and follows the creation date when none was given
+        if ((settings.ModificationDate ?? settings.CreationDate) is { } modified)
+        {
+            info.ModificationDate = modified;
+        }
+
+        if (settings.DocumentId is { } id)
+        {
+            // The permanent part of the identifier; the library writes it and derives the changing part from the content
+            document.Trailer[new PdfName("ID")] = new PdfArray([
+                new PdfString(Convert.FromHexString(id), PdfStringFormat.Hexadecimal),
+                new PdfString(new byte[id.Length / 2], PdfStringFormat.Hexadecimal)]);
         }
 
         // PDF/A synchronizes the XMP packet with the information dictionary, so it comes after both are complete
@@ -386,12 +408,18 @@ internal sealed class PdfRenderer
             description.Add(new XElement(pdf + "Keywords", XmlSafe(string.Join(", ", settings.Keywords))));
         }
 
+        // XMP dates are ISO 8601 with the offset from UTC, to the whole second
+        static string XmpDate(DateTimeOffset date) =>
+            date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture) + date.ToString("zzz", CultureInfo.InvariantCulture);
+
         if (settings.CreationDate is { } date)
         {
-            // XMP dates are ISO 8601 with the offset from UTC, to the whole second
-            var text = date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
-                + date.ToString("zzz", CultureInfo.InvariantCulture);
-            description.Add(new XElement(xmp + "CreateDate", text), new XElement(xmp + "ModifyDate", text));
+            description.Add(new XElement(xmp + "CreateDate", XmpDate(date)));
+        }
+
+        if ((settings.ModificationDate ?? settings.CreationDate) is { } modified)
+        {
+            description.Add(new XElement(xmp + "ModifyDate", XmpDate(modified)));
         }
 
         return new XDocument(

@@ -436,9 +436,13 @@ are those of `ReadCodeOptions` (`caption`, `#lst:id`, `line-numbers`, `start`, `
 the language is the fence's, else the one of the extension of the file (`FileKinds.LanguageOf`). `IncludeReader.TryRead`
 resolves the path against the folder of the including source (`ProjectPaths.TryResolve`, as an image is) and opens it
 through the resolver of the content with the limits of the options (`TryOpen`, with no base location, so that the
-resolver alone decides: the roots, the link mode, and the limits), reading UTF-8 with a byte order mark honored. No
+resolver alone decides: the roots, the link mode, and the limits), and decoding the bytes with `TextDecoder` (UTF-8 with
+a byte order mark honored; UTF-16 and UTF-32 with a mark converted; see *Text inputs* of the Compiler design). No
 decision looks at the text of the path. The file is never parsed and never searched for includes, so there is no
 recursion, and the line endings are made line feeds and the trailing blank lines are dropped, as for any code block.
+When the decoding found that the file is not clean text, `TryConvertInclude` reports `PM0055` at the file and the line
+of the fence with the included file named and the line and byte offset in it (a warning, an error when the targets are
+strict), or the note `PM0056` for a converted file; the text is still shown, with U+FFFD for each invalid byte.
 
 Everything that goes wrong is `PM0053` at the line of the fence, a warning (an error when the targets are strict, like
 `PM0002`): an empty `include`, or a file that is missing, refused, or has no resolver (the block is left out); a body of

@@ -76,11 +76,12 @@ file when the context has one (`--project` or a positional YAML file) and the Ma
 **PrintHelp**: Writes the usage synopsis (the compile usage for Markdown files, the compile usage for a project file,
 and `printmark help [topic]`), the table of the compile options (the Markdown and project file arguments, `--project`,
 `--output`, `--output-dir`, the document options `--title`, `--author`, `--subject`, `--keywords`, `--language`, and
-`--meta`, `--strict`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`, and `--attach-sources`), and
-the table of the general options (including the legacy `--result` alias and the `--depth` range 1 to 6) to `context`,
-with the two file access lines taken word for word from `FileAccessCommandLine.HelpLines` of FileScope (one format for
-the whole table, in a column as wide as the longest usage), and ends with `HelpCommand.Default.Footer`, the pointer to
-the help command.
+`--meta`, `--strict`, `--severity`, `--theme`, `--page-size`, `--justify`, `--number-headings`, `--pdfa`,
+`--attach-sources`, `--system-fonts`, `--creation-date`, `--modification-date`, and `--document-id`), and the table of
+the general options (including the legacy `--result` alias and the `--depth` range 1 to 6) to `context`, with the two
+file access lines taken word for word from `FileAccessCommandLine.HelpLines` of FileScope (one format for the whole
+table, in a column as wide as the longest usage), and ends with `HelpCommand.Default.Footer`, the pointer to the help
+command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.

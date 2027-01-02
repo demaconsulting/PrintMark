@@ -2,13 +2,26 @@ namespace DemaConsulting.PrintMark;
 
 /// <summary>
 ///     The stable <see cref="Diagnostic.Code"/> values that PrintMark reports, in one place so that the producing
-///     units and the documentation of the codes cannot drift apart.
+///     units, the documentation of the codes, and the programs that match on a code cannot drift apart.
 /// </summary>
 /// <remarks>
-///     Codes are never reused or renumbered once released. This class lists the codes of all stages (parsing, layout,
-///     rendering, and the compiler itself); a new code is added at the end of the sequence.
+///     <para>
+///         This class lists the codes of all stages (parsing, layout, rendering, and the compiler itself). Compare a
+///         <see cref="Diagnostic.Code"/> with these constants (<c>d.Code == DiagnosticCodes.UnsupportedLinkTarget</c>)
+///         instead of writing the text of a code.
+///     </para>
+///     <para>
+///         The promise for every release: a code is never renumbered, never reused for another kind of problem, and
+///         never removed. A code that is no longer reported is retired: its constant stays defined, marked
+///         <see cref="ObsoleteAttribute"/> (as <see cref="UnencodableCharacter"/> is), so a program that names it still
+///         compiles. A new code is added at the end of the sequence, and the meaning of a code is never widened in an
+///         incompatible way. The message of a diagnostic is not part of the promise and may be reworded; the code is.
+///     </para>
+///     <para>
+///         <see cref="DiagnosticCatalog"/> describes every code here with its usual severity and a one-line meaning.
+///     </para>
 /// </remarks>
-internal static class DiagnosticCodes
+public static class DiagnosticCodes
 {
     /// <summary>
     ///     A part of a table that PrintMark cannot render was written in a simpler form (Info): a row span is ignored, so the
@@ -376,4 +389,51 @@ internal static class DiagnosticCodes
     ///     project file.
     /// </summary>
     public const string IncludeProblem = "PM0053";
+
+    /// <summary>
+    ///     A literal output path holds field syntax such as <c>{docnumber}</c> (Warning; not an error in a strict project).
+    ///     Reported by the command-line tool, not by the compiler: an output path that a host gives is used exactly as
+    ///     written, so the braces become part of the file name. The message suggests naming the file with the
+    ///     <c>output</c> of the project (which expands fields) and choosing the folder separately. The file is still
+    ///     written; the diagnostic is a hint only. Added in 0.3.0.
+    /// </summary>
+    public const string OutputLooksLikeTemplate = "PM0054";
+
+    /// <summary>
+    ///     A text input is not clean UTF-8 text (Warning; an error in a strict project). It is reported for a Markdown file,
+    ///     the front matter and the metadata files, a project or theme file, a code or text file that a project lists, and a
+    ///     file that a fenced <c>include=</c> shows: the bytes are not valid UTF-8, or the text has a NUL byte or another C0
+    ///     control character that text does not have (anything below U+0020 except tab, line feed, carriage return, and form
+    ///     feed), or the file mixes encodings (UTF-8 text followed by UTF-16 text, whose every other byte is NUL). A file that
+    ///     starts with a UTF-16 or UTF-32 byte order mark but is not clean text in that encoding is reported the same way.
+    ///     The message names the file, the line, and the byte offset of the first offending byte, and says what the bytes look
+    ///     like when the pattern is recognizable (for example UTF-16LE). The PDF file is still made: each invalid byte is shown
+    ///     as U+FFFD, and a NUL or control character is kept as it was read. An include is reported at the file and line of the
+    ///     fence and names the included file. Text that is valid UTF-8 but was decoded with the wrong code page earlier in a
+    ///     pipeline (<c>âœ“</c> for a check mark) cannot be told from correct text and is not reported. Added in 0.3.0.
+    /// </summary>
+    public const string TextNotUtf8 = "PM0055";
+
+    /// <summary>
+    ///     A text input that starts with a UTF-16 or UTF-32 byte order mark was converted to UTF-8 text (Info; never an error).
+    ///     The text was decoded correctly, so the output is as if the file were UTF-8; the note says which encoding the file
+    ///     has and asks for UTF-8, which every other tool reads without a conversion. A file that has the byte order mark but
+    ///     is not clean text in that encoding is <see cref="TextNotUtf8"/> instead. Added in 0.3.0.
+    /// </summary>
+    public const string TextConverted = "PM0056";
+
+    /// <summary>
+    ///     The <c>severity</c> key of a project file asked to lower a code below the level that it has (Info; never an
+    ///     error, also in a strict project). The project file is content, and it may only raise a code: it never takes one
+    ///     below the level the stage gives it, with or without strict mode (<c>strict: true</c> in the file, the
+    ///     <c>--strict</c> option, or <see cref="ProjectOverrides.Strict"/>), so a warning stays a warning, a warning that
+    ///     strict mode made an error stays an error, and an error that a project reports while it is loaded stays an error.
+    ///     The lowering is not applied; the report names the code, the level that was asked for, and the level that stays.
+    ///     It is reported once for each code, at the project file. Only the host can lower the code, with a severity
+    ///     override of its own (<c>--severity</c> on the command line, <see cref="CompileOptions.SeverityOverrides"/> or
+    ///     <see cref="ProjectOverrides.SeverityOverrides"/> in the library); such an override never produces the report.
+    ///     It is information and not a warning because the build already fails (or is meant to) on the code that was kept,
+    ///     and the report must not add a second failure in strict mode. Added in 0.3.0.
+    /// </summary>
+    public const string SeverityOverrideRefused = "PM0057";
 }

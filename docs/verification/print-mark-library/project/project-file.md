@@ -140,3 +140,14 @@ The tests are in `Project/ProjectFileTypedEntryTests.cs` and use only in-memory 
   no `as` is not checked.
 - `ProjectFile_Parse_UnknownKeyOfAnEntry_IsPM0013WithASuggestion`: `captions` is `PM0013` with "Did you mean 'caption'?"
   at its line, and a key that starts with `x-` is not reported.
+- `ProjectFile_Parse_SeverityKey_IsReadByCode` (`PrintMark-ProjectFile-SeverityKey`): three codes with the three words
+  are read into the map by code with no diagnostic (the key is a known key), and a file without the key has an empty
+  map.
+- `ProjectFile_Parse_SeverityKey_QuotedLevelAndRetiredCodeAreAccepted` (`PrintMark-ProjectFile-SeverityKey`): a quoted
+  level is text and is read, and the retired `PM0008` is a defined code.
+- `ProjectFile_Parse_SeverityKey_UnknownButWellFormedCode_IsAWarningAndIgnored` (`PrintMark-ProjectFile-SeverityKey`):
+  `PM9999` is one `PM0012` warning at the line of the value, it is named in the message, it is not in the map, and the
+  other entry is kept.
+- `ProjectFile_Parse_SeverityKey_BadShape_IsAnError` (`PrintMark-ProjectFile-SeverityKey`; eight rows): a lower-case
+  code, a short code, a level with a capital or another word, a list or a map for a level, and a list or a text for the
+  key are each one `PM0012` error whose message names the problem, and no project results.

@@ -241,9 +241,17 @@ namespace DemaConsulting.PrintMark;
 ///         findings into errors: set <c>ProjectOverrides.Strict</c> to <c>true</c> (a project that says
 ///         <c>strict: true</c> stays strict; <c>false</c> does not switch it off). Strict mode is a property of a
 ///         project, so a compilation of plain sources has none; a host that must fail on warnings checks the result.
+///         Severity overrides change the severity of named codes: <c>CompileOptions.SeverityOverrides</c>,
+///         <c>ProjectOverrides.SeverityOverrides</c>, and the <c>severity</c> key of a project file map a code to
+///         <c>Info</c>, <c>Warning</c>, or <c>Error</c>. They beat strict mode in both directions for the codes they name
+///         (the other codes follow strict mode), the later layer wins (file, then project overrides, then compile options),
+///         and an error of loading a project is never lowered. The overrides of the host may set any level; the
+///         <c>severity</c> key of a project file is content and may only raise a code, never lower it below the level the
+///         stage gives it, with or without strict mode (<c>PM0057</c> reports the refusal).
 ///         Programming mistakes (a null argument, an empty list of sources, two sources with one name, invalid options)
-///         are exceptions. The full list of codes, with what each means and how to fix it, is not part of this API
-///         reference: it is the help card <c>errors/codes</c>, served by <c>PrintMarkHelp</c> and by
+///         are exceptions. The codes are the constants of <c>DiagnosticCodes</c>, which are never renumbered or reused,
+///         and <c>DiagnosticCatalog</c> lists each with its usual severity and a one-line meaning; what each code
+///         means in full and how to fix it is the help card <c>errors/codes</c>, served by <c>PrintMarkHelp</c> and by
 ///         <c>printmark help errors/codes</c>.
 ///     </para>
 ///     <code language="csharp">
@@ -261,7 +269,7 @@ namespace DemaConsulting.PrintMark;
 /// }
 ///
 /// // Decide by code, and by Success whether the file may be published
-/// bool brokenLink = result.Diagnostics.Any(d => d.Code == "PM0006");
+/// bool brokenLink = result.Diagnostics.Any(d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
 /// Console.WriteLine($"broken link: {brokenLink}, publishable: {result.Success}, {pdf.Length} bytes");
 /// </code>
 ///     <para>
@@ -344,10 +352,12 @@ namespace DemaConsulting.PrintMark;
 /// Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} pages, success: {result.Success}");
 /// </code>
 ///     <para>
-///         Reproducible output. PrintMark never reads the clock, the machine, the user, or a random value: the same
-///         sources, themes, and options give the same bytes on the same .NET runtime. A creation date is recorded only
+///         Reproducible output. PrintMark never reads the clock, the machine, the user, the time zone, the culture, or a
+///         random value: the same sources, themes, and options give the same bytes for one PrintMark version on any
+///         machine and operating system, on the same .NET runtime. A creation date is recorded only
 ///         when <c>CompileOptions.CreationDate</c> (or, for PDF/A and attachments, the <c>date</c> metadata) supplies one;
 ///         a host that wants the date of the source, as reproducible builds do, reads <c>SOURCE_DATE_EPOCH</c> itself.
+///         <c>ModificationDate</c> and <c>DocumentId</c> fix the modification date and the file identifier.
 ///         Two .NET runtimes can compress the streams of the file differently: for a file that is identical on every
 ///         runtime set <c>CompressStreams</c> to <c>false</c> (a larger file).
 ///     </para>

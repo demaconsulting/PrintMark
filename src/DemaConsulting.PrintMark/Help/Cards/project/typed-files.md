@@ -108,4 +108,5 @@ A missing or refused file in the list is a `PM0012` error at the entry. A `lines
 past the end of the file (cut there), no line chosen (the whole file is shown), an unknown `language`, a bad `label`,
 `width`, or `dpi`, and an option that the type does not take are `PM0012` warnings at the line of the option (errors
 with strict mode). The same problems of a fence are `PM0053`. Every file is read through the file scope, so the file
-access mode and the allowed roots apply, see [[files]].
+access mode and the allowed roots apply, see [[files]]. Text files are read as UTF-8; one that is not valid UTF-8
+or has a NUL or control character is `PM0055` (line and byte offset), at its entry.

@@ -21,10 +21,10 @@ Name a project as the argument that ends in `.yaml` or `.yml`, or with `--projec
 project file, never both. `-o` or `--output <file>` replaces the `output` of the project (used as written) and is
 required when the project has none; `--output-dir <folder>` sets only its folder (needs `output`). Native
 paths are relative to the project folder, Pandoc paths to the working folder
-(or to the defaults file with `--pandoc-base defaults-file`). See [[command-line]].
+(or to the defaults file with `--pandoc-base defaults-file`). See [[command-line]]. `--file-access within` refuses a
+shared project beyond the roots: use `--allow-root docs`, or run from the repository root.
 
 `--meta` keys may name a list index, counted from 0: `--meta revisions.1.version=2.0` sets a field of an item, and an
-index equal to the length appends an item, so add it before you set its other fields; the options apply in the order
-given. `--meta approver.0.name=Ada` creates the list when the project has none. A number on a map that already has that
-key is just that key. Any other index is ignored with the
-warning `PM0037`, which names the path and the reason; with `--strict` it is an error.
+index equal to the length appends an item; the options apply in the order
+given. `--meta approver.0.name=Ada` creates the list when the project has none. Any other index is ignored with the
+warning `PM0037`; with `--strict` it is an error.

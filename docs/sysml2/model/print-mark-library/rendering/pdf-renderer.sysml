@@ -11,6 +11,10 @@ package PrintMarkLibrary_PdfRenderer {
         attribute language : String;
         // The creation date as an ISO 8601 date and time; absent so that the output does not depend on the clock
         attribute creationDate : String [0..1];
+        // The modification date; absent means the creation date (and none when there is no creation date)
+        attribute modificationDate : String [0..1];
+        // The permanent part of the file identifier as 32 hexadecimal digits; absent leaves it to the PDF library
+        attribute documentId : String [0..1];
         attribute compressStreams : Boolean;
         // The PDF/A-3 conformance level (a, b, or u); absent for no PDF/A identification. A level together with empty
         // signature fields is an error diagnostic and gives a file without the identification

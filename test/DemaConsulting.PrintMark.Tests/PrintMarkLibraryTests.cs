@@ -346,6 +346,63 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a host can act on a diagnostic by its public constant and look the code up in the catalog: a document
+    ///     with a link that cannot be followed gives a diagnostic whose code is <see cref="DiagnosticCodes.UnsupportedLinkTarget"/>,
+    ///     and the catalog describes that code with the severity that the diagnostic has and says that strict mode escalates it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed()
+    {
+        // Arrange: a document with a relative link to a file that is not part of the document
+        var compiler = new PrintMarkCompiler();
+
+        // Act: compile it, pick the diagnostic by the constant, and look the code up
+        compiler.Compile([new MarkdownSource("doc.md", "See [other](other.md).\n")], out var result);
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget);
+        var info = DiagnosticCatalog.Find(diagnostic.Code);
+
+        // Assert: the catalog knows the code, agrees with the severity, names the constant, and knows it is strict
+        Assert.NotNull(info);
+        Assert.Equal(diagnostic.Severity, info.DefaultSeverity);
+        Assert.Equal(nameof(DiagnosticCodes.UnsupportedLinkTarget), info.Name);
+        Assert.True(info.EscalatesInStrict);
+        Assert.Contains(DiagnosticCatalog.All, entry => entry.Code == diagnostic.Code);
+    }
+
+    /// <summary>
+    ///     Proves, through the public API alone, that a host decides the level of single codes: a strict project fails on a
+    ///     link that cannot be followed, the same project with that code set to a warning by the overrides of the project
+    ///     builds, the same document compiled as plain sources follows the options of the compiler, and a code that the
+    ///     catalog does not define is refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode()
+    {
+        // Arrange: a strict project with a link that cannot be followed, and the same text as plain sources
+        const string Markdown = "# Title\n\nSee [other](other/file.md).\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("a.md", Markdown);
+        scratch.WriteText("printmark.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var lowered = new ProjectOverrides { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { [DiagnosticCodes.UnsupportedLinkTarget] = DiagnosticSeverity.Warning } };
+
+        // Act
+        var strict = PrintMarkProject.Load(scope, "printmark.yaml", null, TestContext.Current.CancellationToken);
+        new PrintMarkCompiler().Compile(strict, out var strictResult);
+        var byOverride = PrintMarkProject.Load(scope, "printmark.yaml", lowered, TestContext.Current.CancellationToken);
+        new PrintMarkCompiler().Compile(byOverride, out var overriddenResult);
+        var raisedOptions = new CompileOptions { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { [DiagnosticCodes.UnsupportedLinkTarget] = DiagnosticSeverity.Error } };
+        new PrintMarkCompiler(raisedOptions).Compile([new MarkdownSource("a.md", Markdown)], out var plainResult);
+
+        // Assert: strict alone fails; the override keeps a warning and the build succeeds; plain sources follow the options
+        Assert.False(strictResult.Success);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(overriddenResult.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
+        Assert.True(overriddenResult.Success);
+        Assert.False(plainResult.Success);
+        Assert.Throws<ArgumentException>(() => new PrintMarkCompiler(new CompileOptions { SeverityOverrides = new Dictionary<string, DiagnosticSeverity> { ["PM9999"] = DiagnosticSeverity.Info } }));
+    }
+
+    /// <summary>
     ///     Proves the main use of the library: Markdown goes in and a PDF file comes out, through the stream, file, and
     ///     byte array forms of the compile method, with the same page count and the same bytes.
     /// </summary>

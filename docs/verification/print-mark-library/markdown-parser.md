@@ -625,3 +625,11 @@ The tests are in `MarkdownParserIncludeTests.cs` and `LineSpecTests.cs`; they pa
   (`PrintMark-MarkdownParser-Cancellation-BeforeEachConversion`): two sources that each include a file; a resolver
   cancels the token when the first file is opened, so the parse ends before the second source: the second file is never
   asked for, while a live token reads both.
+
+- `PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile` and
+  `MarkdownParser_Parse_IncludeFence_ConvertsUtf16AndEscalatesABadFileInStrictMode`
+  (`PrintMark-MarkdownParser-IncludeText`): the included file of the issue (UTF-8 then UTF-16LE) is a `PM0055` warning
+  at the Markdown file and the line of the fence that names the included file, its own line, and the byte offset, and an
+  error when the targets are strict; an included UTF-16LE file with a mark is shown correctly with the note `PM0056` at
+  the fence. The tests are in `PrintMarkCompilerTextEncodingTests.cs`; the details are in the *Compiler Verification*
+  document.

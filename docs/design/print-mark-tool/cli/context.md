@@ -81,6 +81,30 @@ into the metadata, such as `author.0.name`.
 **Strict**: `bool` — `true` when `--strict` was present (the findings that `--strict` makes errors, see
 *CompileCommand*, are errors); `false` by default.
 
+**SeverityOverrides**: `IReadOnlyDictionary<string, DiagnosticSeverity>` — the `--severity CODE=level` options, by code
+in upper case; empty by default. The parser splits the value at the first equals sign and trims both halves: the code
+(any letter case, written in upper case here) must be defined in `DiagnosticCatalog`, else the message is
+`Unknown diagnostic code 'X'; see help errors/codes`, and the level (`info`, `warning`, or `error`, any letter case) is
+converted by a switch on the lower-cased text, else the message is
+`--severity level must be info, warning, or error, not 'x'`; a value with no code or no equals sign is
+`--severity requires CODE=level, not 'x'`, and a missing value, or another option of the tool in its place, is
+`--severity requires a CODE=level argument`. A later option for the same code replaces the earlier one. Every failure is
+an `ArgumentException` that `Program` reports as one `Error:` line before any file is read. The property is a copy of
+the parser's map.
+
+**CreationDate**, **ModificationDate**: `DateTimeOffset?` — the `--creation-date` and `--modification-date` options;
+`null` by default. The parser accepts exactly `yyyy-MM-ddTHH:mm:ssZ`, `yyyy-MM-ddTHH:mm:ss±hh:mm` (the offset is
+kept), and `yyyy-MM-dd` (midnight UTC), after trimming, with the invariant culture and no local time zone, so that no
+value depends on the machine; any other value (including a time without an offset and a fraction of a second) is
+`--creation-date requires a date such as 2026-03-01T12:00:00Z, 2026-03-01T12:00:00+01:00, or 2026-03-01, not 'x'`. A
+later option replaces the earlier one. `CompileCommand` takes the creation date from the context before
+`SOURCE_DATE_EPOCH`.
+
+**DocumentId**: `string?` — the `--document-id` option, exactly 32 hexadecimal digits of either case (trimmed, kept as
+written); `null` by default; any other value is `--document-id requires exactly 32 hexadecimal digits, not 'x'`. A
+missing value is `--{name} requires a date argument` (or `a 32-digit hexadecimal argument`). Every failure is an
+`ArgumentException` that `Program` reports as one `Error:` line before any file is read.
+
 **ThemeFiles**: `IReadOnlyList<string>` — the values of the `--theme` options in the order given; empty by default. They
 apply after the theme files of a project and below its overrides.
 
@@ -208,6 +232,9 @@ cannot be used.
 **MarkReadsComplete**: Says that the load of the project is over, so that every file that the run reads is known (see
 `_readsComplete` and *Finish*). `CompileCommand` calls it after `PrintMarkProject.Load` or `LoadFiles` returns.
 
+**MarkPdfWritten**: Records the path of the PDF file that `CompileCommand` has written, so that `Finish` can say that
+the PDF succeeded when only the log is refused. It changes no decision about a file.
+
 **WriteOutputFile**: Writes the PDF file or the results file to a staged output and replaces the target only when it is
 not a file that the run read.
 
@@ -233,9 +260,15 @@ not a file that the run read.
   file already exists there that the project might read" is reported. Otherwise the staged log is committed unless the
   log path is a file in the read set, in which case the temporary file is removed, the log path is untouched, and
   "Error: The log file '{path}' was not written because it is a file that the run read" is reported (on the console
-  only: the log is closed), which sets the exit code to 1. A failure of the replacement itself (a locked destination, a
-  full disk) propagates as `IOException` or `UnauthorizedAccessException` after FileScope has removed the temporary file
-  and kept the destination. `Program.Execute` calls it before it reads `ExitCode`.
+  only: the log is closed), which sets the exit code to 1. When `MarkPdfWritten` recorded a PDF file (by its path, which
+  is used only in the message) and the log path is not that file by identity (`IsPdfFile`; a path whose identity cannot
+  be found counts as another file), the error is "Error: The PDF file '{pdf}' was written, but the log file '{path}' was
+  not written because it is a file that the run read; the log entries are on the console, so choose another --log path":
+  the PDF succeeded and only the log was refused. The refused log is not kept under a temporary name, because
+  FileScope's staged stream removes its temporary file on disposal and does not expose its path (decision D2 of the plan
+  of #115); the console already has every entry. A failure of the replacement itself (a locked destination, a full disk)
+  propagates as `IOException` or `UnauthorizedAccessException` after FileScope has removed the temporary file and kept
+  the destination. `Program.Execute` calls it before it reads `ExitCode`.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 

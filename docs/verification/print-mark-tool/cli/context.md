@@ -279,6 +279,54 @@ missing argument message for the last. This scenario is tested by
 **Context_Create_StrictFlag_SetsStrict**: `Context.Create` is called with `["--strict"]`; `Strict` is true. This
 scenario is tested by `Context_Create_StrictFlag_SetsStrict`.
 
+**Context_Create_SeverityOption_ParsesCodeAndLevel**: `Context.Create` is called with `--severity` and a value such as
+`PM0027=info`, `pm0027=INFO`, `Pm0035=Warning`, and `PM0013 = Error`; `SeverityOverrides` has exactly one entry, with
+the code in upper case and the severity of the level, whatever the letter case and the white space around the halves.
+`Context_Create_NoSeverityOption_HasNoOverrides` proves that without the option the map is empty, and
+`Context_Create_SeverityOption_RetiredCode_IsAccepted` that the retired `PM0008` is accepted. These scenarios are tested
+by `Context_Create_SeverityOption_ParsesCodeAndLevel`, `Context_Create_NoSeverityOption_HasNoOverrides`, and
+`Context_Create_SeverityOption_RetiredCode_IsAccepted`.
+
+**Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne**: `Context.Create` is called with
+`--severity PM0027=info --severity PM0035=error --severity PM0027=error a.md`; the map has the two codes, `PM0027` has
+the level of its last option, and `a.md` is the one input file. This scenario is tested by
+`Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne`.
+
+**Context_Create_SeverityOption_BadValue_ThrowsArgumentException**: `Context.Create` is called with a value that has no
+equals sign, no code (also only white space, or empty), a code that no release defines (`PM9999`, `PM0047`, `pm12`,
+`nonsense`), a level that is none of the three words (`none`, empty, `loud`), or another option in its place; an
+`ArgumentException` is thrown with the message that says what to write (`--severity requires CODE=level, not '...'`,
+`Unknown diagnostic code '...'; see help errors/codes`, `--severity level must be info, warning, or error, not '...'`,
+and `--severity requires a CODE=level argument`). `Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException`
+is the option at the end of the arguments. These scenarios are tested by
+`Context_Create_SeverityOption_BadValue_ThrowsArgumentException` and
+`Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException`.
+
+**Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset**: `Context.Create` is called with `--creation-date` and
+`--modification-date` and a date in UTC with `Z`, with a positive and a negative offset, as a plain date, and with
+blanks around it; both properties are that instant with the offset that was written (the plain date is midnight UTC),
+and not converted to the local time zone. `Context_Create_NoDeterminismOptions_HasNoValues` proves that without the
+options the dates and the identifier are null, and `Context_Create_RepeatedDeterminismOptions_KeepTheLastValue` that a
+later option replaces an earlier one. These scenarios are tested by
+`Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset`, `Context_Create_NoDeterminismOptions_HasNoValues`, and
+`Context_Create_RepeatedDeterminismOptions_KeepTheLastValue`.
+
+**Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue**: `Context.Create` is called with a date with
+no offset, with a fraction of a second, as a number of seconds, that does not exist (`2026-02-30`, month 13), with a
+space instead of the `T`, in words, with no seconds, and empty; an `ArgumentException` is thrown whose message starts
+with `{option} requires a date such as 2026-03-01T12:00:00Z` and ends with the value in quotes.
+`Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException` is each of the three options at the end of the
+arguments. These scenarios are tested by `Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue` and
+`Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException`.
+
+**Context_Create_DocumentId_AcceptsThirtyTwoHexDigits**: `Context.Create` is called with `--document-id` and 32
+hexadecimal digits in mixed case, in zeros, and in upper case with blanks around them; the property is the value as
+written without the blanks. `Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue` is a value
+that is empty, too short, too long, has a non-hexadecimal digit, braces, or hyphens (a GUID); the message is
+`--document-id requires exactly 32 hexadecimal digits, not '...'`. These scenarios are tested by
+`Context_Create_DocumentId_AcceptsThirtyTwoHexDigits` and
+`Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue`.
+
 **Context_Create_ThemeFlag_Repeated_KeepsThemeFilesInOrder**: `Context.Create` is called with two `--theme` options
 around a Markdown file; the theme files are in command-line order, the Markdown file is the one input file, and no
 project file exists, so a YAML theme file is never taken for a project. This scenario is tested by
@@ -552,3 +600,9 @@ before any input is read. This scenario is tested by
 output name, and a different `--log` file; the log file is opened, `WriteLine` reaches it, and the input file is
 unchanged, confirming that the check refuses only the files it names. This scenario is tested by
 `Context_Create_LogFlag_OtherFileThanInputAndOutput_OpensLogFile`.
+
+**Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused**: A picture that the run read is
+named as the log, and the PDF file was recorded with `MarkPdfWritten`; `Finish` reports that the PDF file was written
+and only the log was refused, and that the entries are on the console, exits with 1, and leaves the picture and the PDF
+file whole. When the log is the PDF file itself, or no PDF file was recorded, the short message of the log is used. This
+scenario is tested by `Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused`.

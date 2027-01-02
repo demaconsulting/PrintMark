@@ -1,4 +1,3 @@
-using System.Text;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Project;
 
@@ -154,10 +153,19 @@ public sealed record ThemeSource
     internal FileReadLog.Origin? Origin { get; init; }
 
     /// <summary>
+    ///     Gets what reading the bytes of the theme found out about them (PM0055 when they are not clean UTF-8 text, PM0056
+    ///     when they were converted from UTF-16 or UTF-32), reported when the theme is applied, or an empty list for a
+    ///     source that was not read from bytes.
+    /// </summary>
+    internal IReadOnlyList<Diagnostic> ReadFindings { get; init; } = [];
+
+    /// <summary>
     ///     Reads a theme from a stream into a source.
     /// </summary>
     /// <remarks>
-    ///     The stream is read to its end as UTF-8 (a byte order mark is honored) and is left open for the caller. The whole
+    ///     The stream is read to its end as UTF-8 text by the decoder of every text input (a byte order mark is honored, a
+    ///     UTF-16 or UTF-32 one is converted, and bytes that are not clean text are reported as PM0055 when the theme is
+    ///     applied) and is left open for the caller. The whole
     ///     text is held in memory; the size limit of the YAML reader applies when the theme is compiled and is reported as
     ///     PM0012 when exceeded.
     /// </remarks>
@@ -194,15 +202,26 @@ public sealed record ThemeSource
             throw new ArgumentException("The stream cannot be read.", nameof(stream));
         }
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
-        return new ThemeSource(name, reader.ReadToEnd());
+        var decoded = TextDecoder.Decode(stream);
+        return new ThemeSource(name, decoded.Text) { ReadFindings = FindingsOf(decoded, name, $"Theme '{name}'") };
     }
+
+    /// <summary>
+    ///     Makes the findings of a decoding: the diagnostic that says the theme is not clean UTF-8 text or was converted, or none.
+    /// </summary>
+    /// <param name="decoded">The decoding of the bytes.</param>
+    /// <param name="name">The name of the theme.</param>
+    /// <param name="subject">What was read, as the start of a sentence.</param>
+    /// <returns>Zero or one diagnostic, reported against the theme.</returns>
+    private static Diagnostic[] FindingsOf(TextDecoding decoded, string name, string subject) =>
+        decoded.ToDiagnostic(subject, name) is { } finding ? [finding] : [];
 
     /// <summary>
     ///     Reads a theme file through a file scope into a source named after the path it was read from.
     /// </summary>
     /// <remarks>
-    ///     The file is read as UTF-8 (a byte order mark is honored); reading is the only side effect. The scope decides
+    ///     The file is read as UTF-8 text by the decoder of every text input (a byte order mark is honored, and bytes that
+    ///     are not clean text are reported as PM0055 when the theme is applied); reading is the only side effect. The scope decides
     ///     everything about the path, as for <see cref="MarkdownSource.FromFile(Scope, string)"/>. The
     ///     <see cref="BaseFolder"/> of the result is the folder of the file, so the fonts and images that the theme names
     ///     are found next to it as they are for a theme file. Because the text is read as text, an <c>extends</c> other
@@ -247,8 +266,8 @@ public sealed record ThemeSource
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var text = scope.ReadAllText(path);
-        return new ThemeSource(path, text) { BaseFolder = ProjectPaths.FolderOf(path), Origin = FileReadLog.Capture(scope, path) };
+        var decoded = TextDecoder.Decode(scope.ReadAllBytes(path));
+        return new ThemeSource(path, decoded.Text) { BaseFolder = ProjectPaths.FolderOf(path), Origin = FileReadLog.Capture(scope, path), ReadFindings = FindingsOf(decoded, path, $"Theme file '{path}'") };
     }
 
     /// <summary>
@@ -268,7 +287,8 @@ public sealed record ThemeSource
     ///         <c>extends</c> another theme file is read the same way, each file with its own folder.
     ///     </para>
     ///     <para>
-    ///         <b>Reading.</b> The file is read now as UTF-8 (a byte order mark is honored). Unlike
+    ///         <b>Reading.</b> The file is read now as UTF-8 text by the decoder of every text input (a byte order mark is
+    ///         honored; bytes that are not clean text are reported as PM0055 when the theme is applied). Unlike
     ///         <see cref="FromFile(Scope, string)"/>, a file that is missing or that the scope refuses does not throw: the
     ///         problem is reported as PM0012 when the theme is applied, as it is for a theme file of a project. The
     ///         <see cref="Name"/> is <paramref name="path"/> and <see cref="BaseFolder"/> is its folder. Because the
@@ -307,12 +327,14 @@ public sealed record ThemeSource
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var problems = new List<Diagnostic>();
-        var read = Theming.ThemeLayers.TryRead(hostScope, path, FsPath.ToForwardSlashes(path), problems, out var text);
+        var findings = new List<Diagnostic>();
+        var read = Theming.ThemeLayers.TryRead(hostScope, path, FsPath.ToForwardSlashes(path), problems, out var text, findings: findings);
         return new ThemeSource(path, read ? text : string.Empty)
         {
             BaseFolder = ProjectPaths.FolderOf(path),
             HostScope = hostScope,
             HostProblems = problems,
+            ReadFindings = findings,
             Origin = read ? FileReadLog.Capture(hostScope, path) : null
         };
     }

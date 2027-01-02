@@ -48,6 +48,14 @@ error is the same "was not found" text with the hint, because the base and not t
 really outside the roots (no such file beside the defaults file, or one that is outside the roots as well) keeps the
 "cannot be read: ... outside the allowed roots" error.
 
+Every text that `ReadText` returns is decoded by `TextDecoder` from the bytes that `Scope.TryReadAllBytes` gives (the
+project file, a defaults file and the project file of its frame, a metadata file, a Markdown file, and a code or text
+file of a part; see *Text inputs* of the Compiler design). A file that is not clean UTF-8 text adds `PM0055` to the
+diagnostics of the load, and a converted UTF-16 or UTF-32 file adds the note `PM0056`: in the file at the line of the
+fault, or, for a code or text file of a part, at the entry in the project file that lists it with the file named in the
+message. The text is still used, with U+FFFD for each invalid byte, so the load goes on; strict mode and the severity
+overrides then apply to the codes like to any other diagnostic of the load.
+
 ##### Build (private)
 
 `Build` is the one staged pipeline behind both kinds of load; it is kept in one place so that every project is read,
@@ -55,7 +63,8 @@ checked, and reported the same way. Its intent is documented on the method (why 
 outputs, the diagnostics, and the strict rule). The stages run in this order because each needs the result of the one
 before:
 
-1. `strict` is the strict flag of the model or of the overrides.
+1. `strict` is the strict flag of the model or of the overrides. `severities` is the layered map of the severity
+   overrides: the `severity` key of the model, with `ProjectOverrides.SeverityOverrides` on top of it.
 2. Expand the content parts to files and read every file. Parts other than content are kept. A content part expands its
    entries one at a time (a literal entry is kept as written; a pattern is globbed through the scope, in ordinal order).
    A pattern that matches nothing gives exactly one PM0012 warning that names the pattern and the part: the loader drops
@@ -170,16 +179,19 @@ before:
    project gives the same names and the same PDF bytes from any folder. For a build without a project file, the embedded
    sources are named relative to the common folder of the inputs (`AttachmentFile.CommonFolder`). A name used twice or a
    file that cannot be read is an error; an extra file without a relationship has `Supplement`.
-8. `ApplyStrict` turns every warning into an error when `strict`, except PM0015 (a missing field), which stays a warning
-   in strict mode and is never an error (the output file name is the one exception and was refused in step 6, with
-   `PM0012`); the project is created.
+8. `Settle` gives the diagnostics their final severity: `ApplyStrict` turns every warning into an error when `strict`,
+   except PM0015 (a missing field), which stays a warning in strict mode and is never an error (the output file name is
+   the one exception and was refused in step 6, with `PM0012`), and except a code that has a severity override, which
+   is left for the override; then `SeverityPolicy.Apply` with `loadStage` true gives each named code the asked severity.
+   The project is created with the diagnostics, and it keeps `severities` for the compilation.
 
 ##### Failed(overrides, diagnostics, rootStrict)
 
 A project file that cannot be used (missing, refused, empty, not a map, or invalid) gives a project with no parts and
 the errors. The strict rule still applies: `ReadModel` reports whether the root of the file said `strict: true`
-(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies
-`ApplyStrict` to the diagnostics when the root or the overrides ask for strict mode, so a warning such as an unknown
+(`rootStrict`, read from the plain scalar even when the rest of the file is unusable), and `Failed` applies `Settle` to
+the diagnostics, with only the overrides of the host (the `severity` key of a file that could not be read is not
+pre-read), so a warning such as an unknown
 key is an error in a malformed strict project as it is in a good one. The `Spec.Strict` flag of the failed project
 says the same.
 
@@ -194,6 +206,31 @@ written. The ignored Pandoc keys
 (PM0014), the `template` included, are Info and never fail a strict load. It applies to a usable project and to a
 project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by the
 loader and keep their severity.
+
+#### Severity Overrides
+
+A per-code override replaces the severity of the diagnostics of the code it names, and it beats strict mode in both
+directions. There are two kinds. The overrides of the host (`ProjectOverrides.SeverityOverrides`) may set any code to
+any level, because the host chose them. The `severity` key of the file is content, ranks below the host, and **may only
+raise a code**: the level that the stage gives (after the strict level of the project or of the host) is a floor that
+the file cannot lower, with or without `ProjectOverrides.Strict` and with or without `strict: true` in the file, and an
+`Error` of the load is never lowered by the file either (it is already that floor). `Settle`
+decides each diagnostic at once (`SeverityPolicy.Settle`), from the severity that the stage reported: the strict level
+(`StrictLevel`, a warning becomes an error) applies when the project or the host is strict; a code of the host map gets
+the host's level; a code of the file map gets its level only when that is higher than the level so reached. An entry of
+the file that would have lowered a code is reported once for each code as the note `PM0057` (Info, never escalated;
+`SeverityOverrideRefused`), at the end of
+the diagnostics, at the project file, naming the code, the level asked for, and the level that stays; a host override of
+`PM0057` decides the note too. The final pass never lowers an
+`Error` of the load (`loadStage`), because the load flow depends on errors (a project with an error is not compiled, and
+the error may stand for a model that is missing or partial: `ReadModel`, `Failed`, and the `errorsBefore` counters of
+the stages decide by them before the final pass, and the final pass cannot make the project usable by lowering one). An
+override that raises a warning or note to an `Error` makes `HasErrors` true, so the project is not compiled. A code that
+the file names and this version does not define is a `PM0012` warning from `ProjectFile`, and is subject to the same
+rules as any other `PM0012` warning. Every shape of project gets the same rules, because the frame of a Pandoc defaults
+file and the shared project that it names both reach the loader as one `ProjectFile` model. `PrintMarkProject` keeps the
+two maps (`ContentSeverityOverrides`, `HostSeverityOverrides`) for the compilation, so the compiler
+applies the same rule to its own diagnostics.
 
 ##### Cancellation
 

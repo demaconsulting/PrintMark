@@ -138,6 +138,47 @@ sections:
                   - Context_Create_NoArguments_ProjectOptionsAreUnset
                   - Context_Create_StrictFlag_SetsStrict
 
+              - id: PrintMark-Context-Severity
+                title: >-
+                  The Context class shall take every `--severity CODE=level` option as an override of the severity of a
+                  code, with the code (in any letter case) in upper case and the level info, warning, or error (in any
+                  letter case), keep the last level of a repeated code, leave the overrides empty without the option,
+                  and reject a value without a code or an equals sign, a code that DiagnosticCatalog does not define, a
+                  level that is none of the three words, and a missing value, each with a message that says what to
+                  write.
+                justification: |
+                  A typo in a code must not silently do nothing, so the command line is checked against the catalog
+                  before any file is read, and the messages name the form that is accepted.
+                tests:
+                  - Context_Create_NoSeverityOption_HasNoOverrides
+                  - Context_Create_SeverityOption_ParsesCodeAndLevel
+                  - Context_Create_SeverityOption_Repeated_KeepsEveryCodeAndTheLastLevelOfARepeatedOne
+                  - Context_Create_SeverityOption_RetiredCode_IsAccepted
+                  - Context_Create_SeverityOption_BadValue_ThrowsArgumentException
+                  - Context_Create_SeverityOption_WithoutValue_ThrowsArgumentException
+
+              - id: PrintMark-Context-DeterminismOptions
+                title: >-
+                  The Context class shall take `--creation-date` and `--modification-date` as dates
+                  (`yyyy-MM-ddTHH:mm:ssZ`, `yyyy-MM-ddTHH:mm:ss+hh:mm` with the offset kept, or `yyyy-MM-dd` as midnight
+                  UTC, to the whole second, surrounding white space ignored) and `--document-id` as exactly 32
+                  hexadecimal digits in either case, keep the last value of a repeated option, leave all three unset
+                  without the options, and reject a time without an offset, a fraction of a second, a date that does not
+                  exist, text, a number of seconds, an identifier of another length or with another character, and a
+                  missing value, each with a message that names the option and the value.
+                justification: |
+                  A date without an offset would depend on the time zone of the machine, and an identifier of the wrong
+                  length would be written wrongly; both are refused before any file is read, so that a build never
+                  silently differs.
+                tests:
+                  - Context_Create_NoDeterminismOptions_HasNoValues
+                  - Context_Create_DateOptions_ParseTheFormsAndKeepTheOffset
+                  - Context_Create_BadDate_ThrowsArgumentExceptionNamingTheOptionAndValue
+                  - Context_Create_DeterminismOptionWithoutValue_ThrowsArgumentException
+                  - Context_Create_DocumentId_AcceptsThirtyTwoHexDigits
+                  - Context_Create_BadDocumentId_ThrowsArgumentExceptionNamingTheOptionAndValue
+                  - Context_Create_RepeatedDeterminismOptions_KeepTheLastValue
+
               - id: PrintMark-Context-Theme
                 title: >-
                   The Context class shall take every `--theme` option as a theme file, keep the theme files in
@@ -424,6 +465,21 @@ sections:
                   - Context_Finish_ProjectRunAfterTheLoad_LogReplacesAFileThatWasNotRead
                   - Program_Execute_RunThrowsUnexpected_PdfUntouchedAndLogCommitted
                   - Program_Execute_RunThrowsIOException_PdfUntouchedAndLogCommitted
+
+              - id: PrintMark-Context-LateLogRefusal
+                title: >-
+                  The Context class shall say, when the log is refused at the end of the run after the PDF file was
+                  written, that the PDF file was written and only the log was refused and that the entries are on the
+                  console, and shall keep the short message when no PDF file was written or when the log path is the PDF
+                  file itself; the exit code stays 1, and no temporary log is kept.
+                justification: |
+                  The files that a document reads are known only at the end, so the refusal comes after the work; the
+                  user must not take a finished PDF file for a failure. FileScope removes its temporary file and does
+                  not say where it was, so the entries are on the console and nothing new is written.
+                tests:
+                  - Context_Finish_LogIsAFileTheRunRead_AfterThePdfWasWritten_SaysOnlyTheLogWasRefused
+                  - PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog
+                  - PrintMarkTool_LogIsThePdfFile_KeepsTheShortMessage
 
               - id: PrintMark-Context-StagedOutputs
                 title: >-

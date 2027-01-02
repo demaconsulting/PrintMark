@@ -357,6 +357,31 @@ the exit code is 1, and no PDF file is written. This scenario is tested by
 compiled twice in one process, on one runtime, into two output files; the two files are identical byte for byte. The
 test makes no claim across runtimes. This scenario is tested by `CompileCommand_Run_RepeatedRuns_ProduceIdenticalBytes`.
 
+**CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile**: The command is run on one Markdown file with
+`--creation-date 2026-03-01T12:00:00+01:00`, `--modification-date 2026-03-02T08:30:00Z`, and `--document-id` with 32
+hexadecimal digits; the PDF file has the creation date with its offset, the modification date, and the identifier as the
+first part of the `/ID` of the trailer. This scenario is tested by
+`CompileCommand_Run_DeterminismOptions_AreWrittenToTheFile`.
+
+**CompileCommand_Run_DeterminismOptionsWithProjectAndStrict_AreWrittenToTheFile**: A native project, and the Markdown
+file of it with `--strict` (which goes through the project machinery), are compiled with `--creation-date 2026-03-01`
+and `--document-id`; both files have midnight UTC as the creation date and as the modification date (which was not
+given), and the identifier. This scenario is tested by
+`CompileCommand_Run_DeterminismOptionsWithProjectAndStrict_AreWrittenToTheFile`.
+
+**CompileCommand_Run_ModificationDateAlone_IsTheOnlyDate**: With `--modification-date` only, the file has no creation
+date and the modification date. This scenario is tested by `CompileCommand_Run_ModificationDateAlone_IsTheOnlyDate`.
+
+**CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails**: With
+`SOURCE_DATE_EPOCH=1700000000` and `--creation-date 2026-03-01T00:00:00Z` the file has the date of the option; with the
+variable alone it has the date of the variable; with `SOURCE_DATE_EPOCH=soon` and the option the run exits with code 1
+with the error of the variable and writes no file. This scenario is tested by
+`CompileCommand_Run_CreationDateOption_WinsOverSourceDateEpochButAnInvalidVariableStillFails`.
+
+**CompileCommand_Run_DeterminismOptions_GiveIdenticalBytesOnRepeat**: The same input with the three options compiled
+twice, with compressed streams, gives two files that are identical byte for byte. This scenario is tested by
+`CompileCommand_Run_DeterminismOptions_GiveIdenticalBytesOnRepeat`.
+
 **CompileCommand_Run_PageSizeOption_BeatsTheThemeOnlyWhenGiven**: Plain Markdown files are compiled with a `--theme`
 file that sets A5 pages, with and without `--page-size letter`; with the option the pages are US Letter and without it
 they are A5, confirming that the page size counts only when it was given. This scenario is tested by
@@ -477,6 +502,56 @@ metadata file keeps its content. This scenario is tested by
 theme) with a link to an anchor that does not exist is compiled without and with `--strict`; the first run writes a
 `Warning:` with code `PM0028` and the file, the second reports an `Error:` with that code, exits with 1, and writes no
 file. This scenario is tested by `CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten`.
+
+**CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing**: A plain Markdown file with raw HTML (`PM0003`,
+a warning) is compiled with `--severity PM0003=error`; standard error has an `Error:` line with the file, the line, and
+the code and no `Warning:` line, the command says that the file was not written because the compilation failed, the exit
+code is 1, and no file exists. `CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile` lowers the
+same finding with `pm0003=INFO`: an `Info:` line on standard output, nothing on standard error, exit code 0, and the
+file is written; `CompileCommand_Run_SeverityForAnotherCode_ChangesNothing` names `PM0035` for the same document and the
+warning is unchanged. These scenarios are tested by
+`CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing`,
+`CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile`, and
+`CompileCommand_Run_SeverityForAnotherCode_ChangesNothing`.
+
+**CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly**: A plain Markdown file with a link to a file
+outside the document (`PM0006`) is compiled with `--strict` (an `Error:` line, exit code 1, no file) and with
+`--strict --severity PM0006=warning` (a `Warning:` line, exit code 0, the file is written).
+`CompileCommand_Run_StrictWithSeverityError_RaisesWhatStrictLeavesAWarning` compiles raw HTML with `--strict` (a
+warning, exit code 0) and with `--strict --severity PM0003=error` (an `Error:` line, exit code 1, no file), and
+`CompileCommand_Run_SeverityRepeated_LastEntryForTheCodeWins` gives `PM0003=error` and then `PM0003=info` (information,
+exit code 0). These scenarios are tested by `CompileCommand_Run_StrictWithSeverityWarning_LowersTheNamedCodeOnly`,
+`CompileCommand_Run_StrictWithSeverityError_RaisesWhatStrictLeavesAWarning`, and
+`CompileCommand_Run_SeverityRepeated_LastEntryForTheCodeWins`.
+
+**CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey**: A strict project whose `severity` key raises
+`PM0003` to an error and lowers `PM0006` to a warning is compiled alone (an `Error:` for `PM0003`, a `Warning:` for
+`PM0006`, exit code 1, no file) and with `--severity PM0003=warning --severity PM0006=error` (the two levels are
+reversed and the exit code is 1, no file). `CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile`
+compiles a strict project with a link that strict mode makes an error and `--severity PM0006=warning`: a warning,
+exit code 0, and the file is written. These scenarios are tested by
+`CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey` and
+`CompileCommand_Run_Project_StrictWithSeverityWarning_BuildsAndWritesTheFile`.
+
+**CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled**: A project with an unknown key
+(`PM0013`, a warning of the load) builds with exit code 0, and with `--severity PM0013=error` standard error has the
+`Error:` line with `PM0013` and the message that the project has errors and was not compiled, the exit code is 1, and no
+file exists. `CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered` gives a project with a missing input file and
+`--severity PM0012=info`: the `Error:` line with `PM0012` is still there, the exit code is 1, and no file exists. These
+scenarios are tested by `CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled` and
+`CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered`.
+
+**CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**: A project whose
+`severity` key lowers `PM0006` to information, over a document with a link to a file outside it, is compiled with
+`--strict`: standard error has the `Error:` line with `PM0006`, standard output has the `Info:` note `PM0057` that says
+`The project file sets PM0006 to info, but it stays error`, the exit code is 1, and no file exists: the file cannot
+lower a code, with or without `--strict`.
+`CompileCommand_Run_Project_ProjectFileLowering_IsRefusedWithoutStrictAndHostSeverityWorks` compiles the same project
+without `--strict` (a `Warning:` line with `PM0006`, the note `PM0057` that says
+`The project file sets PM0006 to info, but it stays warning`, exit code 0, the file is written), a project that is
+strict by its own `strict: true` (`Error:`, the note, exit code 1, no file), and the project with
+`--strict --severity PM0006=info` and with `--severity PM0006=info` alone (the host's own choice: information, exit code
+0, the file is written, no `PM0057`). These scenarios are tested by the two tests named.
 
 **CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter**: A plain Markdown file whose front matter sets
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
@@ -603,3 +678,50 @@ input by a bare name is compiled without the option, which reports the file as m
 outside the root, and the run has `--allow-root` for the folder of the project; the input is reported, the exit code is
 1, and no PDF file is written. This scenario is tested by
 `CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused`.
+
+**CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing**: `--output-dir` names an existing
+file; the run reports `--output-dir '...' must be a folder, but it is a file`, exits with code 1, writes no PDF file,
+and leaves the file as it was. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_IsAFile_SaysItMustBeAFolderAndWritesNothing`.
+
+**CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles**: An existing folder and a folder that does
+not exist yet are used as before and the PDF file is written in each. This scenario is tested by
+`CompileCommand_Run_OutputDirectory_ExistingAndMissingFolder_AreNotFiles`.
+
+**CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName**: `--output` with `{docnumber}` in its
+name is used with Markdown files and with a project; each run reports the warning `PM0054` that suggests the `output`
+of the project and `--output-dir`, exits with code 0, and writes the file with the braces in its name. This scenario is
+tested by `CompileCommand_Run_LiteralOutputWithFieldSyntax_WarnsAndWritesTheLiteralName`.
+
+**CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint**: A plain name, a lone brace, empty braces, and braces
+that hold a space give no `PM0054`. This scenario is tested by
+`CompileCommand_Run_LiteralOutputWithoutFieldSyntax_GivesNoHint`.
+
+**CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt**: With `--strict` the hint is still a
+warning and the run exits with code 0; `--severity PM0054=error` makes it an error, exits with code 1, and writes no
+file; `--severity PM0054=info` prints it as a note. This scenario is tested by
+`CompileCommand_Run_LiteralOutputHint_StrictKeepsItAWarningAndSeverityChangesIt`.
+
+**CompileCommand_Run_MarkdownThatMixesUtf8AndUtf16_WarnsAndStillWritesThePdf** (`PrintMark-CompileCommand-TextInputs`):
+The Markdown file of the issue (UTF-8 with a byte order mark, then UTF-16LE) is read by the library, and the run prints
+a warning `report.md:2: PM0055` with the byte offset and the UTF-16LE hint on the error channel, exits with code 0, and
+writes the PDF file. This scenario is tested by
+`CompileCommand_Run_MarkdownThatMixesUtf8AndUtf16_WarnsAndStillWritesThePdf`.
+
+**CompileCommand_Run_StrictMakesTheEncodingWarningAnErrorAndSeverityOverridesIt**: With `--strict` the warning is an
+error, the run exits with code 1 and writes no file (for Markdown files and for a project); `--severity PM0055=info`
+beats `--strict` and prints a note with exit code 0; `--severity PM0055=error` fails a run that is not strict. This
+scenario is tested by `CompileCommand_Run_StrictMakesTheEncodingWarningAnErrorAndSeverityOverridesIt`.
+
+**CompileCommand_Run_NulOrInvalidByte_IsReportedAtItsLineInStrictMode**: A NUL byte and a lone invalid byte on line 3
+are reported as `a.md:3: PM0055` with the byte offset, and fail a strict run. This scenario is tested by
+`CompileCommand_Run_NulOrInvalidByte_IsReportedAtItsLineInStrictMode`.
+
+**CompileCommand_Run_Utf16WithAByteOrderMark_IsConvertedWithANote**: UTF-16LE and UTF-16BE files with a byte order mark
+are converted: the run prints the note `PM0056` on the output channel, exits with code 0 also with `--strict`, and
+writes the PDF file. This scenario is tested by `CompileCommand_Run_Utf16WithAByteOrderMark_IsConvertedWithANote`.
+
+**CompileCommand_Run_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndFailsAStrictRun**: A fence on line 3 that includes
+the log of the issue is reported as `guide.md:3: PM0055: The included file 'build.log' ...` (a warning, exit code 0,
+PDF file written) and fails a strict run with no PDF file. This scenario is tested by
+`CompileCommand_Run_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndFailsAStrictRun`.

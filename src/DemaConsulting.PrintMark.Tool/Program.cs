@@ -225,6 +225,8 @@ internal static class Program
         PrintOption(context, "--language <tag>", "Document language tag (default: en-US)");
         PrintOption(context, "--meta <key=value>", "Set a metadata value, key may be a path such as author.0.name (repeatable)");
         PrintOption(context, "--strict", "Broken links, missing images, project and theme warnings, PDF/A findings become errors");
+        PrintOption(context, "--severity <CODE=level>", "Set the level of one diagnostic code: info, warning, or error (repeatable);",
+            "beats --strict for that code, so PM0035=warning keeps it a warning");
         PrintOption(context, "--pandoc-base <base>", "Paths of a Pandoc defaults file: working (the default) or defaults-file;",
             "beats x-printmark.base");
         PrintOption(context, "--theme <file>", "A theme file, applied after the project themes (repeatable)");
@@ -236,6 +238,10 @@ internal static class Program
         PrintOption(context, "--attach-sources", "Embed the Markdown sources in the PDF as associated files; overrides the project");
         PrintOption(context, "--system-fonts", "Draw characters that no bundled or theme font has with an installed font that",
             "may be embedded; the output then depends on this machine (default: off)");
+        PrintOption(context, "--creation-date <date>", "Creation date: 2026-03-01T12:00:00Z, with an offset, or 2026-03-01 (UTC);",
+            "beats SOURCE_DATE_EPOCH (default: none)");
+        PrintOption(context, "--modification-date <date>", "Modification date, same forms (default: the creation date)");
+        PrintOption(context, "--document-id <hex>", "The 32 hexadecimal digits of the permanent file identifier (default: from content)");
         context.WriteLine("");
         context.WriteLine("General options:");
         PrintOption(context, "-v, --version", "Display version information");

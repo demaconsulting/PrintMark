@@ -213,7 +213,7 @@ internal static class Validation
             if (exitCode == 0)
             {
                 // Read log content
-                var logContent = scratch.Scope.ReadAllText(logFile);
+                var logContent = ReadOwnLog(scratch.Scope, logFile);
 
                 // Verify version string is in log (version contains dots like 0.0.0)
                 var versionPattern = new System.Text.RegularExpressions.Regex(
@@ -286,7 +286,7 @@ internal static class Validation
             if (exitCode == 0)
             {
                 // Read log content
-                var logContent = scratch.Scope.ReadAllText(logFile);
+                var logContent = ReadOwnLog(scratch.Scope, logFile);
 
                 // Verify help text is in log: the usage line and the compile option that distinguishes this tool
                 if (logContent.Contains("Usage:") && logContent.Contains("--output"))
@@ -469,8 +469,19 @@ internal static class Validation
             exitCode = testContext.ExitCode;
         }
 
-        return (exitCode, pdfPath, scratch.Scope.FileExists(logPath) ? scratch.Scope.ReadAllText(logPath) : string.Empty);
+        return (exitCode, pdfPath, scratch.Scope.FileExists(logPath) ? ReadOwnLog(scratch.Scope, logPath) : string.Empty);
     }
+
+    /// <summary>
+    ///     Reads the log file that this run of the tool wrote itself. It is not an input of a document: the tool wrote it as
+    ///     UTF-8, so it is read without the decoder that reports input files that are not clean text.
+    /// </summary>
+    /// <param name="scope">The scope through which the file is read.</param>
+    /// <param name="path">The path of the log file.</param>
+    /// <returns>The text of the log.</returns>
+#pragma warning disable RS0030 // The banned text read is meant: the log is the tool's own output, not an input
+    private static string ReadOwnLog(Scope scope, string path) => scope.ReadAllText(path);
+#pragma warning restore RS0030
 
     /// <summary>
     ///     Tests whether a file exists and starts with the PDF signature.

@@ -52,6 +52,8 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 - `Title`, `Author`, and `Meta` (metadata values by dotted path such as `author.0.name`): the highest level of the
   metadata, see [[metadata]]. A digit segment is a list index (see *List indexes in Meta*).
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
+- `SeverityOverrides`: codes to levels; beats strict and a project's `severity`, which can only raise:
+  [[errors/severity]].
 - `Output`: the output path, used as written, without fields.
 - `OutputDirectory`: the folder for the file that the project's `output` names; see [[project/schema]].
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
@@ -60,16 +62,16 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   images are found in its `BaseFolder`, then on the resource path (or in its own `Resources` resolver, for assets held
   in memory). It can extend only `default`. A bad theme is a `PM0012` error of the load.
   `FromHostFile(host, path)` is a theme that the invoker chose: read through a host scope, it may extend files and
-  reads its assets from its own folder only; one it lacks is an error, never taken from the content.
+  reads its assets from its own folder only; a missing one is an error.
 
-`ConfigurationFiles` lists the project and theme files that were read, for information. To keep an output from
+`ConfigurationFiles` lists the project and theme files that were read. To keep an output from
 replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadLog` and `CompileOptions.ReadLog`, and
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
-`CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
-the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts as the last resort for
-characters that no bundled font has; off by default; see [[theme/typography]]). They win over the project and the
-themes. Plain Markdown compiled without a project takes its themes in `CompileOptions.Themes`, below the page size,
+`CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the dates and the
+document ID ([[project/determinism]]), the PDF/A level, attached sources, and `UseSystemFonts`
+(installed fonts; off by default; see [[theme/typography]]). They win over the project and the themes.
+Plain Markdown compiled without a project takes its themes in `CompileOptions.Themes`, below the page size,
 justification, and numbering options; a project ignores them.
 
 ## Resources and memory
@@ -79,8 +81,7 @@ project file and a content scope for what it names. Plain Markdown sources read 
 through `CompileOptions.Resources`, which is any resolver of
 DemaConsulting.FileScope: a `Scope` with its roots and link mode as the policy, or a `MemoryResources` that holds files
 in memory. With the Markdown as `MarkdownSource` values, the resources in memory, and the PDF as a stream or bytes, no
-file is read or written. A `MemoryResources`
-on top of a scope (`memory.Overlay(scope)`) serves some files from memory and the rest from the scope.
+file is read or written. `memory.Overlay(scope)` serves some files from memory and the rest from the scope.
 `CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default). See [[files]] for what a picture
 may read.
 
@@ -101,14 +102,13 @@ The entries of `Meta` apply in the order of the dictionary, so an entry sees the
 
 ## Results and errors
 
-`Load` and `LoadFiles` never throw for the contents of a file: every problem is a diagnostic of the project. Check
-`HasErrors` before compiling, because compiling a project that has errors throws `InvalidOperationException`. The result
-carries the diagnostics of the load first and then those of the compilation, see [[errors]]. Without a path
-argument, `Compile` writes to the resolved output path of the project, and fails when there is none.
+`Load` and `LoadFiles` never throw for the contents of a file: every problem is a diagnostic. Check `HasErrors` before
+compiling, which throws `InvalidOperationException` otherwise. The result has the diagnostics of the load, then those
+of the compilation, see [[errors]]; match on `Code` with the `DiagnosticCodes` constants (`DiagnosticCatalog`
+describes each). Without a path, `Compile` writes to the project's resolved output path, and fails when it has none.
 
 ## Cancellation and progress
 
 Overloads add a `CancellationToken` (`Load(scope, path, null, token)`, `Compile(sources, stream, null, token)`) and an
 `IProgress<CompileProgress>`; the earlier signatures stay. A cancelled call throws `OperationCanceledException` and
-writes nothing. `Report` runs synchronously; a `Progress<T>` handler runs later, so pass a synchronous `IProgress<T>` to
-cancel at an exact boundary.
+writes nothing. A `Progress<T>` handler runs later, so pass a synchronous `IProgress<T>` to cancel at an exact boundary.

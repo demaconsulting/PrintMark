@@ -26,6 +26,7 @@ package PrintMarkLibrary {
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryDeterminismTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPictureOptionsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMathTests.cs",

@@ -17,6 +17,86 @@ This build notes report covers:
 - Changes and new features implemented
 - Bugs fixed in this release
 
+## Changes in 0.3.0
+
+- The diagnostic codes are now a public, stable part of the library (issue #121). `DiagnosticCodes` was an internal
+  class, so a program had to write the text of a code. It is now a public static class with one constant for each code
+  (`DiagnosticCodes.UnsupportedLinkTarget` is `"PM0006"`), under a promise that a code is never renumbered, never
+  reused for another kind of problem, and never removed: a retired code (`PM0008`) stays defined and is marked
+  `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
+- New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
+  whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 54 codes in ordinal order. The catalog only
+  describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
+- The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
+  "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
+  strict project). Tests keep the card, the constants, and the catalog in agreement.
+- No PDF changes: every document that was built with 0.2.0 is byte for byte the same.
+- Severity overrides (issue #120): a host, a project file, or the command line can set the severity of single diagnostic
+  codes. `CompileOptions.SeverityOverrides` and `ProjectOverrides.SeverityOverrides` are dictionaries from code to
+  `DiagnosticSeverity`, a project file has a `severity` map (`severity: {PM0035: warning}`), and the tool has
+  `--severity CODE=level` (repeatable; `info`, `warning`, or `error`, in any letter case). An override beats strict mode
+  in both directions for the code it names (`--strict --severity PM0035=warning` keeps a missing glyph a warning, and
+  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. The `severity`
+  key of a project file is content, so it can only raise a code: it never lowers one below the level the code has, with
+  or without `--strict` (and the project's own `strict: true`), so a project cannot turn a broken link (`PM0006`) from a
+  warning into information, or from an error back into information. The refused entry is reported once as the new note
+  `PM0057` (information, never escalated), which names the code and the level that stays; only the host can lower the
+  code, with `--severity`, `ProjectOverrides`, or `CompileOptions`, which may set any code to any level (`--strict
+  --severity PM0006=info` works, and so does `--severity PM0006=info`). For one code the last layer that names it wins,
+  the project file only upwards: what the stage reports, the project file,
+  `ProjectOverrides` (the command line), then `CompileOptions`. An error of loading a project is never lowered by any of
+  them, because the project is not compiled; a load warning that is raised to an error makes the project have errors.
+  There is no level that hides a diagnostic. The library and the command line refuse a code that is not in
+  `DiagnosticCatalog`, and a project file only warns about one (`PM0012`). Without an override nothing changes: no
+  diagnostic, severity, exit code, or PDF is different. The new help card `errors/severity` describes it.
+- Determinism is documented and the fields that vary can be fixed (issue #122). `CompileOptions.ModificationDate`
+  (default: the creation date, as before) and `CompileOptions.DocumentId` (exactly 32 hexadecimal digits; it sets the
+  first part of the file identifier, and the second part stays derived from the content) join `CreationDate`, and the
+  tool has `--creation-date`, `--modification-date`, and `--document-id` (a date is `2026-03-01T12:00:00Z`, with an
+  offset, or `2026-03-01`; `--creation-date` beats `SOURCE_DATE_EPOCH`). A project file has no key for them. The
+  guarantee is now stated exactly, in the new help card `project/determinism` and in the user guide: the same bytes on
+  any machine and operating system for one PrintMark version (with the package versions it was built with) on one .NET
+  runtime, and across .NET runtimes when the streams are not compressed (`CompressStreams = false`); not across
+  PrintMark versions (the producer text carries the version), and not with `UseSystemFonts`. The tests pin the SHA-256
+  digest of an uncompressed file. Without the new options nothing changes: every document that was built with the
+  previous version is byte for byte the same.
+- Migration polish from the 0.2.0 check (issue #115); none of it changes a PDF:
+  - The user guide, the README, and the tool help card `project` now say that a shared project outside the
+    working folder and the folders of the named files is refused with `--file-access within` and no `--allow-root`, and
+    give the fix (`--allow-root docs`, or run from the repository root).
+  - A `--log` that turns out to be a file that the run read is found only at the end of the run. The error now says that
+    the PDF file was written and only the log was refused (`The PDF file '...' was written, but the log file '...' was
+    not written because it is a file that the run read`); the exit code is still 1. The refused log is not kept in a
+    temporary file, because the file access library does not say where its temporary file is; the entries are on the
+    console.
+  - New code `PM0054` (a warning that strict mode does not escalate), reported by the tool when the literal `--output`
+    has field syntax such as `{docnumber}.pdf`. The file is still written as given; the message suggests the `output`
+    of the project and `--output-dir`. `--severity PM0054=...` applies to it. It is the first code that the tool and
+    not the library reports, and it is added at the end of `DiagnosticCatalog` (so the catalog then had 51 codes).
+  - An `--output-dir` that is an existing file is now an error that says so (`must be a folder, but it is a file`),
+    before anything is read or written.
+  - A collection can add typed `files` of its own next to `project` in an `x-printmark` frame (for example a listing
+    with `as: code`). They are added after the input files to the part of the shared project that lists
+    `${input-files}`; their paths are relative to the defaults file. Any other key beside `project` is still an error.
+- Text inputs that are not valid UTF-8 are reported (issue #126). Every input that PrintMark reads as text (a Markdown
+  file and its front matter, a metadata file, a project file, a theme file, a code or text file that a project lists,
+  and the file of a fenced `include=`) goes through one decoder. A file that is not valid UTF-8, has a NUL byte or
+  another control character below U+0020 (tab, line feed, carriage return, and form feed are text), or mixes encodings
+  (for example UTF-8 text followed by the UTF-16LE text that Windows PowerShell 5.1 appends with `>>`) is the new
+  warning `PM0055`, an error with `--strict`, that names the file, the line, and the byte offset of the first offending
+  byte, with a hint such as "the text looks like UTF-16LE (alternating NUL bytes)". A fenced `include=` is reported at
+  the file and the line of the fence and names the included file. A file that starts with a UTF-16 or UTF-32 byte order
+  mark and is clean text in that encoding is read correctly and reported as the new note `PM0056` (never an error); the
+  mark decides the encoding, so a file that starts with a UTF-32LE mark and ends in the middle of a unit is `PM0055` for
+  UTF-32LE (the incomplete unit, with its byte offset), not text in UTF-16LE. The PDF file is still made as before
+  (U+FFFD for an invalid byte; a NUL or control character is kept as read), so a build that is not strict only sees a
+  new warning. `--severity PM0055=...` and `PM0056=...` apply as to any code. Text that is valid UTF-8 but was decoded
+  with the wrong code page earlier (`âœ“` for a check mark) cannot be told from correct text and is not reported. The
+  two codes are added at the end of `DiagnosticCatalog`, which then had 53 codes. The library project and the tool
+  project refuse a direct text read or decode at build time (`src/BannedSymbols.Text.txt`), so that no input can skip
+  the check.
+
 ## Behavior Changes in 0.2.0
 
 PrintMark now reads every YAML input with SharpYaml instead of YamlDotNet: project files (`printmark.yaml`), themes,

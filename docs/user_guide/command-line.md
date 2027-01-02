@@ -65,20 +65,24 @@ instead (see *Output Name and Output Folder* in *Project Files*). A project file
 | `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
-braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
-Files*; `--output-dir` puts that file in a folder of your choice, see *Output Name and Output Folder* in *Project
-Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
-only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
-`--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
-as well. The themes layer in
-the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so `--file-access` and
-`--allow-root` do not apply to it, and the fonts and images that it names are read from its own folder only, see *Host
-Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid is an error, and a key
-that PrintMark does not know is a warning that names the file and the line (an error with `--strict`).
+braces. When the value has field syntax such as `{docnumber}.pdf`, the tool says so with the warning `PM0054` (it still
+writes the file with the braces in its name; strict mode does not make it an error, and `--severity PM0054=error` does):
+name the file with `output` in the project, which is a template, and choose the folder with `--output-dir`. The `output`
+key of a project is a template that is written relative to the project folder instead, see *Project Files*;
+`--output-dir` puts that file in a folder of your choice, see *Output Name and Output Folder* in *Project Files*.
+`--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file only (a
+native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more `--theme` files
+turn a list of Markdown files into a project of one content part, so the theme layering applies to them as well. The
+themes layer in the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your choice, so
+`--file-access` and `--allow-root` do not apply to it, and the fonts and images that it names are read from its own
+folder only, see *Host Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is not valid
+is an error, and a key that PrintMark does not know is a warning that names the file and the line (an error with
+`--strict`).
 
 `--output-dir` always names a file through a project, so it needs a project file whose `output` is set: for Markdown
 files on the command line (which have no project) it is a usage error, and for a project without `output` it is an error
-that names the missing `output`; use `--output <file.pdf>` instead in both cases.
+that names the missing `output`; use `--output <file.pdf>` instead in both cases. The folder must be a folder: a path
+that is an existing file is an error (`--output-dir '...' must be a folder, but it is a file`), and nothing is written.
 
 ## Options That Set Document Values
 
@@ -121,13 +125,14 @@ folder and extension (`docs/guide.md` gives `guide`), then `Untitled`.
 | `--justify` | Justifies the body text; overrides every theme |
 | `--number-headings` | Numbers the headings 1, 1.1, 1.1.1, and so on; overrides the project and the theme |
 | `--strict` | Makes unresolved links and loader warnings errors, see below |
+| `--severity <CODE=level>` | Sets the level of one code (`info`, `warning`, `error`); beats `--strict` and the file |
 
 The first three are the highest level of the theme precedence, above the project and its theme files, so a build can
 always force them from the command line, and no project key or theme overrides them. Page templates other than
 `default` inherit the size of `default` unless they set their own `size`. See *Themes* for the precedence.
 
-`--strict` and `--meta` work for plain Markdown files as well as for a project: you need neither a project file nor a
-theme to use them.
+`--strict`, `--severity`, and `--meta` work for plain Markdown files as well as for a project: you need neither a
+project file nor a theme to use them.
 
 ### Strict Mode
 
@@ -172,6 +177,30 @@ the pages are laid out stay warnings, because they depend on the content of the 
 (`PM0003`, `PM0004`), and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF
 file is written.
 
+### Severity Overrides
+
+`--severity CODE=level` sets the level of one diagnostic code, and it is repeatable. The level is `info`, `warning`, or
+`error`, and the code and the level may be written in any letter case (`--severity pm0035=Warning`); a later option for
+the same code wins. It beats `--strict` for the code it names, in both directions, and every other code follows
+`--strict` as before:
+
+```shell
+# A missing glyph stays a warning in a strict build; every other strict finding still fails it
+printmark guide.md --output guide.pdf --strict --severity PM0035=warning
+
+# A broken word in a table fails the build, with or without --strict
+printmark guide.md --output guide.pdf --severity PM0027=error
+```
+
+The `severity` key of a project file sets levels too, and `--severity` wins over it. The key is content, so it can only
+raise a code, never lower one below the level that the code has, with or without `--strict` (`severity: {PM0006: info}`
+leaves a broken link a warning, or an error with `--strict`, and the information `PM0057` says so), while
+`--severity PM0006=info`, with or without `--strict`, is your own choice and works. The option works for plain
+Markdown files as well as for a project. The exit code, the `Error:`, `Warning:`, or `Info:` prefix, and whether the PDF
+file is written follow the final level. An error found while a project is loaded is never lowered; a warning of loading
+that is raised to `error` makes the project have errors, so it is not compiled. A code that is not defined, a level
+that is none of the three words, or a value without `=` is an `Error:` before any file is read. See *Diagnostics*.
+
 ## Options That Choose the PDF Variant
 
 | Option | Meaning |
@@ -181,6 +210,20 @@ file is written.
 
 Without `--pdfa`, the file follows the `pdfa` key of the project, and has no PDF/A identification when the project says
 nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, Revisions, and Attachments*.
+
+## Options That Fix the Dates and the Identifier
+
+| Option | Meaning |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `--creation-date <date>` | The creation date of the PDF file; beats `SOURCE_DATE_EPOCH` |
+| `--modification-date <date>` | The modification date; the creation date when not given |
+| `--document-id <hex>` | First part of the file identifier: 32 hexadecimal digits; from the content when not given |
+
+A date is `2026-03-01T12:00:00Z` (UTC), `2026-03-01T12:00:00+01:00` (with an offset, which is kept), or `2026-03-01`
+(midnight UTC), to the whole second; any other form, including a time without an offset and a fraction of a second, is
+an `Error:` before any file is read. The identifier is exactly 32 hexadecimal digits in either case. A modification date
+needs no creation date. The options work for Markdown files and for a project alike; a project has no key for them,
+because they belong to one build, not to the document. See *Reproducible Output*.
 
 ## Option That Uses Installed Fonts
 
@@ -230,9 +273,11 @@ FileScope; the values `any`, `roots`, and `no-symlinks` of an earlier version, a
 (`roots,no-symlinks` and `no-symlinks,roots`), are refused with the value to write instead (`block` for both comma
 forms). They confine the content of a document and not the files that you chose for the run (`--theme`, `--project`,
 `--output`, `--output-dir`, `--log`, and `--results`), and they do not change how diagrams are drawn (vector graphics in
-every mode). The order of the actions is fixed: `--version`, when all arguments are valid, prints only the version and
-skips everything else. Without it, the tool prints its banner and then handles the first of `--help`, `--validate`, or
-the compilation.
+every mode). With `within` or `block`, a shared project that a Pandoc defaults file names outside the working folder and
+the folders of the files that you name is refused unless its folder is a root: run from the repository root or add
+`--allow-root docs`, see *A Shared Project Outside the Working Folder* in *Paths and File Access*. The order of the
+actions is fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without
+it, the tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 
 ## Messages and Diagnostics
 
@@ -273,16 +318,22 @@ a mistake that you can correct.
 
 ## Reproducible Output
 
-The environment variable `SOURCE_DATE_EPOCH`, in whole seconds since 1970-01-01 UTC from 0 to 253402300799, sets the
-creation date of the PDF file, so that a rebuild of a documentation set gives the same files:
+The same input files and options give the same file on one PrintMark version and .NET runtime, on any machine. Three
+options fix what would otherwise vary, and the environment variable `SOURCE_DATE_EPOCH` is the older way to set the
+creation date:
 
 ```bash
+printmark guide.md --output guide.pdf --creation-date 2026-03-01T12:00:00Z --document-id 0123456789abcdef0123456789abcdef
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
 ```
 
-Without the variable, or when it is empty, the file has no creation date, and the same input always gives the same
-bytes on one .NET runtime. Any other value is an error. With PDF/A or attachments, the date comes from the
-variable, else from the `date` metadata, else it is 1970-01-01 (`PM0033`). See *PDF Output*.
+The variable, in whole seconds since 1970-01-01 UTC from 0 to 253402300799, sets the creation date of the PDF file, so
+that a rebuild of a documentation set gives the same files. `--creation-date` beats it, but an invalid value of the
+variable is still an error. Without either, or when the variable is empty, the file has no creation date, and the same
+input always gives the same bytes on one .NET runtime. Any other value of the variable is an error. With PDF/A or
+attachments, the date comes from `--creation-date`, else the variable, else the `date` metadata, else it is 1970-01-01
+(`PM0033`). The guarantee across .NET runtimes, PrintMark versions, and fonts is in *PDF Output*, and the help topic
+`project/determinism` says the same.
 
 ## Built-in Help
 
@@ -357,9 +408,14 @@ read: an input file, the project file, a theme file (a file that a theme extends
 an include, a picture, the data of a diagram, a font, or a file that the project names. A path that the command line
 names is refused with `Failed to open log file` before anything is created; any other file is found when the run ends:
 the log is then not written, the file is left as it was, and the tool reports
-`The log file '...' was not written because it is a file that the run read` and exits with code 1. A run with a project
-or a theme that ends before the project is loaded (a usage error, a missing project) cannot know the files that the
-project names, so it does not replace an existing file with its log. They combine:
+`The log file '...' was not written because it is a file that the run read` and exits with code 1. When that is found
+after the PDF file was written, which is the usual case for a file that the document reads, the message says which file
+succeeded:
+`The PDF file 'guide.pdf' was written, but the log file '...' was not written because it is a file that the run read; the log entries are on the console, so choose another --log path`.
+The PDF is complete and kept and only the log was refused; the refused log is not kept in a temporary file, so take the
+entries from the console, or run again with another `--log` path. A run with a project or a theme that ends before the
+project is loaded (a usage error, a missing project) cannot know the files that the project names, so it does not
+replace an existing file with its log. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log

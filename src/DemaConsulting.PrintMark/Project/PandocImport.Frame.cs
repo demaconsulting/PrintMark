@@ -32,7 +32,9 @@ internal sealed record PandocInputs(
 ///         (<c>theme</c>, <c>overrides</c>, <c>parts</c>, <c>page-runs</c>, <c>metadata</c>, <c>output</c>, ...), read by
 ///         <see cref="ProjectFile.Parse"/> from a synthetic root so that schema, errors, and line numbers are those of a
 ///         project file; its paths are relative to the folder of the defaults file. <c>project</c> and the native keys
-///         cannot be combined.
+///         cannot be combined, except <c>files</c>: the typed entries of the <c>files</c> of the frame are added, after the
+///         input files, to the part of the shared project that lists <c>${input-files}</c>, and their paths are relative
+///         to the folder of the defaults file (whatever <c>base</c> is).
 ///     </para>
 ///     <para>
 ///         <b>Where the input goes.</b> The text <c>${input-files}</c> as an entry of the <c>files</c> of one content part
@@ -136,9 +138,11 @@ internal static partial class PandocImport
         var native = frame.Entries.Where(entry => !ReservedFrameKeys.Contains(entry.Key)).ToList();
         if (frame.Find("project") is { } projectEntry)
         {
-            if (native.Count > 0)
+            // Only the files of the frame can be added to a shared project: the rest of the keys belong in that file
+            var foreign = native.Where(entry => entry.Key != "files").ToList();
+            if (foreign.Count > 0)
             {
-                binder.Error(native[0].Value, $"'{FrameKey}.project' names a project file and cannot be combined with the project keys of the frame ('{native[0].Key}'); write the keys in that file.");
+                binder.Error(foreign[0].Value, $"'{FrameKey}.project' names a project file and cannot be combined with the project keys of the frame ('{foreign[0].Key}'), except 'files'; write the keys in that file.");
                 return null;
             }
 
@@ -159,7 +163,8 @@ internal static partial class PandocImport
                 return null;
             }
 
-            return loadProject(resolved);
+            var shared = loadProject(resolved);
+            return shared is not null && native.Count > 0 ? WithFrameFiles(shared, native[0], fileFolder, binder) : shared;
         }
 
         var version = new YamlScalar(frame.Source, frame.Line, frame.Column, "1", true);
@@ -167,6 +172,55 @@ internal static partial class PandocImport
         entries.AddRange(native);
         var inline = ProjectFile.Parse(new YamlMap(frame.Source, frame.Line, frame.Column, entries), path, diagnostics, frame: true);
         return inline is null ? null : inline with { LinkRootFolder = baseFolder };
+    }
+
+    /// <summary>
+    ///     Adds the <c>files</c> of the frame to the part of a shared project that lists <c>${input-files}</c>, after the
+    ///     input files.
+    /// </summary>
+    /// <param name="shared">The shared project that <c>project</c> names.</param>
+    /// <param name="files">The <c>files</c> entry of the frame.</param>
+    /// <param name="fileFolder">The folder of the defaults file, which the paths are relative to.</param>
+    /// <param name="binder">The binder that reports.</param>
+    /// <returns>The project with the files added, or <see langword="null"/> after a problem.</returns>
+    /// <remarks>
+    ///     The entries are typed like those of a native part (<c>as</c>, <c>lines</c>, <c>caption</c>, ...). The shared
+    ///     project needs exactly one content part with the token; more than one is reported by <see cref="Merge"/>. A path
+    ///     that the part lists already is reported with the other duplicates at the load of the project.
+    /// </remarks>
+    private static ProjectFile? WithFrameFiles(ProjectFile shared, YamlEntry files, string fileFolder, YamlBinder binder)
+    {
+        var token = ProjectFile.InputFilesToken;
+        var (paths, entries) = ProjectFile.ReadFileEntries(files.Value, $"'{FrameKey}.files'", binder, fileFolder, frame: true);
+        if (paths.Contains(token))
+        {
+            binder.Error(files.Value, $"'{FrameKey}.files' is added to the part of the project that lists '{token}', so it cannot list '{token}' itself.");
+            return null;
+        }
+
+        var receivers = shared.Parts.Where(part => part.Kind == PartKind.Content && part.Sources.Contains(token)).ToList();
+        if (receivers.Count == 0)
+        {
+            binder.Error(files.Value, $"The 'files' of '{FrameKey}' are added to the part of the project that lists '{token}', and the project has none.");
+            return null;
+        }
+
+        if (paths.Count == 0 || receivers.Count > 1)
+        {
+            return shared;
+        }
+
+        var receiver = receivers[0];
+        var merged = new Dictionary<string, FileEntry>(receiver.Entries ?? new Dictionary<string, FileEntry>(), StringComparer.Ordinal);
+        foreach (var (path, entry) in entries)
+        {
+            merged.TryAdd(path, entry);
+        }
+
+        return shared with
+        {
+            Parts = [.. shared.Parts.Select(part => ReferenceEquals(part, receiver) ? part with { Sources = [.. part.Sources, .. paths], Entries = merged } : part)]
+        };
     }
 
     /// <summary>

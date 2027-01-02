@@ -1450,6 +1450,140 @@ sections:
             tests:
               - PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique
 
+          - id: PrintMark-Compiler-DiagnosticCodesPublic
+            title: >-
+              The Compiler shall publish every diagnostic code as a public constant of DiagnosticCodes, and shall never
+              renumber a released code, reuse it for another kind of problem, or remove it; a code that is no longer
+              reported stays defined and is marked obsolete.
+            justification: |
+              A host that matches on a code must name it without writing its text, and must be able to rely on the code
+              keeping its meaning from release to release. A test that pins the released codes, their names, and their
+              default severities makes the promise executable: a renumbered, renamed, or reclassified code fails it.
+            tests:
+              - DiagnosticCatalog_PublicSurface_IsPublic
+              - DiagnosticCatalog_ReleasedCodes_AreNeverRenumberedRenamedOrReclassified
+              - DiagnosticCatalog_All_EntriesAreWellFormed
+
+          - id: PrintMark-Compiler-DiagnosticCatalog
+            title: >-
+              The Compiler shall list every diagnostic code, retired codes included, in an immutable DiagnosticCatalog,
+              in ordinal order, with the name of its constant, its usual severity, whether strict mode makes its
+              warnings errors, and a one-line meaning, and shall find the entry of a code by ordinal comparison without
+              throwing for an unknown code. A code that the command-line tool reports (PM0054, added in 0.3.0) is in the
+              catalog like any other, and so are the codes for text inputs (the warning PM0055 that strict mode makes an
+              error and the note PM0056, added in 0.3.0) and the note PM0057 that a project file gets when its severity
+              map asked to lower a code below the level that it has (added in 0.3.0; strict mode never
+              makes it an error).
+            justification: |
+              Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
+              catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
+              strict mode that disagrees with the strict step of the layout stage fails a test.
+            tests:
+              - DiagnosticCatalog_All_ListsExactlyTheConstantsOfDiagnosticCodes
+              - DiagnosticCatalog_All_IsOrderedAndReadOnly
+              - DiagnosticCatalog_Find_KnownAndUnknownCodes
+              - DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep
+              - DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate
+              - DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint
+              - DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd
+
+          - id: PrintMark-Compiler-DiagnosticCodesEmitted
+            title: >-
+              The Compiler shall report only diagnostic codes that are in the DiagnosticCatalog, in every stage.
+            justification: |
+              A code that is reported but not defined is a code that a host cannot name and that the help does not
+              explain; compiling documents and projects that cause many kinds of problem proves that every stage uses
+              the defined codes.
+            tests:
+              - DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog
+              - DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog
+
+          - id: PrintMark-Compiler-SeverityPolicy
+            title: >-
+              The Compiler shall apply per-code severity overrides in one pure final pass over the finished diagnostics:
+              a diagnostic of a code that the host names gets the asked severity whatever strict mode made of it, a code
+              that only the content (the severity key of a project file) names gets the asked severity only when it is
+              higher than the level that the stage gave (strict mode included, so never below an error of loading), each
+              code whose lowering was refused is reported once as the note PM0057 (at the end, at the project file, at
+              the level that the host gives that code), every other diagnostic is returned as it is, the order, the
+              number, and every field but the severity stay as they were, applying twice gives the same result, and in
+              the load stage an error is never lowered while a warning or a note can be raised to an error.
+            justification: |
+              Strict mode is applied in four places (the load, the layout, the PDF/A check, and the links), so an
+              override has to come after all of them to beat each one, and no producer should know about overrides. A
+              pure function is tested by a matrix of strict and override combinations, and the load-stage rule keeps
+              a project whose model is missing from being compiled. The host chooses what the build tolerates, so the
+              content of the project, which the host did not write, can only raise a level and never lower it.
+            tests:
+              - SeverityPolicy_Apply_NamedCode_GetsTheAskedSeverityAndKeepsTheOtherFields
+              - SeverityPolicy_Apply_OtherCodes_StayAsReportedInTheSameOrder
+              - SeverityPolicy_Apply_NoOverrides_ReturnsACopyWithTheSameDiagnostics
+              - SeverityPolicy_Apply_IsIdempotent
+              - SeverityPolicy_Apply_LoadStage_ErrorIsNeverLowered
+              - SeverityPolicy_Apply_LoadStage_WarningAndNoteCanBeRaisedToError
+              - SeverityPolicy_Apply_CompileStage_ErrorCanBeLowered
+              - SeverityPolicy_Settle_Content_MayOnlyRaise
+              - SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote
+              - SeverityPolicy_Settle_LoadStage_ContentOnlyRaisesWithAndWithoutStrict
+              - SeverityPolicy_Settle_LoadStage_ContentRaiseIsApplied
+              - SeverityPolicy_Layered_UpperWinsForTheSameCodeAndNeitherMapChanges
+              - SeverityPolicy_Layered_EmptySide_GivesTheOtherMap
+
+          - id: PrintMark-Compiler-SeverityOverrides
+            title: >-
+              The Compiler shall apply CompileOptions.SeverityOverrides to every diagnostic of a compilation, of plain
+              sources and of a loaded project, above the overrides of the project and the severity key of its file, so
+              that the result, its Success, and the severity of each diagnostic follow the final level, an override
+              beats strict mode for its code in both directions, the fallback that was applied stays, a project
+              applies its own overrides to its compilation, and the overrides are copied when set; and it shall keep
+              the rule that the severity key of the project file can only raise a severity when it compiles a project
+              (with or without the host's strict mode, and with the strict key of the file), so that the file cannot
+              lower a code below the level that the stage gave it (the refusal is one PM0057 note, not repeated when the
+              load reported it), while the overrides of the host (ProjectOverrides and CompileOptions) can lower it.
+            justification: |
+              A host that compiles plain sources has no strict switch and a host that loads a project has strict mode;
+              both need to decide single codes, and the decision must reach the result that the host reads. The
+              fallback (the question mark, the broken word) is what makes the document complete, so an override changes
+              the level only. Without the rule a project file could switch off the check that the host required: a
+              broken link (PM0006) that is a warning, or an error under strict mode, set to information by the file,
+              would give a successful build and a PDF.
+            tests:
+              - PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode
+              - PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback
+              - PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideLowersWhatStrictRaised
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_MissingGlyphWarning_KeepsSuccessAndOthersFollowStrict
+              - PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideRaisesWhatStrictLeavesAWarning
+              - PrintMarkCompiler_SeverityOverrides_Layers_LastLayerThatNamesTheCodeWins
+              - PrintMarkCompiler_SeverityOverrides_LoadedProject_AppliesItsOverridesToTheCompilation
+              - PrintMarkCompiler_SeverityOverrides_CompileOptions_RaiseAWarningOfTheLoad
+              - PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet
+              - PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread
+              - PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileLowering_KeepsTheLevel
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaising_WithAndWithoutOwnStrict_Raises
+              - PrintMarkCompiler_SeverityRaiseOnly_HostOverride_LowersAndNothingIsRefused
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaisingUnderHostStrict_Raises
+              - PrintMarkCompiler_SeverityRaiseOnly_CodeThatStrictLeavesAWarning_StaysAWarning
+
+          - id: PrintMark-Compiler-SeverityOverridesChecked
+            title: >-
+              The Compiler shall refuse, with an ArgumentException that names the options, a severity override of a code
+              that DiagnosticCatalog does not define (a retired code is defined) or of a severity that is not a defined
+              value, when the compiler is created or a project is loaded, and a null dictionary with an
+              ArgumentNullException.
+            justification: |
+              A typo in a code must not silently do nothing, because the host would believe that a code is tolerated
+              or enforced when it is not; the catalog is the list of every code, so it decides.
+            tests:
+              - PrintMarkCompiler_SeverityOverrides_UndefinedCode_ThrowsWhenTheCompilerIsCreated
+              - PrintMarkCompiler_SeverityOverrides_UndefinedSeverity_Throws
+              - PrintMarkCompiler_SeverityOverrides_NullDictionary_Throws
+              - PrintMarkProject_Load_UndefinedSeverityOverrideCode_Throws
+              - SeverityPolicy_Validated_UndefinedCode_IsRefused
+              - SeverityPolicy_Validated_ValidMap_IsACopyWithEveryEntry
+              - SeverityPolicy_Validated_RetiredCode_IsAccepted
+
           - id: PrintMark-Compiler-DiagnosticsOrder
             title: >-
               The Compiler shall report diagnostics in the order of the stages that found them.
@@ -1514,14 +1648,21 @@ sections:
 
           - id: PrintMark-Compiler-Deterministic
             title: >-
-              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime; the
-              output of different runtimes has the same decoded content but not necessarily the same bytes.
+              The Compiler shall give the same bytes for the same sources and options on the same .NET runtime and the
+              same library version, on every machine and operating system, and on different runtimes when the streams
+              are not compressed; with compressed streams the output of different runtimes has the same decoded content
+              but not necessarily the same bytes, and across library versions and with installed fonts no identical
+              bytes are promised.
             justification: |
               Reproducible output lets documents be rebuilt and compared. Runtimes can compress streams differently, so
-              only the content, not the compressed bytes, can be promised across runtimes.
+              with compression only the content, not the compressed bytes, can be promised across runtimes; without
+              compression nothing of the runtime is in the file, which a pinned digest of an uncompressed file checks.
             tests:
               - PrintMarkCompiler_CompileProject_UsesMetadataAndIsReproducible
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+              - PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest
+              - PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes
+              - PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes
 
           - id: PrintMark-Compiler-DeterministicThreads
             title: >-
@@ -1566,6 +1707,39 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven
               - PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock
+
+          - id: PrintMark-Compiler-ModificationDate
+            title: >-
+              The Compiler shall record `CompileOptions.ModificationDate` as the modification date in the information
+              dictionary and in the XMP metadata, to the whole second and with its offset, record the effective
+              creation date as the modification date when none is given, record a modification date without a creation
+              date alone, keep the file free of any PDF/A finding when the PDF/A level is set, and carry the option into
+              the compilation of a project.
+            justification: |
+              A host that seals documents may need a modification date that differs from the creation date; the default
+              keeps every file that was built before the option unchanged, and PDF/A requires the two places to agree.
+            tests:
+              - PrintMarkCompiler_Compile_ModificationDate_IsWrittenToInfoAndXmp
+              - PrintMarkCompiler_Compile_ModificationDate_DefaultsToCreationAndCanStandAlone
+              - PrintMarkCompiler_Compile_PdfAWithBothDatesAndId_HasNoPdfAFinding
+              - PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable
+
+          - id: PrintMark-Compiler-DocumentId
+            title: >-
+              The Compiler shall write `CompileOptions.DocumentId` (32 hexadecimal digits in either case) as the
+              permanent part of the file identifier and leave the changing part derived from the content, derive both
+              parts from the content when none is given, refuse a value that is not exactly 32 hexadecimal digits with
+              an ArgumentException that names the options when the compiler is created, and carry the option into the
+              compilation of a project.
+            justification: |
+              A stable identity across revisions of one document is what the permanent part of the file identifier is
+              for; exact hexadecimal digits involve no hidden transformation, and the check at creation reports the
+              mistake where it is made.
+            tests:
+              - PrintMarkCompiler_Compile_DocumentId_SetsThePermanentPartAndLeavesTheChangingPart
+              - PrintMarkCompiler_Compile_NoDocumentId_IsDerivedFromTheContent
+              - PrintMarkCompiler_New_InvalidDocumentId_ThrowsArgumentException
+              - PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable
 
           - id: PrintMark-Compiler-GeneratedTitleStyle
             title: >-
@@ -1935,3 +2109,60 @@ sections:
               every caller; the overrides and the token of the new overloads are both required for that reason.
             tests:
               - PrintMarkProject_Load_CallsWrittenForEarlierVersions_BindToTheEarlierOverloads
+
+          - id: PrintMark-Compiler-TextDecoder
+            title: >-
+              The Compiler shall decode the bytes of a text input with one decoder that reads UTF-8 with or without a
+              byte order mark, converts UTF-16 and UTF-32 text with a byte order mark (in either byte order) without
+              the mark, and reports as its first fault the line and the byte offset (a byte order mark counts) of the
+              first byte that is invalid in the encoding, a NUL byte or another C0 control character other than tab,
+              line feed, carriage return, and form feed, or a character cut off at the end, with a hint for UTF-16 text
+              with alternating NUL bytes (and its byte order), for other NUL bytes, and for a code page, while the text
+              has U+FFFD for each invalid byte and keeps a control character as it was read.
+            justification: |
+              The rules of what counts as clean text must be the same for every input, so they live in one place that
+              the tests exercise directly: the mix of UTF-8 and UTF-16LE that PowerShell 5.1 writes, a NUL byte, a lone
+              invalid byte, every byte order mark, and the whitespace controls that are text.
+            tests:
+              - TextDecoder_Decode_Utf8_IsCleanWithAndWithoutAByteOrderMark
+              - TextDecoder_Decode_EmptyFile_IsCleanEmptyText
+              - TextDecoder_Decode_ValidUtf8FromAWrongCodePage_IsNotReported
+              - TextDecoder_Decode_ControlCharacters_OnlyTheWhitespaceOnesAreText
+              - TextDecoder_Decode_NulByte_KeepsTheCharacterInTheText
+              - TextDecoder_Decode_LoneInvalidByte_IsReportedAtItsLineAndOffsetAndReplaced
+              - TextDecoder_Decode_CharacterCutOffAtTheEnd_IsReported
+              - TextDecoder_Decode_LineOfAFault_CountsEachKindOfLineBreakOnce
+              - TextDecoder_Decode_Utf8ThenUtf16Le_IsReportedWithAUtf16LeHint
+              - TextDecoder_Decode_Utf8ThenUtf16LeWithAMark_IsReportedAtTheMark
+              - TextDecoder_Decode_Utf16WithoutAMark_IsReportedWithTheByteOrder
+              - TextDecoder_Decode_ScatteredNulBytes_GetTheBinaryHint
+              - TextDecoder_Decode_EscapeCharacter_HasNoHint
+              - TextDecoder_Decode_WideTextWithAByteOrderMark_IsConverted
+              - TextDecoder_Decode_Utf16TextThatIsNotClean_IsReportedWithItsOffset
+              - TextDecoder_Decode_Utf32_ReportsAValueThatIsNotACharacter
+              - TextDecoder_Decode_WideTextCutOffInAUnit_IsReadInItsEncodingAndReportsTheUnit
+              - TextDecoder_Decode_Utf32LittleEndianMarkAlone_IsAnEmptyCleanFile
+              - TextDecoder_Decode_Utf16Fault_CountsTheLineOfTheUnits
+              - TextDecoder_ToDiagnostic_Fault_IsAWarningAtTheFileOrAtTheGivenPlace
+              - TextDecoder_Decode_Stream_MatchesTheBytes
+
+          - id: PrintMark-Compiler-TextSources
+            title: >-
+              The Compiler shall read a Markdown file (`MarkdownSource.FromFile` and `FromResource`) and a theme
+              (`ThemeSource.FromFile`, `FromStream`, and `FromHostFile`) through the decoder and report what it found
+              with the diagnostics of the compilation that uses the source: the warning PM0055 (a strict project makes
+              it an error) at the file and the line of the fault, or the note PM0056 for a converted file, in front of
+              the diagnostics of the parse; the text of a file that is not clean is still compiled, a severity override
+              for PM0055 or PM0056 applies like it does to any code, and a source made from a string reports nothing.
+            justification: |
+              A source that is read from a file is the place where the bytes are known; the text of the source cannot
+              carry them, so the factory keeps the finding and the compilation reports it, whatever scope or resolver
+              read the file.
+            tests:
+              - PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf
+              - PrintMarkCompiler_Compile_NulByteOrInvalidByte_IsReportedAtItsLine
+              - PrintMarkCompiler_Compile_WideFileWithAByteOrderMark_IsConvertedWithANote
+              - PrintMarkCompiler_Compile_MarkdownSourceFromAResolver_IsCheckedLikeAFile
+              - ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules
+              - ThemeSource_FromHostFile_IsDecodedAndStillApplies
+              - PrintMarkCompiler_Compile_SeverityOverrides_ApplyToTheTextCodes

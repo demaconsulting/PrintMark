@@ -25,7 +25,8 @@ In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
 of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a fence that
-includes a file and cannot be shown as asked (`PM0053`), a picture that lost its vector drawing and is drawn as pixels
+includes a file and cannot be shown as asked (`PM0053`), a text input that is not valid UTF-8 (`PM0055`), a picture that
+lost its vector drawing and is drawn as pixels
 (`PM0038`), an option of a picture that does nothing (`PM0044`), a character that no font has (`PM0035`), text that is
 clipped or a signer block that cannot be placed (`PM0022`), a cross-reference that cannot be resolved (`PM0039`,
 `PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a weight or slant that a style of the
@@ -39,7 +40,63 @@ because the name decides where the file goes. The other warnings that are found 
 stay warnings, and so do the notes (for example `PM0046`, an installed font that was used). See *Command-Line
 Reference*.
 
+### Severity Overrides
+
+Strict mode decides the severity of every code alike. To decide it for one code, set an override: the level of the code
+becomes `info`, `warning`, or `error`, for every diagnostic of that code, whatever strict mode made of it. On the
+command line, repeat `--severity CODE=level` (the code and the level in any letter case, the last entry for a code
+wins). In a project file, write a `severity` map (levels in lower case, as `info`, `warning`, or `error`); the map can
+only raise a code, and lowering is left to the host:
+
+```yaml
+printmark: 1
+strict: true
+severity: {PM0027: error}
+files: [guide.md]
+```
+
+A library host sets `ProjectOverrides.SeverityOverrides` for a loaded project and `CompileOptions.SeverityOverrides` for
+a compiler, see *Library Usage*. How an override combines with the other rules:
+
+- **Layers.** For one code the last layer that names it wins: what the stage reports (with `--strict`), the `severity`
+  key of the project file, `--severity` (`ProjectOverrides`), then `CompileOptions`. `--severity` and the options of a
+  library host are the host's choice and may set any level. The `severity` key of a file is content: it may only raise
+  a code (see the next item).
+- **A project file can only raise.** The file is content, and lowering is reserved for the host. The `severity` key
+  never takes a code below the level that the stage gives it, with or without `--strict` and with `strict: true` in the
+  file itself: `severity: {PM0006: info}` leaves a broken link a warning, and an error with `--strict` (the build fails
+  and writes no PDF file), and `severity: {PM0013: info}` leaves an unknown key a warning. The refused entry is reported
+  once as the information `PM0057`, which names the code and the level that stays. To accept the code, decide it in the
+  host with its own override: `--severity PM0006=info`, with or without `--strict`. The `strict: true` of the file
+  still raises as before.
+- **Against `--strict`.** An override beats strict mode in both directions, for the code it names only:
+  `--strict --severity PM0035=warning` keeps a missing glyph a warning, and `--severity PM0027=error` fails on a broken
+  word although `--strict` alone would not. Every other code follows `--strict` as before.
+- **Effect.** The exit code, the `Error:`, `Warning:`, and `Info:` prefix, and `CompileResult.Success` follow the final
+  level. Only the level changes: the question mark for a missing glyph and the broken word are still drawn.
+- **Errors of loading.** An error found while a project is loaded is never lowered, by the host or by the file, because
+  a project with an error is not compiled and the error may stand for a missing file; `--severity PM0012=info` leaves a
+  missing input an error, but it does lower a `PM0012` warning.
+- **Raising a load warning.** A warning or note of loading raised to `error` makes the project have errors: it is
+  reported, not compiled, and the exit code is 1.
+- **Unknown codes.** `--severity` and the library refuse a code that is not in the table below (a typo must not do
+  nothing). A project file may be written for another version, so an unknown code there is a `PM0012` warning (an error
+  in strict mode) and is ignored; a key that is not a code, or a level that is not one of the three words, is a `PM0012`
+  error.
+- **No hiding.** There is no level that hides a diagnostic: lower it to `info` and filter the output.
+
+An override is not part of a theme: a theme is about the look of the page, and a shared theme must not change what
+fails a build.
+
 ## The Codes
+
+The codes are stable: a code is never renumbered, never reused for another kind of problem, and never removed, so a
+script or a program can rely on it from release to release. A code that is no longer reported is retired (`PM0008`):
+its number stays taken, and the library keeps its constant, marked obsolete. A new code gets the next free number. The
+message of a diagnostic is not part of the promise and can be reworded, and so is the severity of one diagnostic (for
+example, strict mode turns a warning into an error), but the code of a kind of problem and its usual severity are not
+changed. A library host reads the codes from the constants of `DiagnosticCodes` (for example
+`DiagnosticCodes.UnsupportedLinkTarget` is `PM0006`) and the table below from `DiagnosticCatalog`, see *Library Usage*.
 
 | Code | Severity | Meaning |
 | -------- | ------------------ | ------------------------------------------------------------------------------- |
@@ -59,7 +116,7 @@ Reference*.
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value or is unknown in a signatory row; an error only in `output` |
 | `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width or alignment |
-| `PM0017` | Warning | A key belongs to a later release; it is ignored |
+| `PM0017` | Warning (Error, strict) | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
 | `PM0020` | Error | A theme or a page template extends itself, or too many themes deep |
@@ -93,6 +150,10 @@ Reference*.
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 | `PM0052` | Warning (Error, strict) | A theme style's weight or slant has no face; the nearest face is drawn |
 | `PM0053` | Warning (Error, strict) | A fence with `include=` is not shown as asked: file, body, `lines`, or language |
+| `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
+| `PM0055` | Warning (Error, strict) | A text is not valid UTF-8, has a NUL, or mixes encodings (0.3.0) |
+| `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
+| `PM0057` | Info | A project's `severity` tried to lower a code; the level stays (0.3.0) |
 
 ## What to Do
 
@@ -141,6 +202,40 @@ Reference*.
   are plain text. It is a warning, and an error in a strict build, so a listing that is not what it says fails the
   build. The same mistakes in the `files` of a project are `PM0012`, at the line of the entry, see *Typed Files* in
   *Project Files*.
+- `PM0055` is reported for a text input that is not clean UTF-8 text: a Markdown file (and its front matter), a
+  metadata file, a project file, a theme file, a code or text file that a project lists, or a file that a fence with
+  `include=` shows. The bytes are not valid UTF-8, the text has a NUL byte or another control character below U+0020
+  (tab, line feed, carriage return, and form feed are text), or the file mixes encodings, such as UTF-8 text followed
+  by UTF-16LE text. It is a warning, and an error in a strict build. The message names the file, the line, and the
+  byte offset of the first offending byte (counted from the start of the file, a byte order mark included), and says
+  what the bytes look like when the pattern is clear:
+
+  ```text
+  Warning: BuildInformation/tools_validate.md:3: PM0055: Input file 'BuildInformation/tools_validate.md' is not valid
+  UTF-8 text: it has a NUL byte at line 3, byte offset 142; the text looks like UTF-16LE (alternating NUL bytes). Save
+  the file as UTF-8.
+  ```
+
+  The usual cause is a script under Windows PowerShell 5.1 that wrote a file with `Out-File -Encoding UTF8` (UTF-8 with
+  a byte order mark) and appended to it with `>>`, which writes UTF-16LE: save every part of the file as UTF-8 (in
+  PowerShell 7 `>>` writes UTF-8; in Windows PowerShell 5.1 use `Out-File -Append -Encoding UTF8`). Another cause is a
+  tool log with terminal color codes (the control character ESC) or a file in a code page such as Windows-1252 (a lone
+  byte that is not UTF-8). For an `include=`, the warning is at the file and the line of the fence and names the
+  included file and the line and byte offset in it. The PDF file is still made: each invalid byte is a replacement
+  character (U+FFFD), and a NUL or control character is kept as it was read. Text that is valid UTF-8 but was decoded
+  with the wrong code page earlier in a pipeline (`âœ“` where a check mark was meant) cannot be told from correct
+  text and is not reported.
+- `PM0056` is a note: a file that starts with a UTF-16 or UTF-32 byte order mark, and is clean text in that encoding,
+  was converted and is read correctly. Save it as UTF-8 to avoid the conversion. A file that has such a mark and is not
+  clean text in that encoding is `PM0055`. Like every code, both can be given another level with `--severity`, see
+  *Severity Overrides*.
+- `PM0057` is a note: the `severity` map of a project file asked to lower a code below the level that it has (a warning
+  to information, or an error to anything lower, with or without `--strict`), or to lower an error that was found while
+  the project was loaded, and the entry was not applied. The message names the code, the level that was asked for, and
+  the level that stays. The code keeps its level (so a build that fails on it still fails), and the note is reported
+  once for each code. To accept the code, name it on the command line, `--severity PM0006=info`, or in the library with
+  `ProjectOverrides.SeverityOverrides`: the host decides, not the document. Strict mode never makes the note an error,
+  and a host can give it another level like any code, see *Severity Overrides*.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of
@@ -397,8 +492,13 @@ Reference*.
   signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without
   `strict`, because none of its signers could be printed: widen the box or reduce the padding.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
-  given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
+  given. Set `--creation-date`, `SOURCE_DATE_EPOCH`, or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.
+- `PM0054` is reported by the command-line tool and not by the library: the value of `--output` is used as written, so
+  `--output "{docnumber}.pdf"` gives a file whose name has the braces in it, which is almost never what was meant. The
+  warning suggests the `output` key of the project (a template that expands fields) and `--output-dir` for the folder.
+  It is a hint: the file is still written, strict mode does not make it an error, and `--severity PM0054=error` (or
+  `info`) changes its severity like any other code, see *Severity Overrides*.
 - `PM0011` reports a finding of the PDF/UA checker, which makes some checks but does not certify the file. A finding
   about a table (rows that span different numbers of columns) names the source file and the line where the table starts,
   when PrintMark can tell which table it is; a finding about the whole document (language, title, fonts, headings) has

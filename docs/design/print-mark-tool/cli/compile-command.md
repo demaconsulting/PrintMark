@@ -6,15 +6,15 @@
 
 `CompileCommand` compiles the Markdown files, or the project file, named on the command line into one PDF file with the
 PrintMark library. It is the unit between the command line and the library: it checks the inputs, builds the compile
-options and the project overrides from the `Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the
-compilation, reports every diagnostic, and writes the PDF file only when there is no error. It decides nothing about the
-appearance of the document; that is the library's work, and nothing about which files it may touch; that is the two file
-scopes of the `Context`: the content scope, which holds the link mode and the roots that the user chose, and the trusted
-host scope for the files that the user chose for the run (the theme, the root project file, the output, the output
-folder, the log file, and the results file), which those options do not confine (the one deliberate relaxation of
-confinement; a document cannot name a host input). It also decides nothing about the content of a project, its parts, or
-its theme layers: the library loads and layers them, and this unit only names the files and passes the command-line
-values as the highest level.
+options and the project overrides from the `Context` and the `--creation-date` option or the `SOURCE_DATE_EPOCH`
+environment variable, runs the compilation, reports every diagnostic, and writes the PDF file only when there is no
+error. It decides nothing about the appearance of the document; that is the library's work, and nothing about which
+files it may touch; that is the two file scopes of the `Context`: the content scope, which holds the link mode and the
+roots that the user chose, and the trusted host scope for the files that the user chose for the run (the theme, the root
+project file, the output, the output folder, the log file, and the results file), which those options do not confine
+(the one deliberate relaxation of confinement; a document cannot name a host input). It also decides nothing about the
+content of a project, its parts, or its theme layers: the library loads and layers them, and this unit only names the
+files and passes the command-line values as the highest level.
 
 #### Data Model
 
@@ -48,7 +48,14 @@ Steps:
    an `--output-dir` that is white space, are errors (`--output and --output-dir cannot be used together ...`,
    `--output-dir requires a folder`) that end the run with nothing read or written (the log is checked against the read
    set when the run ends, and a project run that ends before the load is over keeps an existing file at the log path).
-   The check needs only the arguments, so it precedes everything else.
+   An `--output-dir` that the file system says is an existing file is an error too
+   (`--output-dir '...' must be a folder, but it is a file`, asked of the host scope with `TryFileExists`, never from
+   the text of the path). The check needs only the arguments, so it precedes everything else. The hint `PM0054` is
+   reported next, with `ReportLiteralOutputHint`: when `--output` matches the field syntax (`{name}` or `{name|filter}`,
+   a `[GeneratedRegex]`), a `Diagnostic` of `DiagnosticCodes.OutputLooksLikeTemplate` is made with the severity of the
+   command-line override for that code (Warning by default, and never escalated by `--strict`) and written through
+   `ReportDiagnostics`; only an Error ends the run (nothing is written). The text of the path makes no decision about
+   any file: the path is used as written either way.
 2. When the context has a project file (`--project` or a positional YAML file), call `RunProject` (below) and end the
    run; a project takes the whole job and names its own inputs. Otherwise continue with the steps for Markdown files.
 3. Check the command line and the environment with `CheckArguments` and `TryGetCreationDate`, before any file is read;
@@ -67,7 +74,10 @@ Steps:
    matter of the files as the metadata of the document (the same lowest level of metadata as in a project), so that the
    options only add what the files cannot say.
 5. Read every input file, in command-line order, with `MarkdownSource.FromFile(context.Files, path)` (UTF-8, through
-   the scope). The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
+   the scope, decoded by the library's `TextDecoder`, which reports a file that is not clean text as `PM0055` and a
+   converted UTF-16 file as `PM0056`; both are printed with the other diagnostics and `--strict` takes the other path
+   of step 4, where the loader reads the files and strict mode makes `PM0055` an error).
+   The name of a source is the path as typed, so diagnostics name the file the way the user wrote it.
 6. Create a `PrintMarkCompiler` with the options from `CreateOptions` and compile the sources. The compile call goes
    through the `CompileFunction` seam: `Run(Context)` passes the library, and tests pass a function that reports
    diagnostics the library never reports today (an error diagnostic). An `ArgumentException` of the library (for
@@ -148,7 +158,18 @@ same key; passes `Title` and `Author` (which the library lets beat the metadata 
 with no fields expanded) or the output folder (`OutputDirectory`, which the library joins to the expanded name; the
 context never holds both, because `Run` refuses that), the theme files (each as a `ThemeSource.FromHostFile` source of
 `Themes`), the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves
-the choice to the defaults file), and `Strict` only when the flag was given (`null` leaves the decision to the project).
+the choice to the defaults file), `Strict` only when the flag was given (`null` leaves the decision to the project), and
+`SeverityOverrides` (the map of the `--severity` options, which the library layers above the `severity` key of the
+project file; they are the host's choice, so they may lower a code, also one that `--strict` raised, while the key of
+the file can only raise a code, see *ProjectLoader Design*).
+
+`CreateOptions`, the compile options of Markdown files that need no project, also sets `SeverityOverrides`, so the
+override reaches plain files without forcing them through a project. `CreateProjectOptions` does not: the overrides of a
+project are remembered by the loaded project, which applies them to its compilation. Either way the diagnostics the
+command reports, the exit code, and whether the file is written follow the final severities: an override that raises a
+finding to an error gives the `was not written because the compilation failed` (or `has errors and was not compiled`)
+message and exit code 1; one that lowers a finding that `--strict` made an error lets the run succeed and write the
+file.
 
 The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
 `--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,
@@ -192,17 +213,20 @@ names and recognizes hard links, and it is the one that `Context` uses for the l
 folder there is no output file yet at this point; the file that the name resolves to is compared with the read set when
 it is written, once the project has worked out the name.
 
-**TryGetCreationDate**: Reads the creation date from `SOURCE_DATE_EPOCH`.
+**TryGetCreationDate**: Reads the creation date: `--creation-date` of the context, else `SOURCE_DATE_EPOCH`.
 
-- *Parameters*: `Context context` — for error output; `out DateTimeOffset? creationDate`.
+- *Parameters*: `Context context` — for the date option and for error output; `out DateTimeOffset? creationDate`.
 - *Returns*: `bool` — `false` when the variable is set to something that is not a date; an error was reported.
 
-An unset, empty, or white-space variable asks for nothing: the result is `true` and the date is `null`, so the file
-carries no date. Otherwise the trimmed value must be decimal digits only (`NumberStyles.None`: no sign, fraction,
-exponent, or inner space; leading zeros are fine) and not greater than 253402300799, the Unix time of
-9999-12-31T23:59:59Z, which is the last second that `DateTimeOffset` can represent; the date is that Unix time in UTC.
-Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970-01-01, from 0 to 253402300799,
-not '{value}'`.
+An unset, empty, or white-space variable asks for nothing: the result is `true` and the date is the `--creation-date` of
+the context, or `null` when there is none, so the file carries no date. Otherwise the trimmed value must be decimal
+digits only (`NumberStyles.None`: no sign, fraction, exponent, or inner space; leading zeros are fine) and not greater
+than 253402300799, the Unix time of 9999-12-31T23:59:59Z, which is the last second that `DateTimeOffset` can represent;
+the date is `--creation-date` when given, else that Unix time in UTC. The variable is checked even when the option wins,
+so a bad environment is never hidden. Any other value reports `SOURCE_DATE_EPOCH must be a whole number of seconds since
+1970-01-01, from 0 to 253402300799, not '{value}'`. The modification date and the document identifier need no
+reading: `CreateOptions` and `CreateProjectOptions` copy `ModificationDate` and `DocumentId` from the context, which
+checked them when the command line was parsed.
 
 **Output writing**: Writes the PDF file without ever exposing a partial file and without replacing a file that the run
 read.
@@ -235,7 +259,8 @@ output, or a failed write never touches an existing file. The unit has no writer
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `CompileOptions` — the title, author, subject, keywords, language, page size, justification, heading
-  numbering, PDF/A level, attach-sources choice, creation date, and the content resolver (`Resources`, the file scope of
+  numbering, PDF/A level, attach-sources choice, creation date, modification date, document identifier, and the content
+  resolver (`Resources`, the file scope of
   the context, through which pictures, the files that they name, and theme fonts and images are read). Each of the page
   size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds it: an
   option that the user did not give stays `null`, so the project and the theme decide, and one that was given beats
@@ -262,28 +287,33 @@ argument exception, because the message is for a user of the command line.
 Everything that a user can correct is reported through the context with `Context.WriteError` and ends the run without
 writing the output file: a missing input or output, a missing or repeated input file, an ambiguous or incomplete project
 command line (two project files, Markdown files next to a project, a project that does not exist, no output, an output
-that is a file that the command line names), a project with an error diagnostic (including every warning under
-`--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value that the library rejects, and a
-compilation with an error diagnostic. The exit code of the program is then 1, whether or not `--silent` hides the
-message, and the message is in the log file when `--log` is given. Warnings are written with `Context.WriteWarning` and
-do not change the exit code, unless `--strict` makes the library report them as errors. Strict mode (owner decision D4)
-makes errors of the findings of the load of the project and of the references of the Markdown files: a link or anchor
-that has no target, the warnings about the project, metadata, and theme files, and a PDF/A finding (a missing field,
-`PM0015`, is a warning in strict mode and never an error; the one exception is a field of the output file name template
-that has no value, which the library refuses with an error in every mode, so that nothing is written or replaced); it
-also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and `PM0025`: a figure or a page-layer image
-such as a cover logo that is missing, unreadable, or damaged), which the library reports while the pages are laid out;
-the other warnings that arise while the pages are laid out stay warnings. It is applied when a project is loaded, and
-Markdown files with `--strict` are loaded as a project of one part for that reason (step 3 of *Run*), so the flag has
-the same effect with and without a project file. File-system exceptions while reading an input file, creating the
-folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path that the scope
-refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as one `Error:`
-line with exit code 1; the scope has removed its temporary file and left an existing output file untouched by then. An
-unexpected exception of the library is not caught.
+that is a file that the command line names), an `--output-dir` that is an existing file, a project with an error
+diagnostic (including every warning under `--strict`), a missing theme file, a bad `SOURCE_DATE_EPOCH`, an option value
+that the library rejects, and a compilation with an error diagnostic. The exit code of the program is then 1, whether or
+not `--silent` hides the message, and the message is in the log file when `--log` is given. Warnings are written with
+`Context.WriteWarning` and do not change the exit code, unless `--strict` makes the library report them as errors.
+Strict mode (owner decision D4) makes errors of the findings of the load of the project and of the references of the
+Markdown files: a link or anchor that has no target, the warnings about the project, metadata, and theme files, and a
+PDF/A finding (a missing field, `PM0015`, is a warning in strict mode and never an error; the one exception is a field
+of the output file name template that has no value, which the library refuses with an error in every mode, so that
+nothing is written or replaced); it also makes errors of the pictures that cannot be used (`PM0019`, `PM0024`, and
+`PM0025`: a figure or a page-layer image such as a cover logo that is missing, unreadable, or damaged), which the
+library reports while the pages are laid out; the other warnings that arise while the pages are laid out stay warnings.
+It is applied when a project is loaded, and Markdown files with `--strict` are loaded as a project of one part for that
+reason (step 3 of *Run*), so the flag has the same effect with and without a project file. `--severity` sets the level
+of single codes and beats `--strict` for the code it names, in both directions; it does not force plain files through a
+project (its compile options carry it, see `CreateOptions`). The `severity` key of a project file is content and can
+only raise a code: it cannot lower one below the level that the code has, with or without `--strict` (the library keeps
+the note `PM0057` for the refused entry), which only `--severity` can do. File-system exceptions while reading an input
+file, creating the folder, or writing or replacing the output (`IOException`, `UnauthorizedAccessException` for a path
+that the scope refuses, or `ArgumentException` for a malformed path) propagate to `Program.Main`, which reports them as
+one `Error:` line with exit code 1; the scope has removed its temporary file and left an existing output file untouched
+by then. An unexpected exception of the library is not caught.
 
 **Determinism**: the unit adds no clock, machine, or random value (the temporary file name is random but never part of
-the output), so the same inputs, options, and `SOURCE_DATE_EPOCH` give byte-identical files on the same .NET runtime;
-the compressed streams of another runtime may differ while the decoded content is the same.
+the output), so the same inputs and options (`--creation-date`, `--modification-date`, `--document-id`, and
+`SOURCE_DATE_EPOCH`) give byte-identical files on the same .NET runtime; the compressed streams of another runtime may
+differ while the decoded content is the same (the tool does not turn the compression off).
 
 #### Dependencies
 

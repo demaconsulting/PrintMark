@@ -89,6 +89,7 @@ reviews:
       - "docs/verification/introduction.md"                                     # verification introduction
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryDeterminismTests.cs"  # integration tests (determinism)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPictureOptionsTests.cs"  # integration (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMathTests.cs"      # integration tests (TeX math)
@@ -117,6 +118,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTableStructureTests.cs"  # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHeadingSuffixTests.cs"  # integration (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTypedFilesTests.cs"  # integration (typed files, includes)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextInputsTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"        # test support (cancellation)
@@ -177,6 +179,10 @@ reviews:
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticCodes.cs"                             # unit source
+      - "src/DemaConsulting.PrintMark/DiagnosticInfo.cs"                              # unit source (code catalog)
+      - "src/DemaConsulting.PrintMark/DiagnosticCatalog.cs"                           # unit source (code catalog)
+      - "src/DemaConsulting.PrintMark/SeverityPolicy.cs"                              # unit source (severity overrides)
+      - "src/DemaConsulting.PrintMark/TextDecoder.cs"                                 # unit source (text inputs)
       - "src/DemaConsulting.PrintMark/PdfALevel.cs"                                   # unit source
       - "src/DemaConsulting.PrintMark/PrintMarkProject.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
@@ -209,6 +215,12 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
+      - "test/DemaConsulting.PrintMark.Tests/DiagnosticCatalogTests.cs"               # unit tests (code catalog)
+      - "test/DemaConsulting.PrintMark.Tests/SeverityPolicyTests.cs"                  # unit tests (severity policy)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSeverityTests.cs"       # unit tests (severity overrides)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerDeterminismTests.cs"    # unit tests (dates, ID)
+      - "test/DemaConsulting.PrintMark.Tests/TextDecoderTests.cs"                     # unit tests (text decoder)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTextEncodingTests.cs"   # unit tests (text inputs)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
@@ -372,6 +384,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs"   # unit tests (typed files)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileSeverityTests.cs"     # unit tests (severity key)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs"     # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame token)
@@ -394,6 +407,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderReadLogTests.cs"     # unit tests (read log)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTypedFilesTests.cs"  # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderCancellationTests.cs"  # unit tests (cancellation)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderSeverityTests.cs"  # unit tests (severity overrides)
+      - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderSeverityFloorTests.cs"  # unit tests (strict floor)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
@@ -1078,7 +1093,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TypedFilesIntegrationTests.cs"  # integration tests (typed files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputDirectoryIntegrationTests.cs"  # integration (output folder)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/DeterminismIntegrationTests.cs"  # integration (determinism)
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputCollisionIntegrationTests.cs"  # integration (read files)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/TextInputIntegrationTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
@@ -1131,6 +1148,8 @@ reviews:
       - "docs/verification/print-mark-tool/program.md"                      # unit verification
       - "src/DemaConsulting.PrintMark.Tool/Program.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProgramTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/ProgramSeverityTests.cs"  # unit tests (severity option)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/ProgramDeterminismTests.cs"  # unit tests (date and ID options)
 
   # PrintMarkTool-Cli Review (one per subsystem)
   - id: PrintMarkTool-Cli
@@ -1159,6 +1178,8 @@ reviews:
       - "src/DemaConsulting.PrintMark.Tool/Cli/Context.cs"                  # unit source
       - "src/DemaConsulting.PrintMark.Tool/Cli/StagedOutput.cs"             # unit source (staged outputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextSeverityTests.cs"  # unit tests (severity option)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ContextDeterminismTests.cs"  # unit tests (date and ID options)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/StagedOutputTests.cs"  # unit tests (staged outputs)
 
   # PrintMarkTool-Cli-HelpCommand Review (one per unit)
@@ -1191,8 +1212,11 @@ reviews:
       - "docs/verification/print-mark-tool/cli/compile-command.md"          # unit verification
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandSeverityTests.cs"  # unit tests (severity option)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandDeterminismTests.cs"  # unit tests (dates, ID)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs"  # unit tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandOutputDirectoryTests.cs"  # unit (output folder)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTextEncodingTests.cs"  # unit (text inputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandThemeProtectionTests.cs"  # unit tests (theme files)
 
   # PrintMarkTool-SelfTest Review (one per subsystem)

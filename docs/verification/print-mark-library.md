@@ -113,6 +113,27 @@ Constructs sources with a null name, an empty name, and a null text and asserts 
 Creates a located diagnostic and one that applies to the whole document and asserts that severity, code, message, source
 name, and line are readable, that location is optional, and that the severities are ordered from `Info` to `Error`.
 
+### Diagnostics: A Code Is Found By Its Constant And Described By The Catalog
+
+**Test**: `PrintMarkLibrary_DiagnosticCatalog_ReportedDiagnostic_IsFoundByItsConstantAndDescribed`
+
+Compiles a document with a relative link to a file that is not part of the document, picks the one diagnostic by
+`DiagnosticCodes.UnsupportedLinkTarget`, and asserts that `DiagnosticCatalog.Find` returns an entry with the severity of
+the diagnostic, the name of the constant, and the strict-mode flag, and that the entry is in `DiagnosticCatalog.All`.
+
+### Diagnostics: A Host Sets The Level Of Single Codes
+
+**Test**: `PrintMarkLibrary_SeverityOverrides_StrictProjectAndPlainSources_OverrideBeatsStrictForTheNamedCode`
+
+Loads a strict project with a link to a file that is not part of the document (`PM0006`) three ways and compiles it:
+with no override (the diagnostic is an error and `Success` is false), with `ProjectOverrides.SeverityOverrides` that set
+the code to a warning (the diagnostic is a warning and `Success` is true), and the same Markdown as plain sources with
+`CompileOptions.SeverityOverrides` that set the code to an error (`Success` is false). A compiler that is created with
+the override of a code that the catalog does not define (`PM9999`) throws an `ArgumentException`. The rule that the
+`severity` key of a project file can only raise a severity is verified by the unit tests of the ProjectLoader and
+Compiler units (`ProjectLoaderSeverityFloorTests` and `PrintMarkCompilerSeverityTests`) and, with the tool as a process,
+by `CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf`.
+
 ### Compile: Markdown Becomes A PDF File In Every Form
 
 **Test**: `PrintMarkLibrary_Compile_Markdown_WritesPdfToStreamFileAndBytes`
@@ -457,6 +478,25 @@ with an independent reader.
   reports `PM0033` as an information, two compilations are identical (so no clock value is used), and a file without
   PDF/A and without a date has no date and no `PM0033` (`PrintMark-Lib-Deterministic`, and `PrintMark-Lib-Metadata` for
   the date that the file records).
+- `PrintMarkLibrary_Determinism_FixedInputs_TwoCompilesGiveIdenticalBytes` (`PrintMark-Lib-Deterministic`): the fixed
+  document compiled twice by separate compilers is identical for four option sets: compressed with both dates and an
+  identifier, uncompressed with a creation date, PDF/A-3b with attached sources, a date, and an identifier, and PDF/A-3u
+  with attached sources and no date at all.
+- `PrintMarkLibrary_Determinism_AnyCulture_GivesTheSameBytes` (`PrintMark-Lib-Deterministic`): the pinned fixture
+  compiled under the cultures `tr-TR`, `de-DE`, and `ar-SA` is identical to the invariant-culture file; a host without
+  the culture data has nothing to vary and the scenario returns.
+- `PrintMarkLibrary_Determinism_ProjectInAnotherFolder_GivesTheSameBytes` (`PrintMark-Lib-Deterministic`): the same
+  project (PDF/A-3b, attached sources) in a folder three levels deep and in a folder of another name compiles to the
+  same bytes.
+- `PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest` (`PrintMark-Lib-Deterministic`,
+  `PrintMark-Lib-DeterminismOptions`): a fixed document (headings, inline formatting, lists, a table, a highlighted code
+  block, a footnote, and a quotation) compiled without compression, with a creation date, a modification date, a
+  document identifier, and a fixed producer text (the version of the build is not fixed) has the SHA-256 digest that the
+  test pins. The test project targets .NET 10 and .NET 11 and the continuous integration runs it on Windows, Linux, and
+  macOS, so the one constant is the evidence that an uncompressed file does not depend on the runtime or the operating
+  system; the message of a failure prints the new digest and says that a difference across runtimes is a defect, while a
+  difference after a change of the output (a new PrintMark, PdfKit, Fonts, or Markdig version) is expected and the
+  constant is replaced. The digest was checked on .NET 10 and .NET 11 on Windows when it was set.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
@@ -2064,3 +2104,23 @@ calls them as such a program does, through a scratch folder and a real trusted s
 
 The unit requirements (`PrintMark-Compiler-BinaryCompatibility-*`) are proven by the unit tests of the Compiler
 (`PrintMarkCompilerBinaryCompatibilityTests.cs`), not by this scenario.
+
+#### Text inputs
+
+The scenarios are in `PrintMarkLibraryTextInputsTests.cs`, through the public API with real files in a scratch folder
+and a trusted scope (`PrintMark-Lib-TextInputs`).
+
+- `PrintMarkLibrary_TextInputs_EveryKindOfInput_ReportsItsEncodingDefectAtItsFileAndLine`: a project reads a Markdown
+  file with an invalid byte on line 6 and a fence on line 3 that includes a log of UTF-8 then UTF-16LE, a text file
+  with a NUL byte that is listed on line 8 of the project file, a metadata file and a theme file with an invalid byte
+  in a comment on line 1, and a UTF-16LE Markdown file with a byte order mark. The compilation succeeds and makes a PDF
+  file; it has exactly five `PM0055` warnings, at `a.md` line 3 (naming `inc.log`, its line 2), `a.md` line 6,
+  `meta.yaml` line 1, `printmark.yaml` line 8, and `t.yaml` line 1, and one `PM0056` note for the UTF-16 file.
+- `PrintMarkLibrary_TextInputs_StrictProject_MakesEveryLoadedDefectAnError`: the same project with `strict: true` has
+  four `PM0055` errors (the include is read when the project is compiled), the project has errors, and the converted
+  file is still a note.
+
+The unit requirements (`PrintMark-Compiler-TextDecoder`, `PrintMark-Compiler-TextSources`,
+`PrintMark-MarkdownParser-IncludeText`, `PrintMark-ProjectLoader-TextInputs`, and `PrintMark-ThemeLayers-TextInputs`)
+are proven by the unit tests (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`), not by these
+scenarios.

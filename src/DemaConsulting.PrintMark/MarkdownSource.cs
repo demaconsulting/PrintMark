@@ -1,4 +1,3 @@
-using System.Text;
 using DemaConsulting.FileScope;
 
 namespace DemaConsulting.PrintMark;
@@ -73,6 +72,13 @@ public sealed record MarkdownSource
     internal FileReadLog.Origin? Origin { get; init; }
 
     /// <summary>
+    ///     Gets what reading the bytes of the file found out about them (PM0055 when they are not clean UTF-8 text, PM0056
+    ///     when they were converted from UTF-16 or UTF-32), which the compilation reports with its own diagnostics, or an
+    ///     empty list for a source that was not read from bytes.
+    /// </summary>
+    internal IReadOnlyList<Diagnostic> ReadFindings { get; init; } = [];
+
+    /// <summary>
     ///     Gets the logical location of the source, from which every file that the source names (a picture, the data file
     ///     of a chart, a linked file) starts.
     /// </summary>
@@ -98,7 +104,9 @@ public sealed record MarkdownSource
     ///     Reads a Markdown file through a resource resolver into a source named after the logical location it was found at.
     /// </summary>
     /// <remarks>
-    ///     The resource is read as UTF-8 (a byte order mark is honored), at most 16 MiB of it. The resolver decides
+    ///     The resource is read as UTF-8 text by the decoder that every text input of PrintMark uses (a byte order mark is
+    ///     honored, a UTF-16 or UTF-32 one is converted, and bytes that are not clean text are reported by the compilation
+    ///     that uses the source, as PM0055), at most 16 MiB of it. The resolver decides
     ///     everything about the reference: a <see cref="MemoryResources"/> serves text that the host holds, a
     ///     <see cref="Scope"/> (which is a resolver) reads a file under its roots and link mode, and a refusal throws as
     ///     <see cref="ResourceResolverExtensions.Open"/> does. The name of the source is the location where the resource
@@ -134,16 +142,22 @@ public sealed record MarkdownSource
         ArgumentException.ThrowIfNullOrWhiteSpace(reference);
 
         using var resource = resources.WithLimits(new ResourceLimits()).Open(reference, referrer);
-        using var reader = new StreamReader(resource.Stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+        var decoded = TextDecoder.Decode(resource.Stream);
         var name = resource.Location.IsRoot ? reference : resource.Location.Path;
-        return new MarkdownSource(name, reader.ReadToEnd()) { Origin = FileReadLog.Capture(resource.Identity) };
+        return new MarkdownSource(name, decoded.Text)
+        {
+            Origin = FileReadLog.Capture(resource.Identity),
+            ReadFindings = FindingsOf(decoded, name)
+        };
     }
 
     /// <summary>
     ///     Reads a Markdown file through a file scope into a source named after the path it was read from.
     /// </summary>
     /// <remarks>
-    ///     The file is read as UTF-8 (a byte order mark is honored), which is what Markdown files use in practice;
+    ///     The file is read as UTF-8 text by the decoder that every text input of PrintMark uses (a byte order mark is
+    ///     honored, a UTF-16 or UTF-32 one is converted, and bytes that are not clean text are reported by the compilation
+    ///     that uses the source, as PM0055), which is what Markdown files use in practice;
     ///     reading is the only side effect. The scope decides everything about the path: a relative path is resolved
     ///     against the base folder of the scope (never the working directory of the process), and the link mode and
     ///     roots of the scope govern whether the file may be read at all. The path is kept exactly as supplied so that
@@ -185,7 +199,16 @@ public sealed record MarkdownSource
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var text = scope.ReadAllText(path);
-        return new MarkdownSource(path, text) { Origin = FileReadLog.Capture(scope, path) };
+        var decoded = TextDecoder.Decode(scope.ReadAllBytes(path));
+        return new MarkdownSource(path, decoded.Text) { Origin = FileReadLog.Capture(scope, path), ReadFindings = FindingsOf(decoded, path) };
     }
+
+    /// <summary>
+    ///     Makes the findings of a decoding: the diagnostic that says the file is not clean UTF-8 text or was converted, or none.
+    /// </summary>
+    /// <param name="decoded">The decoding of the bytes.</param>
+    /// <param name="name">The name of the source.</param>
+    /// <returns>Zero or one diagnostic, reported against the source.</returns>
+    private static Diagnostic[] FindingsOf(TextDecoding decoded, string name) =>
+        decoded.ToDiagnostic($"Input file '{name}'", name) is { } finding ? [finding] : [];
 }

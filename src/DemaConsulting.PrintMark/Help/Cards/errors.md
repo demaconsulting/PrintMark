@@ -7,6 +7,7 @@ tags:
 children:
   - codes
   - strict
+  - severity
 see-also:
   - project
   - markdown

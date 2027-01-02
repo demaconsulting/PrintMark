@@ -318,3 +318,69 @@ no timer is needed.
 The seam is the only trigger that can land between two files or two parts: the files are read through a FileScope scope,
 which offers no hook that could cancel the token between two reads without a timer. Without the check, the seam is never
 reached at the named point, the token stays live, and the tests fail.
+
+#### Severity overrides
+
+- `ProjectLoader_Load_UnknownKey_IsAWarningAndAnErrorWhenStrict` (`PrintMark-ProjectLoader-SeverityOverrides`): the
+  baseline of the scenarios below: an unknown key is a warning, and an error in a strict project.
+- `ProjectLoader_Load_SeverityOverride_LowersWhatStrictRaised` (`PrintMark-ProjectLoader-SeverityOverrides`): a strict
+  project keeps the unknown key a warning when the overrides of the host name the code, has no errors, and compiles with
+  a successful result; the `severity` key of the file cannot do that (the key stays an error, the project has errors,
+  and one `PM0057` note is made).
+- `ProjectLoader_Load_SeverityOverride_InfoInAStrictProject_OtherCodesFollowStrict`
+  (`PrintMark-ProjectLoader-SeverityOverrides`): the named code is information while another `PM0012` warning of the
+  same load (a pattern with no file) is an error as strict mode makes it.
+- `ProjectLoader_Load_SeverityOverride_RaisesAWarningToAnError_ProjectIsNotCompiled`
+  (`PrintMark-ProjectLoader-SeverityOverrides`): a project that is not strict has errors when the host or the file
+  raises the unknown key to an error, and compiling it throws `InvalidOperationException`.
+- `ProjectLoader_Load_SeverityOverride_HostOverridesWinOverTheProjectFile`
+  (`PrintMark-ProjectLoader-SeverityOverrides`): the file raises one code and tries to lower another, the host lowers
+  the first: the host wins for the first, the second stays the warning that it is (with one `PM0057` note), and the
+  project has no errors.
+- `ProjectLoader_Load_SeverityOverride_ErrorOfTheLoadIsNeverLowered` (`PrintMark-ProjectLoader-SeverityOverrides`; two
+  rows): with `PM0012` set to warning and to info, a missing input file stays an error and the project is not compiled,
+  while the `PM0012` warning for a pattern that matches nothing has the asked level.
+- `ProjectLoader_Load_SeverityOverride_UnusableFile_KeepsItsErrors` (`PrintMark-ProjectLoader-SeverityOverrides`): a
+  file that is not a map keeps its errors with `PM0012` set to info.
+- `ProjectLoader_Load_SeverityKey_UnknownCode_IsAWarningAndAnErrorWhenStrict` and
+  `ProjectLoader_Load_SeverityKey_BadLevel_IsAnError` (`PrintMark-ProjectLoader-SeverityOverrides`): a code that this
+  version does not define is one warning, an error in a strict project, and a warning again when the host sets `PM0012`;
+  a level that is not a word is an error.
+- `ProjectLoader_Load_SeverityKey_InPandocFrameAndSharedProject_IsApplied` and
+  `ProjectLoader_LoadFiles_SeverityOverride_IsApplied` (`PrintMark-ProjectLoader-SeverityOverrides`): the key of an
+  inline frame and of the shared project that a frame names raises an unknown key to an error, the host lowers it again;
+  a list of Markdown files takes the overrides of the host and still keeps the error of a missing file.
+- `ProjectLoader_Load_ProjectFileLowering_WithoutStrict_IsRefusedAndReported`
+  (`PrintMark-ProjectLoader-SeverityOverrides`, in `ProjectLoaderSeverityFloorTests.cs`): without any strict mode the
+  `severity` key of the file cannot lower the unknown key to information; it stays a warning, the project has no
+  errors, and one information `PM0057` at `printmark.yaml` says `sets PM0013 to info, but it stays warning`.
+- `ProjectLoader_Load_ProjectFileLowering_UnderHostStrict_IsRefusedAndReported`
+  (`PrintMark-ProjectLoader-SeverityOverrides`; two rows, `info` and `warning`): with `ProjectOverrides.Strict` the
+  unknown key stays an error, the project has errors and compiling it throws, and one information `PM0057` at
+  `printmark.yaml` says `sets PM0013 to <level>, but it stays error`.
+- `ProjectLoader_Load_ProjectFileLowering_UnderProjectStrict_IsRefusedAndReported`: a project that is strict by its own
+  `strict: true` is not let off either; the unknown key stays an error and one note is made.
+- `ProjectLoader_Load_ProjectFileRaising_IsAllowedWithAndWithoutStrict`: the file raises a code under the strict mode
+  of the host, raises with `strict: true` in the file next to a map, and raises a warning of the load to an error
+  without strict mode, with no `PM0057` note.
+- `ProjectLoader_Load_HostOverride_MayLowerAndWinsOverTheFile` (five rows, with and without the host's strict mode):
+  the host's own override lowers the code to information or warning whatever the file says (error or info), with no
+  note and no errors.
+- `ProjectLoader_Load_ProjectFileLowering_ErrorOfTheLoad_IsRefusedAndReported` (two rows, with and without the host's
+  strict mode) and `ProjectLoader_Load_HostOverride_ErrorOfTheLoad_IsNeverLowered`: a missing file stays an error when
+  the file lowers `PM0012` and one note says so (for the most serious level of the code); the warning of the same code
+  also keeps its level (a warning, an error under strict mode); a host override lowers the warning and leaves the
+  error, with no note.
+- `ProjectLoader_Load_RefusalNote_FollowsAHostOverrideOfItsOwnCode`: a host that sets `PM0057` to warning gets a
+  warning.
+- `ProjectLoader_Load_ProjectFileLowering_InPandocFrameAndSharedProject_IsRefused`: the same file lowering in an
+  inline frame and in the shared project that a frame names stays a warning without the host's strict mode and an error
+  with it (one note each), and is lowered when the host names the code, with and without its strict mode.
+- `PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict`,
+  `PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry`, and
+  `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported` (`PrintMark-ProjectLoader-TextInputs`, in
+  `PrintMarkCompilerTextEncodingTests.cs`): a Markdown file of the issue is a `PM0055` warning at its file and line 2,
+  and an error in a strict project (the project has errors); a text file with a NUL byte is reported at its entry in the
+  project file with the file named; a metadata file, a theme file, and the project file with an invalid byte are each a
+  warning that names the kind of file and line 1. Every kind of text that the loader reads goes through `ReadText` and
+  the decoder.

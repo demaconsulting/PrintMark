@@ -203,6 +203,12 @@ two files are identical byte for byte. This scenario is tested by
 with the same `SOURCE_DATE_EPOCH`, in two processes of one runtime; both files are identical byte for byte and carry the
 creation date. This scenario is tested by `PrintMarkTool_CompileTwice_SourceDateEpochSet_ProducesIdenticalFiles`.
 
+**PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes**: The same Markdown file, in two folders
+of different names, is compiled by two processes with `--creation-date`, `--modification-date` (with an offset), and
+`--document-id` (in lower case); the first process runs with `TZ=UTC`, the second with `TZ=Asia/Tokyo` and a
+`SOURCE_DATE_EPOCH` that the option overrides; both exit with code 0 and the two files are identical byte for byte. This
+scenario is tested by `PrintMarkTool_Determinism_TwoProcessesWithFixedOptions_WriteIdenticalBytes`.
+
 **PrintMarkTool_OutputFolder_Missing_CreatesFolder**: The `--output` path lies below a folder that does not exist; the
 tool exits with code 0, the folder is created, and the PDF file is written into it. This scenario is tested by
 `PrintMarkTool_OutputFolder_Missing_CreatesFolder`.
@@ -508,6 +514,23 @@ file outside the document; without `--strict` standard error has a `Warning:` li
 `PM0006` for the file link, the tool exits with code 0, and the PDF file is written; with `--strict` the same three
 lines are `Error:` lines, the tool exits with code 1, and no PDF file is written. This scenario is tested by
 `PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails`.
+
+**PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode**: The tool runs as a process on a
+strict native project whose only problem is one character that no bundled font has (`PM0035`). Without `--severity` it
+exits with code 1, standard error has an `Error:` line with `PM0035`, and no PDF file is written. With
+`--severity PM0035=warning` it exits with code 0, standard error has the `Warning:` line with the file and line, and the
+PDF file is written and holds the question mark in place of the character. With `--severity PM9999=warning` it exits
+with code 1 with `Error: Unknown diagnostic code 'PM9999'; see help errors/codes`, and writes no file. This scenario is
+tested by `PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode`.
+
+**PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt**: The tool runs as a
+process on a native project whose `severity` key lowers `PM0006` to information, over a document with a link to a file
+outside it. Without `--strict` it exits with code 0, standard error has the `Warning:` line with `PM0006` at the file
+and line, standard output has the `PM0057` note that says the code stays a warning, and the file is written. With
+`--strict` it exits with code 1, standard error has the `Error:` line with `PM0006` at the file and line, standard
+output has the `PM0057` note that says the code stays an error, and no file is written. With
+`--strict --severity PM0006=info` (the host's choice) it exits with code 0, writes the file, and has no `PM0057`. This
+scenario is tested by `PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt`.
 
 **PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption**: Two native projects over a file with an
 unresolved anchor differ only in `strict: true`; the first exits with code 0 with a `PM0028` warning and writes the
@@ -839,3 +862,22 @@ together`, and neither the file nor the folder is created. This scenario is test
 **PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing** (`PrintMark-Tool-OutputDirectoryEmpty`): an empty
 `--output-dir` exits with 1 with the message `--output-dir requires a folder`, and no file is written. This scenario is
 tested by `PrintMarkTool_OutputDir_EmptyFolder_IsAUsageErrorAndWritesNothing`.
+
+**PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing** (`PrintMark-Tool-MigrationHints`): the tool is
+run as a process on a project with `--output-dir` that names an existing file; it exits with 1 with the message
+`--output-dir 'out' must be a folder, but it is a file`, and the file and the folder are as they were. This scenario is
+tested by `PrintMarkTool_OutputDirIsAFile_SaysItMustBeAFolderAndWritesNothing`.
+
+**PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog** (`PrintMark-Tool-MigrationHints`): the tool
+is run as a process on a document with a picture, with `--log` naming the picture; the PDF file is complete, the exit
+code is 1, the message says that the PDF file was written and only the log was refused, the console has the result line,
+the picture is unchanged, and no temporary file is left. This scenario is tested by
+`PrintMarkTool_LateLogRefusal_SaysThePdfSucceededAndKeepsNoTemporaryLog`.
+
+**PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun** (`PrintMark-Tool-TextInputs`): the tool is run
+as a process on the Markdown file that Windows PowerShell 5.1 leaves when it appends to a UTF-8 file with a byte order
+mark (UTF-8 text, then UTF-16LE): it prints the warning `report.md:2: PM0055` with the byte offset 14 and the UTF-16LE
+hint, exits with 0, and writes the PDF file; with `--strict` (for the file and for a project that lists it) it prints
+an error, exits with 1, and writes no file; a UTF-16LE file with a byte order mark is converted with the note `PM0056`,
+exits with 0 also with `--strict`, and writes the PDF file. This scenario is tested by
+`PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun`.

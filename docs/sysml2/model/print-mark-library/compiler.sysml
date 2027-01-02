@@ -55,6 +55,11 @@ package PrintMarkLibrary_Compiler {
         attribute numberHeadings : Boolean [0..1];
         // The creation date as an ISO 8601 date and time; absent by default so that the output is reproducible
         attribute creationDate : String [0..1];
+        // The modification date as an ISO 8601 date and time; absent by default, which writes the effective creation date
+        attribute modificationDate : String [0..1];
+        // The permanent part of the file identifier, exactly 32 hexadecimal digits; absent by default, which leaves both
+        // parts to the PDF library (derived from the content); checked when a compiler is created
+        attribute documentId : String [0..1];
         attribute compressStreams : Boolean;
         attribute pdfA : PdfALevel [0..1];
         attribute attachSources : Boolean [0..1];
@@ -77,6 +82,14 @@ package PrintMarkLibrary_Compiler {
         // The themes given as text for a compilation of Markdown sources, layered in list order above the built-in theme
         // and below the page size, justification, and heading number options; a project compilation does not use them
         attribute themes : ThemeSource [0..*];
+        // The severities that replace the severity of the diagnostics of the named codes, modeled as parallel code and
+        // severity lists; the top layer of the severity overrides (above the severity key of the project file and the
+        // overrides of the project); it beats strict mode for its codes in both directions, also below what the stage
+        // or strict mode gives, because it is the host's choice (the project file may only raise), and is also applied
+        // to the diagnostics of loading; a
+        // code that the catalog does not define is refused when a compiler is created
+        attribute severityOverride_code : String [0..*];
+        attribute severityOverride_severity : DiagnosticSeverity [0..*];
         // The log that receives the identity of every file that the compilation reads (includes, pictures, diagram data,
         // fonts, and the sources of a file overload), so that a host can refuse to replace one of them; absent by default
         attribute readLog : FileReadLog [0..1];
@@ -94,6 +107,13 @@ package PrintMarkLibrary_Compiler {
         attribute meta_key : String [0..*];
         attribute meta_value : String [0..*];
         attribute strict : Boolean [0..1];
+        // The severities that replace the severity of the diagnostics of the named codes, modeled as parallel code and
+        // severity lists; above the severity key of the project file, which is content and can only raise a code, never
+        // lower it below the level that the stage gives it, with or without strict mode (an
+        // entry that was refused is reported as PM0057); an error of loading is never lowered, and a load
+        // warning raised to an error means that the project is not compiled; checked when a project is loaded
+        attribute severityOverride_code : String [0..*];
+        attribute severityOverride_severity : DiagnosticSeverity [0..*];
         attribute output : String [0..1];
         // The folder of the output file; the file name is made from the output template of the project, which must have one; not with output
         attribute outputDirectory : String [0..1];
@@ -121,6 +141,19 @@ package PrintMarkLibrary_Compiler {
         attribute 'message' : String;
         attribute source : String [0..1];
         attribute line : Integer [0..1];
+    }
+
+    attribute def DiagnosticInfo {
+        doc /* The description of one diagnostic code, listed by the public DiagnosticCatalog (an immutable list with one entry for each constant of the public DiagnosticCodes, retired codes included, in ordinal order; a lookup by code never throws). A code is never renumbered, never reused for another kind of problem, and never removed; a retired code stays defined and marked obsolete. */
+        attribute code : String;
+        // The name of the constant of DiagnosticCodes that holds the code
+        attribute 'name' : String;
+        attribute defaultSeverity : DiagnosticSeverity;
+        // True when a warning of the code is an error in strict mode
+        attribute escalatesInStrict : Boolean;
+        // One line of at most 100 characters
+        attribute summary : String;
+        attribute isRetired : Boolean;
     }
 
     enum def CompilePhase {
@@ -152,7 +185,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, CompilePhase, CompileProgress, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. The Compile overloads take an optional progress callback and a cancellation token (the loading of a project takes the token): a token that is cancelled before the call or while it runs ends the call with an OperationCanceledException (never a diagnostic) at the next boundary of a part, a page, a block, a file, or a picture, a callback that cancels takes effect at its own boundary when it is a synchronous IProgress implementation (a Progress of T posts its handler to the context that it captured, so its cancellation is cooperative, is seen at a later boundary, and after the writing report may be too late to stop the write), and a cancelled compilation writes nothing (no stream byte, no file, no temporary file, an existing file untouched; the last check is made when the writing is reported, and a write that has started is not interrupted). */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, in every place, and nothing is reported) when the metadata key canvasnet-math says false, gives the bookmarks and the title of the document the TeX source of math as typed without a diagnostic, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems (a finding about a table names the source file and line of the table when the finding can be assigned to it unambiguously), and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, CompilePhase, CompileProgress, Diagnostic, DiagnosticSeverity, DiagnosticInfo, DiagnosticCatalog, DiagnosticCodes, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides, FileReadLog), the stable diagnostic codes (public constants that are never renumbered, reused, or removed, described one by one in the catalog; among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note, and PM0052 for a weight or slant that a style of the theme asks for and a font family has no face of, naming the style, an error in strict mode, never reported for the text of a picture, and PM0053 for a fenced code block that includes a file and cannot be shown as asked, an error in strict mode, and PM0055 for a text input that is not valid UTF-8 (invalid bytes, a NUL or control character, mixed encodings), an error in strict mode, and PM0056 for a UTF-16 or UTF-32 file with a byte order mark that was converted, a note, and PM0057 for an entry of the severity key of a project file that asked to lower a code below the level that it has (or an error of loading), which was refused, a note that strict mode never escalates), and the generation of the revision history and signatories parts (a revisions part whose project entry says show-empty: false is left out of the document when there are no revisions) are part of this unit. The source of a code, text, or picture file of a project carries its listing or figure (not public), the files of fenced includes are read through the content resolver with the resource limits of the options, and the sources that are embedded with the attachments are the text of the Markdown, code, and text files and never a picture. Every text input (Markdown, front matter, metadata, project, and theme files, the files of includes, and the code and text files of a project) is decoded by the one TextDecoder, which reads UTF-8 with or without a byte order mark, converts UTF-16 and UTF-32 with a byte order mark, and reports the line and byte offset of the first byte that is invalid, a NUL or control character, or part of a mixed encoding, with a hint; a build-time list of banned calls keeps any read site from bypassing it, and the factories of the sources keep the finding for the compilation to report. The Compile overloads take an optional progress callback and a cancellation token (the loading of a project takes the token): a token that is cancelled before the call or while it runs ends the call with an OperationCanceledException (never a diagnostic) at the next boundary of a part, a page, a block, a file, or a picture, a callback that cancels takes effect at its own boundary when it is a synchronous IProgress implementation (a Progress of T posts its handler to the context that it captured, so its cancellation is cooperative, is seen at a later boundary, and after the writing report may be too late to stop the write), and a cancelled compilation writes nothing (no stream byte, no file, no temporary file, an existing file untouched; the last check is made when the writing is reported, and a write that has started is not interrupted). */
 
         attribute options : CompileOptions;
 
@@ -168,6 +201,10 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/Diagnostic.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticCodes.cs",
+                "src/DemaConsulting.PrintMark/DiagnosticInfo.cs",
+                "src/DemaConsulting.PrintMark/DiagnosticCatalog.cs",
+                "src/DemaConsulting.PrintMark/SeverityPolicy.cs",
+                "src/DemaConsulting.PrintMark/TextDecoder.cs",
                 "src/DemaConsulting.PrintMark/PdfALevel.cs",
                 "src/DemaConsulting.PrintMark/PrintMarkProject.cs",
                 "src/DemaConsulting.PrintMark/ProjectOverrides.cs",
@@ -199,6 +236,12 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/DiagnosticCatalogTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/SeverityPolicyTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSeverityTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerDeterminismTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/TextDecoderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTextEncodingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");

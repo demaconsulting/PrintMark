@@ -201,6 +201,13 @@ internal sealed record ProjectFile(
     public AttachmentSpec? Attachments { get; init; }
 
     /// <summary>
+    ///     Gets the severities from the <c>severity</c> key, by code: the layer of the project file in the severity layers
+    ///     (above nothing: the file may only raise what the stage reports, and ranks below the overrides of the host). Empty
+    ///     when the file has no such key; a code that is well formed but not defined was reported and left out.
+    /// </summary>
+    public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides { get; init; } = SeverityPolicy.None;
+
+    /// <summary>
     ///     Gets the folder that the paths appended to the link base address are relative to: the project folder for a
     ///     native project, empty (the base folder of the scope) for Pandoc defaults, whose paths are relative to the
     ///     working folder.
@@ -238,7 +245,7 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments", "document-wide-links"
+        "heading-numbers", "page-runs", "layout", "strict", "severity", "parts", "files", "link-base-url", "toc", "pdfa", "attachments", "document-wide-links"
     ];
 
     private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc", "appendix"];
@@ -279,6 +286,7 @@ internal sealed record ProjectFile(
         var output = Optional(root, "output", binder, node => binder.AsText(node, "'output'"));
         var language = Optional(root, "language", binder, node => binder.AsText(node, "'language'"));
         var strict = Optional(root, "strict", binder, node => binder.AsBool(node, "'strict'")) ?? false;
+        var severities = ReadSeverity(root, binder);
         var documentWideLinks = Optional(root, "document-wide-links", binder, node => binder.AsBool(node, "'document-wide-links'")) ?? true;
         var linkBaseUrl = root.Find("link-base-url") is { } baseEntry ? binder.AsText(baseEntry.Value, "'link-base-url'") : null;
         if (linkBaseUrl is not null && !Navigation.LinkTargets.IsValidBaseUrl(linkBaseUrl))
@@ -334,8 +342,67 @@ internal sealed record ProjectFile(
             LinkRootFolder = folder,
             HasPageRuns = root.Find("page-runs") is not null,
             PdfA = pdfa,
-            Attachments = attachments
+            Attachments = attachments,
+            SeverityOverrides = severities
         };
+    }
+
+    /// <summary>
+    ///     Reads <c>severity</c>: a map from diagnostic codes to <c>info</c>, <c>warning</c>, or <c>error</c>.
+    /// </summary>
+    /// <remarks>
+    ///     A key that is not written as a code (<c>PM</c> and four digits) or a level that is not one of the three words is
+    ///     an error of the file. A key that is written as a code but that this version of PrintMark does not define is only a
+    ///     warning (and an error in strict mode, like an unknown key), because a file is written against other versions of
+    ///     the library; the entry is ignored. Retired codes are defined and accepted.
+    /// </remarks>
+    /// <param name="root">The root map.</param>
+    /// <param name="binder">The binder.</param>
+    /// <returns>The severities by code; empty when the key is absent or not a map.</returns>
+    private static Dictionary<string, DiagnosticSeverity> ReadSeverity(YamlMap root, YamlBinder binder)
+    {
+        var result = new Dictionary<string, DiagnosticSeverity>(StringComparer.Ordinal);
+        if (root.Find("severity") is not { } entry || binder.AsMap(entry.Value, "'severity'") is not { } map)
+        {
+            return result;
+        }
+
+        foreach (var item in map.Entries)
+        {
+            // The key must at least look like a code; a key that is another text is a mistake of the file
+            if (!SeverityPolicy.IsWellFormedCode(item.Key))
+            {
+                binder.Error(item.Value, $"'severity' names '{item.Key}', which is not a diagnostic code such as PM0027.");
+                continue;
+            }
+
+            // The level is one of three lower-case words; a quoted word is text and is fine, a number or a flag is not
+            if (binder.AsText(item.Value, $"'severity.{item.Key}'") is not { } text)
+            {
+                continue;
+            }
+
+            if (!SeverityPolicy.TryParseLevel(text, out var severity))
+            {
+                binder.Error(item.Value, $"'severity.{item.Key}' must be info, warning, or error, not '{text}'.");
+                continue;
+            }
+
+            // A code that this version does not define may be defined by the version the file was written for
+            if (!DiagnosticCatalog.Contains(item.Key))
+            {
+                binder.Report(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.ProjectFileProblem,
+                    item.Value,
+                    $"'severity' names the code '{item.Key}', which this version of PrintMark does not define; the entry is ignored.");
+                continue;
+            }
+
+            result[item.Key] = severity;
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -941,7 +1008,7 @@ internal sealed record ProjectFile(
     ///     it is; anywhere else the token is an error.
     /// </param>
     /// <returns>The entries in the order written as paths or patterns, and what each says (the type, the options, and its line) by entry text.</returns>
-    private static (List<string> Paths, Dictionary<string, FileEntry> Entries) ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
+    internal static (List<string> Paths, Dictionary<string, FileEntry> Entries) ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
     {
         var result = new List<string>();
         var entries = new Dictionary<string, FileEntry>(StringComparer.Ordinal);

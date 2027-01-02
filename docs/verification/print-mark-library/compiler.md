@@ -774,6 +774,131 @@ removed without a named test failing is a failure of the verification.
   beyond the limit, an unencodable character, and no content) is compiled; each reports exactly its own code, every code
   has the shape `PM` and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused
   through the public API; the renderer's and the accessibility check's own tests cover them.)
+- `DiagnosticCatalog_PublicSurface_IsPublic` (`PrintMark-Compiler-DiagnosticCodesPublic`): `DiagnosticCodes`,
+  `DiagnosticInfo`, and `DiagnosticCatalog` are public, the two static classes are abstract and sealed, and no constant
+  of `DiagnosticCodes` is hidden from callers (the public constants are all the constants, and as many as the catalog
+  entries).
+- `DiagnosticCatalog_ReleasedCodes_AreNeverRenumberedRenamedOrReclassified`
+  (`PrintMark-Compiler-DiagnosticCodesPublic`): a table written out in the test lists every code released through 0.2.0
+  with the name of its constant and its default severity; the catalog starts with exactly those entries, and a code that
+  a later release adds sorts after them. A renumbered, renamed, reclassified, or removed code fails the test; a new code
+  is appended to the table on purpose.
+- `DiagnosticCatalog_All_EntriesAreWellFormed` (`PrintMark-Compiler-DiagnosticCodesPublic`): each entry names the
+  constant that holds its code, has a one-line summary of at most 100 characters and a defined severity, and is
+  retired exactly when its constant is marked obsolete (only `PM0008`).
+- `DiagnosticCatalog_All_ListsExactlyTheConstantsOfDiagnosticCodes` (`PrintMark-Compiler-DiagnosticCatalog`): the pairs
+  of name and code of the entries equal those of the constants read by reflection, in both directions, each code
+  appears once, and every code has the shape `PM` and four digits.
+- `DiagnosticCatalog_All_IsOrderedAndReadOnly` (`PrintMark-Compiler-DiagnosticCatalog`): the entries are in ordinal
+  order of the code, the list is read-only (adding to it through the collection interface throws
+  `NotSupportedException`), and every read returns the same list.
+- `DiagnosticCatalog_Find_KnownAndUnknownCodes` (`PrintMark-Compiler-DiagnosticCatalog`): a known code gives its entry
+  (the same object that the list holds); an unknown code, a code in lower case, an empty code, and null give nothing and
+  never throw; `Contains` agrees.
+- `DiagnosticCatalog_EscalatesInStrict_AgreesWithTheLayoutStrictStep` (`PrintMark-Compiler-DiagnosticCatalog`): a
+  warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
+  the flag in its entry; no note has the flag.
+- `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fourth
+  entry from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and
+  is not retired.
+- `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
+  (`TextNotUtf8`, a Warning that escalates in strict mode) and `PM0056` (`TextConverted`, an Info that never escalates)
+  are the third and second entries from the end, are not among the codes released through 0.2.0, and are not retired.
+- `DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd`
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the last entry, an
+  Info that never escalates (the code that was kept already fails a strict build, and the note must not add a second
+  failure), is not among the codes released through 0.2.0, is not retired, and the catalog has four entries more than
+  the released table (54 in all).
+- `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
+  `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
+  twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
+  a strict project with an unknown key and a field that has no value, are compiled; at least eight kinds of problem
+  are reported, and every code that is reported, in the load and in the compilation, is in the catalog.
+- `SeverityPolicy_Apply_NamedCode_GetsTheAskedSeverityAndKeepsTheOtherFields` (`PrintMark-Compiler-SeverityPolicy`; six
+  rows): a diagnostic of the named code is given each of the other two severities from each of the three, in the
+  compile stages; the result equals the original with only `Severity` changed, so the code, message, source, and line
+  are unchanged.
+- `SeverityPolicy_Apply_OtherCodes_StayAsReportedInTheSameOrder` (`PrintMark-Compiler-SeverityPolicy`): four diagnostics
+  of three codes, of which one code is named; the others are the same values, both diagnostics of the named code change,
+  and the order holds.
+- `SeverityPolicy_Apply_NoOverrides_ReturnsACopyWithTheSameDiagnostics` and `SeverityPolicy_Apply_IsIdempotent`
+  (`PrintMark-Compiler-SeverityPolicy`): an empty map gives a new list that the caller can clear without changing the
+  input, and applying the same overrides twice gives the result of once.
+- `SeverityPolicy_Apply_LoadStage_ErrorIsNeverLowered`,
+  `SeverityPolicy_Apply_LoadStage_WarningAndNoteCanBeRaisedToError`, and
+  `SeverityPolicy_Apply_CompileStage_ErrorCanBeLowered` (`PrintMark-Compiler-SeverityPolicy`): in the load stage an
+  error of a named code stays an error (for an override to warning and to info) while a warning of the same code is
+  changed, a warning and a note can be raised to an error, and after the load the same error is lowered.
+- `SeverityPolicy_Layered_UpperWinsForTheSameCodeAndNeitherMapChanges` and
+  `SeverityPolicy_Layered_EmptySide_GivesTheOtherMap` (`PrintMark-Compiler-SeverityPolicy`): the upper map wins for a
+  code that both name, the codes that only one names are kept, neither input changes, and an empty side gives the other
+  map itself.
+- `SeverityPolicy_Settle_Content_MayOnlyRaise`, `SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote`,
+  `SeverityPolicy_Settle_LoadStage_ContentOnlyRaisesWithAndWithoutStrict`, and
+  `SeverityPolicy_Settle_LoadStage_ContentRaiseIsApplied` (`PrintMark-Compiler-SeverityPolicy`): the content map tries
+  to lower two errors and a warning and raises another warning: the errors and the first warning stay, the raise is
+  applied, and one note `PM0057` for each refused code comes last ("PM0006 to info, but it stays error", "PM0035 to
+  info, but it stays warning"); a code of the host map gets the host's level over the content, the other code stays, and
+  the note has the level that the host gave `PM0057`; in the load stage strict mode is applied to the natural severities
+  by the given function, the content cannot lower the warning (it stays a warning without strict mode and an error with
+  it) or the error of the load (the note says it is never lowered), and the host's own map lowers the warning and never
+  the error; a raise to an error and a "raise" to the same level are applied with no note.
+- `PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode`,
+  `PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback`, and
+  `PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly` (`PrintMark-Compiler-SeverityOverrides`): a
+  character that no font has gives a warning, an error with the option, and a note with the option, the diagnostic
+  differs only in its severity, and `Success` follows it; the question mark is still in the text extracted from the file
+  when the code is raised to an error; two links that cannot be followed are both changed while the glyph of the same
+  document keeps its warning.
+- `PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideLowersWhatStrictRaised`,
+  `PrintMarkCompiler_SeverityOverrides_StrictProject_MissingGlyphWarning_KeepsSuccessAndOthersFollowStrict`, and
+  `PrintMarkCompiler_SeverityOverrides_StrictProject_OverrideRaisesWhatStrictLeavesAWarning`
+  (`PrintMark-Compiler-SeverityOverrides`): in a strict project a link that cannot be followed is an error, a warning
+  when the overrides of the project or the options lower it, and the result is then successful; a missing glyph lowered
+  to a warning keeps the result successful while a link in the same document still follows strict mode; a table of forty
+  columns (PM0027) stays a warning in a strict project, is an error when named, and a note when lowered in a project
+  that is not strict.
+- `PrintMarkCompiler_SeverityOverrides_Layers_LastLayerThatNamesTheCodeWins`,
+  `PrintMarkCompiler_SeverityOverrides_LoadedProject_AppliesItsOverridesToTheCompilation`, and
+  `PrintMarkCompiler_SeverityOverrides_CompileOptions_RaiseAWarningOfTheLoad` (`PrintMark-Compiler-SeverityOverrides`):
+  the project file says info, the overrides of the project say warning, the options say error, and the diagnostic is in
+  turn info, warning, and error; overrides that were given when the project was loaded apply to the compilation by a
+  compiler that has none; an option that raises a warning of the load (an unknown key) to an error makes the result
+  unsuccessful although the project had no errors and was compiled.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileLowering_KeepsTheLevel` (`PrintMark-Compiler-SeverityOverrides`; four
+  rows, a file that is strict by its own `strict: true` or not, with and without the host's strict mode): the
+  reproduction of the review: a project whose `severity` key lowers `PM0006` to information compiles with the broken
+  link still an error (a warning when no strict mode is on, with a successful result), and exactly one `PM0057` note at
+  `printmark.yaml` that says `sets PM0006 to info, but it stays <level>`.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaising_WithAndWithoutOwnStrict_Raises`: the file raises a table that
+  is too narrow (`PM0027`, left a warning by strict mode) to an error next to its own `strict: true`, and raises the
+  broken link to an error without strict mode, with no note.
+- `PrintMarkCompiler_SeverityRaiseOnly_HostOverride_LowersAndNothingIsRefused` (two rows, with and without the host's
+  strict mode): the `ProjectOverrides` of the load (warning) and the `CompileOptions` of a compiler that compiles the
+  project (information) lower the code whatever the file says, the result is successful, and no note is made.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaisingUnderHostStrict_Raises` and
+  `PrintMarkCompiler_SeverityRaiseOnly_CodeThatStrictLeavesAWarning_StaysAWarning`: under the host's strict mode the
+  file raises the table that is too narrow to an error with no note, and cannot lower it to information (it stays a
+  warning, the result is successful, and one note is made), and the same file cannot lower it without the host's strict
+  mode either.
+- `PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet`,
+  `PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread`, and
+  `PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing` (`PrintMark-Compiler-SeverityOverrides`): changing the
+  caller's dictionary after the options and the compiler were made has no effect; eight threads that share one compiler
+  get equal diagnostics; no override gives the diagnostics of a compiler without the option.
+- `PrintMarkCompiler_SeverityOverrides_UndefinedCode_ThrowsWhenTheCompilerIsCreated`,
+  `PrintMarkCompiler_SeverityOverrides_UndefinedSeverity_Throws`,
+  `PrintMarkCompiler_SeverityOverrides_NullDictionary_Throws`, and
+  `PrintMarkProject_Load_UndefinedSeverityOverrideCode_Throws` (`PrintMark-Compiler-SeverityOverridesChecked`): the
+  constructor refuses `PM9999` with an `ArgumentException` that names `options` and the code, refuses an undefined
+  severity, the two properties refuse a null dictionary, and `Load` and `LoadFiles` refuse a code that is not defined.
+- `SeverityPolicy_Validated_UndefinedCode_IsRefused`, `SeverityPolicy_Validated_ValidMap_IsACopyWithEveryEntry`, and
+  `SeverityPolicy_Validated_RetiredCode_IsAccepted` (`PrintMark-Compiler-SeverityOverridesChecked`): `PM9999`, a code
+  that was never issued, lower case, a short form, and the empty text are refused with the parameter name, an undefined
+  severity and a null map are refused, the retired `PM0008` is accepted, and the copy has every entry and does not
+  follow later changes. `SeverityPolicy_IsWellFormedCode_AcceptsOnlyPmAndFourDigits` and
+  `SeverityPolicy_TryParseLevel_AcceptsOnlyTheThreeWords` pin the two checks that the project file reads with.
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
 - `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the
@@ -811,8 +936,33 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
   file when given. The one exception is the fixed date of PDF/A and attachments, a constant and never a value of the
   clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).
-  Identical bytes are promised per runtime only: the scenarios run on each target framework, so each
-  runtime proves its own identity (see the system verification for the cross-runtime position).
+  Identical bytes are promised per runtime, and across runtimes without compression: the scenarios run on each target
+  framework, so each runtime proves its own identity, and the pinned digest of the system verification
+  (`PrintMarkLibrary_Determinism_FixedFixture_MatchesPinnedDigest`) proves the identity across runtimes and operating
+  systems for an uncompressed file.
+
+#### Modification date and document identifier (`PrintMarkCompilerDeterminismTests.cs`)
+
+- `PrintMarkCompiler_Compile_ModificationDate_IsWrittenToInfoAndXmp` (`PrintMark-Compiler-ModificationDate`): a creation
+  date with a positive offset and a modification date with a negative offset are in the information dictionary and the
+  XMP metadata with their own values and offsets.
+- `PrintMarkCompiler_Compile_ModificationDate_DefaultsToCreationAndCanStandAlone`: without a modification date the
+  creation date is written as the modification date in both places; a modification date without a creation date is
+  written alone, and the file has no creation date.
+- `PrintMarkCompiler_Compile_PdfAWithBothDatesAndId_HasNoPdfAFinding`: with PDF/A-3b, both dates (the modification date
+  with a fraction of a second, which is cut to the whole second), and an identifier, the PDF/A checker has no finding
+  and the two places agree.
+- `PrintMarkCompiler_Compile_DocumentId_SetsThePermanentPartAndLeavesTheChangingPart` (`PrintMark-Compiler-DocumentId`):
+  the first part of the `/ID` of the trailer is the identifier (upper and lower case give the same file); the second
+  part is the same for the same content and another for other content.
+- `PrintMarkCompiler_Compile_NoDocumentId_IsDerivedFromTheContent`: without the option both parts come from the content
+  (the same content gives the same identifier, other content another), and setting the option changes the first part
+  only.
+- `PrintMarkCompiler_New_InvalidDocumentId_ThrowsArgumentException`: an empty text, too short, too long, a
+  non-hexadecimal digit, an inner space, and a leading space are refused when the compiler is created, with the
+  parameter name `options` and a message with "32 hexadecimal digits".
+- `PrintMarkCompiler_CompileProject_DatesAndDocumentId_AreWrittenAndRepeatable`: a loaded project compiled twice by a
+  compiler with both dates and an identifier gives the same bytes and has all three values.
 
 #### Typed sources (`PrintMarkCompilerTypedSourcesTests.cs`)
 
@@ -825,6 +975,59 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
+
+#### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
+
+The decoder (`PrintMark-Compiler-TextDecoder`) is tested directly with bytes, and every kind of input is tested through
+the public API with real files in a scratch folder, so that no read site is left to review alone. The build itself is a
+check that no read site bypasses the decoder: a direct `StreamReader`, `Scope.ReadAllText`, or `Encoding.GetString` is
+an RS0030 error (`src/BannedSymbols.Text.txt`); a probe of each banned call was compiled once to see the error, and
+the file was removed.
+
+- `TextDecoder_Decode_*` (`PrintMark-Compiler-TextDecoder`): clean UTF-8 with and without a byte order mark (no mark in
+  the text), an empty file, UTF-8 that is valid but was decoded with a code page earlier (not reported), each control
+  character below U+0020 (tab, line feed, form feed, and carriage return are text; NUL, SOH, backspace, vertical tab,
+  shift out, ESC, and unit separator are faults at their offset; DEL is text), a NUL that stays in the text, a lone
+  invalid byte (line, offset with a byte order mark counted, U+FFFD in the text, the code page hint), a character cut
+  off at the end, the line count of a carriage return alone, a line feed, and a pair, the file of the issue (UTF-8 with
+  a mark, then UTF-16LE: the fault is the first NUL at line 2, byte offset 14, with the UTF-16LE hint), the same with a
+  UTF-16LE mark in the middle (the fault is the byte 0xFF), UTF-16 without a mark in both byte orders (the hint names
+  the byte order), scattered NUL bytes (the binary hint), ESC (no hint), UTF-16LE, UTF-16BE, UTF-32LE, and UTF-32BE with
+  a mark (converted, no fault, the text without the mark, the note), UTF-16 that is not clean (a NUL, an unpaired high
+  surrogate, an unpaired low surrogate, and a byte left over), UTF-32 with a value past U+10FFFF, each mark with data
+  cut off in the last unit (UTF-32LE, UTF-32BE, UTF-16LE, and UTF-16BE: read in the encoding of the mark, the fault
+  names the incomplete unit and its offset), the four bytes of the UTF-32LE mark alone (an empty clean file), the line
+  of a fault in UTF-16, the text of the diagnostics (a file and at a given place), and a stream read from its position.
+- `PrintMarkCompiler_Compile_FileThatMixesUtf8AndUtf16_WarnsWithFileLineAndOffsetAndStillWritesThePdf`
+  (`PrintMark-Compiler-TextSources`): the file of the issue read by `MarkdownSource.FromFile` compiles to a PDF file
+  with success, and the one `PM0055` warning names the file, line 2, and the byte offset, with the UTF-16LE hint.
+- `PrintMarkCompiler_Compile_NulByteOrInvalidByte_IsReportedAtItsLine`: a NUL byte and a lone invalid byte on line 3 are
+  reported at line 3 and byte offset 8 with their reason; only the invalid byte is U+FFFD in the text of the source.
+- `PrintMarkCompiler_Compile_WideFileWithAByteOrderMark_IsConvertedWithANote`: UTF-16LE and UTF-16BE files with a mark
+  are read correctly (the text of the source is the text written) with the note `PM0056` and no warning; a UTF-8 file
+  with a mark has neither.
+- `PrintMarkCompiler_Compile_MarkdownSourceFromAResolver_IsCheckedLikeAFile`: `MarkdownSource.FromResource` over a
+  `MemoryResources` reports the same warning at the name of the resource.
+- `PrintMarkCompiler_Compile_IncludedFileThatIsNotUtf8_IsReportedAtTheFenceAndNamesTheFile`
+  (`PrintMark-MarkdownParser-IncludeText`): a fence on line 3 that includes the file of the issue gives the warning at
+  the Markdown file and line 3 that names the included file, line 2, and byte offset 14, and the PDF file is made.
+- `MarkdownParser_Parse_IncludeFence_ConvertsUtf16AndEscalatesABadFileInStrictMode`: an included UTF-16LE file with a
+  mark is shown correctly with a note at its fence, and the bad included file is a warning, and an error when the links
+  are strict.
+- `PrintMarkProject_Load_MarkdownFileThatIsNotUtf8_IsAWarningAndAnErrorWhenStrict`
+  (`PrintMark-ProjectLoader-TextInputs`): a project that lists the file of the issue has a warning, and an error in a
+  strict project, at the Markdown file and line 2; the warning project still compiles.
+- `PrintMarkProject_Load_TypedFileThatIsNotUtf8_IsReportedAtItsEntry`: a text file with a NUL byte is reported at the
+  entry in the project file (line 4) and the message names the file and its own line and offset.
+- `PrintMarkProject_Load_YamlFileThatIsNotUtf8_IsReported` (`PrintMark-ThemeLayers-TextInputs`): a metadata file, a
+  theme file, and the project file itself with an invalid byte in a comment are each a warning that names the kind of
+  file and line 1, and the project has no error.
+- `ThemeSource_FromFileAndFromStream_AreDecodedWithTheSameRules` and
+  `ThemeSource_FromHostFile_IsDecodedAndStillApplies`: a theme file with an invalid byte is a warning at the name of the
+  theme, a UTF-16LE theme with a mark in a stream is converted with a note, and a host theme that is not clean text
+  still applies (no error).
+- `PrintMarkCompiler_Compile_SeverityOverrides_ApplyToTheTextCodes`: a severity override raises `PM0055` to an error
+  (the compilation fails) and `PM0056` to a warning, and lowers `PM0055` to a note that does not fail.
 
 #### Cancellation and progress (`PrintMarkCompilerCancellationTests.cs` and `CompileControlTests.cs`)
 

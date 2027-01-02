@@ -1,4 +1,3 @@
-using System.Text;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Project;
 
@@ -13,7 +12,8 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         The path is relative to the folder of the Markdown file that has the fence, as the path of an image is. Whether
 ///         the file may be read is decided by the resolver alone (the roots, the link mode, and the limits), never by
-///         looking at the text of the path. The text is read as UTF-8 (a byte order mark is honored). The file is only
+///         looking at the text of the path. The text is read as UTF-8 by the decoder of every text input (a byte order
+///         mark is honored; bytes that are not clean text are reported as PM0055 by the parser). The file is only
 ///         ever shown as a listing: it is not parsed, so an included file cannot include another.
 ///     </para>
 ///     <para>
@@ -45,11 +45,13 @@ internal sealed class IncludeReader
     /// <param name="reference">The path as written in the fence.</param>
     /// <param name="text">Receives the text of the file.</param>
     /// <param name="problem">Receives the reason when the file cannot be read.</param>
+    /// <param name="decoding">Receives what the bytes of the file decoded to, including what was found out about them, or <see langword="null"/> when the file was not read.</param>
     /// <returns><see langword="true"/> when the file was read.</returns>
-    public bool TryRead(string sourceName, string reference, out string text, out string problem)
+    public bool TryRead(string sourceName, string reference, out string text, out string problem, out TextDecoding? decoding)
     {
         text = string.Empty;
         problem = string.Empty;
+        decoding = null;
         if (_resources is null)
         {
             problem = $"The file '{reference}' cannot be read: there is no file scope or resource resolver (compile a file or a project, or set CompileOptions.Resources).";
@@ -69,8 +71,8 @@ internal sealed class IncludeReader
             {
                 using (resource)
                 {
-                    using var reader = new StreamReader(resource.Stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
-                    text = reader.ReadToEnd();
+                    decoding = TextDecoder.Decode(resource.Stream);
+                    text = decoding.Text;
                     return true;
                 }
             }
