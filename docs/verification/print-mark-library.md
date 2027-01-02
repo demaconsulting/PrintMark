@@ -94,6 +94,18 @@ through three scopes: `within` follows the link that stays inside and refuses th
 `UnauthorizedAccessException`), `block` refuses both links and reads a file without a link, and `follow` reads through
 both. The links are junctions on Windows and symbolic links elsewhere.
 
+### Source: A Document On Another Volume Renders Its Include And Pictures
+
+**Test**: `PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`,
+`PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages`, and
+`PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`
+
+Puts a document, its include, two pictures, and the data of a chart on a `subst` drive (Windows; the tests skip where
+that is not available) and reads the document by its full path through a scope whose base folder is on another volume
+and that allows the folder of the document, as a file, as a project, and as a resource. Asserts that the include text,
+the figures with their captions, and the chart are in the PDF and that the compilation has no diagnostic. See
+*Other volume* in the Compiler verification.
+
 ### Source: Missing File Is Reported
 
 **Test**: `PrintMarkLibrary_MarkdownSource_FromFile_MissingFile_ThrowsFileNotFoundException`

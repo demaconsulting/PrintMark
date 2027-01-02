@@ -55,6 +55,18 @@ scope that was chosen, whatever the working directory is, by the library and by 
 `PrintMarkLibrary_MarkdownSource_FromFile_RelativePath_IsResolvedAgainstTheScopeBase`, and
 `Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory`.
 
+**Other Volume** (`PrintMark-Shared-FileScope-OtherVolume`): on Windows, a rooted path of a file on another drive than
+the base folder of the scope is opened through a contained scope that allows its folder and through a trusted scope, a
+file of the same drive outside the roots is refused with `OutsideRoots`, and the resource has the anchored location
+`X:/docs/build.log`, which `ContentLocation.Parse` refuses as rooted (`ContentLocation.TryParse` returns false). The
+library and the tool render the include and the pictures of a document on another drive than their working folder.
+The tests use a `subst` drive and skip, with the reason, where that is not available. Tested by
+`FileScope_TryOpen_RootedPathOnAnotherVolume_OpensWithAnAnchoredLocation`,
+`PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`,
+`PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages`,
+`PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`, and
+`PrintMarkTool_CrossVolume_DocumentOnAnotherDrive_RendersIncludeAndImage`.
+
 **Link Policy** (`PrintMark-Shared-FileScope-LinkPolicy`): `follow` reads through any link, `within` follows a link
 whose target is inside a root and refuses one that leaves it, `block` refuses every link, a path outside the roots is
 refused for reading and writing, and the options of a scope are validated when it is created. The library and the tool

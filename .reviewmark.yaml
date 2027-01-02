@@ -122,6 +122,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAttachmentsTests.cs"  # integration (in-memory attachments)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCrossVolumeTests.cs"  # integration (another volume)
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"                     # test support (another volume)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHostFallbackFontsTests.cs"  # integration (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"        # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
@@ -1109,6 +1111,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputCollisionIntegrationTests.cs"  # integration (read files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TextInputIntegrationTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/CrossVolumeIntegrationTests.cs"  # integration (another volume)
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"                     # test helper: subst drive (linked)
+      - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                     # test helper: pictures (linked)
       - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
       - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
@@ -1333,6 +1338,7 @@ reviews:
       - "docs/design/shared/file-scope.md"                          # Shared Package integration design
       - "docs/verification/shared/file-scope.md"                    # Shared Package verification
       - "test/OtsSoftwareTests/FileScopeTests.cs"                   # Shared Package integration tests
+      - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"         # test helper: subst drive (linked)
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark
     title: Review that ApiMark Provides Required Functionality

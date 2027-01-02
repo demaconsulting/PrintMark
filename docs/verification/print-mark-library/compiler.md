@@ -163,6 +163,10 @@ removed without a named test failing is a failure of the verification.
   of the scope (not the working folder) and the name of the source stays the path as supplied.
 - `MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead`: a file outside the roots of the scope is refused with
   an `UnauthorizedAccessException` and a file inside is read.
+- `PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`,
+  `_ProjectOnAnotherVolume_RendersIncludeAndImages`, and
+  `_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`
+  (`PrintMark-Compiler-FileScopeOtherVolume`): see *Other volume* below.
 - `MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is rejected with an
   `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions`: a missing file is a
@@ -1106,6 +1110,29 @@ the two routes are separate.
   validates the sample projects that the tool compiles; the tool has no route for host fonts, so these tests assert the
   checks that the library runs itself (the embedding path is the one of the theme fonts, which the tests of the theme
   route prove with the same checks).
+
+#### Other volume (`PrintMarkLibraryCrossVolumeTests.cs`)
+
+A file on another volume than the base folder of the scope is tested on Windows with a `subst` drive (`SubstDrive.cs`):
+the document, its include, its pictures, and the data of its chart are in a folder that the drive shows, and the scope
+has a base folder in another scratch folder, so the working folder of the scope and the document are on different
+volumes. The tests skip, with the reason, where the machine is not Windows, has no `subst` command, or has no free drive
+letter; on Linux and macOS every path has a location below the base folder (a mount is a folder), so the case does not
+exist there. With FileScope 0.4.0 the same tests fail: every file of the document is refused with `PM0053` and `PM0024`
+(`Path 'X:/docs/inc.txt' is not supported here`), which is the defect that FileScope 0.4.1 fixes (FileScope issue 71).
+
+- `PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages`
+  (`PrintMark-Compiler-FileScopeOtherVolume`): the document is read by its full path on the drive through a contained
+  scope that allows the folder of the document; compiled with the same scope as the resolver, the file has the text of
+  the include (`include="inc.txt"`), a PNG and an SVG picture as figures with their captions, and the bars of a chart
+  whose data is a CSV file next to the document; there is not one diagnostic, and the PDF has the one image object (the
+  PNG).
+- `_ProjectOnAnotherVolume_RendersIncludeAndImages`: the same with a project file on the drive that lists the document;
+  the project loads without an error and the result is the same.
+- `_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages`: `MarkdownSource.FromResource` reads the
+  document through the scope; the location that the scope gives the resource is anchored, so the source is named
+  `X:/docs/a.md` (the drive, forward slashes) and is not parsed again as a relative location, and the compilation finds
+  the include, the pictures, and the chart data next to it with no diagnostic.
 
 #### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
 

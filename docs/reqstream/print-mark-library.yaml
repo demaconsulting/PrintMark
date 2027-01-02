@@ -93,6 +93,7 @@ sections:
           - PrintMark-Compiler-FileScope
           - PrintMark-Compiler-FileScopeBase
           - PrintMark-Compiler-FileScopeRoots
+          - PrintMark-Compiler-FileScopeOtherVolume
           - PrintMark-Compiler-FileScopeErrors
           - PrintMark-Compiler-ResourceReads
           - PrintMark-Compiler-VectorScope
@@ -117,6 +118,9 @@ sections:
           - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
           - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
           - PrintMarkLibrary_Compile_FilePath_ContainedScope_DecidesLinksAtTheDestinationByTheMode
+          - PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages
+          - PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages
+          - PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages
 
       - id: PrintMark-Lib-HostInputs
         title: >-

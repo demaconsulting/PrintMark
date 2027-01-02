@@ -345,6 +345,17 @@ The limits of the options (`ResourceLimits`, default 16 MiB for each resource an
 the resolver once (`WithLimits`) by the image library and by the custom fonts, so a limit on the number counts the
 distinct resources of one compilation; the constructor of the compiler rejects a negative limit.
 
+A file on another volume than the base folder of the scope (on Windows, another drive; FileScope 0.4.1) is read the same
+way: the resource that the scope returns has an *anchored* location, `X:/docs/a.md`, which `ContentLocation.Parse`
+refuses as rooted. The compiler therefore never parses the location of a resource it was given back into a relative
+location. The only place that turns one into text is `MarkdownSource.FromResource`, which uses the location path as the
+name of the source; the folder of that name is taken as text (`ProjectPaths.FolderOf`) and a reference that the document
+makes is joined to it and handed to the same resolver, which decides by the identity of the opened file and never by the
+text of the path. An inline diagram in such a source is given the rooted folder through `AnchoredResources`, because no
+relative location can express it. Every `ContentLocation.Parse` call of the library is on a literal that the library
+wrote (`"picture" + extension`), never on text that a resolver or a document gave, and `MarkdownSource.Location` does
+not throw for an anchored name: it has the root as its folder and the file name only, as for any rooted name.
+
 The theme sources are read through the resolver of the theme when it has one (`ThemeSource.Resources`); for a
 compilation without a project those resolvers are layered below the content resolver for the custom fonts and the layer
 images, so a theme that ships its own assets in memory needs no folder. A resolver that is not a scope has no folder

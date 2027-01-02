@@ -14,6 +14,14 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
 - **Paths against an explicit base folder** (`PrintMark-Shared-FileScope-BaseFolder`) — `Scope.Resolve` and every read
   or write resolve a relative path against the base folder of the scope, never against the working directory of the
   process after the scope was created.
+- **Files on another volume** (`PrintMark-Shared-FileScope-OtherVolume`, FileScope 0.4.1) — on Windows, `Scope.TryOpen`
+  opens a rooted path on another drive than the base folder of the scope, decided by the roots and the link mode like
+  any file (the identity of the opened file decides, never the text of the path), and gives the resource an *anchored*
+  location, whose path is the file as written with its drive (`X:/docs/build.log`). Only a resolver makes such a
+  location: `ContentLocation.Parse` and `TryParse` refuse that text as rooted, so PrintMark never turns the location of
+  a resource back into a relative one; the name of a source that `MarkdownSource.FromResource` reads from another drive
+  is the anchored path, and the files that the document names are looked for next to it as text in the folder of the
+  name, through the same resolver. On Linux and macOS no location is anchored.
 - **Link policy** (`PrintMark-Shared-FileScope-LinkPolicy`) — the creator of a scope chooses with
   `ScopeOptions.LinkMode` how symbolic links and junctions are treated: `Follow` (followed wherever they lead, no
   roots), `Within` (followed only when the final target is under an allowed root), or `Block` (refused). `Scope.Create`

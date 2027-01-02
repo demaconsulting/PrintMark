@@ -245,6 +245,23 @@ sections:
               - MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead
               - PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase
 
+          - id: PrintMark-Compiler-FileScopeOtherVolume
+            title: >-
+              The Compiler shall read a Markdown file, and the include, the pictures, and the diagram data that the
+              file names next to it, when the file is on another volume than the base folder of the file scope (on
+              Windows, another drive), with no diagnostic that a file was refused, and shall never parse the location
+              of such a resource as a relative one.
+            justification: |
+              The working folder of a build and the documents it compiles need not be on one drive. The name of the
+              source is then the anchored location of the file, with its drive, and everything that the document
+              names is looked for next to it through the same resolver, which decides by the identity of the file.
+            children:
+              - PrintMark-Shared-FileScope-OtherVolume
+            tests:
+              - PrintMarkLibrary_CrossVolume_DocumentOnAnotherVolume_RendersIncludeAndImages
+              - PrintMarkLibrary_CrossVolume_ProjectOnAnotherVolume_RendersIncludeAndImages
+              - PrintMarkLibrary_CrossVolume_FromResource_AnchoredLocationNamesTheSourceAndRendersIncludeAndImages
+
           - id: PrintMark-Compiler-FileScopeErrors
             title: >-
               The Compiler shall report an access that the file scope refuses as an UnauthorizedAccessException, a

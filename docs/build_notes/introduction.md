@@ -123,6 +123,16 @@ This build notes report covers:
   the bundled fonts cover is byte for byte the same with and without the option. Not included: the text of a picture
   that the diagram tool draws as pixels does not use these fonts (issue #82, which waits for CanvasNet issue #331 and
   also changes the default of installed fonts, is not part of this release).
+- PrintMark 0.3.0 uses FileScope 0.4.1 (issue #71 of FileScope). On Windows a Markdown file or a project on another
+  drive than the working folder of the tool, or than the base folder of your `Scope`, is now read with everything that
+  it names next to itself: includes, pictures, and the data of charts. With FileScope 0.4.0 every one of those files was
+  refused with a warning (`PM0053` or `PM0024`, `Path 'X:/docs/inc.txt' is not supported here`). The file access policy
+  still decides, by the identity of the opened file: with `--file-access within`, name the folder on the other drive
+  with `--allow-root`. A resource that a scope opens on another drive has an *anchored* location that names the drive
+  (`X:/docs/build.log`); `ContentLocation.Parse` refuses that text as rooted, and PrintMark never parses the location of
+  a resource back into a relative one. `MarkdownSource.FromResource` names the source after the anchored location, so a
+  source read from another drive is named `X:/docs/a.md` (forward slashes, not the path as written). Nothing changes on
+  Linux and macOS, where no location is anchored. No code, severity, or exit code changes.
 
 ## Behavior Changes in 0.2.0
 

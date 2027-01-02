@@ -37,6 +37,10 @@ the path, decides whether it may be used.
 The *working folder* is the folder in which the tool was started. The tool reads it once, at the start, and resolves
 every relative path of the command line against it.
 
+On Windows the working folder and the documents need not be on one drive: a Markdown file or a project on another drive
+(`printmark X:\docs\a.md`) is read, and the includes, pictures, and data files that it names next to itself are found,
+under the same file access policy (with `--file-access within`, name the folder on the other drive with `--allow-root`).
+
 A relative path in a native project is relative to the project file, not to the folder in which you run the tool, so a
 project builds the same from any folder. Pandoc defaults files are the exception: they follow Pandoc, where the working
 folder is the base, so a `definition.yaml` that is built from the repository root names its files from the repository
@@ -101,7 +105,7 @@ see *Host Inputs and Content* below.
 `--allow-root <folder or file>` names a folder, or one file, that the content may be in. Repeat it for several roots.
 The options are read by FileScope, the file access library of DEMA Consulting, so their messages are the ones that every
 tool of the program gives (see the
-[command-line contract of FileScope](https://github.com/demaconsulting/FileScope/blob/0.4.0/docs/user_guide/cli-contract.md)).
+[command-line contract of FileScope](https://github.com/demaconsulting/FileScope/blob/0.4.1/docs/user_guide/cli-contract.md)).
 These rules apply:
 
 - A relative root is relative to the working folder, and a root must exist and be a regular file or a folder.
