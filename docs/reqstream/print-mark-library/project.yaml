@@ -333,6 +333,24 @@ sections:
               - PrintMark-DocumentMetadata-PdfTitle
               - PrintMark-DocumentMetadata-PdfProperties
 
+          - id: PrintMark-Project-CustomProperties
+            title: >-
+              The Project subsystem shall read the `custom-properties` block of the combined metadata of a document and
+              the facts of the host into the custom properties of the document: checked names, values, namespace, and
+              prefix, values of the content expanded, the host winning fact by fact, and the facts ordered.
+            justification: |
+              The named facts of a document are metadata like its title, so they are read from the same layered tree
+              (front matter, metadata files, project metadata, and command-line overrides), and a fact of the host must
+              be able to overrule the content.
+            tests:
+              - DocumentProperties_Resolve_FrontMatterValues_AreReadWithDefaultNamespaceAndPrefix
+              - DocumentProperties_Resolve_HostValue_BeatsContentValueOfTheSameName
+            children:
+              - PrintMark-DocumentMetadata-CustomPropertiesRead
+              - PrintMark-DocumentMetadata-CustomPropertyNames
+              - PrintMark-DocumentMetadata-CustomPropertyPrecedence
+              - PrintMark-DocumentMetadata-CustomPropertyOrder
+
           - id: PrintMark-Project-Parts
             title: >-
               The Project subsystem shall describe a document as parts in the order written (content, cover, back cover,

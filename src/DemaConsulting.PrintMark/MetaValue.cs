@@ -205,6 +205,12 @@ public sealed class MetaScalar : MetaValue
     /// <remarks>A value that names a file (an image path) is relative to the folder of its origin.</remarks>
     public string? Origin { get; }
 
+    /// <summary>
+    ///     Gets a value indicating whether the value was a plain (unquoted) YAML scalar. A value from the command line or from
+    ///     code counts as plain. A reader of a YAML 1.2 boolean uses this: quoted text is not a boolean.
+    /// </summary>
+    internal bool IsPlain { get; init; } = true;
+
     /// <inheritdoc />
     internal override MetaValue? Child(string segment) => null;
 

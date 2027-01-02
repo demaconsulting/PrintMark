@@ -32,7 +32,10 @@ namespace DemaConsulting.PrintMark;
 ///         <b>Defaults and precedence.</b> Every option has a default that is documented on its property. Of the
 ///         metadata options (<see cref="Title"/>, <see cref="Author"/>, <see cref="Subject"/>, <see cref="Keywords"/>,
 ///         <see cref="Language"/>), a value that is set wins over the metadata of the front matter and of a project (with
-///         the overrides of <see cref="ProjectOverrides"/> on top of it); a value that is left unset follows it. Of the
+///         the overrides of <see cref="ProjectOverrides"/> on top of it); a value that is left unset follows it. The custom
+///         properties (<see cref="CustomProperties"/>, <see cref="CustomPropertyNamespace"/>,
+///         <see cref="CustomPropertyPrefix"/>, <see cref="CustomPropertiesInInfo"/>) are the host's choice and win over
+///         the <c>custom-properties</c> block of the content, fact by fact. Of the
 ///         layout options, <see cref="PageSize"/>, <see cref="Justify"/>, and <see cref="NumberHeadings"/> are the highest
 ///         level of the theme (above the built-in theme, theme files, and <see cref="Themes"/>), and are
 ///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
@@ -610,4 +613,139 @@ public sealed class CompileOptions
             _fallbackFonts = copy;
         }
     }
+
+    /// <summary>
+    ///     The default namespace of the custom properties: <c>https://github.com/demaconsulting/PrintMark/ns/properties/1.0/</c>.
+    /// </summary>
+    /// <remarks>
+    ///     A reader program that looks for a fact by its default address (<c>PdfDocument.FindXmpProperty(ns, name)</c> of
+    ///     DemaConsulting.PdfKit) names this constant instead of copying the text. It is the namespace that
+    ///     <see cref="CustomPropertyNamespace"/> and the <c>namespace</c> key of the <c>custom-properties</c> block leave
+    ///     unset.
+    /// </remarks>
+    public const string DefaultCustomPropertyNamespace = "https://github.com/demaconsulting/PrintMark/ns/properties/1.0/";
+
+    /// <summary>
+    ///     The default prefix of the custom properties in the XMP packet: <c>printmark</c>.
+    /// </summary>
+    public const string DefaultCustomPropertyPrefix = "printmark";
+
+    /// <summary>
+    ///     The copied custom properties.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> _customProperties = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal));
+
+    /// <summary>
+    ///     Gets the named facts that are written to the PDF file as custom properties, by name: the machine-readable record
+    ///     that a program reads back without parsing the text of the document (a document number, a digest, a build
+    ///     number).
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Empty by default. A read-only copy of the dictionary that was set, compared by ordinal keys, so changing that
+    ///         dictionary afterwards has no effect. It must not be null (<see cref="ArgumentNullException"/>) and must not
+    ///         contain a null key or a null value (<see cref="ArgumentException"/>). The value is literal text: it is never
+    ///         expanded as a field template, so a digest or a text with braces is written exactly as given (only a line
+    ///         break is normalized to a line feed, because XMP cannot keep a carriage return). It applies to compilations
+    ///         of Markdown sources and of a loaded project alike.
+    ///     </para>
+    ///     <para>
+    ///         <b>Names and places.</b> A name is an XML name without a colon (an NCName such as <c>DocNumber</c>,
+    ///         <c>doc-number</c>, or <c>doc.number</c>) of at most 127 UTF-8 bytes. Every fact is written to the XMP metadata
+    ///         packet under <see cref="CustomPropertyNamespace"/> (always, and it is the only place PDF/A-4 allows). It is
+    ///         also written to the information dictionary when <see cref="CustomPropertiesInInfo"/> is
+    ///         <see langword="true"/> (and the <c>info</c> key of the front matter asks for it), unless its name is one of
+    ///         the nine standard keys of that dictionary. At most 256 facts are written (the first 256 in ordinal order of
+    ///         the name). A fact that is not valid is left out and reported as
+    ///         <see cref="DiagnosticCodes.PropertyProblem"/> (PM0059, an error by default); a copy that cannot be written to
+    ///         the information dictionary is reported as <see cref="DiagnosticCodes.PropertyNotInInfo"/> (PM0060).
+    ///     </para>
+    ///     <para>
+    ///         <b>The host wins.</b> The <c>custom-properties</c> block of the front matter and of a project supplies facts
+    ///         too; a fact of this option replaces the fact of the same name of the content, and a name of this option that
+    ///         is not valid still reserves the name, so the content cannot supply a value that the host tried to control.
+    ///         The facts are written in ordinal order of the name, so the same facts give the same bytes whatever the order
+    ///         in which they were given.
+    ///     </para>
+    /// </remarks>
+    /// <example>
+    ///     Write two facts and read one back from the finished file.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.Collections.Generic;
+    /// using DemaConsulting.PdfKit;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var options = new CompileOptions
+    /// {
+    ///     CustomProperties = new Dictionary&lt;string, string&gt;
+    ///     {
+    ///         ["DocNumber"] = "DOC-100",
+    ///         ["Digest"] = "sha256:9f2c"
+    ///     }
+    /// };
+    /// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", "# Report\n")], out var result);
+    /// using var document = PdfDocument.Open(pdf);
+    /// Console.WriteLine(document.FindXmpProperty(CompileOptions.DefaultCustomPropertyNamespace, "DocNumber"));
+    /// </code>
+    /// </example>
+    /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the dictionary that is set has a null key or a null value.</exception>
+    public IReadOnlyDictionary<string, string> CustomProperties
+    {
+        get => _customProperties;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (name, text) in value)
+            {
+                if (name is null || text is null)
+                {
+                    throw new ArgumentException("The custom properties must not have a null name or a null value.", nameof(value));
+                }
+
+                copy[name] = text;
+            }
+
+            _customProperties = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(copy);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the namespace of the custom properties in the XMP packet, or <see langword="null"/> (the default) to use the
+    ///     <c>namespace</c> of the <c>custom-properties</c> block, else <see cref="DefaultCustomPropertyNamespace"/>.
+    /// </summary>
+    /// <remarks>
+    ///     An absolute URI without white space or control characters that is not one of the namespaces that the PDF library
+    ///     manages itself (such as the Dublin Core namespace). A value that is set wins over the block of the content, and
+    ///     one that is not usable writes no custom property at all (PM0059): the facts could not be found by their address.
+    /// </remarks>
+    public string? CustomPropertyNamespace { get; init; }
+
+    /// <summary>
+    ///     Gets the prefix of the custom properties in the XMP packet, or <see langword="null"/> (the default) to use the
+    ///     <c>prefix</c> of the <c>custom-properties</c> block, else <see cref="DefaultCustomPropertyPrefix"/>.
+    /// </summary>
+    /// <remarks>
+    ///     An XML name without a colon that does not start with <c>xml</c> (in any letter case) and is not the prefix of a
+    ///     namespace that the PDF library manages (<c>dc</c>, <c>xmp</c>, <c>pdf</c>, <c>rdf</c>, and the like). The prefix is
+    ///     only a label: a reader finds a fact by its namespace and name. A value that is set wins over the block of the
+    ///     content; one that is not usable writes no custom property at all (PM0059).
+    /// </remarks>
+    public string? CustomPropertyPrefix { get; init; }
+
+    /// <summary>
+    ///     Gets whether every custom property is also copied to the information dictionary of the PDF file, or
+    ///     <see langword="null"/> (the default) to follow the <c>info</c> key of the <c>custom-properties</c> block, which is
+    ///     off unless it says <c>true</c>.
+    /// </summary>
+    /// <remarks>
+    ///     The XMP packet always has the facts; the copy is for readers that only know the information dictionary. The
+    ///     dictionary is deprecated in PDF 2.0, has no namespace, and PDF/A-4 allows only its <c>/ModDate</c> entry, so the
+    ///     copy is off by default. A value that is set, <see langword="true"/> or <see langword="false"/>, wins over the
+    ///     block of the content. A fact whose name cannot be an entry of the dictionary stays in XMP and is reported as
+    ///     <see cref="DiagnosticCodes.PropertyNotInInfo"/> (PM0060).
+    /// </remarks>
+    public bool? CustomPropertiesInInfo { get; init; }
 }

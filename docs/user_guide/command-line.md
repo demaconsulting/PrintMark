@@ -113,6 +113,12 @@ order that you write them, so add an item before you set another field of it. Se
 printmark printmark.yaml --meta version=2.1 --meta status=Released --author "Pat Writer"
 ```
 
+`--meta` is also the way to give a custom property that the build computed:
+`--meta custom-properties.values.Digest=sha256:9f2c5a` writes the fact `Digest` to the XMP metadata of the file and
+beats a fact of the same name in the document, and `--meta custom-properties.info=true` also copies the facts to the
+Info dictionary. See *Custom Properties* in *Metadata and Fields*. A fact that is not valid is the error `PM0059` with
+the file and line of its key.
+
 Without a title, the tool uses the `title` of the front matter of the files, then the text of the first level-1 heading,
 then the name of the first input file without its
 folder and extension (`docs/guide.md` gives `guide`), then `Untitled`.

@@ -237,6 +237,33 @@ failure.
   element that holds the formula; a picture without a link has no annotation (the other tests of math in the file have
   none).
 
+#### Custom properties (`Rendering/PdfRendererCustomPropertiesTests.cs`)
+
+The tests render hand-built layouts with a `ResolvedProperties` and read the finished file back with the PDF library.
+
+- `PdfRenderer_Render_CustomProperties_AreReadBackFromXmpAndInfo` (`PrintMark-PdfRenderer-CustomProperties`): two facts,
+  one with white space, markup characters, non-ASCII text, an emoji, and a line feed, are read back exactly from XMP, in
+  the order given, and from the information dictionary, and the producer is unchanged.
+- `PdfRenderer_Render_CustomPropertiesWithoutInfoCopy_LeaveTheInfoDictionaryAlone` and
+  `PdfRenderer_Render_NoCustomProperties_OutputIsByteIdenticalToBefore`: no copy gives no custom entry and a fact is
+  found only under its namespace; an empty set gives the bytes of a rendering without the setting.
+- `PdfRenderer_Render_Properties_AreWrittenBeforeTheSignatureFieldAndSurviveSigning`: a layout with an empty signature
+  field is rendered with facts, signed with a self-signed certificate, and the signature verifies (intact, no issue)
+  with the facts read back from XMP and the information dictionary.
+- `PdfRenderer_Render_PropertyRefusedByPdfKit_IsPM0059AndTheFileIsStillWritten` and
+  `PdfRenderer_Render_InfoEntryRefusedByPdfKit_IsPM0059AndTheFactStaysInXmp`: a prefix that the PDF library manages, and
+  a standard key as an information entry, are refused by the library; each is one `PM0059` error, nothing is thrown, and
+  the title is written.
+- `PdfRenderer_Render_Deterministic_TwoRendersGiveIdenticalBytes`: the same layout and settings with facts, a copy, and
+  PDF/A-3 give the same bytes twice.
+- `PdfRenderer_Render_PdfA3EachLevelWithProperties_PassesPdfAndPdfUaCheckers`
+  (`PrintMark-PdfRenderer-CustomPropertiesInfoPolicy`; six rows): each PDF/A-3 level with and without the copy has no
+  finding of the PDF/A checker (also against the level itself) or of the accessibility checker, and the PDF/UA and PDF/A
+  claims stay.
+- `PdfRenderer_AllowsCustomInfo_Levels_OnlyPdfA4FamilyForbids` and
+  `PdfRenderer_AllowsCustomInfo_EveryPdfAConformanceMember_IsDecided`: the rule for no level and for each of the eleven
+  levels of the PDF library, so that a member that a later version adds has to be decided here.
+
 #### Cancellation and progress (`Rendering/PdfRendererCancellationTests.cs`)
 
 The tests render a layout of three empty pages with a `CompileControl` whose sink records the reports and cancels the

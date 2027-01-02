@@ -238,7 +238,8 @@ src/DemaConsulting.PrintMark/
 │   ├── FileEntryReader.cs      — The map form of an entry of a file list (ProjectFile unit)
 │   ├── ProjectLoader.cs        — Loading, validating, and overriding a project (ProjectLoader unit)
 │   ├── PandocImport.cs         — Pandoc defaults and title files to a project (PandocImport unit)
-│   └── DocumentMetadata.cs     — Metadata map, precedence, and PDF information (DocumentMetadata unit)
+│   ├── DocumentMetadata.cs     — Metadata map, precedence, and PDF information (DocumentMetadata unit)
+│   └── DocumentProperties.cs   — Custom properties: the block, the host facts, and their rules (DocumentMetadata unit)
 ├── Navigation/
 │   ├── AnchorSlug.cs           — GitHub-compatible heading anchors (AnchorSlug unit)
 │   └── LinkTargets.cs          — Link targets between files, strict mode (LinkTargets unit)

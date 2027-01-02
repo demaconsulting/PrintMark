@@ -60,7 +60,11 @@ All public types are immutable and safe to share between threads.
   memory that are embedded as associated files, a read-only copy, default empty, null entries rejected; applies to
   sources and to a project, see *PDF/A and attachments*), `FallbackFonts` (the fonts held in memory that draw the
   characters no bundled and no theme font has, a read-only copy, default empty, null entries rejected; applies to
-  sources and to a project, copied by `MergeInfo`, see *Host fallback fonts*), and `UseSystemFonts` (default off:
+  sources and to a project, copied by `MergeInfo`, see *Host fallback fonts*), `CustomProperties`,
+  `CustomPropertyNamespace`, `CustomPropertyPrefix`, and `CustomPropertiesInInfo` (the named facts of the host and their
+  settings, see *Custom properties*; read from the options of the compiler, not from the merged options, so they apply
+  to a project and to sources alike; `CustomProperties` is a read-only copy with ordinal keys, default empty, and a null
+  dictionary, name, or value is rejected when it is set), and `UseSystemFonts` (default off:
   installed fonts are the last resort for a character that no bundled and no theme font has; read from the options of
   the compiler, not from the merged options, because the project file has no key for it and the project merge does not
   copy it, so it applies to a project and to sources alike; the internal `SystemFaceSource` replaces the catalog of the
@@ -140,7 +144,7 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0056`
+- `DiagnosticCodes` (public static class): the stable code constants `PM0001` to `PM0046` and `PM0050` to `PM0060`
   (`PM0054`, `OutputLooksLikeTemplate`, added in 0.3.0, is reported by the command-line tool, not by this unit;
   `PM0055`, `TextNotUtf8`, a warning that strict mode escalates, and `PM0056`, `TextConverted`, a note, added in 0.3.0,
   are reported for text inputs).
@@ -228,7 +232,10 @@ or the title of the document, is plain text and is not reported); the compiler a
 note), `PM0010` (a link address that could not be written, a warning), `PM0011` (finding of the accessibility check, a
 warning), `PM0033` (no document date for PDF/A or attachments, a note), `PM0034` (finding of the PDF/A check), and
 `PM0058` (an entry of `CompileOptions.Attachments` that has a bad name or media type, or a name that an earlier
-attachment has, left out; an error by default, added in 0.3.0; see *PDF/A and attachments*). Codes
+attachment has, left out; an error by default, added in 0.3.0; see *PDF/A and attachments*), `PM0059` (a custom
+property, or a setting of the `custom-properties` block, that is not valid, so the fact is left out; an error by
+default, added in 0.3.0), and `PM0060` (a custom property that cannot be copied to the information dictionary; a
+warning, an error in a strict project, added in 0.3.0; see *Custom properties*). Codes
 are never reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no longer reported,
 because `PM0035` now reports that case.
 
@@ -283,7 +290,9 @@ The private core that every `Compile` overload calls, for sources with or withou
    build, while the placeholder text, the pixels, the TeX source, the nearest face, or the question mark is still laid
    out; every other layout warning, and every diagnostic without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
-   (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
+   (`CollectAttachments`), the date (`DocumentDate`), and the custom properties (`DocumentProperties.Resolve`, see
+   *Custom properties*; its diagnostics go to the list before the renderer runs); render with `PdfRenderer.Render` and
+   the settings; add the
    renderer diagnostics, then the notes of the installed fonts that were used (`FontLibrary.SystemFontReport`, one
    `PM0046` Info for each; none without `UseSystemFonts`), which are not part of `ApplyStrictToLayout`, so that a strict
    project keeps them as information, and then the faces that a family lacks (`FontLibrary.FaceFallbackReport`, one
@@ -839,6 +848,29 @@ diagnostic `PM0034` per finding (a warning, an error when the project is strict)
 checker on a file that the renderer refused to identify as PDF/A (a PDF/A level together with empty signature fields,
 `PdfRenderer.RefusesPdfA`): such a file makes no claim, so the findings (no identification, no output intent, no schema)
 would only repeat the `PM0032` error.
+
+#### Custom properties
+
+`DocumentProperties.Resolve` (unit DocumentMetadata) is called once in stage 3, after the theme is bound and the PDF/A
+level is known and before the `RenderSettings` are made. Its inputs are the layered metadata of the compilation
+(`metadata`: the project metadata with the command-line overrides, or the front matter of the sources, with the title
+added), the constants of the bound theme (so `{theme.name}` works in a value), the four options of the host read
+directly from the options of the compiler (`_options`, so `MergeInfo` needs no change and a project gets them too),
+whether the information dictionary may hold custom entries (`PdfRenderer.AllowsCustomInfo` of the PDF/A level: false
+for PDF/A-4), whether the project is strict, and the place of the metadata (the project metadata or the first front
+matter) for a report that has no better place. The result (`ResolvedProperties`) goes to the renderer in
+`RenderSettings.CustomProperties`.
+
+The rules are those of `DocumentProperties.Resolve`: the block and its keys, the host winning fact by fact (a name of
+the host that is not valid still reserves the name), the values of the content expanded as static field templates and
+the values of the host literal, the name, value, namespace, prefix, and count limits, the copy to the information
+dictionary only when asked, and the ordinal order. The diagnostics are `PM0059` (an error that strict mode has nothing
+to raise; the PDF file is still produced without the fact, so that the error is the whole difference) and `PM0060` (a
+warning, an error in a strict project); both are in the catalog at the end and take severity overrides like every
+code, because the overrides are applied to the finished list. A compilation without the block and without host values
+has no property and the output is byte for byte as before. `PdfALevel` writes only PDF/A-3, so the PDF/A-4 branch of
+`AllowsCustomInfo` is reachable today only through that function and the resolver, and is tested there; it is kept so
+that a later PDF/A-4 level needs no redesign.
 
 #### Host fallback fonts
 

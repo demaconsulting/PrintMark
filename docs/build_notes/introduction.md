@@ -26,7 +26,7 @@ This build notes report covers:
   `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
 - New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
   whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
-  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 55 codes in ordinal order. The catalog only
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 57 codes in ordinal order. The catalog only
   describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
 - The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
@@ -133,6 +133,31 @@ This build notes report covers:
   a resource back into a relative one. `MarkdownSource.FromResource` names the source after the anchored location, so a
   source read from another drive is named `X:/docs/a.md` (forward slashes, not the path as written). Nothing changes on
   Linux and macOS, where no location is anchored. No code, severity, or exit code changes.
+- PrintMark 0.3.0 uses DemaConsulting.PdfKit 0.2.0 (Core and Signing). No existing PDF changes: the pinned digest of
+  the determinism test is the same.
+- Custom document properties (issue #125): named facts, such as a document number, a revision, or a digest, can be
+  written to the PDF file for a program to read back by name. The metadata key `custom-properties` (front matter, a
+  metadata file, the project `metadata`, or `--meta custom-properties.values.NAME=text`) has the facts under `values`
+  and the optional keys `namespace` (an absolute URI; the default is
+  `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`), `prefix` (default `printmark`), and `info` (`true`
+  or `false`; default `false`). A value of the content is a field template, so `{docnumber}` and `{theme.name}` expand,
+  and a field without a value, a page field, or bad syntax leaves the fact out. The library has
+  `CompileOptions.CustomProperties` (literal facts that are never expanded), `CustomPropertyNamespace`,
+  `CustomPropertyPrefix`, and `CustomPropertiesInInfo`, and the public constants `DefaultCustomPropertyNamespace` and
+  `DefaultCustomPropertyPrefix`. The host wins over the content fact by fact, and a name of the host that is not valid
+  still keeps the content from supplying it. The facts are always written to the XMP metadata (each one declared in the
+  PDF/A extension schema, so PDF/A-3 stays valid at every level) and, only when asked, copied to the Info dictionary; a
+  name must be an XML name without a colon of at most 127 UTF-8 bytes, a value has at most 4,096 characters, and at most
+  256 facts are written, in alphabetical order of the name, so the same facts give the same bytes. They are written with
+  the rest of the metadata and so before any signature field, and a file that is signed afterwards keeps them intact.
+  Two new codes are added at the end of `DiagnosticCatalog`, which then has 57 codes: `PM0059`, an error for a fact or a
+  setting of the block that is not valid (the fact is left out and the PDF file is still written; it names the file and
+  line of the key), and `PM0060`, a warning that is an error in a strict project, for a copy that cannot go to the Info
+  dictionary (a standard key of that dictionary, or PDF/A-4, which allows only `/ModDate` there), while the fact stays
+  in XMP. The library still writes PDF/A-3 only, so the PDF/A-4 rule is in place for a later release. The tool has no
+  option of its own: `--meta` sets the facts. A document without facts is byte for byte the same as before. The help
+  card `metadata/properties` describes it, and the sample `formal-report` carries two facts so that the veraPDF step of
+  the build validates them.
 
 ## Behavior Changes in 0.2.0
 

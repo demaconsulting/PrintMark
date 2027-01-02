@@ -85,8 +85,13 @@ PrintMark provides:
   sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; a program that
-  uses the library can attach files from memory with `CompileOptions.Attachments`; the sample
+  uses the library can attach files from memory with `CompileOptions.Attachments`; custom properties (a document
+  number, a digest) written to XMP keep the file valid PDF/A-3; the sample
   documents are validated against PDF/A-3 with veraPDF in CI
+- 🔖 **Custom Properties**: Named facts such as a document number or a digest are written to the XMP metadata of the PDF
+  (and, with `info: true`, to the Info dictionary) from the `custom-properties` key of the front matter or the project
+  metadata, whose values expand fields like `{docnumber}`, or from `CompileOptions.CustomProperties` in the library; the
+  host wins, a fact that is not valid is the error `PM0059`, and a file that you sign afterwards keeps them
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
   signers that do not fit a box on a cover continue on the next page, so every signer always appears

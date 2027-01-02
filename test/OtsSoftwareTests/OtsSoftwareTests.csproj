@@ -58,9 +58,9 @@
        embedded. -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.8.0" />
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.2.0" />
     <!-- DemaConsulting.PdfKit.Signing is part of the PdfKit Shared Package: it writes the empty signature fields. -->
-    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.2.0" />
     <!-- DemaConsulting.Fonts and its six data packages are the Fonts Shared Package: they resolve font families, fall
          back from one face to another for each character, and carry the Liberation, Noto, and Montserrat font files
          with their license texts and provenance. -->

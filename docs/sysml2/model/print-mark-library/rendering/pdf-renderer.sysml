@@ -23,6 +23,14 @@ package PrintMarkLibrary_PdfRenderer {
         attribute attachments : String [0..*];
         // The creation and modification date recorded for the embedded files; absent for none
         attribute attachmentDate : String [0..1];
+        // The custom properties to write, as the namespace, the prefix, the facts (names and values), and the copies for the
+        // information dictionary (names); written with the rest of the metadata, so before the signature fields and the PDF/A
+        // identification, in the order given (ordinal order of the name)
+        attribute customPropertyNamespace : String [0..1];
+        attribute customPropertyPrefix : String [0..1];
+        attribute customProperty_name : String [0..*];
+        attribute customProperty_value : String [0..*];
+        attribute customPropertyInfoName : String [0..*];
     }
 
     attribute def RenderedPdf {
@@ -33,7 +41,7 @@ package PrintMarkLibrary_PdfRenderer {
     }
 
     part def PdfRenderer {
-        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas (also over an equation in link text, each described by its text, with a broken word given whole and without the hyphen of a soft hyphen), layer decoration, pictures as images or as vector drawings (a formula as a span with the TeX as replacement text), signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. It takes the cancellation token and the progress sink of the compilation: each page is reported before it is drawn, and the token is checked before each page and before the file is saved, so a cancelled rendering ends with an OperationCanceledException and no bytes. */
+        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (the custom properties, each fact to the XMP packet and the copies that were asked for to the information dictionary, written before the signature fields and the PDF/A identification, with a refusal of the PDF library reported as PM0059 and never thrown; and the PDF/A-3 identification when asked; the rule AllowsCustomInfo says that the information dictionary may hold custom entries unless the level is PDF/A-4 in any of its forms), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas (also over an equation in link text, each described by its text, with a broken word given whole and without the hyphen of a soft hyphen), layer decoration, pictures as images or as vector drawings (a formula as a span with the TeX as replacement text), signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. It takes the cancellation token and the progress sink of the compilation: each page is reported before it is drawn, and the token is checked before each page and before the file is saved, so a cancelled rendering ends with an OperationCanceledException and no bytes. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs");
@@ -42,6 +50,7 @@ package PrintMarkLibrary_PdfRenderer {
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererCustomPropertiesTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs",

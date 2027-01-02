@@ -455,4 +455,31 @@ public static class DiagnosticCodes
     ///     Added in 0.3.0.
     /// </summary>
     public const string AttachmentProblem = "PM0058";
+
+    /// <summary>
+    ///     A custom property, or a setting of the <c>custom-properties</c> block, is not valid, so the fact is left out (Error
+    ///     by default, and not changed by strict mode, which has nothing to raise): its name is not an XML name without a
+    ///     colon (an NCName) of at most 127 UTF-8 bytes, its value is not text without a control character or a lone
+    ///     surrogate or is longer than 4,096 characters, its template cannot be expanded (a field without a value, a page
+    ///     field, or bad syntax), it is a list or a map, the namespace or the prefix is not usable (then no fact is written,
+    ///     because none could be found by its address), <c>info</c> is not a YAML boolean, a name of the host that is invalid
+    ///     still reserves the name against the front matter, or more than 256 facts were given (the first 256 in ordinal
+    ///     order of the name are kept). The PDF file is still produced, but a file that lacks a fact that a verifier looks
+    ///     for must not pass unnoticed, so the code is an error; a host that accepts the loss sets it in
+    ///     <see cref="CompileOptions.SeverityOverrides"/>. The message names the fact and the rule, and the location is the
+    ///     file and line of the key (a fact of <see cref="CompileOptions.CustomProperties"/> has no location, and the message
+    ///     names the entry of the dictionary). Added in 0.3.0.
+    /// </summary>
+    public const string PropertyProblem = "PM0059";
+
+    /// <summary>
+    ///     A custom property that was asked for in the information dictionary cannot be written there (Warning; an error in a
+    ///     strict project or compilation): its name is one of the nine standard keys of the dictionary (<c>Title</c>,
+    ///     <c>Author</c>, <c>Subject</c>, <c>Keywords</c>, <c>Creator</c>, <c>Producer</c>, <c>CreationDate</c>,
+    ///     <c>ModDate</c>, <c>Trapped</c>) or is longer than 127 UTF-8 bytes, or the file is PDF/A-4, whose dictionary may
+    ///     hold only <c>/ModDate</c> (then every fact is reported, once each). The fact stays in the XMP packet, which is
+    ///     always written, so nothing is lost; only the copy is left out. A host that does not need the copy sets a severity
+    ///     override or leaves <see cref="CompileOptions.CustomPropertiesInInfo"/> off. Added in 0.3.0.
+    /// </summary>
+    public const string PropertyNotInInfo = "PM0060";
 }

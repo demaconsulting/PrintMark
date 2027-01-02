@@ -26,18 +26,18 @@ is an error, in plain Markdown files as well as in a project, an image that is n
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
 of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a fence that
 includes a file and cannot be shown as asked (`PM0053`), a text input that is not valid UTF-8 (`PM0055`), a picture that
-lost its vector drawing and is drawn as pixels
-(`PM0038`), an option of a picture that does nothing (`PM0044`), a character that no font has (`PM0035`), text that is
-clipped or a signer block that cannot be placed (`PM0022`), a cross-reference that cannot be resolved (`PM0039`,
-`PM0040`, `PM0041`), an equation that is shown as its TeX source (`PM0045`), and a weight or slant that a style of the
-theme asks for and that a font has no face of (`PM0052`; never the text of a picture) are errors, the warnings that are
-found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata
-override with a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error.
-A field without a value (`PM0015`) is a note, and a warning in strict mode, wherever it is read (a page header or
-footer, a signatory row, a `pdf-*` template); it never becomes an error. The one exception is the output file name of a
-project, where a field without a value is an error with or without strict mode (`PM0012`) and nothing is written,
-because the name decides where the file goes. The other warnings that are found later, while the pages are laid out,
-stay warnings, and so do the notes (for example `PM0046`, an installed font that was used). See *Command-Line
+lost its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a
+character that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a
+cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), an equation that is shown as its TeX source
+(`PM0045`), and a weight or slant that a style of the theme asks for and that a font has no face of (`PM0052`; never the
+text of a picture) are errors, the warnings that are found while a project or theme is loaded become errors (an unknown
+key, a file pattern that matches no file, a metadata override with a list index that cannot be applied, and the like), a
+finding of the PDF/A checker (`PM0034`) and a custom property that cannot be copied to the Info dictionary (`PM0060`)
+are errors. A field without a value (`PM0015`) is a note, and a warning in strict mode, wherever it is read (a page
+header or footer, a signatory row, a `pdf-*` template); it never becomes an error. The one exception is the output file
+name of a project, where a field without a value is an error with or without strict mode (`PM0012`) and nothing is
+written, because the name decides where the file goes. The other warnings that are found later, while the pages are laid
+out, stay warnings, and so do the notes (for example `PM0046`, an installed font that was used). See *Command-Line
 Reference*.
 
 ### Severity Overrides
@@ -155,6 +155,8 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
 | `PM0057` | Info | A project's `severity` tried to lower a code; the level stays (0.3.0) |
 | `PM0058` | Error | A host's in-memory attachment has a bad name or type or a used name; left out (0.3.0) |
+| `PM0059` | Error | A custom property or its block is not valid; the fact is left out (0.3.0) |
+| `PM0060` | Warning (Error, strict) | A custom property cannot be copied to the Info dictionary; XMP keeps it (0.3.0) |
 
 ## What to Do
 
@@ -510,6 +512,23 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   PDF/A-3 file that lacks the record that was meant for it should not pass a build that fails on errors. A program that
   accepts the loss sets `CompileOptions.SeverityOverrides` for the code; strict mode has nothing to raise. The duplicate
   names among the files of a project keep `PM0032`.
+- `PM0059` is reported for a custom property that cannot be written, and leaves that fact out while the PDF file, with
+  the other facts, is still written. The message names the fact and the rule that it broke, and the location is the file
+  and the line of its key (a fact of `CompileOptions.CustomProperties` has no file, and the message names the entry of
+  the dictionary). The causes are a name that is not an XML name without a colon or has more than 127 bytes in UTF-8, a
+  value with a control character or a lone surrogate or more than 4,096 characters, a value that is a list or a map, a
+  template whose field has no value or that uses a page field or bad syntax, a template that is not empty and expands to
+  nothing, an `info` that is not `true` or `false`, a `custom-properties`, `values`, `namespace`, or `prefix` that is
+  not of the right kind, more than 256 facts (the first 256 in alphabetical order are kept), and a namespace or prefix
+  that cannot be used, which writes no fact at all. It is an error by default, because a file that lacks the fact that a
+  verifier looks for should not pass a build that fails on errors; a program that accepts the loss sets
+  `CompileOptions.SeverityOverrides`, and `--severity PM0059=warning` does the same on the command line. Strict mode has
+  nothing to raise. See *Custom Properties* in *Metadata and Fields*.
+- `PM0060` is reported when a custom property was asked for in the Info dictionary (`info: true`, or
+  `CompileOptions.CustomPropertiesInInfo`) and cannot go there: its name is one of the nine standard keys of the
+  dictionary, or the file is PDF/A-4, whose dictionary may hold only `/ModDate` (then each fact is reported once). The
+  fact stays in the XMP metadata, so nothing is lost. It is a warning, and an error with `--strict` or in a strict
+  project.
 - `PM0054` is reported by the command-line tool and not by the library: the value of `--output` is used as written, so
   `--output "{docnumber}.pdf"` gives a file whose name has the braces in it, which is almost never what was meant. The
   warning suggests the `output` key of the project (a template that expands fields) and `--output-dir` for the folder.

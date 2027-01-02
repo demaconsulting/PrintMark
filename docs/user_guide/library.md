@@ -498,6 +498,64 @@ Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
   equal bytes whichever array the bytes came from. With `PdfA` the finished file is checked for PDF/A-3 and PDF/UA like
   every other file; an attached PDF file is checked too, so one that does not conform can raise `PM0034`.
 
+## Custom Properties from the Host
+
+A host that knows a fact about the document (the digest of a data set, a build number, a document number that its
+database assigned) gives it as a custom property. The facts are written to the XMP metadata of the PDF file, where a
+program reads them by name, and a reader program uses the PDF library for that (`FindXmpProperty` and `GetXmpProperties`
+of `DemaConsulting.PdfKit`):
+
+```csharp
+using System;
+using System.Collections.Generic;
+using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark;
+
+var options = new CompileOptions
+{
+    CustomProperties = new Dictionary<string, string>
+    {
+        ["DocNumber"] = "QR-2026-014",
+        ["Digest"] = "sha256:9f2c5a"
+    },
+    CustomPropertiesInInfo = true
+};
+var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("report.md", "# Report")], out CompileResult result);
+
+using var document = PdfDocument.Open(pdf);
+Console.WriteLine(document.FindXmpProperty(CompileOptions.DefaultCustomPropertyNamespace, "Digest"));
+Console.WriteLine($"success: {result.Success}");
+```
+
+- **The options.** `CustomProperties` is a dictionary from a name to a text. It is copied when it is set, so a change
+  afterwards has no effect, and a null dictionary, name, or value is refused with an exception.
+  `CustomPropertyNamespace` and `CustomPropertyPrefix` set the XMP namespace and prefix (the defaults are
+  `CompileOptions.DefaultCustomPropertyNamespace` and `printmark`), and `CustomPropertiesInInfo` asks for the copy to
+  the Info dictionary (or switches it off when the document's front matter asks for it). They work with plain Markdown
+  and with a loaded project.
+- **Literal values.** The value of the host is written exactly as given: braces are never expanded, so a digest or a
+  text with braces is not reinterpreted (only a line break is written as a line feed). The values in the front matter
+  are field templates instead, see *Custom Properties* in the chapter on metadata.
+- **The host wins.** The front matter and the project metadata can give facts as well (the key `custom-properties`). A
+  fact of the host replaces the fact of the content with the same name, and the namespace, the prefix, and the copy of
+  the host win over the block. A name of the host that is not valid still keeps the content from supplying that name, so
+  a document cannot replace a value that the build tried to control.
+- **Problems are diagnostics.** A name that is not an XML name without a colon (or has more than 127 bytes in UTF-8), a
+  value with a control character or more than 4,096 characters, a namespace or prefix that cannot be used, or more than
+  256 facts leaves the fact out (for a namespace or prefix, all facts) and reports `PM0059`, an error by default, so a
+  build that fails on errors does not publish a file without the fact; a host that accepts the loss sets the code in
+  `SeverityOverrides`. A copy that cannot be written to the Info dictionary (a standard key, or a PDF/A-4 file) is the
+  warning `PM0060`, and the fact stays in XMP. Only a mistake of the program throws.
+- **Reproducible, and before any signature.** The facts are written in alphabetical order of the name (upper case before
+  lower case), so the order of your dictionary never changes the bytes, and nothing reads the clock or the machine. They
+  are written with the rest of the metadata, so a file that you sign afterwards keeps them; a fact that you add to a
+  signed file would break the signature.
+
+PDF/A-3 keeps its claim with custom properties (the extension schema that PDF/A requires for them is written with each
+fact), also with the copy to the Info dictionary. PDF/A-4 allows only the modification date in that dictionary, so a
+file of that part has its facts in XMP only. The library writes PDF/A-3 only (`PdfALevel`), so the rule for PDF/A-4 is
+in place for a later release.
+
 ## Compile Options
 
 `CompileOptions` holds the choices of a compilation. Every one is optional and has a default that gives a complete,
@@ -526,6 +584,10 @@ readable document:
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
 | `Attachments` | empty | Files held in memory, embedded as PDF/A-3 associated files; see *Attach Data from Memory* |
 | `FallbackFonts` | empty | Fonts in memory for characters no bundled font has; see *Fallback Fonts from the Host* |
+| `CustomProperties` | empty | Named facts written to the XMP metadata; see *Custom Properties from the Host* |
+| `CustomPropertyNamespace` | the block, else the PrintMark one | XMP namespace of the custom properties |
+| `CustomPropertyPrefix` | the block, else `printmark` | XMP prefix of the custom properties |
+| `CustomPropertiesInInfo` | the block (off) | `true` also copies the facts to the Info dictionary |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 | `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 

@@ -39,6 +39,10 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///     The permanent part of the file identifier as 32 hexadecimal digits, or <see langword="null"/> to leave it to the PDF
 ///     library, which derives it from the content.
 /// </param>
+/// <param name="CustomProperties">
+///     The custom properties to write to the XMP packet and, for some, the information dictionary, or <see langword="null"/>
+///     for none. They are written with the rest of the metadata, so before the signature fields and the PDF/A claim.
+/// </param>
 internal sealed record RenderSettings(
     string Title,
     string? Author,
@@ -52,7 +56,8 @@ internal sealed record RenderSettings(
     DateTimeOffset? AttachmentDate = null,
     string? Producer = null,
     DateTimeOffset? ModificationDate = null,
-    string? DocumentId = null);
+    string? DocumentId = null,
+    ResolvedProperties? CustomProperties = null);
 
 /// <summary>
 ///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
@@ -83,6 +88,11 @@ internal sealed record RenderedPdf(byte[] Bytes, IReadOnlyList<Diagnostic> Diagn
 ///         space, because a PDF file cannot widen the spaces of embedded fonts any other way. A line of running text
 ///         (not code) ends with a blank space glyph, because text extraction does not see line ends and would otherwise
 ///         join the last word of a line to the first word of the next.
+///     </para>
+///     <para>
+///         The custom properties of the document are written with the rest of the metadata (<see cref="RenderSettings.CustomProperties"/>):
+///         every fact to the XMP packet, and the copies that were asked for to the information dictionary, in the
+///         order given, before the pages are drawn (so before any signature field) and before the PDF/A claim.
 ///     </para>
 ///     <para>
 ///         Rendering is deterministic: it never reads the clock, and the only date written is the one given in the
@@ -266,10 +276,11 @@ internal sealed class PdfRenderer
         var fieldsConflict = settings.PdfA is not null && RefusesPdfA(layout);
 
         using var document = PdfDocument.Create();
-        ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);
+        var metadataProblems = ApplyMetadata(document, settings, identifyPdfA: !fieldsConflict);
 
         control ??= CompileControl.None;
         var renderer = new PdfRenderer(layout, document, control);
+        renderer._diagnostics.AddRange(metadataProblems);
         if (fieldsConflict)
         {
             renderer._diagnostics.Add(new Diagnostic(
@@ -299,7 +310,8 @@ internal sealed class PdfRenderer
     ///     Whether the PDF/A level of <paramref name="settings"/> is written; <see langword="false"/> leaves the file
     ///     without a PDF/A claim.
     /// </param>
-    private static void ApplyMetadata(PdfDocument document, RenderSettings settings, bool identifyPdfA)
+    /// <returns>The problems of the custom properties that the PDF library refused (PM0059); empty when there are none.</returns>
+    private static List<Diagnostic> ApplyMetadata(PdfDocument document, RenderSettings settings, bool identifyPdfA)
     {
         // The XMP packet must exist before the PDF/UA identification is added, which extends it instead of replacing it
         // The one producer text feeds both places: PDF/A requires the information dictionary and the XMP packet to agree
@@ -334,12 +346,90 @@ internal sealed class PdfRenderer
                 new PdfString(new byte[id.Length / 2], PdfStringFormat.Hexadecimal)]);
         }
 
+        // The custom properties are part of the metadata: written now they come before the signature fields that the pages add
+        // (a property written after a signature would break it) and before the PDF/A claim below
+        var problems = ApplyCustomProperties(document, settings.CustomProperties);
+
         // PDF/A synchronizes the XMP packet with the information dictionary, so it comes after both are complete
         if (identifyPdfA && settings.PdfA is { } level)
         {
             document.EnablePdfA(level);
         }
+
+        return problems;
     }
+
+    /// <summary>
+    ///     Tells whether the information dictionary of a file of a PDF/A level may hold custom entries: PDF/A-4 allows only
+    ///     <c>/ModDate</c> there (the properties stay in the XMP packet), the other parts and a file without a claim allow
+    ///     them.
+    /// </summary>
+    /// <param name="level">The PDF/A level of the file, or <see langword="null"/> for none.</param>
+    /// <returns><see langword="false"/> for PDF/A-4 (<c>A4</c>, <c>A4e</c>, and <c>A4f</c>); otherwise <see langword="true"/>.</returns>
+    internal static bool AllowsCustomInfo(PdfAConformance? level) =>
+        level is not (PdfAConformance.A4 or PdfAConformance.A4e or PdfAConformance.A4f);
+
+    /// <summary>
+    ///     Writes the custom properties: each fact to the XMP packet under the namespace and prefix, then each copy to the
+    ///     information dictionary, in the order given (which the resolver made ordinal).
+    /// </summary>
+    /// <remarks>
+    ///     The resolver has checked every name and value by the rules of this library, so the PDF library should accept
+    ///     them all. A refusal anyway (its rules can change) is reported as PM0059 and the file is still written, so a
+    ///     library update cannot crash a build.
+    /// </remarks>
+    /// <param name="document">The document to describe.</param>
+    /// <param name="properties">The properties, or <see langword="null"/> for none.</param>
+    /// <returns>The problems; empty when every property was written.</returns>
+    private static List<Diagnostic> ApplyCustomProperties(PdfDocument document, ResolvedProperties? properties)
+    {
+        var problems = new List<Diagnostic>();
+        if (properties is null)
+        {
+            return problems;
+        }
+
+        foreach (var (name, value) in properties.Facts)
+        {
+            try
+            {
+                document.SetXmpProperty(properties.Namespace, properties.Prefix, name, value);
+            }
+            catch (ArgumentException ex)
+            {
+                problems.Add(RefusedProperty(name, "the XMP metadata", ex));
+            }
+        }
+
+        foreach (var (name, value) in properties.InfoEntries)
+        {
+            try
+            {
+                document.Info.SetCustomEntry(name, value);
+            }
+            catch (ArgumentException ex)
+            {
+                problems.Add(RefusedProperty(name, "the information dictionary", ex));
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>
+    ///     Makes the report of a custom property that the PDF library refused.
+    /// </summary>
+    /// <param name="name">The name of the property.</param>
+    /// <param name="place">Where it was to be written.</param>
+    /// <param name="refusal">The exception of the PDF library.</param>
+    /// <returns>The diagnostic (an error).</returns>
+    private static Diagnostic RefusedProperty(string name, string place, ArgumentException refusal) =>
+        new(
+            DiagnosticSeverity.Error,
+            DiagnosticCodes.PropertyProblem,
+            $"The custom property '{name}' was not written to {place}: the PDF library refused it ({refusal.Message}).",
+            null,
+            null);
 
     /// <summary>
     ///     Embeds the attachments as associated files, with the fixed date of the settings so that output is reproducible.

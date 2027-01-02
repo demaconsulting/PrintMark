@@ -75,6 +75,16 @@ date is written only when it is known: from `--creation-date`, `SOURCE_DATE_EPOC
 or, with PDF/A or attachments, from the `date` metadata; the modification date is the creation date unless you set it
 (see *Reproducible Output*).
 
+Custom properties are named facts about the document, such as a document number, a revision, or a digest, that a program
+reads back from the file by name. They come from the `custom-properties` key of the metadata (or from
+`CompileOptions.CustomProperties` in the library) and are written to the XMP metadata of the file under a namespace;
+with `info: true` they are copied to the Info dictionary too, see *Custom Properties* in *Metadata and Fields*. The XMP
+packet is the place that every part of PDF/A allows, so a PDF/A-3 file keeps its claim with custom properties (each fact
+is declared in the extension schema that PDF/A requires, which PrintMark writes with it), also with the copy in the Info
+dictionary. PDF/A-4 allows only the modification date in that dictionary, so its copy is skipped and reported
+(`PM0060`). The facts are written with the rest of the metadata, before any signature field, so a file that you sign
+afterwards keeps them intact; the same facts always give the same bytes.
+
 ## Fonts
 
 PrintMark takes its fonts from the DemaConsulting.Fonts packages: Liberation Sans, Serif, and Mono, Noto Sans, and

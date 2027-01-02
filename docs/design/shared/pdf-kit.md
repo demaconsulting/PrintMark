@@ -87,6 +87,15 @@ package.
   the XMP packet with the information dictionary, and adds the sRGB output intent; `PdfAChecker.Check` reports each
   problem. It keeps the PDF/UA identification. PrintMark calls `EnablePdfA` after the information dictionary is
   complete.
+- **Custom properties** (`PrintMark-Shared-PdfKit-CustomProperties`, PdfKit 0.2.0):
+  `PdfDocument.SetXmpProperty(namespace, prefix, name, value)` writes a simple text property to the XMP packet (`null`
+  removes it) and declares it in a PDF/A extension schema description whether or not the file is PDF/A;
+  `FindXmpProperty` and `GetXmpProperties` read back the exact text; `Info.SetCustomEntry(key, value)` and
+  `Info.GetCustomEntries()` do the same for the information dictionary (the nine standard keys are refused, and the key
+  is not checked as a PDF name). The name, prefix, namespace, and value are checked by rules of XML (an
+  `ArgumentException` otherwise). PrintMark checks more before it asks (see the unit DocumentMetadata) and writes the
+  properties in `ApplyMetadata`, before the signature fields and the PDF/A identification. The packet is rewritten for
+  every property, so the number of facts is limited to 256.
 - **Signature fields** (`PrintMark-Shared-PdfKit-SignatureFields`, the `DemaConsulting.PdfKit.Signing` package):
   `PdfDocumentSigner.AddEmptySignatureField` adds an empty field with a name to a page at a rectangle, as a widget
   annotation that a later signer can sign; a second field of the same name is refused. PrintMark does not sign: it only

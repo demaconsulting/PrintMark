@@ -4,7 +4,7 @@ package SharedPackages {
     doc /* Shared Packages: software packages produced by other repositories of the same program and consumed by PrintMarkLibrary and PrintMarkTool as dependencies. */
 
     part def PdfKit {
-        doc /* Shared Package: DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing, which write the PDF output (text with kerning, fonts including CFF subsets, PNG and pixel images, vector paths and text content with clips, dashes, and opacity, tagged structure, outlines, named destinations, page labels, embedded files, PDF/A-3, and empty signature fields). */
+        doc /* Shared Package: DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing, which write the PDF output (text with kerning, fonts including CFF subsets, PNG and pixel images, vector paths and text content with clips, dashes, and opacity, tagged structure, outlines, named destinations, page labels, embedded files, custom document properties in XMP and the information dictionary, PDF/A-3, and empty signature fields). */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/pdf-kit.md");

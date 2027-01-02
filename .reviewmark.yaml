@@ -122,6 +122,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAttachmentsTests.cs"  # integration (in-memory attachments)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCustomPropertiesTests.cs"  # integration (properties)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCrossVolumeTests.cs"  # integration (another volume)
       - "test/DemaConsulting.PrintMark.Tests/SubstDrive.cs"                     # test support (another volume)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHostFallbackFontsTests.cs"  # integration (host fonts)
@@ -223,6 +224,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs"                      # unit tests (host fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs"  # unit tests (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs"     # unit tests (attachments)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCustomPropertiesTests.cs"  # unit tests (properties)
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
@@ -455,9 +457,11 @@ reviews:
       - "docs/design/print-mark-library/project/document-metadata.md"                 # unit design
       - "docs/verification/print-mark-library/project/document-metadata.md"           # unit verification
       - "src/DemaConsulting.PrintMark/Project/DocumentMetadata.cs"                    # unit source
+      - "src/DemaConsulting.PrintMark/Project/DocumentProperties.cs"                  # unit source (properties)
       - "src/DemaConsulting.PrintMark/MetaValue.cs"                                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/DocumentMetadataPdfPropertiesTests.cs"  # unit tests (PDF)
+      - "test/DemaConsulting.PrintMark.Tests/Project/DocumentPropertiesTests.cs"       # unit tests (properties)
       - "test/DemaConsulting.PrintMark.Tests/Theming/FieldTemplateLocationTests.cs"  # unit tests (place)
 
   # PrintMarkLibrary-Navigation Review (one per subsystem)
@@ -1047,6 +1051,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs"    # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererCustomPropertiesTests.cs"  # unit tests (properties)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererCancellationTests.cs"  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -1108,6 +1113,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/TypedFilesIntegrationTests.cs"  # integration tests (typed files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputDirectoryIntegrationTests.cs"  # integration (output folder)
       - "test/DemaConsulting.PrintMark.Tool.Tests/DeterminismIntegrationTests.cs"  # integration (determinism)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/CustomPropertiesIntegrationTests.cs"  # integration (properties)
       - "test/DemaConsulting.PrintMark.Tool.Tests/OutputCollisionIntegrationTests.cs"  # integration (read files)
       - "test/DemaConsulting.PrintMark.Tool.Tests/TextInputIntegrationTests.cs"  # integration (text inputs)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)

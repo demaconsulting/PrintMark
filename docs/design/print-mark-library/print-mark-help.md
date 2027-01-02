@@ -83,6 +83,7 @@ only the cards about themes, or without the cards about hosting, filters on thes
 | `metadata` | authoring | the levels of metadata, the PDF information, dates |
 | `metadata/fields` | authoring, design | the syntax of `{field}` and the fields that exist |
 | `metadata/constants` | authoring, design | the theme constants read as `{theme.name}` |
+| `metadata/properties` | authoring, project, hosting | the custom properties: named facts in XMP and Info |
 | `markdown` | authoring | what is supported, admonitions, what is reported |
 | `markdown/tables`, `figures`, `code`, `spans`, `links` | authoring | one construct each, with its diagnostics |
 | `navigation` | authoring, design | contents, lists, bookmarks, heading numbers, page runs and labels |

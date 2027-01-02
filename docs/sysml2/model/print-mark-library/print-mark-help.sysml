@@ -19,6 +19,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata/fields.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/metadata/constants.md",
+        "src/DemaConsulting.PrintMark/Help/Cards/metadata/properties.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/markdown.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/markdown/tables.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/markdown/figures.md",

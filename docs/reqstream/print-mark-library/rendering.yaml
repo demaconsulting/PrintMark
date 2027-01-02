@@ -334,6 +334,35 @@ sections:
               - PrintMark-PdfRenderer-AttachmentDates
               - PrintMark-PdfRenderer-AttachmentChecksums
 
+          - id: PrintMark-Rendering-CustomProperties
+            title: >-
+              The Rendering subsystem shall write the custom properties that it is given to the XMP metadata of the PDF
+              file, and to the information dictionary for the copies that were asked for, exactly and in the order
+              given, with the rest of the metadata and so before the signature fields, and shall report a property that
+              the PDF library refuses instead of failing.
+            justification: |
+              A fact that is written after a signature breaks the signature, and a fact that is altered by the writer
+              is worthless to a verifier.
+            tests:
+              - PdfRenderer_Render_CustomProperties_AreReadBackFromXmpAndInfo
+              - PdfRenderer_Render_Properties_AreWrittenBeforeTheSignatureFieldAndSurviveSigning
+            children:
+              - PrintMark-PdfRenderer-CustomProperties
+
+          - id: PrintMark-Rendering-CustomPropertiesInfoPolicy
+            title: >-
+              The Rendering subsystem shall say that the information dictionary of a file may hold custom entries unless
+              the PDF/A level of the file is PDF/A-4 (in any of its forms), and shall keep a PDF/A-3 file with custom
+              properties valid.
+            justification: |
+              PDF/A-4 allows only the modification date in the information dictionary, so a copy of a fact there would
+              make the file fail its own claim; the XMP metadata is allowed by every part.
+            tests:
+              - PdfRenderer_AllowsCustomInfo_Levels_OnlyPdfA4FamilyForbids
+              - PdfRenderer_Render_PdfA3EachLevelWithProperties_PassesPdfAndPdfUaCheckers
+            children:
+              - PrintMark-PdfRenderer-CustomPropertiesInfoPolicy
+
           - id: PrintMark-Rendering-SignatureFields
             title: >-
               The Rendering subsystem shall add an empty signature field at every signature line that layout marks for

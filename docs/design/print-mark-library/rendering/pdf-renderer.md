@@ -20,8 +20,9 @@ without knowing anything about how the layout came to be.
   files; they carry none when null), and `Producer` (the text written as the producer and creator tool; null for the
   default, which names the library and its version, and which a test sets to a fixed text so that its output does not
   change with the build), `ModificationDate` (null for the creation date, and for none when there is no creation date),
-  and `DocumentId` (32 hexadecimal digits for the first part of the file identifier, null to leave it to the PDF
-  library).
+  `DocumentId` (32 hexadecimal digits for the first part of the file identifier, null to leave it to the PDF
+  library), and `CustomProperties` (a `ResolvedProperties` of unit DocumentMetadata: the XMP namespace and prefix, the
+  facts, and the copies for the information dictionary, in ordinal order of the name; null for none).
 - **`RenderedPdf`** (record): the bytes of the file, the diagnostics found while rendering, and the tables whose rows
   span different numbers of columns in the file (`InconsistentTables`: file name and line of each, in the order of the
   file, from the table audit of the `StructureTagger`; empty for a well-formed file).
@@ -71,6 +72,23 @@ stays. The identification is decided before the metadata is written, because it 
 name a level and the layout has empty signature fields (see Signature fields), the renderer adds one error diagnostic,
 writes no PDF/A identification, and still draws the fields, so that the file makes no claim that it cannot keep, and the
 error stops the compiler from writing it.
+
+##### Custom properties
+
+`ApplyMetadata` writes the custom properties of the settings (issue #125) after the XMP packet, the PDF/UA
+identification, and the standard entries of the information dictionary, and before the PDF/A identification, so before
+the pages are drawn (the signature fields are added by `DrawPages`): a fact is therefore part of the file that a later
+signature covers. Each fact is written with `PdfDocument.SetXmpProperty(namespace, prefix, name, value)`, which keeps
+the PDF/A extension schema description of the property in step whether or not the file is PDF/A, and each copy with
+`Info.SetCustomEntry(name, value)`, in the order of the resolved set (ordinal, so the bytes do not depend on the order
+of the input). The resolver has checked every name, value, namespace, and prefix by the rules of the PDF library and of
+PDF, so the calls should not refuse anything; an `ArgumentException` anyway (a rule that a later version of the library
+changes) is caught and reported as `PM0059`, an error, in the diagnostics of the rendering, and the file is still
+written, so that a library update cannot crash a build. `PdfRenderer.AllowsCustomInfo(level)` is the one rule for the
+information dictionary: custom entries are allowed for no level and for PDF/A-1, -2, and -3, and not for PDF/A-4 (`A4`,
+`A4e`, `A4f`), whose information dictionary may hold only `/ModDate`; the compiler passes its result to the resolver,
+which then skips every copy with `PM0060`. The XMP packet is the one place that every part allows. `PdfALevel` writes
+only PDF/A-3 today, so the PDF/A-4 branch is reachable only through this function and the resolver.
 
 ##### Attachments
 

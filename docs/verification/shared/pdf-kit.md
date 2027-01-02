@@ -210,3 +210,24 @@ it was added to, at its rectangle (left, bottom, right, and top all read back as
 name, and a second field of the same name is refused.
 Tested by `PdfKit_Signing_EmptySignatureField_IsAWidgetOnThePageAndNamesAreUnique` and
 `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged`.
+
+**Custom Properties** (`PrintMark-Shared-PdfKit-CustomProperties`): text properties written with `SetXmpProperty` (under
+a namespace and prefix that the caller names) and entries written with `Info.SetCustomEntry` are read back exactly
+(white space, markup characters, non-ASCII text, an emoji, and a line feed) and in the order of the packet, a property
+is found only under its own namespace, and the title is unchanged. A document with a property, an entry, and the PDF/UA
+identification passes the PDF/A checker at PDF/A-3 b and u with the extension schema description in the packet (the
+order of `SetXmpProperty` and `EnablePdfA` being free); checked against PDF/A-1b, PDF/A-2b, and PDF/A-3b neither the
+property nor the entry is a finding, and against PDF/A-4 the custom entry is reported as a forbidden feature while the
+property alone is not. A file with a property and an entry that is signed afterwards verifies (every signature intact)
+and reads both back. The refusals are an `ArgumentException`: a name that is not an XML name without a colon (`1a`, `a
+b`, `a:b`, empty), a prefix that the library manages or that starts with `xml`, a namespace that is relative or managed,
+a value with a carriage return, a control character, or a lone surrogate, and the nine standard keys of the information
+dictionary; a tab, a line feed, an empty text, and a surrogate pair are accepted. Two documents that are built the same
+way save to the same bytes, also when a value is set twice. Tested by
+`PdfKit_CustomProperties_XmpAndInfo_AreWrittenAndReadBack`,
+`PdfKit_CustomProperties_PdfA3_PassTheCheckerWithTheExtensionSchema`,
+`PdfKit_CustomProperties_InfoEntriesAreFlaggedAtPdfA4OnlyAndXmpIsNot`,
+`PdfKit_CustomProperties_BeforeSigning_AreKeptAndIntact`,
+`PdfKit_CustomProperties_InvalidNamesAndValues_AreRefusedWithArgumentException`, and
+`PdfKit_CustomProperties_Save_IsDeterministic`. The PDF library does not check a key of the information dictionary as a
+PDF name (it accepted `a/b` and a name of 200 characters), so PrintMark checks the name before it asks.

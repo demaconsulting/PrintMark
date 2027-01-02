@@ -8,6 +8,10 @@ metadata:
   company: Orchard Lane Cooperative
   docrev: A
   date: 2026-12-01
+  custom-properties:
+    values:
+      Company: "{company}"
+      Revision: "{docrev}"
   author:
     - {name: M. Falkner, role: Operations lead}
   approver:

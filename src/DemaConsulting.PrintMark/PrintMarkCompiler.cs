@@ -849,6 +849,18 @@ public sealed class PrintMarkCompiler
             documentDate = DocumentDate(metadata, diagnostics);
         }
 
+        var properties = DocumentProperties.Resolve(
+            metadata,
+            theme.Constants,
+            _options.CustomProperties,
+            _options.CustomPropertyNamespace,
+            _options.CustomPropertyPrefix,
+            _options.CustomPropertiesInInfo,
+            PdfRenderer.AllowsCustomInfo(ToConformance(pdfa)),
+            project?.Spec.Strict ?? false,
+            project?.MetadataPlace ?? plainPlace,
+            diagnostics);
+
         var settings = new RenderSettings(
             pdfTitle,
             pdfAuthor,
@@ -862,7 +874,8 @@ public sealed class PrintMarkCompiler
             attachments.Count > 0 ? documentDate : null,
             options.ProducerOverride,
             options.ModificationDate,
-            options.DocumentId);
+            options.DocumentId,
+            properties);
         var rendered = PdfRenderer.Render(layout, settings, control);
         diagnostics.AddRange(rendered.Diagnostics);
 

@@ -365,6 +365,27 @@ sections:
               - PdfKit_PdfA3_NonConformantDocuments_AreReportedByTheChecker
               - PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers
 
+          - id: PrintMark-Shared-PdfKit-CustomProperties
+            title: >-
+              PdfKit shall write custom text properties to the XMP metadata under a namespace that the caller names
+              (declared in a PDF/A extension schema description whether or not the document is PDF/A, so that PDF/A-1 to
+              PDF/A-3 stay valid), and custom text entries to the information dictionary (refusing the nine standard
+              keys), shall read back exactly the text that was written, shall refuse a name, a prefix, a namespace, or a
+              value that the rules of XML do not allow with an `ArgumentException`, shall keep a file with such
+              properties intact when it is signed afterwards, and shall write identical bytes for identical input.
+            justification: |
+              Machine-readable facts about a document need a namespaced place that the archival formats allow and that a
+              verifier can address by name. The refusals define what PrintMark must check before it asks, and the
+              PDF/A-4 check shows why the information dictionary copy is optional.
+            tags: [shared]
+            tests:
+              - PdfKit_CustomProperties_XmpAndInfo_AreWrittenAndReadBack
+              - PdfKit_CustomProperties_PdfA3_PassTheCheckerWithTheExtensionSchema
+              - PdfKit_CustomProperties_InfoEntriesAreFlaggedAtPdfA4OnlyAndXmpIsNot
+              - PdfKit_CustomProperties_BeforeSigning_AreKeptAndIntact
+              - PdfKit_CustomProperties_InvalidNamesAndValues_AreRefusedWithArgumentException
+              - PdfKit_CustomProperties_Save_IsDeterministic
+
           - id: PrintMark-Shared-PdfKit-SignatureFields
             title: >-
               PdfKit (the signing package) shall add an empty signature field with a name to a page at a given

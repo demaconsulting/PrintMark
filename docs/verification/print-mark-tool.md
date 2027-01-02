@@ -893,3 +893,14 @@ hint, exits with 0, and writes the PDF file; with `--strict` (for the file and f
 an error, exits with 1, and writes no file; a UTF-16LE file with a byte order mark is converted with the note `PM0056`,
 exits with 0 also with `--strict`, and writes the PDF file. This scenario is tested by
 `PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun`.
+
+**PrintMarkTool_CustomProperties_FrontMatter_WritesTheFactsDeterministically**, **_MetaOption_SetsAndOverridesFacts**,
+**_NamespaceOption_MovesTheFacts**, and **_BadName_IsAnErrorWithFileAndLineAndCanBeLowered**
+(`PrintMark-Tool-CustomProperties`): the tool is run as a process on a Markdown file whose front matter has a
+`custom-properties` block. The facts (one of them a template over `{docnumber}`) read back from the PDF file, and a
+second run gives the same bytes. `--meta custom-properties.values.Digest=...` beats the fact of the front matter,
+`--meta custom-properties.values.Build=...` adds one, and `--meta custom-properties.info=true` also writes the entries
+to the information dictionary; `--meta custom-properties.namespace=...` and `.prefix=...` move the facts to another
+namespace. A fact with a name that has a space prints `Error: a.md:5: PM0059`, exits with 1, and writes no file; with
+`--severity PM0059=warning` it prints the warning, exits with 0, and writes the file without that fact. These scenarios
+are tested by the four tests named.

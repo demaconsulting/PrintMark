@@ -399,6 +399,43 @@ sections:
                 tests:
                   - PdfRenderer_Render_Attachments_HaveValidChecksumAndTheGivenBytes
 
+              - id: PrintMark-PdfRenderer-CustomProperties
+                title: >-
+                  The PdfRenderer shall write each custom property of the settings to the XMP metadata under the given
+                  namespace and prefix, and each copy to the information dictionary, in the order given, with the rest
+                  of the metadata before the pages are drawn (so before any signature field) and before the PDF/A
+                  identification, shall leave the file unchanged when there are none, shall report a property that the
+                  PDF library refuses as PM0059 (an error) and still write the file, and shall give identical bytes for
+                  identical settings.
+                justification: |
+                  A property written before the signature fields is covered by a later signature, and the order with the
+                  PDF/A identification lets that step synchronize the metadata once both are complete. A change in the
+                  rules of the PDF library must not crash a build.
+                children:
+                  - PrintMark-Shared-PdfKit-CustomProperties
+                tests:
+                  - PdfRenderer_Render_CustomProperties_AreReadBackFromXmpAndInfo
+                  - PdfRenderer_Render_CustomPropertiesWithoutInfoCopy_LeaveTheInfoDictionaryAlone
+                  - PdfRenderer_Render_NoCustomProperties_OutputIsByteIdenticalToBefore
+                  - PdfRenderer_Render_Properties_AreWrittenBeforeTheSignatureFieldAndSurviveSigning
+                  - PdfRenderer_Render_PropertyRefusedByPdfKit_IsPM0059AndTheFileIsStillWritten
+                  - PdfRenderer_Render_InfoEntryRefusedByPdfKit_IsPM0059AndTheFactStaysInXmp
+                  - PdfRenderer_Render_Deterministic_TwoRendersGiveIdenticalBytes
+
+              - id: PrintMark-PdfRenderer-CustomPropertiesInfoPolicy
+                title: >-
+                  The PdfRenderer shall tell that the information dictionary may hold custom entries for no PDF/A level
+                  and for PDF/A-1, PDF/A-2, and PDF/A-3, and may not for PDF/A-4, PDF/A-4e, and PDF/A-4f, and shall keep
+                  a PDF/A-3 file (levels a, b, and u) with custom properties, with and without the copy, free of
+                  findings of the PDF/A check and the accessibility check.
+                justification: |
+                  The rule is one small function so that a later PDF/A-4 option needs no redesign; the levels that the
+                  renderer writes today are checked end to end.
+                tests:
+                  - PdfRenderer_AllowsCustomInfo_Levels_OnlyPdfA4FamilyForbids
+                  - PdfRenderer_AllowsCustomInfo_EveryPdfAConformanceMember_IsDecided
+                  - PdfRenderer_Render_PdfA3EachLevelWithProperties_PassesPdfAndPdfUaCheckers
+
               - id: PrintMark-PdfRenderer-SignatureFields
                 title: >-
                   The PdfRenderer shall add an empty signature field at the rectangle that layout gives, as a form

@@ -103,6 +103,58 @@ The templates of the other PDF properties are in `Project/DocumentMetadataPdfPro
 - `DocumentMetadata_ExpandPdfInformation_SkippedProperties_AreNotExpanded`: a property whose skip flag is set is left as
   it was and reports nothing (a template with a missing field does not report), the others are expanded.
 
+The custom properties are in `Project/DocumentPropertiesTests.cs` (`PrintMark-DocumentMetadata-CustomPropertiesRead`,
+`-CustomPropertyNames`, `-CustomPropertyPrecedence`, and `-CustomPropertyOrder`). The tests build the metadata from YAML
+text read with `YamlReader`, call `DocumentProperties.Resolve` with a host dictionary where one is needed, and assert on
+the facts, the copies, and the diagnostics (code, severity, file, and line):
+
+- `DocumentProperties_Resolve_FrontMatterValues_AreReadWithDefaultNamespaceAndPrefix`: facts of a block, one of them a
+  template over `{docnumber}`, come back in ordinal order with the default namespace and prefix, no copy, and no report.
+- `DocumentProperties_Resolve_NamespacePrefixAndInfoKeys_OverrideTheDefaults`: a theory of the six YAML 1.2 spellings of
+  a boolean; the block sets the namespace, the prefix, and the copy.
+- `DocumentProperties_Resolve_TwoFrontMatterFiles_MergeByNameAndLaterWins`: two layered maps merge by fact name and the
+  later file wins.
+- `DocumentProperties_Resolve_ValueTemplates_ExpandStaticFieldsAndThemeConstants`: metadata fields, a default, a
+  conditional group, a wildcard, a theme constant, and white space that is kept.
+- `DocumentProperties_Resolve_TemplateWithMissingField_LeavesTheFactOutWithPM0059`,
+  `DocumentProperties_Resolve_TemplateWithLateFieldOrBadSyntax_LeavesTheFactOut`, and
+  `DocumentProperties_Resolve_EmptyTemplateResult_IsAnErrorButAnEmptyTextIsAFact`: a fact whose expansion has a problem
+  is left out with one error that carries the reason (no PM0015 leaks), and an empty text is a fact.
+- `DocumentProperties_Resolve_EscapedBraces_AreLiteral` and
+  `DocumentProperties_Resolve_HostValueWithBraces_IsNotExpanded`: the content expands and the host does not.
+- `DocumentProperties_Resolve_Values_KeepWhiteSpaceAndCrLfBecomesLf`: exact text, a carriage return becoming a line
+  feed.
+- `DocumentProperties_Resolve_ControlCharacterOrSurrogatePair_ReportsPM0059` and
+  `DocumentProperties_Resolve_LoneSurrogate_ReportsPM0059`: control characters and lone surrogates are refused (the last
+  values are made in code, because a test argument cannot carry a lone surrogate), an emoji is accepted.
+- `DocumentProperties_Resolve_ValidNames_AreAccepted`,
+  `DocumentProperties_Resolve_InvalidNames_ReportPM0059AndAreLeftOut`, and
+  `DocumentProperties_Resolve_NameOver127Bytes_ReportsPM0059`: the name rule, from the host and from the content, with
+  the limit counted in UTF-8 bytes.
+- `DocumentProperties_Resolve_StandardInfoKeys_ReportPM0060AndStayInXmp`,
+  `DocumentProperties_Resolve_InfoNotAllowed_ReportsPM0060ForEachFactAndWritesNoInfoEntry`, and
+  `DocumentProperties_Resolve_StrictMakesPM0060AnError`: the copy to the information dictionary (nine standard keys, one
+  report for each fact for PDF/A-4, an error when strict).
+- `DocumentProperties_Resolve_InvalidNamespace_ReportsPM0059AndWritesNothing`,
+  `DocumentProperties_Resolve_NamespaceThatIsNotText_ReportsPM0059UnlessTheHostGivesOne`, and
+  `DocumentProperties_Resolve_InvalidPrefix_ReportsPM0059AndWritesNothing`: fail closed, from the host and from the
+  content.
+- `DocumentProperties_Resolve_ValueOverLimit_AndMoreThan256Facts_ReportPM0059AndKeepTheFirstInOrder`: a value of 4,096
+  characters is written and one of 4,097 is not; of 300 facts the first 256 in ordinal order are kept.
+- `DocumentProperties_Resolve_ListOrMapValue_ReportsPM0059`,
+  `DocumentProperties_Resolve_UnknownKeyInBlock_ReportsPM0013`,
+  `DocumentProperties_Resolve_InfoNotABoolean_ReportsPM0059`, and
+  `DocumentProperties_Resolve_NoBlockNoHostValues_GivesEmpty`: the shape of the block.
+- `DocumentProperties_Resolve_HostValue_BeatsContentValueOfTheSameName`,
+  `DocumentProperties_Resolve_HostNamespacePrefixAndInfo_BeatContent`, and
+  `DocumentProperties_Resolve_InvalidHostName_StillReservesTheNameAgainstContent`: the precedence of the host, including
+  a name of the host that is not valid.
+- `DocumentProperties_Resolve_OrderIsOrdinalAndIndependentOfInputOrder`: the same facts in any input order give the same
+  list (upper case before lower case).
+- `DocumentProperties_Resolve_Location_NamesTheFileAndLineOfTheKey` and
+  `DocumentProperties_Resolve_NameInAMessage_HasNoControlCharacterAndIsCut`: the file and line of a report, no file for
+  the host, and a safe name in a message.
+
 The parsing of front matter from a Markdown file is not a scenario of this unit: it is verified by
 `MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` in `MarkdownParserTests.cs`, which belongs to the
 Markdown parser unit.
