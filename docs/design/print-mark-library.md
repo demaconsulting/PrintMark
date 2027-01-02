@@ -12,10 +12,9 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
 - **Compiler (unit)**: the public entry point. It validates the sources and options, loads a project through the
   `Project` subsystem, runs the stages in order, collects their diagnostics, identifies the file as PDF/A and embeds
   attachments when asked, checks the finished file for accessibility problems, and delivers the PDF file. It also owns
-  the public supporting types (`MarkdownSource`, `ThemeSource`, `AttachmentSource`, `CompileOptions`, `CompileResult`,
-  `Diagnostic`,
-  `DiagnosticSeverity`,
-  `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
+  the public supporting types (`MarkdownSource`, `ThemeSource`, `AttachmentSource`, `FontSource`, `CompileOptions`,
+  `CompileResult`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and
+  `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
 - **PandocPreprocessor (unit)**: rewrites the Pandoc list markers that Markdown does not know into ordinary ones of the
@@ -47,12 +46,12 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   fields.
 
 The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
-`ThemeSource`, `AttachmentSource`, `AttachmentRelationship`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`,
-`PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`,
-all described by *Compiler Design*, and `PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other
-type is internal, so that the model, theme, and the stages can evolve without an API commitment. Each source file of the
-system is described by the design document of the unit that owns it. Layout only reads the document model and the theme,
-and rendering only reads the layout, which is why those are plain immutable values.
+`ThemeSource`, `AttachmentSource`, `AttachmentRelationship`, `FontSource`, `Diagnostic`, `DiagnosticSeverity`,
+`PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`, all described by *Compiler Design*, and
+`PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other type is internal, so that the model,
+theme, and the stages can evolve without an API commitment. Each source file of the system is described by the design
+document of the unit that owns it. Layout only reads the document model and the theme, and rendering only reads the
+layout, which is why those are plain immutable values.
 
 ## External Interfaces
 
@@ -85,9 +84,18 @@ and rendering only reads the layout, which is why those are plain immutable valu
   compilation; those of a host file are read from the folder of the file (and of each theme it extends) only.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
-  scope for pictures, the base address for links, the themes given as text (for compilations without a project), and
-  the files held in memory that are embedded as associated files (`Attachments`, for compilations with and without a
+  scope for pictures, the base address for links, the themes given as text (for compilations without a project), the
+  files held in memory that are embedded as associated files (`Attachments`), and the fonts held in memory that draw
+  the characters no bundled font has (`FallbackFonts`; both for compilations with and without a
   project), all optional.
+- **`FontSource(name, content)`** (inbound, constructor call): `name` non-null and not empty or white space (the source
+  of the diagnostics about the font); `content` is copied. **`FontSource.FromStream(name, stream)`** reads the rest of a
+  readable stream and leaves it open; **`FontSource.FromFile(scope, path)`** reads the file through the scope of the
+  host (never the scope of the content) and keeps its identity for the read log. The fonts go in
+  `CompileOptions.FallbackFonts`: they draw the characters that no bundled font and no fallback font of the theme has,
+  after the fonts of the theme and before the installed fonts, are never read through the content scope, and are not
+  families that a name can select. A font that cannot be used is not an exception but the diagnostic PM0018 of the
+  compilation, and the font is left out.
 - **`AttachmentSource(name, content)`** (inbound, constructor call): `name` non-null and not empty or white space;
   `content` is copied (a later change of the caller's array has no effect); the `MediaType` (default: from the extension
   of the name), `Description`, and `Relationship` (default `Supplement`; a value that is not defined throws) are
@@ -128,8 +136,8 @@ and rendering only reads the layout, which is why those are plain immutable valu
   empty signature fields is an error and the file then carries no PDF/A identification, because an empty field has no
   appearance.
 
-The result and value types of the API (`CompileResult`, `Diagnostic`, `MarkdownSource`, `ThemeSource`, and
-`AttachmentSource`) are
+The result and value types of the API (`CompileResult`, `Diagnostic`, `MarkdownSource`, `ThemeSource`,
+`AttachmentSource`, and `FontSource`) are
 immutable, and `CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot
 change them afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same
 output (the compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees

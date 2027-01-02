@@ -300,6 +300,27 @@ namespace DemaConsulting.PrintMark;
 /// Console.WriteLine($"{pdf.Length} bytes, findings: {result.Diagnostics.Count}");
 /// </code>
 ///     <para>
+///         Fonts for other scripts. The bundled fonts cover Latin, Greek, Cyrillic, symbols, mathematics, and emoji, not the
+///         ideographs of Chinese and Japanese, Hangul, or the scripts that need shaping; a character that no font has is
+///         replaced by a question mark and reported (<c>PM0035</c>). A theme that ships a font names it in
+///         <c>typography.fallback-fonts</c>. A host with no theme folder (a web server, for example) gives the bytes of a
+///         font as a <c>FontSource</c> in <c>CompileOptions.FallbackFonts</c>: the compiler loads it once, the content
+///         scope never reads it, and no name selects it. The order is the bundled fonts, the fonts of the theme, the fonts
+///         of the host, the installed fonts (only with <c>CompileOptions.UseSystemFonts</c>), and then the question mark, so
+///         the output is the same on every machine and text that the bundled fonts cover is drawn as before. A font that
+///         cannot be used (a collection, a damaged file, a license that forbids embedding) is reported as <c>PM0018</c>.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.IO;
+/// using DemaConsulting.PrintMark;
+///
+/// using var stream = File.OpenRead("NotoSansJP-Regular.ttf");
+/// var options = new CompileOptions { FallbackFonts = [FontSource.FromStream("NotoSansJP-Regular.ttf", stream)] };
+/// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", "Japanese \u65E5\u672C\u8A9E")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+/// </code>
+///     <para>
 ///         Signatories and revisions. They are parts of a project (<c>kind: signatories</c> and <c>kind: revisions</c>,
 ///         described by the help cards <c>signatures</c> and <c>revisions</c>), and what they show is metadata: the
 ///         signers are the <c>author</c>, <c>reviewer</c>, and <c>approver</c> lists, and the entries of the history are

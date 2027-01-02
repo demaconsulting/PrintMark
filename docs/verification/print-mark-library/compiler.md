@@ -1040,6 +1040,73 @@ is sorted by name.
   prove the identical bytes of two runs with equal records made apart, that an empty list changes no byte, and that a
   duplicate and a rooted name give two `PM0058` errors while the file has the one good entry and no finding.
 
+#### Host fallback fonts (`FontSourceTests.cs`, `PrintMarkCompilerHostFallbackFontTests.cs`, and `PrintMarkLibraryHostFallbackFontsTests.cs`)
+
+The fonts that a host holds in memory (`CompileOptions.FallbackFonts`) are tested with fixture fonts and without any
+installed font: most compilations give a face source that throws when asked (`SystemFaceSource`), so a test that
+consults an installed font fails. The content of every compilation is in memory (no scope) except the tests that prove
+the split between the content scope and the host (a scratch folder with a contained scope and a host scope) and the
+factory that reads a file. The fixtures are the ones of `Fixtures/Fonts` (see *FontLibrary Verification*); the CJK font
+is `PrintMarkTestCjk-Regular.ttf`, 3,880 bytes, a 14-character subset of Noto Sans JP under the SIL Open Font License
+1.1 (the license and the reserved-name notice are in `OFL-LICENSE.txt` of the same folder, and the provenance and the
+regeneration script in its `README.md`); no new binary is added. The theme route is the one that existed before
+(`typography.fallback-fonts`, read through the content scope, requirement `PrintMark-Lib-ThemeFallbackFonts` with
+`PrintMarkLibrary_FallbackFonts_*` and `PrintMarkCompiler_ThemeFallbackFonts_*`), which runs a strict project through a
+`Scope` (FileScope) and is unchanged; the host tests below repeat its proofs for the host route and add the proof that
+the two routes are separate.
+
+- `FontSource_*` and `CompileOptions_FallbackFonts_NullListNullEntryAndCopy_AreChecked`
+  (`PrintMark-Compiler-FontSourceType`): a name that is null, empty, or white space is refused; the constructor copies
+  the bytes (also a segment of a larger array) and accepts empty content (the compilation reports it); `FromStream`
+  reads from the current position to the end, leaves the stream open, and refuses an unreadable stream and null
+  arguments; `FromFile` reads through the scope, names the source by the path, lets a refusal of the scope and a missing
+  file propagate, and keeps the identity of the file so that an output path that is the file is refused and the file is
+  left as it was; a null list and a null entry of the option are refused and changing the list afterwards has no effect.
+- `PrintMarkLibrary_HostFallbackFonts_AcceptanceText_IsCleanAndLatinKeepsStyleFont`,
+  `PrintMarkCompiler_HostFallbackFonts_ProjectCompile_AppliesTheFontsToo`,
+  `_ProjectFontsAreNotChanged_ByACompilationWithHostFonts`, `_HostFontIsNotReadByTheContentScope`,
+  `_BadFontDoesNotThrow_AndTheContentResolverIsNeverAsked`,
+  `PrintMarkLibrary_HostFallbackFonts_HostFontIsNotSelectableByName`, `_EveryPlaceThatDrawsText_UsesTheHostFont`, and
+  `_WithoutSystemFonts_NeverConsultsTheInstalledFonts` (`PrintMark-Compiler-HostFallbackFonts`): plain sources with a
+  host CJK font, no theme, no resolver for fonts, and no installed font draw `Japanese 日本語 and Chinese 中文.` with no
+  diagnostic above information, the text of the file has the ideographs (the text mapping is right), the Latin letters
+  are Liberation Sans and the ideographs one font named after the host font, and the embedded subset of every font holds
+  what is drawn; a strict project with the option is clean and a project with a font that cannot be used reports it (the
+  guard against a field that the merge of the options with a project leaves out); a project that the compiler compiles
+  with and without host fonts has its own fonts unchanged (the second compilation reports the characters again); a theme
+  font outside the roots of the content scope is refused as `PM0018` while the same bytes given by the host are not read
+  through the scope and draw the characters in the same compilation; a resolver that fails when asked is never asked for
+  a host font and a font that cannot be used does not make the constructor throw; an SVG that asks for the declared
+  family and for the relabeled family of the host font gets a bundled face and the host font is not even embedded; body
+  text, a heading, a table, a list, a quotation, an admonition, inline code, a caption, the header and footer of the
+  page template, and the text of an SVG picture all draw with the host font with no `PM0038`; and the face source that
+  throws is never asked.
+- `PrintMarkCompiler_HostFallbackFonts_ThemeFontsComeFirstThenHostFonts`,
+  `_WithSystemFonts_HostFontDrawsWhatItHasAndInstalledFontTheRest`, and
+  `PrintMarkLibrary_HostFallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheOption`
+  (`PrintMark-Compiler-HostFallbackFontsOrder`): with a theme font (CJK) and a host font (scripts) an ideograph that
+  both have is drawn with the theme font and a Hangul syllable that only the host font has with the host font; with a
+  host font and an installed font the installed font draws only what the host font lacks and is reported once (`PM0046`)
+  for that character alone; Latin text with a check mark and an accented letter gives the same bytes with and without
+  the option.
+- `PrintMarkCompiler_HostFallbackFonts_FontProblems_AreReportedOncePerCompilationAsPM0018` and
+  `_UncoveredCharacter_StillPM0035AndNamesTheHostFonts` (`PrintMark-Compiler-HostFallbackFontsDiagnostics`): a font
+  whose license forbids embedding, a damaged font, and empty content are each `PM0018` (Error) with the name of the
+  font, in the order of the list, once in each of two compilations of one compiler (same bytes), the font that can be
+  used still draws, and the character that only the locked font had is `PM0035`; a Hangul syllable that the host font
+  lacks is one `PM0035` warning (an error in a strict project) that names the fonts of the compilation and the option.
+- `PrintMarkCompiler_HostFallbackFonts_OutputIsDeterministicAndValid` (a theory over no PDF/A, `a3a`, `a3b`, and `a3u`),
+  `_ParallelCompiles_SharedFontsGiveTheSameBytes`, and
+  `PrintMarkLibrary_HostFallbackFonts_CjkTitleAndBody_IsCleanPdfA3AndPdfUaValid`, `_OutputIsByteIdenticalAcrossRuns`,
+  and `_DocumentWithoutTheCharacters_OutputIsUnchanged` (`PrintMark-Compiler-HostFallbackFontsDeterministic` and
+  `PrintMark-Lib-HostFallbackFonts`): compiling twice, with a second compiler, and from eight threads of one compiler
+  gives the same bytes; no diagnostic above information is reported (so neither `PM0034` nor `PM0011`), the PDF/A
+  checker and the accessibility checker find nothing, the characters are in the text of the file including a CJK title
+  of the front matter and a heading, and the embedded subsets equal the drawn characters. The veraPDF step of the build
+  validates the sample projects that the tool compiles; the tool has no route for host fonts, so these tests assert the
+  checks that the library runs itself (the embedding path is the one of the theme fonts, which the tests of the theme
+  route prove with the same checks).
+
 #### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
 
 The decoder (`PrintMark-Compiler-TextDecoder`) is tested directly with bytes, and every kind of input is tested through

@@ -69,10 +69,10 @@ replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadL
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the dates and the
-document ID ([[project/determinism]]), the PDF/A level, attached sources, `Attachments` (files in memory), and
-`UseSystemFonts` (installed fonts; off by default; see [[theme/typography]]). They win over the project and the
-themes. Plain Markdown takes its themes in `CompileOptions.Themes`, below the page size, justification, and numbering
-options; a project ignores them.
+document ID ([[project/determinism]]), PDF/A, attached sources, `Attachments` (files in memory), `FallbackFonts`
+(font bytes for CJK), and `UseSystemFonts` (installed fonts; off by default; see [[theme/typography]]). They win
+over the project and the themes. Plain Markdown takes its themes in `CompileOptions.Themes`, below the page size,
+justification, and numbering options; a project ignores them.
 
 ## Resources and memory
 
@@ -89,16 +89,15 @@ may read.
 
 The entries of `Meta` apply in the order of the dictionary, so an entry sees the result of those before it:
 
-- An index inside an existing list sets that item or one of its fields: `revisions.1.version` is the version of the
-  second revision.
+- An index inside an existing list sets that item or one of its fields: `revisions.1.version` is the second version.
 - An index equal to the length of the list appends an item: with three revisions, `revisions.3.version` adds a fourth.
   Add the item first, then set its other fields (`revisions.3.date`).
 - Index `0` where the key holds no list creates a list with one item, so `approver.0.name` needs no placeholder.
 - A number on a map that has that key is just that map key.
-- Any other index is refused: past the end of a list, into a text, a numeric key that a map does not have, a nonzero
+- Any other index is refused: past the end of a list, into a text, a numeric key that a map lacks, a nonzero
   index where nothing exists, or a segment that is not a number on a list. The
-  entry is ignored, an existing list or map is never changed, and the warning `PM0037` names the path and
-  the reason. It is an error in strict mode. A path without an index sets or creates map keys.
+  entry is ignored, an existing list or map is never changed, and `PM0037` names the path and
+  the reason (an error in strict mode). A path without an index sets or creates map keys.
 
 ## Results and errors
 

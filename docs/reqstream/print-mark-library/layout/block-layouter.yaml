@@ -301,6 +301,21 @@ sections:
                   - BlockLayouter_MakeShowable_ThemeFallbackFonts_AreSearchedAndSuggestedBeforeInstalledFonts
                   - BlockLayouter_MakeShowable_ThemeFallbackFontsAndInstalledFonts_NamesAllThatWereSearched
 
+              - id: PrintMark-BlockLayouter-MissingGlyphHostFallback
+                title: >-
+                  The BlockLayouter shall, when the host gave fallback fonts, name them (the fonts of the compilation)
+                  as searched in the message about a character that no font has (PM0035) and name
+                  `CompileOptions.FallbackFonts` in the advice, and shall word the message exactly as before when the
+                  host gave none.
+                justification: |
+                  A message that says only that the bundled fonts lack a character would mislead a host that already
+                  gave a font; a host without fonts must see the unchanged message and the advice that fits it.
+                tests:
+                  - BlockLayouter_MakeShowable_HostFallbackFonts_AreSearchedAndSuggested
+                  - BlockLayouter_MakeShowable_ThemeAndHostFallbackFonts_NamesBothAsSearched
+                  - BlockLayouter_MakeShowable_HostFallbackFontsAndInstalledFonts_NamesAllThatWereSearched
+                  - BlockLayouter_MakeShowable_WithoutHostFallbackFonts_MessageIsUnchanged
+
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
                   The BlockLayouter shall skip a block of a kind it does not know, report it as a warning with its

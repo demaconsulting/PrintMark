@@ -178,6 +178,7 @@ src/DemaConsulting.PrintMark/
 ├── ThemeSource.cs              — Public named theme given as text, a stream, or a file (Compiler unit)
 ├── AttachmentSource.cs         — Public file held in memory, embedded as a PDF/A-3 associated file (Compiler unit)
 ├── AttachmentRelationship.cs   — Public relationship of an attached file to the document (Compiler unit)
+├── FontSource.cs               — Public font held in memory, offered as a fallback font for other scripts (Compiler unit)
 ├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
 ├── PdfALevel.cs                — Public PDF/A conformance level enumeration (Compiler unit)
 ├── PrintMarkProject.cs         — Public loaded project that the compiler compiles (Compiler unit)

@@ -298,3 +298,40 @@ The use of the fonts by the layout is verified by
 Verification*), the message by `BlockLayouter_MakeShowable_ThemeFallbackFonts_*` (see *BlockLayouter Verification*), and
 the compilation, SVG text, PDF/A, and the accessibility checker by the tests `PrintMarkLibrary_FallbackFonts_*` and
 `PrintMarkCompiler_ThemeFallbackFonts_*` (see *Compiler Verification*).
+
+##### Host fallback fonts (`Layout/CustomFontsHostFallbackTests.cs`)
+
+The fonts that a host gives as bytes (`CompileOptions.FallbackFonts`) are loaded by `CustomFonts.LoadHost`, combined
+with the theme fonts by `WithHostFallback`, and placed in the chain after the theme fonts. The fixtures are the same as
+above and no new binary is added: `PrintMarkTestCjk-Regular.ttf` (3,880 bytes; the font table says `fsType` 0, family
+"PrintMark Test CJK", and a license name of the SIL Open Font License 1.1; the license text and the reserved-name notice
+of Noto Sans JP are in `Fixtures/Fonts/OFL-LICENSE.txt`), the CFF font, the script fixtures (regular and bold, one
+declared family), `PrintMarkTestLocked-Regular.ttf` (forbids embedding), and `PrintMarkTestBroken-Regular.ttf` (damaged
+outlines).
+
+- `FontFallbackChain_HostFaces_RelabeledFamilyIsOneStageAndNeverJoinsABundledFamily` (the spike that the design rests
+  on, written before the implementation; `PrintMark-FontLibrary-HostFallbackFonts`): the regular and bold script faces
+  get the family `host-fallback: PrintMark Test Scripts` and the weights of their files (400 and 700), the chain has one
+  stage more than the standard chain, a regular request gets the regular face of that stage and a bold request the bold
+  face, and the stage is the last one.
+- `CustomFonts_LoadHost_FacesAreNotFamilies` and
+  `CustomFonts_Relabel_FontDeclaringABundledFamily_NeverJoinsTheBundledStage`
+  (`PrintMark-FontLibrary-HostFallbackFonts`): a loaded host face is in `HostFallbackFaces` and has a PDF font but is
+  not in `Faces`, `Families`, or `Contains` (by either name), a library over it resolves neither the declared nor the
+  relabeled family (`Resolve` throws, `ResolveList` gives the bundled sans-serif face), and a face that declares the
+  name of a bundled family, once relabeled and appended, adds exactly one stage after the unchanged stages of the
+  bundled fonts.
+- `FontLibrary_HostFallback_FacesOfOneFamily_BoldTextGetsTheBoldFace`, `_ThemeFontsComeBeforeHostFonts`,
+  `_DrawsOnlyWhatNothingEarlierHas`, and `FontLibrary_FallbackChain_WithoutHostFonts_HasNoHostStage`
+  (`PrintMark-FontLibrary-HostFallbackFonts`): regular text gets the regular host face and bold text the bold one; an
+  ideograph that a theme font and a host font both have is drawn with the theme font and a Hangul syllable only the host
+  font has with the host font; a check mark stays with the bundled fonts, ideographs go to the host font, and a
+  character that nothing has is replaced and reported; and `HasHostFallbackFonts` and the `FallbackChain` accessor (the
+  handle that issue #82 will use) say that the chain has exactly one host stage more, or none.
+- `CustomFonts_LoadHost_CffFont_Loads`, `_LockedFont_IsReportedAndSkipped`, `_BrokenFont_IsReportedAndSkipped`,
+  `_EmptyAndGarbageContent_AreReported`, `_FontOverTheLimit_IsReported`, and
+  `CustomFonts_WithHostFallback_DoesNotChangeTheInstanceItIsCalledOn`
+  (`PrintMark-FontLibrary-HostFallbackFontsLoading`): a CFF font loads and is subset; each font that cannot be used is
+  one `PM0018` Error whose source is the name, and the good font next to it still loads; a font one byte over the limit
+  is refused and one at the limit loads; and the set a project shares is not changed by a combination (the same instance
+  comes back when there is nothing to add).

@@ -72,7 +72,8 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
   of `PM0024` gives the reason.
 - Fonts and images of a theme: the folder of the theme file, then `resource-path`.
 - Plain sources read the files that they name through `Resources` of the compiler options.
-- Installed fonts (`UseSystemFonts` only): read directly, not by the scope; see [[theme/fonts]].
+- `FallbackFonts` (bytes) and installed fonts (`UseSystemFonts`, read directly): not by the scope; see
+  [[theme/fonts]].
 
 ## Content resolver
 

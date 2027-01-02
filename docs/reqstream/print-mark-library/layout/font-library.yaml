@@ -494,3 +494,48 @@ sections:
                 tests:
                   - FontLibrary_ThemeFallback_UnusableFamily_ContributesNothingAndIsReportedOnce
                   - FontLibrary_ThemeFallback_DamagedFontFile_IsReportedAndTheNextFontStillDraws
+
+              - id: PrintMark-FontLibrary-HostFallbackFonts
+                title: >-
+                  The FontLibrary shall, when its custom fonts hold host fallback faces (fonts that the host gave as
+                  bytes), extend its fallback chain with them after the bundled fonts and the fallback fonts of the
+                  theme and before the installed fonts and the question mark (the faces of one declared family one
+                  stage, so that a bold or italic text gets the matching face), relabel each face with the family
+                  `host-fallback:` and the declared family so that it can never join the stage of a bundled or theme
+                  family, keep the faces out of the families that the font resolver finds so that no name selects one,
+                  say whether it has any, and give the chain it draws with to the code that must draw text the same way.
+                justification: |
+                  The host's fonts are a backstop for the characters that the content and the bundled fonts lack; a
+                  font that declares a bundled family name must not change how that family is drawn, and the content
+                  must
+                  not be able to select a font that the host chose. The chain is the one place that decides which font
+                  draws a character, so the code that draws text of pictures asks it rather than deciding again.
+                tests:
+                  - FontFallbackChain_HostFaces_RelabeledFamilyIsOneStageAndNeverJoinsABundledFamily
+                  - CustomFonts_LoadHost_FacesAreNotFamilies
+                  - CustomFonts_Relabel_FontDeclaringABundledFamily_NeverJoinsTheBundledStage
+                  - FontLibrary_HostFallback_FacesOfOneFamily_BoldTextGetsTheBoldFace
+                  - FontLibrary_HostFallback_ThemeFontsComeBeforeHostFonts
+                  - FontLibrary_HostFallback_DrawsOnlyWhatNothingEarlierHas
+                  - FontLibrary_FallbackChain_WithoutHostFonts_HasNoHostStage
+                children:
+                  - PrintMark-Shared-Fonts-GlyphFallback
+
+              - id: PrintMark-FontLibrary-HostFallbackFontsLoading
+                title: >-
+                  The CustomFonts shall load host fallback fonts from their bytes (TrueType and OpenType with CFF
+                  outlines), report an empty font, a font over the size limit, a font collection, a damaged font, an
+                  unsupported feature, and a license that forbids embedding as a font problem (PM0018, an error) with
+                  the name of the font and skip it, embed a font whose license forbids subsetting whole with an
+                  information note, and combine host faces with the fonts of a theme into a new set without changing the
+                  set that it is called on.
+                justification: |
+                  A font that cannot be used must be visible to the build and must not stop the document; the fonts that
+                  a loaded project shares between compilations must never be changed by one compilation's host fonts.
+                tests:
+                  - CustomFonts_LoadHost_CffFont_Loads
+                  - CustomFonts_LoadHost_LockedFont_IsReportedAndSkipped
+                  - CustomFonts_LoadHost_BrokenFont_IsReportedAndSkipped
+                  - CustomFonts_LoadHost_EmptyAndGarbageContent_AreReported
+                  - CustomFonts_LoadHost_FontOverTheLimit_IsReported
+                  - CustomFonts_WithHostFallback_DoesNotChangeTheInstanceItIsCalledOn

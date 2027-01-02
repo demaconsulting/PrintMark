@@ -525,6 +525,7 @@ readable document:
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
 | `Attachments` | empty | Files held in memory, embedded as PDF/A-3 associated files; see *Attach Data from Memory* |
+| `FallbackFonts` | empty | Fonts in memory for characters no bundled font has; see *Fallback Fonts from the Host* |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 | `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 
@@ -548,7 +549,8 @@ fixed order, so one PrintMark version (with the package versions it was built wi
 sources and options on every run, machine, and operating system, and on one .NET runtime. Across .NET runtimes the bytes
 are the same only with `CompressStreams = false`, because runtimes can compress the same streams differently. Across
 PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. The files of `Attachments`
-keep the promise: they get the document date and are embedded in list order. `CreationDate`, `ModificationDate`, and
+keep the promise: they get the document date and are embedded in list order. So do the fonts of `FallbackFonts`: they
+are input, so the same fonts give the same bytes on every machine. `CreationDate`, `ModificationDate`, and
 `DocumentId` fix the fields that a host that stores and seals documents wants to control; the tests pin the SHA-256
 digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
 
@@ -571,16 +573,65 @@ file identifier come from the content; with it the first part is yours and the s
 no counterpart: they belong to one build, and every compilation of a loaded project follows the options of its compiler.
 See *Reproducible Output* in *PDF Output* for the full statement, and the help card `project/determinism`.
 
+### Fallback Fonts from the Host
+
+The bundled fonts have no CJK ideographs, kana, or Hangul. A theme that ships a font names it in
+`typography.fallback-fonts`, and the font file is read through the content scope (`CompileOptions.Resources` or the
+project scope). A program with no theme folder to put a font next to (a web server, for example) gives the bytes of a
+font in `CompileOptions.FallbackFonts` instead. A `FontSource` is made from bytes (`new FontSource(name, bytes)`), from
+a stream (`FontSource.FromStream(name, stream)`, read to the end, the stream stays open), or from a file that the
+host reads through its own scope (`FontSource.FromFile(scope, path)`, which also records the file so that an output
+cannot replace it). The bytes are copied when the source is made, so one source can be given to any number of
+compilations and threads. The compiler loads the fonts once, on its first compilation, and the option applies to
+compilations of Markdown sources and of a loaded project alike.
+
+```csharp
+using DemaConsulting.PrintMark;
+
+using var stream = File.OpenRead("NotoSansJP-Regular.ttf");
+var options = new CompileOptions { FallbackFonts = [FontSource.FromStream("NotoSansJP-Regular.ttf", stream)] };
+var pdf = new PrintMarkCompiler(options).Compile(
+    [new MarkdownSource("note.md", "Japanese \u65E5\u672C\u8A9E and Chinese \u4E2D\u6587.\n")],
+    out var result);
+Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+```
+
+- **Order.** A character is drawn with the first font that has it: the face of its style, the bundled fonts, the
+  `typography.fallback-fonts` of the theme (in the order of the theme), the fonts of `FallbackFonts` (in list order),
+  the installed fonts (only with `UseSystemFonts`), and at last a question mark (`PM0035`). Text that the bundled and
+  theme fonts cover is drawn as it is without the option (the same bytes), and the Latin text keeps the font of its
+  style. A font that draws nothing is not embedded.
+- **Not content.** The content scope never reads these fonts, so a font file that a document names cannot reach them,
+  and a host font is not a family that a theme, a `font-family` of an SVG, or a style can select by name. It draws only
+  what nothing before it has.
+- **Families.** Fonts that declare the same family name (a regular, a bold, and an italic file) make one stage, in which
+  the face that best matches the weight and slant of the text is used; list the files of a family together. The weight
+  and slant come from the font file. Use a separate file for each face: a font collection is not supported.
+- **Output.** The same fonts give the same bytes on every machine. A font is embedded as a subset with the text mapping
+  (ToUnicode) of the characters drawn, so the text can be searched and copied, and the file stays valid PDF/UA and
+  PDF/A-3 (levels a, b, and u). A font whose license forbids subsetting is embedded whole (an information note); one
+  whose license forbids embedding cannot be used.
+- **Problems.** A font that cannot be used (empty content, a collection, a damaged file, a feature that the PDF library
+  does not support, a license that forbids embedding, or more than `ResourceLimits.MaxBytes`, 128 MiB when no limit is
+  set) is reported as `PM0018` (an error) with the name of the `FontSource`, in every compilation of the compiler, and
+  is left out; the PDF file is still produced. The characters that only that font had are then reported as `PM0035`. The
+  message of `PM0035` names the fonts of the compilation and the option only when the host gave fonts.
+
+The text of a picture that the diagram tool draws as pixels (`PM0038`) does not use these fonts yet; that waits for a
+release of CanvasNet that accepts the fonts of the caller (deferred: issue #82). Vector pictures, diagrams, and SVG text
+use them like the text of the page.
+
 ### Installed Fonts
 
 `UseSystemFonts` is off by default: no installed font is consulted, and the output is the same on every machine. A
 character that no bundled and no theme font has (a CJK ideograph, a Hangul syllable, a Thai letter) is then replaced by
 a question mark and reported as `PM0035`, whose message suggests, first, naming a font in `typography.fallback-fonts` of
 the theme (the font is read through `CompileOptions.Resources` or the project like any font of a theme, so the output
-stays the same on every machine; see *Fallback Fonts* in *Themes*) and then the option. With `UseSystemFonts = true`, an
-installed font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts
-and the fonts of the theme (also its fallback fonts) still decide everything they have, so a document that they cover
-gives the same bytes with and without the option. Each installed font that was used is reported once as
+stays the same on every machine; see *Fallback Fonts* in *Themes*), or giving the bytes of a font in
+`CompileOptions.FallbackFonts` (see *Fallback Fonts from the Host*), and then the option. With `UseSystemFonts = true`,
+an installed font that may be embedded in a PDF file draws such a character, and only such a character: the bundled
+fonts and the fonts of the theme (also its fallback fonts) still decide everything they have, so a document that they
+cover gives the same bytes with and without the option. Each installed font that was used is reported once as
 `DiagnosticCodes.SystemFontUsed` (`PM0046`, severity `Info`, never an error in a strict project), with the family, the
 file name, and the characters, because the document now depends on the machine that builds it. A character that no
 installed font has stays `PM0035`.

@@ -108,6 +108,21 @@ This build notes report covers:
   attachments are still written. `AttachSources = false` does not switch the list off, and the list applies to the
   compilation of a project too. The code is added at the end of `DiagnosticCatalog`, which then has 55 codes. No
   existing PDF changes: without the option nothing is embedded that was not embedded before.
+- A program can supply fonts for scripts that the bundled fonts lack (issue #120, the font half; the severity half is
+  above). `CompileOptions.FallbackFonts` is a list of the new public `FontSource` (a name and the bytes of a font file;
+  `new FontSource(name, bytes)` copies the bytes, `FontSource.FromStream` reads a stream, and
+  `FontSource.FromFile(scope, path)` reads a file through your scope and keeps its identity, so an output cannot
+  overwrite it). A character that no bundled font has is drawn with the first font of the chain that has it: the
+  bundled fonts, the `typography.fallback-fonts` of the theme (which already existed and is read through the content
+  scope), the fonts of `FallbackFonts`, the installed fonts (only with `UseSystemFonts`), and then a question mark with
+  `PM0035`. The fonts are loaded once by the compiler, apply to compilations of sources and of a project, are never read
+  through the content scope, and are not families that a theme or an SVG can select by name. They are embedded as
+  subsets with the text mapping, keep the file PDF/UA and PDF/A-3 valid, and give the same bytes on every machine. A
+  font that cannot be used is reported as `PM0018` with the name of the `FontSource`; the message of `PM0035` names the
+  fonts of the compilation only when the host gave some. No new code is added. No existing PDF changes: a document that
+  the bundled fonts cover is byte for byte the same with and without the option. Not included: the text of a picture
+  that the diagram tool draws as pixels does not use these fonts (issue #82, which waits for CanvasNet issue #331 and
+  also changes the default of installed fonts, is not part of this release).
 
 ## Behavior Changes in 0.2.0
 

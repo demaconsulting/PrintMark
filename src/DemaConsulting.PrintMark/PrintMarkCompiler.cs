@@ -55,6 +55,17 @@ namespace DemaConsulting.PrintMark;
 ///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
+///         <b>Fonts.</b> The bundled fonts cover Latin, Greek, Cyrillic, symbols, mathematics, and emoji, not the ideographs of
+///         Chinese and Japanese, Hangul, or the scripts that need shaping. A character that no font has is replaced by a
+///         question mark and reported (<c>PM0035</c>). To draw such a character, name a font of the theme in
+///         <c>typography.fallback-fonts</c> (read through the content scope) or give the bytes of a font in
+///         <see cref="CompileOptions.FallbackFonts"/> (the host route, for a program with no theme folder; the compiler
+///         loads them once and applies them to compilations of sources and of a project). The order is the bundled fonts, the
+///         fonts of the theme, the fonts of the host, the installed fonts (only with
+///         <see cref="CompileOptions.UseSystemFonts"/>), and then the question mark, so the output is the same on every
+///         machine unless installed fonts are on.
+///     </para>
+///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes for one PrintMark version
 ///         on any machine and operating system, and on the same .NET runtime: nothing depends on the clock, the machine,
 ///         the user, the time zone, the culture, or random values, and a creation date is recorded only
@@ -138,6 +149,12 @@ public sealed class PrintMarkCompiler
     private readonly CompileOptions _options;
 
     /// <summary>
+    ///     The fallback fonts of the host, loaded on the first compilation that has the option (once for the compiler) with
+    ///     the diagnostics of loading, which every compilation reports so that each result is self-contained. The loaded fonts are
+    ///     immutable, so concurrent compilations share them as they share the fonts of a loaded project.
+    /// </summary>
+    private readonly Lazy<(CustomFonts Fonts, IReadOnlyList<Diagnostic> Diagnostics)> _hostFonts;
+    /// <summary>
     ///     Initializes a new instance of the <see cref="PrintMarkCompiler"/> class.
     /// </summary>
     /// <param name="options">
@@ -153,7 +170,14 @@ public sealed class PrintMarkCompiler
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
-
+        _hostFonts = new Lazy<(CustomFonts, IReadOnlyList<Diagnostic>)>(
+            () =>
+            {
+                var problems = new List<Diagnostic>();
+                var fonts = CustomFonts.LoadHost(_options.FallbackFonts, problems, _options.ResourceLimits);
+                return (fonts, problems);
+            },
+            LazyThreadSafetyMode.ExecutionAndPublication);
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
         _ = SeverityPolicy.Validated(_options.SeverityOverrides, nameof(options));
         if (_options.ResourceLimits is { } limits)
@@ -673,6 +697,12 @@ public sealed class PrintMarkCompiler
             {
                 FileReadLog.Note(reads, attachment.Origin);
             }
+
+            // And the font files that the fallback fonts of the host were read from, for the same reason
+            foreach (var font in _options.FallbackFonts)
+            {
+                FileReadLog.Note(reads, font.Origin);
+            }
         }
 
         // Programming errors keep their own exception type, so a token that is cancelled already is only noticed after the
@@ -783,6 +813,15 @@ public sealed class PrintMarkCompiler
         var themeResolver = FileReadLog.Watch(reads, themeAssets.In(assets));
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
+
+        // The fallback fonts of the host (loaded once by the compiler, their problems reported in every compilation) come after
+        // the fonts of the theme; they are bytes, so the content scope is not involved
+        if (_options.FallbackFonts.Count > 0)
+        {
+            var host = _hostFonts.Value;
+            diagnostics.AddRange(host.Diagnostics);
+            customFonts = (customFonts ?? CustomFonts.None).WithHostFallback(host.Fonts);
+        }
 
         // A boundary after the font files are read (reading them cannot be interrupted): the layout does not start once cancelled
         control.Check();
@@ -1425,6 +1464,7 @@ public sealed class PrintMarkCompiler
             PdfA = _options.PdfA,
             AttachSources = _options.AttachSources,
             Attachments = _options.Attachments,
+            FallbackFonts = _options.FallbackFonts,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
             Resources = _options.Resources,

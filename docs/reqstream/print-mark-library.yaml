@@ -919,6 +919,35 @@ sections:
           - PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont
           - PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey
 
+      - id: PrintMark-Lib-HostFallbackFonts
+        title: >-
+          The library shall let a host give fonts in `CompileOptions.FallbackFonts` (bytes, a stream, or a file that the
+          host reads through its own scope) that draw the characters that no bundled font and no fallback font of the
+          theme has, in list order, after the bundled fonts and the fonts of the theme and before the installed fonts
+          (when the caller chose them), embedded as subsets with correct text mapping and identical on every machine,
+          without the content scope reading them and without any name selecting them, reporting a font that cannot be
+          used as PM0018, and reporting a character that no fallback covers as PM0035.
+        tags: [system]
+        justification: |
+          A program that compiles in process, such as a web server, has no theme folder to put a CJK font next to, and
+          relying on installed fonts would make the output depend on the machine. Font bytes that the host holds, used
+          only for the characters nothing else has, close the gap with output that depends on nothing but the input.
+          The content must not be able to reach or select a font that the host chose, and a font that cannot be used
+          must be visible to the build while the characters stay reported.
+        children:
+          - PrintMark-Compiler-FontSourceType
+          - PrintMark-Compiler-HostFallbackFonts
+          - PrintMark-Compiler-HostFallbackFontsOrder
+          - PrintMark-Compiler-HostFallbackFontsDiagnostics
+          - PrintMark-Compiler-HostFallbackFontsDeterministic
+          - PrintMark-FontLibrary-HostFallbackFonts
+          - PrintMark-FontLibrary-HostFallbackFontsLoading
+          - PrintMark-BlockLayouter-MissingGlyphHostFallback
+        tests:
+          - PrintMarkLibrary_HostFallbackFonts_CjkTitleAndBody_IsCleanPdfA3AndPdfUaValid
+          - PrintMarkLibrary_HostFallbackFonts_OutputIsByteIdenticalAcrossRuns
+          - PrintMarkLibrary_HostFallbackFonts_DocumentWithoutTheCharacters_OutputIsUnchanged
+          - PrintMarkLibrary_HostFallbackFonts_AcceptanceText_IsCleanAndLatinKeepsStyleFont
       - id: PrintMark-Lib-TaggedPdf
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,

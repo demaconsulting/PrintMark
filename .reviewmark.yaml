@@ -122,6 +122,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCancellationTests.cs"  # integration (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryBinaryCompatibilityTests.cs"  # integration (compat)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAttachmentsTests.cs"  # integration (in-memory attachments)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHostFallbackFontsTests.cs"  # integration (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"        # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
@@ -178,6 +179,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/ThemeSource.cs"                                 # unit source
       - "src/DemaConsulting.PrintMark/AttachmentSource.cs"                            # unit source (attachments)
       - "src/DemaConsulting.PrintMark/AttachmentRelationship.cs"                      # unit source (attachments)
+      - "src/DemaConsulting.PrintMark/FontSource.cs"                                  # unit source (host fonts)
       - "src/DemaConsulting.PrintMark/PageSize.cs"                                    # unit source
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
@@ -216,6 +218,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/AttachmentSourceTests.cs"                # unit tests (attachments)
+      - "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs"                      # unit tests (host fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs"  # unit tests (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs"     # unit tests (attachments)
       - "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs"  # unit tests (media type rule)
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
@@ -703,6 +707,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryFaceFallbackTests.cs"  # unit tests (missing faces)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/CustomFontsHostFallbackTests.cs"  # unit tests (host fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
 
   # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)
@@ -773,6 +778,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTableAlignTests.cs"  # unit tests (table alignment)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs"  # unit (number suffix)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs"  # unit tests (fallback fonts)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHostFallbackTests.cs"  # unit tests (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCancellationTests.cs"    # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/CancellationTestSupport.cs"              # test support (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests

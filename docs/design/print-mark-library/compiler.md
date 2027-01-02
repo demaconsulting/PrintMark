@@ -10,7 +10,8 @@ files that a load and a compilation read), `GeneratedParts.cs` (the parts that t
 `PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and `CompileControl.cs` (the progress and cancellation types),
 and the public supporting types that it accepts and returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme
 given as text), `AttachmentSource.cs` and `AttachmentRelationship.cs` (a file held in memory that is embedded as an
-associated file, and how it relates to the document), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and
+associated file, and how it relates to the document), `FontSource.cs` (a font held in memory that is offered as a
+fallback font), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and
 `DiagnosticSeverity.cs` (the report types),
 `DiagnosticCodes.cs` (the stable codes of all stages), and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the
 description of each code), `SeverityPolicy.cs` (the final pass that applies the per-code severity overrides), and
@@ -57,7 +58,9 @@ All public types are immutable and safe to share between threads.
   `Resources` is not set), and `LinkBaseUrl` (default none), and `Themes` (the themes given as text for a compilation of
   Markdown sources, a read-only copy, default empty, null entries rejected), and `Attachments` (the files held in
   memory that are embedded as associated files, a read-only copy, default empty, null entries rejected; applies to
-  sources and to a project, see *PDF/A and attachments*), and `UseSystemFonts` (default off:
+  sources and to a project, see *PDF/A and attachments*), `FallbackFonts` (the fonts held in memory that draw the
+  characters no bundled and no theme font has, a read-only copy, default empty, null entries rejected; applies to
+  sources and to a project, copied by `MergeInfo`, see *Host fallback fonts*), and `UseSystemFonts` (default off:
   installed fonts are the last resort for a character that no bundled and no theme font has; read from the options of
   the compiler, not from the merged options, because the project file has no key for it and the project merge does not
   copy it, so it applies to a project and to sources alike; the internal `SystemFaceSource` replaces the catalog of the
@@ -110,6 +113,14 @@ All public types are immutable and safe to share between threads.
   a diagnostic of the compilation and only a mistake of the program throws. The name is text inside the PDF file and is
   never opened, so checking it is not a decision about a file. No `ResourceLimits` apply to the bytes: they are already
   in the host's memory, and the limits govern what is read through a resolver.
+- `FontSource` (sealed class, immutable): `Name` (not null, empty, or white space; the `Source` of the diagnostics about
+  the font) and `Content` (read-only memory over the private copy that the constructor made of the bytes, which may be
+  empty: the compilation reports that). `FromStream(name, stream)` reads the rest of the stream and leaves it open;
+  `FromFile(scope, path)` reads the bytes through the scope of the host, names the source by the path, and keeps the
+  identity of the file (internal `Origin`), which `CompileCore` notes in the read log so that an output cannot replace
+  it. As for `AttachmentSource` the bytes are read when the source is made, so a compilation does no input or output for
+  a font. Only mistakes of the program throw; a font that cannot be used is the diagnostic `PM0018`, see *Host
+  fallback fonts*.
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
@@ -254,8 +265,10 @@ The private core that every `Compile` overload calls, for sources with or withou
    theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the content resolver and the
    resolvers of the theme sources, with the size limit of the resource limits; and, only when
    `CompileOptions.UseSystemFonts` is on, the installed fonts: `SystemFonts.Installed`, or the face source of the test
-   seam; and the names of the fallback fonts of the theme, `theme.Typography.FallbackFonts`, which extend the fallback
-   chain of the library after the bundled fonts and before the installed fonts, see *FontLibrary Design*), the metadata
+   seam; the names of the fallback fonts of the theme, `theme.Typography.FallbackFonts`, which extend the fallback
+   chain of the library after the bundled fonts and before the installed fonts; and, when `CompileOptions.FallbackFonts`
+   is not empty, the fonts of the host, combined with the custom fonts by `CustomFonts.WithHostFallback` and placed in
+   the chain after the fonts of the theme, see *Host fallback fonts* and *FontLibrary Design*), the metadata
    (the project metadata, or without a project the metadata of the front matter, with the title added), and the images
    (`ImageLibrary` of the content resolver and the limits, or none); split the document into the parts the paginator
    lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
@@ -298,7 +311,8 @@ The private core that every `Compile` overload calls, for sources with or withou
 
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
-clock, user, or random value is read, and the machine is read only for `UseSystemFonts`, which is off by default), so
+clock, user, or random value is read, and the machine is read only for `UseSystemFonts`, which is off by default; the
+fonts of `FallbackFonts` are input), so
 one library version (with the package versions it was built with) gives identical bytes for identical input on every
 machine and operating system and on one runtime (the version is written to the file as the producer); two runtimes can
 compress the streams differently, so across runtimes the files are byte-identical only with `CompressStreams` off, and
@@ -814,6 +828,40 @@ diagnostic `PM0034` per finding (a warning, an error when the project is strict)
 checker on a file that the renderer refused to identify as PDF/A (a PDF/A level together with empty signature fields,
 `PdfRenderer.RefusesPdfA`): such a file makes no claim, so the findings (no identification, no output intent, no schema)
 would only repeat the `PM0032` error.
+
+#### Host fallback fonts
+
+`CompileOptions.FallbackFonts` is the host route of the fallback chain. The theme route (`typography.fallback-fonts`
+names families that the theme defines under `fonts`, read through the content resolver, in `CustomFonts.Load`) shipped
+in 0.1.5; this route is for a program that holds font bytes and has no theme folder.
+
+- **Loading.** The compiler holds a `Lazy<(CustomFonts, IReadOnlyList<Diagnostic>)>` built from `_options.FallbackFonts`
+  by `CustomFonts.LoadHost` on the first compilation that has the option, once for the compiler and safe for concurrent
+  compilations (`ExecutionAndPublication`); a compiler without the option never creates it. The loaded `CustomFonts` is
+  immutable and is shared by concurrent compilations exactly as the fonts of a loaded project are. The load diagnostics
+  are added to the diagnostics of every compilation (after the diagnostics of the fonts of the theme), so each result is
+  self-contained: the same `PM0018` is reported in the second compilation as in the first.
+- **Combining.** `CompileCore` takes the custom fonts of the compilation (`project.CustomFonts`, or the fonts of the
+  theme sources loaded here) and calls `WithHostFallback`, which returns a new set (or the same instance when the host
+  gave no usable font); the set that a project shares between compilations is never changed. The fonts never pass
+  through the content resolver or the scope, so no document can name one and a theme font that the scope refuses still
+  fails as `PM0018` while the host font draws.
+- **`MergeInfo`.** The option is copied in `MergeInfo` with the others (a field that is not copied is dropped silently
+  by every compilation of a project or of plain sources); the compilation itself reads the list from the options of the
+  compiler, and a test compiles a project and plain sources with it.
+- **Chain and names.** The `FontLibrary` places the host faces after the bundled fonts and the fonts of the theme, one
+  stage for each declared family, relabeled `host-fallback: <family>`, and does not offer them to the font resolver, see
+  *FontLibrary Design*.
+- **Problems.** No new code: a font that is empty, over `ResourceLimits.MaxBytes` (128 MiB when no limit is set, as for
+  the fonts of a theme), a collection, damaged, using an unsupported feature, or with a license that forbids embedding
+  is `PM0018` (Error) with `Source` the name of the `FontSource`; a font whose license forbids subsetting is embedded
+  whole with the existing Info note. The characters that only a skipped font had are `PM0035`, whose message names the
+  fonts of the compilation only when the host gave some (see the BlockLayouter design).
+- **Determinism.** The bytes of the fonts are input, so the output is identical on every machine; a document whose
+  characters the bundled and theme fonts cover is byte for byte what it is without the option, because a font that draws
+  nothing is not embedded. The fonts come before the installed fonts, so `UseSystemFonts` only draws what they lack too.
+- **Read log.** The `Origin` of a `FontSource.FromFile` is noted in the log like that of a source, so an output cannot
+  replace the font file.
 
 #### Generated parts
 

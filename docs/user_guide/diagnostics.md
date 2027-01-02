@@ -252,13 +252,16 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes*. For a character of a
+  the character, or give a theme a font that has it with `typography.fallback-fonts`, see *Themes* (a program that
+  compiles in process can give font bytes in `CompileOptions.FallbackFonts`, see *Library Usage*). For a character of a
   script that fonts commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts
   of India) the message names the script and suggests, first, naming a font that has it in `typography.fallback-fonts`
   of the theme (the output stays the same on every machine) and then `--system-fonts` (`CompileOptions.UseSystemFonts`
   in the library), and warns that the output then depends on the fonts installed on the machine that builds the
   document; a character of no such script (a private-use character, a symbol) gets no suggestion. A character that a
-  fallback font of the theme has is not reported. It is a warning, and an error in a strict build, like `PM0019`,
+  fallback font of the theme, or a font of `CompileOptions.FallbackFonts`, has is not reported; when the host gave such
+  fonts the message names them as searched and the advice names the option as well, and without them the message never
+  mentions them. It is a warning, and an error in a strict build, like `PM0019`,
   `PM0024`, and `PM0025`.
 - `PM0052` means that a style of the theme asks for a weight or a slant that its font family has no face of, so that the
   nearest face of the family is drawn instead: a Light subtitle in Liberation Sans, a Light italic in Montserrat, or
@@ -288,7 +291,10 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   status symbol that was replaced by a look-alike; those symbols are drawn as written now.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported
   feature, or has a license that forbids embedding, and when a style names a font that is neither bundled nor defined.
-  As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger.
+  As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger. The
+  same rules apply to a font that the host gave in `CompileOptions.FallbackFonts`: the source of the diagnostic is the
+  name of its `FontSource`, it is reported in every compilation of the compiler, an empty font or one over
+  `ResourceLimits.MaxBytes` is refused, and the font is left out (the characters that only it had are `PM0035`).
 
 ### Project, Theme, and Fields
 

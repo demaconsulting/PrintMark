@@ -1488,6 +1488,96 @@ sections:
             tests:
               - DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd
 
+          - id: PrintMark-Compiler-FontSourceType
+            title: >-
+              The Compiler shall offer `FontSource`, an immutable value with a name for diagnostics and a private copy
+              of the bytes of a font file, that refuses a name that is null, empty, or white space, and that reads a
+              stream to its end or a file through a file scope when it is made (keeping the identity of the file, so
+              that an output cannot replace it), and shall validate and copy the list `CompileOptions.FallbackFonts`.
+            justification: |
+              A host that holds a font in memory needs a value it can share between compilations and threads. Reading
+              when the source is made keeps a compilation free of input and output, and the copy keeps a later change
+              of the host's buffer out of the file. Only mistakes of the program throw; what depends on the font is a
+              diagnostic of the compilation.
+            tests:
+              - FontSource_Constructor_EmptyOrWhiteSpaceName_ThrowsArgumentException
+              - FontSource_Constructor_NullName_ThrowsArgumentNullException
+              - FontSource_Constructor_CopiesTheBytes_ChangingTheArrayAfterwardsHasNoEffect
+              - FontSource_FromStream_ReadsToTheEndFromTheCurrentPositionAndLeavesTheStreamOpen
+              - FontSource_FromStream_UnreadableStreamOrNullArguments_Throw
+              - FontSource_FromFile_ReadsThroughTheScope_NameIsThePath
+              - FontSource_FromFile_RefusedPathMissingFileOrBadArguments_Throw
+              - FontSource_FromFile_KeepsTheIdentityOfTheFile_SoAnOutputCannotReplaceIt
+              - CompileOptions_FallbackFonts_NullListNullEntryAndCopy_AreChecked
+
+          - id: PrintMark-Compiler-HostFallbackFonts
+            title: >-
+              The Compiler shall load the fonts of `CompileOptions.FallbackFonts` once for the compiler, from the bytes
+              and never through the resolver or the scope of the content, give them to the font library of every
+              compilation of Markdown sources and of a loaded project alike (so that the option is copied into the
+              options of each compilation), and leave the fonts that a loaded project shares unchanged, so that the
+              characters no bundled font has are drawn with them, with no installed font consulted unless the options
+              chose them, and no name of a theme or a picture selecting one.
+            justification: |
+              A program without a theme folder has font bytes and nothing else. The options of a compilation are copied
+              field by field, so a field that is not copied is silently ignored; the project case and the shared fonts
+              of a project are exactly where that would go unnoticed. The content must never reach a font that the host
+              chose.
+            tests:
+              - PrintMarkLibrary_HostFallbackFonts_AcceptanceText_IsCleanAndLatinKeepsStyleFont
+              - PrintMarkCompiler_HostFallbackFonts_ProjectCompile_AppliesTheFontsToo
+              - PrintMarkCompiler_HostFallbackFonts_ProjectFontsAreNotChanged_ByACompilationWithHostFonts
+              - PrintMarkCompiler_HostFallbackFonts_HostFontIsNotReadByTheContentScope
+              - PrintMarkCompiler_HostFallbackFonts_BadFontDoesNotThrow_AndTheContentResolverIsNeverAsked
+              - PrintMarkLibrary_HostFallbackFonts_HostFontIsNotSelectableByName
+              - PrintMarkLibrary_HostFallbackFonts_EveryPlaceThatDrawsText_UsesTheHostFont
+              - PrintMarkCompiler_HostFallbackFonts_WithoutSystemFonts_NeverConsultsTheInstalledFonts
+
+          - id: PrintMark-Compiler-HostFallbackFontsOrder
+            title: >-
+              The Compiler shall draw a character with the first of the bundled fonts, the fallback fonts of the theme,
+              the fonts of `CompileOptions.FallbackFonts`, and the installed fonts (only when the options chose them)
+              that has it, report an installed font once as information (PM0046) for the characters that only it has,
+              and leave a document that the bundled fonts cover byte for byte as it is without the option.
+            justification: |
+              The order of the chain decides which characters make the build depend on the machine: the content's own
+              fonts come before the host's, and both before the machine's, so that a machine font never replaces a font
+              that the build was given.
+            tests:
+              - PrintMarkCompiler_HostFallbackFonts_ThemeFontsComeFirstThenHostFonts
+              - PrintMarkCompiler_HostFallbackFonts_WithSystemFonts_HostFontDrawsWhatItHasAndInstalledFontTheRest
+              - PrintMarkLibrary_HostFallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheOption
+
+          - id: PrintMark-Compiler-HostFallbackFontsDiagnostics
+            title: >-
+              The Compiler shall report a host font that cannot be used (empty content, a font collection, a damaged
+              file, an unsupported feature, a license that forbids embedding, or a size over the limit of the
+              compilation) as a font problem (PM0018, an error) with the name of the `FontSource`, once in each
+              compilation of the compiler, leave the font out, and still replace the characters that no font has and
+              report them (PM0035), so that no bad font hides the finding about the characters.
+            justification: |
+              A strict build must fail for a font that cannot be used, and the author must still see which characters
+              are affected. A result must be self-contained, so the problems of the fonts that the compiler loaded once
+              are reported in every compilation.
+            tests:
+              - PrintMarkCompiler_HostFallbackFonts_FontProblems_AreReportedOncePerCompilationAsPM0018
+              - PrintMarkCompiler_HostFallbackFonts_UncoveredCharacter_StillPM0035AndNamesTheHostFonts
+
+          - id: PrintMark-Compiler-HostFallbackFontsDeterministic
+            title: >-
+              The Compiler shall produce, with host fallback fonts, a file whose bytes are the same for the same input
+              on every compilation and for compilations that run at the same time, that has the characters as text, that
+              embeds each font as a subset of what is drawn, and that is a valid PDF/A-3 file at every level and a file
+              in which the accessibility checker finds nothing.
+            justification: |
+              The fonts are input, not machine state, so they keep the guarantee of identical output; the text mapping
+              and the subset are what make the CJK text searchable and the file valid for PDF/A and PDF/UA.
+            tests:
+              - PrintMarkCompiler_HostFallbackFonts_OutputIsDeterministicAndValid
+              - PrintMarkCompiler_HostFallbackFonts_ParallelCompiles_SharedFontsGiveTheSameBytes
+              - PrintMarkLibrary_HostFallbackFonts_CjkTitleAndBody_IsCleanPdfA3AndPdfUaValid
+              - PrintMarkLibrary_HostFallbackFonts_OutputIsByteIdenticalAcrossRuns
+
           - id: PrintMark-Compiler-GeneratedParts
             title: >-
               The Compiler shall produce the revision history part of a project as a titled table of the revisions

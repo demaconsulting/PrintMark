@@ -178,6 +178,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableRowSplitStructureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHeadingSuffixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterThemeFallbackTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterHostFallbackTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterLadderTests.cs",

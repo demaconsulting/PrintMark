@@ -37,6 +37,7 @@ package PrintMarkLibrary {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAttachmentsTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHostFallbackFontsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMontserratTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFaceFallbackTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFontWeightTests.cs",

@@ -150,8 +150,10 @@ public static class DiagnosticCodes
     public const string LaterFeature = "PM0017";
 
     /// <summary>
-    ///     A font file of a theme cannot be used (Error: it cannot be read, is not a font, uses an unsupported feature, or
-    ///     its license forbids embedding), or is embedded whole because it cannot be subset (Info).
+    ///     A font file of a theme, or a font that the host gave in <see cref="CompileOptions.FallbackFonts"/>, cannot be used
+    ///     (Error: it cannot be read, has no content, is over the size limit, is not a font, uses an unsupported feature, or its
+    ///     license forbids embedding), or is embedded whole because it cannot be subset (Info). The source of the diagnostic
+    ///     is the font file, or the name of the <see cref="FontSource"/>.
     /// </summary>
     public const string FontProblem = "PM0018";
 
@@ -266,7 +268,9 @@ public static class DiagnosticCodes
     ///     <see cref="CompileOptions.UseSystemFonts"/> is off, the option (<c>--system-fonts</c> of the tool) with the note that
     ///     the output then depends on the installed fonts; with the
     ///     option on, a character that no installed font that may be embedded has is reported without the suggestion of the option. A
-    ///     font of <c>typography.fallback-fonts</c> that has the character draws it, so it is not reported. Before
+    ///     font of <c>typography.fallback-fonts</c> that has the character draws it, so it is not reported. When the host gave
+    ///     fallback fonts (<see cref="CompileOptions.FallbackFonts"/>) the message names the fonts of the compilation as
+    ///     searched and the advice names that option too; without host fonts the message never mentions them. Before
     ///     version 0.1.1 this code reported a symbol replaced by a look-alike, and a
     ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
