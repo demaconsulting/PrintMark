@@ -4914,7 +4914,7 @@ sections:
           - PrintMark-Compiler-AttachmentSourcesOrder
           - PrintMark-Compiler-AttachmentSourcesInvalid
           - PrintMark-Compiler-AttachmentSourcesDeterministic
-          - PrintMark-Compiler-AttachmentMediaType
+          - PrintMark-ProjectFile-AttachmentMediaType
           - PrintMark-Compiler-AttachmentProblemCode
         tests:
           - PrintMarkLibrary_InMemoryAttachments_JsonRecordBesideThePdf_IsPdfA3AndPdfUaValid

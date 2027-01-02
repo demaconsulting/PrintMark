@@ -155,6 +155,7 @@ package PrintMarkLibrary_ProjectFile {
                 "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileSeverityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs",

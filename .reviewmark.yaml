@@ -223,7 +223,6 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs"                      # unit tests (host fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs"  # unit tests (host fonts)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs"     # unit tests (attachments)
-      - "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs"  # unit tests (media type rule)
       - "test/DemaConsulting.PrintMark.Tests/CompileControlTests.cs"                  # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerCancellationTests.cs"   # unit tests (cancellation)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerBinaryCompatibilityTests.cs"  # unit tests (compat)
@@ -395,6 +394,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/DocumentSpec.cs"                        # unit source
       - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs"  # unit tests (media type rule)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTypedEntryTests.cs"   # unit tests (typed files)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileSeverityTests.cs"     # unit tests (severity key)
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs"     # unit tests

@@ -1479,21 +1479,6 @@ sections:
               - PrintMarkCompiler_Compile_Attachments_ParallelCompiles_GiveTheSameBytes
               - PrintMarkLibrary_InMemoryAttachments_OutputIsByteIdenticalAcrossRuns
 
-          - id: PrintMark-Compiler-AttachmentMediaType
-            title: >-
-              The Compiler shall accept as the media type of an in-memory attachment only `type/subtype` with parts of 1
-              to 127 ASCII letters, digits, and `!#$&^_.+-` that start with a letter or digit (the restricted names of
-              RFC 6838, no parameters, no white space), and shall write it in lower case.
-            justification: |
-              The media type is written as the `/Subtype` name of the embedded file, which PDF/A-3 requires to be a MIME
-              name; text that is not one would produce a file that a validator refuses.
-            tests:
-              - AttachmentFile_IsValidMediaType_UsualTypes_AreValid
-              - AttachmentFile_IsValidMediaType_BadText_IsInvalidWithAProblem
-              - AttachmentFile_IsValidMediaType_PartLength_127IsValidAndLongerIsNot
-              - AttachmentFile_IsValidMediaType_Null_ThrowsArgumentNullException
-              - AttachmentFile_NormalizeMediaType_WritesLowerCase
-
           - id: PrintMark-Compiler-AttachmentProblemCode
             title: >-
               The Compiler shall define `PM0058` (`DiagnosticCodes.AttachmentProblem`, added in 0.3.0) as the last entry

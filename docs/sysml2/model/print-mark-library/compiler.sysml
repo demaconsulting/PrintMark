@@ -270,7 +270,6 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeFallbackFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/AttachmentSourceTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Project/AttachmentFileMediaTypeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerAttachmentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/FontSourceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerHostFallbackFontTests.cs",

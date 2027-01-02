@@ -983,7 +983,7 @@ removed without a named test failing is a failure of the verification.
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
 
-#### In-memory attachments (`AttachmentSourceTests.cs`, `AttachmentFileMediaTypeTests.cs`, `PrintMarkCompilerAttachmentTests.cs`, and `PrintMarkLibraryAttachmentsTests.cs`)
+#### In-memory attachments (`AttachmentSourceTests.cs`, `PrintMarkCompilerAttachmentTests.cs`, and `PrintMarkLibraryAttachmentsTests.cs`)
 
 The files that a host holds in memory (`CompileOptions.Attachments`) are tested in memory without a scope, except for
 the factory that reads a file, which uses a scratch folder. The compilations use `CompressStreams = false` and a given
@@ -1000,12 +1000,9 @@ is sorted by name.
   keeps the identity of the file so that an output path that is the file is refused and the file is left as it was;
   `CompileOptions_Attachments_NullListNullEntryAndCopy_AreChecked` proves that a null list and a null entry are refused
   and that changing the list afterwards has no effect.
-- `AttachmentFile_IsValidMediaType_*` and `AttachmentFile_NormalizeMediaType_WritesLowerCase`
-  (`PrintMark-Compiler-AttachmentMediaType`): the usual types (`application/json`, `application/vnd.api+json`,
-  `image/svg+xml`, `text/plain`, and a type in capitals) are valid; empty and white space text, a text without a slash,
-  with more than one slash, with an empty part, with parameters, with white space inside or at an end, with a non-ASCII
-  or control character, a part that starts with a symbol, and a part of 128 characters are not; 127 characters are; null
-  is a mistake of the program; the type is written in lower case.
+- `AttachmentFile_IsValidMediaType_*` and `AttachmentFile_NormalizeMediaType_WritesLowerCase` (the media type rule of
+  the ProjectFile unit, `PrintMark-ProjectFile-AttachmentMediaType`, verified in `project/project-file.md`) decide what
+  `CompileOptions.Attachments` accepts as a media type.
 - `PrintMarkCompiler_Compile_Attachments_EmbedsEachWithNameMediaTypeDescriptionRelationshipAndBytes`
   (`PrintMark-Compiler-AttachmentSources`): one entry of every relationship, a name with a non-ASCII letter, empty
   content, and binary content with NUL bytes are embedded with the name, media type, description, relationship, and

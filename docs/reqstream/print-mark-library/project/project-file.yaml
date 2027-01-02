@@ -305,6 +305,22 @@ sections:
                   - ProjectFile_Parse_InvalidAttachmentName_IsErrorWithLine
                   - ProjectFile_Parse_RelativeAttachmentName_IsAccepted
 
+              - id: PrintMark-ProjectFile-AttachmentMediaType
+                title: >-
+                  The ProjectFile shall accept as the media type of an attachment (its `AttachmentFile`, also one that a
+                  host gives in memory) only `type/subtype` with parts of 1 to 127 ASCII letters, digits, and
+                  `!#$&^_.+-` that start with a letter or digit (the restricted names of RFC 6838, no parameters, no
+                  white space), and shall write it in lower case.
+                justification: |
+                  The media type is written as the `/Subtype` name of the embedded file, which PDF/A-3 requires to be a
+                  MIME name; text that is not one would produce a file that a validator refuses.
+                tests:
+                  - AttachmentFile_IsValidMediaType_UsualTypes_AreValid
+                  - AttachmentFile_IsValidMediaType_BadText_IsInvalidWithAProblem
+                  - AttachmentFile_IsValidMediaType_PartLength_127IsValidAndLongerIsNot
+                  - AttachmentFile_IsValidMediaType_Null_ThrowsArgumentNullException
+                  - AttachmentFile_NormalizeMediaType_WritesLowerCase
+
               - id: PrintMark-ProjectFile-Validation
                 title: >-
                   The ProjectFile shall refuse, with an error at the place of the problem, a format version other than
