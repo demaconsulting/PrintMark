@@ -46,11 +46,12 @@ pdfa: a3u
 
 PrintMark writes the identification and the document-level entries that PDF/A requires, embeds every font, tags the
 structure, and records the creation and modification date. Part 3 of the standard allows the associated files that
-`attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. After writing the file, the compiler asks the
-PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error with
-`--strict` or in a strict project, in which case no file is written. The checker finds common problems but is not a full
-validator. The build of PrintMark itself compiles its sample documents at each level, and its own documents as
-PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
+`attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. A program that uses the library can attach files
+that it holds in memory too (`CompileOptions.Attachments`, see *Library Usage*). After writing the file, the compiler
+asks the PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an
+error with `--strict` or in a strict project, in which case no file is written. The checker finds common problems but is
+not a full validator. The build of PrintMark itself compiles its sample documents at each level, and its own documents
+as PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
 documents and does not certify yours.
 
 PDF/A needs a date that is part of the file. PrintMark takes it from `--creation-date`, the `SOURCE_DATE_EPOCH`
@@ -170,6 +171,7 @@ document.
 The names of the destinations in the file come from the position of a Markdown file in the document, not from its path,
 so the same content gives the same file wherever the project is stored. The names of attachments are paths relative to
 the folder of the project file (or to the common folder of the Markdown files), not to the folder in which the build
-runs, and every attachment carries the fixed date of the file, so a build that embeds files gives the same bytes from
+runs, and every attachment carries the fixed date of the file (also the files that a program attaches from memory, which
+are embedded in list order), so a build that embeds files gives the same bytes from
 any folder. The self-validation test `PrintMark_DeterministicOutput` checks the repeatability on the machine where it
 runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is identical on every runtime.

@@ -436,4 +436,19 @@ public static class DiagnosticCodes
     ///     and the report must not add a second failure in strict mode. Added in 0.3.0.
     /// </summary>
     public const string SeverityOverrideRefused = "PM0057";
+
+    /// <summary>
+    ///     An entry of <see cref="CompileOptions.Attachments"/> cannot be embedded, so it is left out (Error by default, and
+    ///     not changed by strict mode, which has nothing to raise): its name is not a relative path of names (it is rooted
+    ///     or has a drive, has an empty, <c>.</c>, or <c>..</c> part, or contains a colon or a control character), its media
+    ///     type is not <c>type/subtype</c> without parameters, or its name is already used by an earlier attachment (a
+    ///     Markdown source, a file of the project, or an earlier entry of the list; the first name wins). The PDF file and
+    ///     the other attachments are still produced, but a PDF/A-3 file that lacks the record that was meant for it must
+    ///     not pass unnoticed, so the code is an error; a host that accepts the loss (or wants to tell this case from the
+    ///     shared <see cref="SignatoryProblem"/>) sets it in <see cref="CompileOptions.SeverityOverrides"/>. The source of
+    ///     the diagnostic is the name as given, and the message says which rule the entry broke and, for a duplicate, what
+    ///     holds the name. The duplicate names among the files of a project keep <see cref="SignatoryProblem"/> (a warning).
+    ///     Added in 0.3.0.
+    /// </summary>
+    public const string AttachmentProblem = "PM0058";
 }

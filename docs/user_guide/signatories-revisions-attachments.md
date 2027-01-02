@@ -718,3 +718,13 @@ Every attachment carries the same fixed date as the PDF file, so the output stay
 `--creation-date`, else `SOURCE_DATE_EPOCH`, else the `date` metadata, else 1970-01-01 (`PM0033`), see *PDF Output*.
 Because the names of the attachments do not depend on the folder in which the build runs, the same project gives the
 same PDF file from any folder.
+
+### Attaching from Code
+
+A program that uses the library can also attach files that it holds in memory, with `CompileOptions.Attachments` (a list
+of `AttachmentSource`); this is not a project key and not a command-line option. The file gets the Markdown sources
+first (when they are attached), then the files of the project, then that list in list order, and the first file that
+has a name keeps it: an entry whose name is taken, whose name is not a relative path of names, or whose media type is
+not `type/subtype` is left out and reported as `PM0058` (an error by default), while the PDF file is still written.
+`AttachSources = false` does not switch the list off, and every entry gets the same fixed date as the PDF file. See
+*Attach Data from Memory* in *Library Usage*.

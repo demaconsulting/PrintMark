@@ -207,6 +207,83 @@ internal sealed record AttachmentFile(
     }
 
     /// <summary>
+    ///     Checks a media type that a host gives for an attachment made in memory: it is written as the <c>/Subtype</c> name
+    ///     of the embedded file, so it must be a MIME name, which is <c>type/subtype</c> without parameters.
+    /// </summary>
+    /// <remarks>
+    ///     The rule is the restricted name of RFC 6838: each of the two parts is one to 127 characters from the ASCII
+    ///     letters and digits and <c>!#$&amp;^_.+-</c>, and starts with a letter or a digit; there is no white space and no
+    ///     parameter (<c>text/plain; charset=utf-8</c> is refused). Only <see langword="null"/> means "derive it from the
+    ///     name", so empty or white space text is invalid here. The rule is for the attachments of the host; the media
+    ///     types that a project file writes stay free text, as they always were.
+    /// </remarks>
+    /// <param name="mediaType">The media type as written. Must not be null.</param>
+    /// <param name="problem">Receives what is wrong with the media type, or an empty string.</param>
+    /// <returns><see langword="true"/> when the media type is usable.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="mediaType"/> is null.</exception>
+    public static bool IsValidMediaType(string mediaType, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(mediaType);
+
+        problem = string.Empty;
+        if (mediaType.Length == 0 || mediaType.All(char.IsWhiteSpace))
+        {
+            problem = "is empty";
+            return false;
+        }
+
+        // Exactly one slash separates the type from the subtype, and nothing else (no parameters, no white space)
+        var parts = mediaType.Split('/');
+        if (parts.Length != 2 || parts.Any(part => !IsRestrictedName(part)))
+        {
+            problem = "must be of the form 'type/subtype' with letters, digits, and the characters !#$&^_.+- only (no parameters or white space)";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Writes a media type that passed <see cref="IsValidMediaType(string, out string)"/> in the one spelling that the
+    ///     file uses, so that the bytes do not depend on how the host wrote the case.
+    /// </summary>
+    /// <param name="mediaType">A valid media type. Must not be null.</param>
+    /// <returns>The media type in lower case.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="mediaType"/> is null.</exception>
+    public static string NormalizeMediaType(string mediaType)
+    {
+        ArgumentNullException.ThrowIfNull(mediaType);
+        return mediaType.ToLowerInvariant();
+    }
+
+    /// <summary>
+    ///     Maps the relationship of the public API to the one of the PDF library.
+    /// </summary>
+    /// <param name="relationship">The relationship of an <see cref="AttachmentSource"/>.</param>
+    /// <returns>The relationship that is written to the file.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="relationship"/> is not a defined value.</exception>
+    public static PdfAssociatedFileRelationship ToPdf(AttachmentRelationship relationship) =>
+        relationship switch
+        {
+            AttachmentRelationship.Unspecified => PdfAssociatedFileRelationship.Unspecified,
+            AttachmentRelationship.Source => PdfAssociatedFileRelationship.Source,
+            AttachmentRelationship.Data => PdfAssociatedFileRelationship.Data,
+            AttachmentRelationship.Alternative => PdfAssociatedFileRelationship.Alternative,
+            AttachmentRelationship.Supplement => PdfAssociatedFileRelationship.Supplement,
+            _ => throw new ArgumentOutOfRangeException(nameof(relationship), relationship, "The relationship is not defined.")
+        };
+
+    /// <summary>
+    ///     Tells whether one part (the type or the subtype) of a media type is a restricted name of RFC 6838.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <returns><see langword="true"/> when the part is one to 127 permitted characters and starts with a letter or digit.</returns>
+    private static bool IsRestrictedName(string part) =>
+        part.Length is >= 1 and <= 127
+        && char.IsAsciiLetterOrDigit(part[0])
+        && part.All(c => char.IsAsciiLetterOrDigit(c) || "!#$&^_.+-".Contains(c, StringComparison.Ordinal));
+
+    /// <summary>
     ///     Splits a path into its non-empty parts, treating both kinds of slash as separators, and cleans it lexically:
     ///     <c>.</c> parts are dropped and a <c>..</c> removes the part before it. A <c>..</c> with nothing to remove stays,
     ///     because it leaves the folder that the path starts in.

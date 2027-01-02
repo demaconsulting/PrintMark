@@ -55,7 +55,9 @@ with values and never with text.
   file that is read (name, bytes, media type, description, relationship); `AttachmentFile.NameOf`, `NameIn`,
   `CommonFolder`, `FullPath`, `IsValidName`, `MediaTypeOf`, and `TryParseRelationship` are its helpers (`NameIn`,
   `FullPath`, and `CommonFolder` make names relative to a folder, and are used by the loader and the compiler;
-  `IsValidName` is used by the parser).
+  `IsValidName` is used by the parser). `IsValidMediaType`, `NormalizeMediaType`, and `ToPdf` serve the attachments that
+  a host holds in memory (`AttachmentSource`, see *Compiler Design*): the media type rule is not applied to the
+  `media-type` of a project file, which stays free text.
 
 Invariants: every path of a `ProjectFile` is resolved; a model exists only when the file had no error; a model has at
 least one content part with files; the part ids are non-empty and unique; every part joins a run that exists (the

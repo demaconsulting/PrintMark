@@ -799,17 +799,20 @@ removed without a named test failing is a failure of the verification.
   warning of every code is given to the strict step of the layout stage, and each code that the step makes an error has
   the flag in its entry; no note has the flag.
 - `DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fourth
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0054` (the code that the tool reports, added in 0.3.0) is the fifth
   entry from the end, is not among the codes released through 0.2.0, is a Warning, does not escalate in strict mode, and
   is not retired.
 - `DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint` (`PrintMark-Compiler-DiagnosticCatalog`): `PM0055`
   (`TextNotUtf8`, a Warning that escalates in strict mode) and `PM0056` (`TextConverted`, an Info that never escalates)
-  are the third and second entries from the end, are not among the codes released through 0.2.0, and are not retired.
+  are the fourth and third entries from the end, are not among the codes released through 0.2.0, and are not retired.
 - `DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd`
-  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the last entry, an
-  Info that never escalates (the code that was kept already fails a strict build, and the note must not add a second
-  failure), is not among the codes released through 0.2.0, is not retired, and the catalog has four entries more than
-  the released table (54 in all).
+  (`PrintMark-Compiler-DiagnosticCatalog`): `PM0057` (`SeverityOverrideRefused`, added in 0.3.0) is the entry before the
+  last, an Info that never escalates (the code that was kept already fails a strict build, and the note must not add a
+  second failure), is not among the codes released through 0.2.0, and is not retired.
+- `DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd` (`PrintMark-Compiler-AttachmentProblemCode` and
+  `PrintMark-Compiler-DiagnosticCatalog`): `PM0058` (`AttachmentProblem`, added in 0.3.0) is the last entry, an Error
+  (strict mode has nothing to raise), is not among the codes released through 0.2.0, is not retired, and the catalog
+  has five entries more than the released table (55 in all).
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
@@ -975,6 +978,67 @@ removed without a named test failing is a failure of the verification.
 - `PrintMarkCompiler_Compile_AttachSources_EmbedsListingTextAndNoPicture`: with PDF/A-3 and `AttachSources`, the
   Markdown and the code file are embedded (the code with its original text and line endings and the description "Listing
   source", the Markdown with "Markdown source") and the picture source is not.
+
+#### In-memory attachments (`AttachmentSourceTests.cs`, `AttachmentFileMediaTypeTests.cs`, `PrintMarkCompilerAttachmentTests.cs`, and `PrintMarkLibraryAttachmentsTests.cs`)
+
+The files that a host holds in memory (`CompileOptions.Attachments`) are tested in memory without a scope, except for
+the factory that reads a file, which uses a scratch folder. The compilations use `CompressStreams = false` and a given
+creation date, so that the bytes can be compared, and the embedded files are read back from the PDF file by PdfKit
+(`PdfReadback`); the order is read from the `/AF` array of the catalog, because the name tree that `EmbeddedFiles` lists
+is sorted by name.
+
+- `AttachmentSource_*` (`PrintMark-Compiler-AttachmentSourceType`): a name that is null, empty, or white space is
+  refused; the constructor copies the bytes (changing the array afterwards, also a segment of a larger array, changes
+  nothing); the defaults are no media type, no description, and `Supplement`; an undefined relationship throws
+  `ArgumentOutOfRangeException` and every defined one is kept; `FromStream` reads from the current position to the end,
+  leaves the stream open, and refuses an unreadable stream and null arguments; `FromFile` reads through the scope, names
+  the source by the file name unless a name is given, lets a refusal of the scope and a missing file propagate, and
+  keeps the identity of the file so that an output path that is the file is refused and the file is left as it was;
+  `CompileOptions_Attachments_NullListNullEntryAndCopy_AreChecked` proves that a null list and a null entry are refused
+  and that changing the list afterwards has no effect.
+- `AttachmentFile_IsValidMediaType_*` and `AttachmentFile_NormalizeMediaType_WritesLowerCase`
+  (`PrintMark-Compiler-AttachmentMediaType`): the usual types (`application/json`, `application/vnd.api+json`,
+  `image/svg+xml`, `text/plain`, and a type in capitals) are valid; empty and white space text, a text without a slash,
+  with more than one slash, with an empty part, with parameters, with white space inside or at an end, with a non-ASCII
+  or control character, a part that starts with a symbol, and a part of 128 characters are not; 127 characters are; null
+  is a mistake of the program; the type is written in lower case.
+- `PrintMarkCompiler_Compile_Attachments_EmbedsEachWithNameMediaTypeDescriptionRelationshipAndBytes`
+  (`PrintMark-Compiler-AttachmentSources`): one entry of every relationship, a name with a non-ASCII letter, empty
+  content, and binary content with NUL bytes are embedded with the name, media type, description, relationship, and
+  exact bytes, a valid checksum, and the given date as creation and modification date.
+  `_MediaTypeFromTheExtensionWhenNotGiven` takes `application/json` from the name and `application/octet-stream` for an
+  unknown extension; `_MediaTypeIsWrittenInLowerCase` gives the same bytes for a type in capitals and in lower case;
+  `_BackslashInName_BecomesASlash`; `_ProjectCompile_AppliesTheListToo` is the guard against a field that the merge of
+  the options with a project leaves out.
+- `PrintMarkCompiler_Compile_Attachments_Order_SourcesThenProjectThenList`, `_AttachSourcesFalse_StillEmbedsTheList`,
+  `_DuplicateOfASource_TheSourceKeepsTheName`, and `_DuplicateOfAProjectAttachment_TheProjectKeepsTheName`
+  (`PrintMark-Compiler-AttachmentSourcesOrder`): a project that attaches its source and a file, and a list whose names
+  sort after and before them, give the order source, project file, list entries in list order; the list is embedded with
+  `AttachSources = false`; an entry with the name of a source or of a file of the project is left out with `PM0058`
+  that says what holds the name, and the project attachment keeps its bytes (and no `PM0032` is reported).
+- `PrintMarkCompiler_Compile_Attachments_InvalidMediaType_*`, `_InvalidName_LeftOutWithPM0058` (ten names: rooted, a
+  backslash root, a drive, `..` at the start and inside, `.`, an empty part, a trailing slash, a colon, a control
+  character), `_DuplicateNameInTheList_TheSecondIsLeftOut` (a backslash spelling is the same name), and
+  `_SeverityOverrideOfPM0058ToWarning_SucceedsAndTheEntryStaysOut` (`PrintMark-Compiler-AttachmentSourcesInvalid`): the
+  entry is left out, `PM0058` is an Error whose source is the name as given, the other entries and the page are
+  produced, the result is not successful, and a host that sets the code to Warning gets a successful result.
+- `PrintMarkCompiler_Compile_Attachments_NoDate_RecordsTheFixedDateWithPM0033`, `_MetadataDate_IsUsed`,
+  `_PdfANone_AttachmentIsDatedAndTheDocumentHasNoCreationDate`, `_IsByteIdenticalForEqualContentFromDifferentArrays`,
+  and `_ParallelCompiles_GiveTheSameBytes` (`PrintMark-Compiler-AttachmentSourcesDeterministic`): no date gives
+  1970-01-01 and one `PM0033` note; the date of the front matter is used without a note; with no PDF/A the attachment
+  is dated but the document records no creation date; equal content in two arrays gives equal bytes; no list gives the
+  bytes of a compilation that never had the option; eight compilations of one compiler on four threads give equal
+  bytes.
+- `PrintMarkLibrary_InMemoryAttachments_JsonRecordBesideThePdf_IsPdfA3AndPdfUaValid`
+  (`PrintMark-Lib-InMemoryAttachments`; a theory over `a3a`, `a3b`, and `a3u`): a JSON record with the relationship
+  `Data` is embedded, read back with its bytes, description, checksum, and date, named in `/AF`, the XMP identification
+  is PDF/A-3 of the level, the PDF/A checker and the accessibility checker find nothing, and no diagnostic above
+  information is reported (so neither `PM0034` nor `PM0011`). The veraPDF step of the build validates the PDF/A-3 sample
+  projects that the tool compiles (among them the build notes, which embed attachments through the same renderer), but
+  the tool has no in-memory route, so this test asserts the checks that the library runs itself.
+  `_OutputIsByteIdenticalAcrossRuns`, `_NoAttachments_OutputIsUnchanged`, and `_BadEntry_IsReportedAndTheFileStaysValid`
+  prove the identical bytes of two runs with equal records made apart, that an empty list changes no byte, and that a
+  duplicate and a rooted name give two `PM0058` errors while the file has the one good entry and no finding.
 
 #### Text inputs (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`)
 

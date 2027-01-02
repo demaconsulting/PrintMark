@@ -137,6 +137,7 @@ public static class DiagnosticCatalog
         Row(DiagnosticCodes.TextNotUtf8, nameof(DiagnosticCodes.TextNotUtf8), DiagnosticSeverity.Warning, true, "A text input is not valid UTF-8, has a NUL or control character, or mixes encodings (0.3.0)."),
         Row(DiagnosticCodes.TextConverted, nameof(DiagnosticCodes.TextConverted), DiagnosticSeverity.Info, false, "A text input with a UTF-16 or UTF-32 byte order mark was converted to UTF-8 text (0.3.0)."),
         Row(DiagnosticCodes.SeverityOverrideRefused, nameof(DiagnosticCodes.SeverityOverrideRefused), DiagnosticSeverity.Info, false, "A project file's severity tried to lower a code below the level it has (0.3.0)."),
+        Row(DiagnosticCodes.AttachmentProblem, nameof(DiagnosticCodes.AttachmentProblem), DiagnosticSeverity.Error, false, "An attachment of the host has a bad name or type, or a used name; left out (0.3.0)."),
     ];
 
     /// <summary>

@@ -1365,6 +1365,128 @@ sections:
               A file that nobody asked to embed must not carry extra content.
             tests:
               - PrintMarkCompiler_Compile_AttachSources_EmbedsEachSourceOnce
+              - PrintMarkLibrary_InMemoryAttachments_NoAttachments_OutputIsUnchanged
+
+          - id: PrintMark-Compiler-AttachmentSourceType
+            title: >-
+              The Compiler shall offer `AttachmentSource`, an immutable value with a name, a private copy of its bytes,
+              an optional media type and description, and a relationship that is Supplement by default, that refuses a
+              name that is null, empty, or white space and a relationship that is not defined, and that reads a stream
+              to its end or a file through a file scope when it is made (keeping the identity of the file, so that an
+              output cannot replace it), and shall validate and copy the list `CompileOptions.Attachments`.
+            justification: |
+              A host that holds a record in memory needs a value it can share between compilations and threads. Reading
+              when the source is made keeps a compilation free of input and output, and the copy keeps a later change of
+              the host's buffer out of the file. Only mistakes of the program throw; what depends on the data is a
+              diagnostic of the compilation.
+            tests:
+              - AttachmentSource_Constructor_EmptyOrWhiteSpaceName_ThrowsArgumentException
+              - AttachmentSource_Constructor_NullName_ThrowsArgumentNullException
+              - AttachmentSource_Constructor_CopiesTheBytes_ChangingTheArrayAfterwardsHasNoEffect
+              - AttachmentSource_Constructor_Defaults_MediaTypeAndDescriptionUnsetRelationshipSupplement
+              - AttachmentSource_Relationship_UndefinedValue_ThrowsArgumentOutOfRangeException
+              - AttachmentSource_Relationship_DefinedValue_IsKept
+              - AttachmentSource_FromStream_ReadsToTheEndFromTheCurrentPositionAndLeavesTheStreamOpen
+              - AttachmentSource_FromStream_UnreadableStreamOrNullArguments_Throw
+              - AttachmentSource_FromFile_ReadsThroughTheScope_NameDefaultsToTheFileName
+              - AttachmentSource_FromFile_RefusedPathMissingFileOrBadArguments_Throw
+              - AttachmentSource_FromFile_KeepsTheIdentityOfTheFile_SoAnOutputCannotReplaceIt
+              - CompileOptions_Attachments_NullListNullEntryAndCopy_AreChecked
+
+          - id: PrintMark-Compiler-AttachmentSources
+            title: >-
+              The Compiler shall embed each entry of `CompileOptions.Attachments` in the PDF file as an associated file
+              with its name (a backslash written as a slash), its media type in lower case (from the extension of the
+              name when none is given), its description, its relationship, and its bytes, in a compilation of Markdown
+              sources and in a compilation of a loaded project alike.
+            justification: |
+              The options are merged with the metadata of a project field by field, so a field that the merge leaves out
+              is silently ignored; a test of the project compilation keeps the list from being dropped. A media type
+              that differs only in case must not change the bytes of the file.
+            tests:
+              - PrintMarkCompiler_Compile_Attachments_EmbedsEachWithNameMediaTypeDescriptionRelationshipAndBytes
+              - PrintMarkCompiler_Compile_Attachments_MediaTypeFromTheExtensionWhenNotGiven
+              - PrintMarkCompiler_Compile_Attachments_MediaTypeIsWrittenInLowerCase
+              - PrintMarkCompiler_Compile_Attachments_BackslashInName_BecomesASlash
+              - PrintMarkCompiler_Compile_Attachments_ProjectCompile_AppliesTheListToo
+
+          - id: PrintMark-Compiler-AttachmentSourcesOrder
+            title: >-
+              The Compiler shall embed the Markdown sources (when they are attached), then the files of the project,
+              then the entries of `CompileOptions.Attachments` in list order, shall let the first file that has a name
+              keep it, and shall embed the list even when `AttachSources` is false.
+            justification: |
+              The order is the contract of the file: a host must be able to tell which of two files with one name is in
+              the PDF file, and a non-empty list is itself the request to attach, so switching off the sources must not
+              drop the record that the host passed.
+            tests:
+              - PrintMarkCompiler_Compile_Attachments_Order_SourcesThenProjectThenList
+              - PrintMarkCompiler_Compile_Attachments_AttachSourcesFalse_StillEmbedsTheList
+              - PrintMarkCompiler_Compile_Attachments_DuplicateOfASource_TheSourceKeepsTheName
+              - PrintMarkCompiler_Compile_Attachments_DuplicateOfAProjectAttachment_TheProjectKeepsTheName
+
+          - id: PrintMark-Compiler-AttachmentSourcesInvalid
+            title: >-
+              The Compiler shall leave out an entry of `CompileOptions.Attachments` that has a name that is not a
+              relative path of names, a media type that is not `type/subtype` without parameters, or a name that an
+              earlier attachment has, shall report it as PM0058 (an error by default) with the name as given as its
+              source, shall still produce the PDF file and the other attachments, and shall let the host change the
+              severity with `CompileOptions.SeverityOverrides`.
+            justification: |
+              A PDF/A-3 file that silently lacks the machine-readable record that was meant for it must not pass a build
+              that fails on errors, and the code is its own (not the shared PM0032 warning) so that a host can decide
+              exactly this case.
+            tests:
+              - PrintMarkCompiler_Compile_Attachments_InvalidMediaType_LeftOutWithPM0058AndTheOthersAreEmbedded
+              - PrintMarkCompiler_Compile_Attachments_InvalidName_LeftOutWithPM0058
+              - PrintMarkCompiler_Compile_Attachments_DuplicateNameInTheList_TheSecondIsLeftOut
+              - PrintMarkCompiler_Compile_Attachments_SeverityOverrideOfPM0058ToWarning_SucceedsAndTheEntryStaysOut
+              - PrintMarkLibrary_InMemoryAttachments_BadEntry_IsReportedAndTheFileStaysValid
+
+          - id: PrintMark-Compiler-AttachmentSourcesDeterministic
+            title: >-
+              The Compiler shall give every entry of `CompileOptions.Attachments` the document date as its creation and
+              modification date (the creation date of the options, else the `date` metadata, else 1970-01-01 reported as
+              PM0033), shall embed the entries in list order without sorting, and shall give identical bytes for
+              identical input, whichever array instance the bytes came from and on however many threads the compiler is
+              shared, and the PDF file shall be PDF/A-3 (a3a, a3b, a3u) and PDF/UA clean.
+            justification: |
+              Reproducible output is a promise of the library. The date comes from the document and never from the
+              clock,
+              and nothing about the order, the arrays, or the moment of the call may reach the bytes.
+            tests:
+              - PrintMarkCompiler_Compile_Attachments_NoDate_RecordsTheFixedDateWithPM0033
+              - PrintMarkCompiler_Compile_Attachments_MetadataDate_IsUsed
+              - PrintMarkCompiler_Compile_Attachments_PdfANone_AttachmentIsDatedAndTheDocumentHasNoCreationDate
+              - PrintMarkCompiler_Compile_Attachments_IsByteIdenticalForEqualContentFromDifferentArrays
+              - PrintMarkCompiler_Compile_Attachments_ParallelCompiles_GiveTheSameBytes
+              - PrintMarkLibrary_InMemoryAttachments_OutputIsByteIdenticalAcrossRuns
+
+          - id: PrintMark-Compiler-AttachmentMediaType
+            title: >-
+              The Compiler shall accept as the media type of an in-memory attachment only `type/subtype` with parts of 1
+              to 127 ASCII letters, digits, and `!#$&^_.+-` that start with a letter or digit (the restricted names of
+              RFC 6838, no parameters, no white space), and shall write it in lower case.
+            justification: |
+              The media type is written as the `/Subtype` name of the embedded file, which PDF/A-3 requires to be a MIME
+              name; text that is not one would produce a file that a validator refuses.
+            tests:
+              - AttachmentFile_IsValidMediaType_UsualTypes_AreValid
+              - AttachmentFile_IsValidMediaType_BadText_IsInvalidWithAProblem
+              - AttachmentFile_IsValidMediaType_PartLength_127IsValidAndLongerIsNot
+              - AttachmentFile_IsValidMediaType_Null_ThrowsArgumentNullException
+              - AttachmentFile_NormalizeMediaType_WritesLowerCase
+
+          - id: PrintMark-Compiler-AttachmentProblemCode
+            title: >-
+              The Compiler shall define `PM0058` (`DiagnosticCodes.AttachmentProblem`, added in 0.3.0) as the last entry
+              of the DiagnosticCatalog, an error by default that strict mode has nothing to raise, so that the catalog
+              lists 55 codes.
+            justification: |
+              A code that a host can name and override is the way to decide what a lost attachment costs; the catalog
+              promise (never renumbered) holds from the release that adds it.
+            tests:
+              - DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd
 
           - id: PrintMark-Compiler-GeneratedParts
             title: >-
@@ -1473,7 +1595,8 @@ sections:
               catalog like any other, and so are the codes for text inputs (the warning PM0055 that strict mode makes an
               error and the note PM0056, added in 0.3.0) and the note PM0057 that a project file gets when its severity
               map asked to lower a code below the level that it has (added in 0.3.0; strict mode never
-              makes it an error).
+              makes it an error), and the error PM0058 for an in-memory attachment that cannot be embedded (added in
+              0.3.0; the last entry).
             justification: |
               Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
               catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
@@ -1486,6 +1609,7 @@ sections:
               - DiagnosticCatalog_OutputLooksLikeTemplate_IsAWarningThatStrictDoesNotEscalate
               - DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint
               - DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd
+              - DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd
 
           - id: PrintMark-Compiler-DiagnosticCodesEmitted
             title: >-

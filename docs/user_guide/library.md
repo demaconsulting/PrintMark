@@ -442,6 +442,62 @@ if (!project.HasErrors)
 A project given as text is not offered: the project is tied to its folder (the output name, the link root, and the files
 that it names). A host that builds a project from generated YAML writes it into the folder of its scope.
 
+## Attach Data from Memory
+
+A host that produces a document and a machine-readable record together (a JSON file, a data set, the source of a chart)
+often holds the record in memory. Give it as an `AttachmentSource` in `CompileOptions.Attachments`, and it travels
+inside the PDF file as a PDF/A-3 associated file, with no temporary file:
+
+```csharp
+using System;
+using System.Text;
+using DemaConsulting.PrintMark;
+
+var record = new AttachmentSource("record.json", Encoding.UTF8.GetBytes("{\"id\": 42}"))
+{
+    MediaType = "application/json",
+    Description = "Machine-readable record",
+    Relationship = AttachmentRelationship.Data
+};
+
+var options = new CompileOptions
+{
+    PdfA = PdfALevel.A3u,
+    CreationDate = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero),
+    Attachments = [record]
+};
+var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("report.md", "# Report")], out CompileResult result);
+Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+```
+
+- **Making a source.** `new AttachmentSource(name, bytes)` copies the bytes, so the array can be reused or changed
+  afterwards and one source can be shared by any number of compilations and threads. `AttachmentSource.FromStream(name,
+  stream)` reads the rest of a stream and leaves it open; `AttachmentSource.FromFile(scope, path, name)` reads a file
+  through your scope (the scope decides, and a refusal throws) and names the attachment by the file name unless you give
+  a name. The bytes are read when the source is made, so a compilation does no input or output for them. A source made
+  from a file keeps the identity of the file, so a `ReadLog` makes a build refuse to overwrite it with the output.
+- **Name, media type, description, relationship.** The name is a relative path of names inside the PDF file
+  (`data/record.json`; a backslash is written as a slash). The media type is `type/subtype` without parameters (RFC 6838
+  names: letters, digits, and `!#$&^_.+-`), written in lower case; without one it comes from the extension of the name
+  (`application/octet-stream` for an unknown extension), as for a file of a project. The relationship is `Supplement`
+  unless you set `Unspecified`, `Source`, `Data`, or `Alternative`. The attachments take no `ResourceLimits`: the bytes
+  are in your memory already.
+- **Order and duplicates.** The file gets the Markdown sources first (when `AttachSources` or the project asks for
+  them), then the files of the project, then your list in list order. The first file that has a name keeps it. A later
+  entry whose name is taken is left out and reported as `PM0058`, which says what holds the name.
+  `AttachSources = false` does not suppress the list: a non-empty list is itself the request. The list works with plain
+  Markdown and with a loaded project.
+- **Problems are diagnostics.** A name that is rooted or has a drive, a `.` or `..` or empty part, a colon, or a control
+  character, a media type that is not valid, or a used name leaves that entry out and reports `PM0058`, an error by
+  default with the name as given as its `Source`. The PDF file and the other attachments are still produced. Because a
+  PDF/A-3 file that lacks the record that was meant for it should not pass unnoticed, the code is an error; a host that
+  accepts the loss sets it in `SeverityOverrides`. Only mistakes of the program throw: a name that is null, empty, or
+  white space, and a relationship that is not defined.
+- **Reproducible.** Every attachment gets the document date (`CreationDate`, else the `date` of the metadata, else
+  1970-01-01 with the note `PM0033`), the order is the list order, and nothing reads the clock, so equal input gives
+  equal bytes whichever array the bytes came from. With `PdfA` the finished file is checked for PDF/A-3 and PDF/UA like
+  every other file; an attached PDF file is checked too, so one that does not conform can raise `PM0034`.
+
 ## Compile Options
 
 `CompileOptions` holds the choices of a compilation. Every one is optional and has a default that gives a complete,
@@ -468,6 +524,7 @@ readable document:
 | `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
+| `Attachments` | empty | Files held in memory, embedded as PDF/A-3 associated files; see *Attach Data from Memory* |
 | `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 | `SeverityOverrides` | empty | Codes to severities, see *Severity Overrides* |
 
@@ -490,9 +547,10 @@ PrintMark reads no clock, machine, user, time zone, culture, working folder, or 
 fixed order, so one PrintMark version (with the package versions it was built with) gives the same bytes for the same
 sources and options on every run, machine, and operating system, and on one .NET runtime. Across .NET runtimes the bytes
 are the same only with `CompressStreams = false`, because runtimes can compress the same streams differently. Across
-PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. `CreationDate`,
-`ModificationDate`, and `DocumentId` fix the fields that a host that stores and seals documents wants to control; the
-tests pin the SHA-256 digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
+PrintMark versions, and with `UseSystemFonts`, the bytes are not promised to be the same. The files of `Attachments`
+keep the promise: they get the document date and are embedded in list order. `CreationDate`, `ModificationDate`, and
+`DocumentId` fix the fields that a host that stores and seals documents wants to control; the tests pin the SHA-256
+digest of such an uncompressed file on Windows, Linux, and macOS, on .NET 10 and .NET 11:
 
 ```csharp
 using DemaConsulting.PrintMark;

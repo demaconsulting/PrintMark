@@ -21,7 +21,8 @@ namespace DemaConsulting.PrintMark;
 ///         streams differently. Across PrintMark versions they are not promised to be identical (the producer text
 ///         carries the version), and they are not with <see cref="UseSystemFonts"/>, which reads the fonts of the
 ///         machine. The PDF file records a creation date only when <see cref="CreationDate"/> is set, with one
-///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/> or <see cref="AttachSources"/> and
+///         exception: PDF/A and embedded files need a date, so with <see cref="PdfA"/>, <see cref="AttachSources"/>, or
+///         <see cref="Attachments"/> and
 ///         no date from the options or the <c>date</c> metadata the fixed date 1970-01-01 is recorded (and reported as
 ///         PM0033). <see cref="ModificationDate"/> and <see cref="DocumentId"/> fix the other two values that a host
 ///         that stores and seals documents usually wants to control. The help card <c>project/determinism</c> states
@@ -350,7 +351,8 @@ public sealed class CompileOptions
     ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible. A source is
     ///     named by its path relative to the folder of the project file, or to the folder that all the sources share when
     ///     there is no project file (a source outside that folder keeps only its file name), so the names, and the file, do
-    ///     not depend on the folder that the build runs in.
+    ///     not depend on the folder that the build runs in. This option decides only whether the sources are embedded:
+    ///     the files of <see cref="Attachments"/> are embedded whatever its value.
     /// </remarks>
     public bool? AttachSources { get; init; }
 
@@ -499,6 +501,58 @@ public sealed class CompileOptions
             }
 
             _themes = copy;
+        }
+    }
+
+    /// <summary>
+    ///     The copied attachment sources.
+    /// </summary>
+    private IReadOnlyList<AttachmentSource> _attachments = [];
+
+    /// <summary>
+    ///     Gets the files, held in memory, that are embedded in the PDF file as associated files of PDF/A-3: the
+    ///     machine-readable record that belongs to the document.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
+    ///         The list must not be null and must not contain null entries. The option applies to compilations of Markdown
+    ///         sources and of a loaded project alike, and a non-empty list is itself the request to attach: it is not
+    ///         switched off by <see cref="AttachSources"/> set to <see langword="false"/>.
+    ///     </para>
+    ///     <para>
+    ///         <b>Order and names.</b> The files are embedded in this order: the Markdown sources (when
+    ///         <see cref="AttachSources"/>, else <c>attachments.sources</c> of the project, asks for them), in the order of
+    ///         the sources; then the files of the project (the project file, the theme files, and <c>attachments.files</c>),
+    ///         in the order of the project; then this list, in list order. The first file that has a name keeps it. A later
+    ///         entry of this list whose name is taken (by a source, by a file of the project, or by an earlier entry) is
+    ///         left out and reported as <see cref="DiagnosticCodes.AttachmentProblem"/> (PM0058, an error by default); an
+    ///         entry with a name or media type that is not valid is reported the same way. The other attachments and the
+    ///         PDF file are still produced. A host that wants to accept a duplicate sets that code in
+    ///         <see cref="SeverityOverrides"/>.
+    ///     </para>
+    ///     <para>
+    ///         <b>Reproducible output.</b> The list order is the embedded order (nothing is sorted), the bytes are those of
+    ///         the sources, and every file gets the document date (<see cref="CreationDate"/>, else the <c>date</c> metadata,
+    ///         else 1970-01-01, reported as PM0033), so the same input gives the same file whichever array instance or moment
+    ///         the bytes came from. The files are written as they are, but an attached PDF file is checked by the PDF/A
+    ///         checker when <see cref="PdfA"/> is set.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>
+    public IReadOnlyList<AttachmentSource> Attachments
+    {
+        get => _attachments;
+        init
+        {
+            var copy = ReadOnlyCopy.Of(value);
+            if (copy.Any(attachment => attachment is null))
+            {
+                throw new ArgumentException("The attachments must be a list without null entries.", nameof(value));
+            }
+
+            _attachments = copy;
         }
     }
 }

@@ -37,7 +37,8 @@ examples:
       All checks passed.
 ---
 PDF/A is the family of formats for long-term storage. PrintMark can write PDF/A-3, the level that allows
-attachments, see [[attachments]]. The project [[#project]] asks for it, and [[#record]] is the
+attachments, see [[attachments]]. A host can attach files from memory (`CompileOptions.Attachments`).
+The project [[#project]] asks for it, and [[#record]] is the
 document.
 
 ## The key

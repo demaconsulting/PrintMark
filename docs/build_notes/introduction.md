@@ -26,7 +26,7 @@ This build notes report covers:
   `[Obsolete]`, and a new code is added at the end. The message of a diagnostic is not part of the promise.
 - New public types describe the codes: `DiagnosticInfo` (the code, the name of its constant, its default severity,
   whether strict mode makes its warnings errors, a one-line summary, and whether it is retired) and `DiagnosticCatalog`
-  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 54 codes in ordinal order. The catalog only
+  (`All`, `Find(code)`, and `Contains(code)`), an immutable list of all 55 codes in ordinal order. The catalog only
   describes: it changes no behavior, and no diagnostic, severity, or exit code changes.
 - The help card `errors/codes` says that codes are never renumbered or reused, and its row for `PM0017` now says
   "Warning, Error in strict", as the compiler does (a theme key of a later release is a warning, and an error in a
@@ -96,6 +96,18 @@ This build notes report covers:
   two codes are added at the end of `DiagnosticCatalog`, which then had 53 codes. The library project and the tool
   project refuse a direct text read or decode at build time (`src/BannedSymbols.Text.txt`), so that no input can skip
   the check.
+- Files held in memory can be attached as PDF/A-3 associated files (issue #117). `CompileOptions.Attachments` is a list
+  of the new public `AttachmentSource` (a name, the bytes, and optionally a media type, a description, and an
+  `AttachmentRelationship`, which is `Supplement` by default). `new AttachmentSource(name, bytes)` copies the bytes,
+  `AttachmentSource.FromStream` reads a stream, and `AttachmentSource.FromFile(scope, path, name)` reads a file through
+  your scope and keeps its identity, so an output cannot overwrite it. The files are embedded after the Markdown sources
+  and the files of the project, in list order, each with the document date (no clock; `PM0033` when there is none), so
+  the same input gives the same bytes. The first file with a name keeps it. An entry with a name that is not a relative
+  path of names, a media type that is not `type/subtype`, or a name that is already used is left out and reported as
+  the new code `PM0058`, an error by default (a host can set it with `SeverityOverrides`); the PDF file and the other
+  attachments are still written. `AttachSources = false` does not switch the list off, and the list applies to the
+  compilation of a project too. The code is added at the end of `DiagnosticCatalog`, which then has 55 codes. No
+  existing PDF changes: without the option nothing is embedded that was not embedded before.
 
 ## Behavior Changes in 0.2.0
 

@@ -9,7 +9,9 @@ runs the stages of the pipeline, and returns the PDF file together with the diag
 files that a load and a compilation read), `GeneratedParts.cs` (the parts that the project generates from its metadata),
 `PdfALevel.cs`, `CompilePhase.cs`, `CompileProgress.cs`, and `CompileControl.cs` (the progress and cancellation types),
 and the public supporting types that it accepts and returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme
-given as text), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and `DiagnosticSeverity.cs` (the report types),
+given as text), `AttachmentSource.cs` and `AttachmentRelationship.cs` (a file held in memory that is embedded as an
+associated file, and how it relates to the document), `PageSize.cs` (the paper sizes), `Diagnostic.cs` and
+`DiagnosticSeverity.cs` (the report types),
 `DiagnosticCodes.cs` (the stable codes of all stages), and `DiagnosticInfo.cs` and `DiagnosticCatalog.cs` (the
 description of each code), `SeverityPolicy.cs` (the final pass that applies the per-code severity overrides), and
 `TextDecoder.cs` (the one decoder of the bytes of every text input).
@@ -53,7 +55,9 @@ All public types are immutable and safe to share between threads.
   limit on the number; a negative limit makes the constructor of the compiler throw `ArgumentOutOfRangeException`),
   `ImageScope` (superseded by `Resources`: the scope through which pictures are read, default none, used only when
   `Resources` is not set), and `LinkBaseUrl` (default none), and `Themes` (the themes given as text for a compilation of
-  Markdown sources, a read-only copy, default empty, null entries rejected), and `UseSystemFonts` (default off:
+  Markdown sources, a read-only copy, default empty, null entries rejected), and `Attachments` (the files held in
+  memory that are embedded as associated files, a read-only copy, default empty, null entries rejected; applies to
+  sources and to a project, see *PDF/A and attachments*), and `UseSystemFonts` (default off:
   installed fonts are the last resort for a character that no bundled and no theme font has; read from the options of
   the compiler, not from the merged options, because the project file has no key for it and the project merge does not
   copy it, so it applies to a project and to sources alike; the internal `SystemFaceSource` replaces the catalog of the
@@ -86,6 +90,26 @@ All public types are immutable and safe to share between threads.
   missing or refused (the problem is kept, internally, and reported as PM0012 when the theme is applied); it also keeps
   the host scope (internal), so that the theme and the themes it extends are read through it and the fonts and layer
   images of each file are read from the folder of that file only (see *Host themes* below).
+- `AttachmentRelationship` (public enum): `Unspecified`, `Source`, `Data`, `Alternative`, and `Supplement`, the
+  `AFRelationship` values of a PDF/A-3 associated file that a host has a use for; it is the library's own enumeration so
+  that the public API does not expose the type of the PDF library, and `AttachmentFile.ToPdf` maps it.
+- `AttachmentSource` (sealed class, immutable): `Name` (not null, empty, or white space; as given, it is the `Source` of
+  the diagnostics about it), `Content` (read-only memory over the private copy that the constructor made of the bytes it
+  was given, so a later change of the host's array cannot reach a compilation and one source can be shared by any number
+  of threads), `MediaType` (an `init` property, `null` by default: taken from the extension of the name), `Description`
+  (`init`, `null` by default), and `Relationship` (`init`, `Supplement` by default, as for the extra files of a project;
+  a value that is not defined throws `ArgumentOutOfRangeException`). `FromStream(name, stream)` reads the rest of the
+  stream and leaves it open; `FromFile(scope, path, name)` reads the bytes through the scope, names the source by the
+  file name of the path unless a name is given, and keeps the identity of the file (internal `Origin`, taken with
+  `FileReadLog.Capture`), which `CompileCore` notes in the read log so that an output cannot replace it. The bytes are
+  read when the source is made and not when a compilation runs, as for the other sources: a compilation does no input or
+  output for an attachment and gives the same bytes for the same input. The internal `ToAttachmentFile` checks the name
+  (`AttachmentFile.IsValidName` after a backslash is written as a slash) and the media type
+  (`AttachmentFile.IsValidMediaType`, written in lower case by `NormalizeMediaType`) and makes the `AttachmentFile` that
+  the renderer takes, with its own copy of the bytes; it returns what is wrong instead of throwing, because bad data is
+  a diagnostic of the compilation and only a mistake of the program throws. The name is text inside the PDF file and is
+  never opened, so checking it is not a decision about a file. No `ResourceLimits` apply to the bytes: they are already
+  in the host's memory, and the limits govern what is read through a resolver.
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
@@ -191,7 +215,9 @@ character that no font has, or an equation that is too large, in any place where
 layouter, a warning that is an error in strict mode; math in a place that cannot carry a picture, such as the bookmarks
 or the title of the document, is plain text and is not reported); the compiler and renderer `PM0009` (no content, a
 note), `PM0010` (a link address that could not be written, a warning), `PM0011` (finding of the accessibility check, a
-warning), `PM0033` (no document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes
+warning), `PM0033` (no document date for PDF/A or attachments, a note), `PM0034` (finding of the PDF/A check), and
+`PM0058` (an entry of `CompileOptions.Attachments` that has a bad name or media type, or a name that an earlier
+attachment has, left out; an error by default, added in 0.3.0; see *PDF/A and attachments*). Codes
 are never reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no longer reported,
 because `PM0035` now reports that case.
 
@@ -439,19 +465,19 @@ and fonts with `FileReadLog.Watch`, which is the stock recording decorator of Fi
 that a watched resolver opened (`Resource.Identity`, the real path) are turned into file identities when the log is
 first asked. The factories that read a file into a source (`MarkdownSource.FromFile`, `MarkdownSource.FromResource`,
 `ThemeSource.FromFile`, `ThemeSource.FromHostFile`) take the identity of the file when they read it, from the scope or
-resolver that read it (`FileReadLog.Capture`: `TryGetInfo` and the real path, or `Resource.Identity`), and keep it in
-an internal `Origin` of the source, because the source holds only text and a name and another scope would resolve that
-name elsewhere. The compilation notes the `Origin` of every Markdown source in `CompileCore` and of every theme source
-in `ThemeLayers.FromSource` (so the themes of `CompileOptions.Themes` and of `ProjectOverrides.Themes` are covered, with
-or without a file output). `ThemeSource.FromStream` and `new MarkdownSource(name, text)` know of no file, so the host
-records the file that it read with `FileReadLog.Add`. `Contains(scope, path)` is true when a file exists at the path and
-its identity (or, where the file system
-reports none, its real path) is in the log; it is false for a path that does not exist or that the scope refuses, and it
-throws `IOException` when a file exists and no identity can be found (a host treats that as a refusal). The resolvers
-that the compiler keeps as the content of the document are not wrapped (a scope is recognized by its type for links),
-only the consumers. Limits: the fonts installed on the machine (`UseSystemFonts`) are read outside any resolver, a
-caller's own resolver is recorded only when it reports a real path in `Resource.Identity`, and a path replaced between
-the check and the write is not covered.
+resolver that read it (`FileReadLog.Capture`: `TryGetInfo` and the real path, or `Resource.Identity`), and keep it in an
+internal `Origin` of the source, because the source holds only text and a name and another scope would resolve that name
+elsewhere. The compilation notes the `Origin` of every Markdown source in `CompileCore`, of every attachment of
+`CompileOptions.Attachments` (`AttachmentSource.FromFile`), and of every theme source in `ThemeLayers.FromSource` (so
+the themes of `CompileOptions.Themes` and of `ProjectOverrides.Themes` are covered, with or without a file output).
+`ThemeSource.FromStream`, `AttachmentSource.FromStream`, and `new MarkdownSource(name, text)` know of no file, so the
+host records the file that it read with `FileReadLog.Add`. `Contains(scope, path)` is true when a file exists at the
+path and its identity (or, where the file system reports none, its real path) is in the log; it is false for a path that
+does not exist or that the scope refuses, and it throws `IOException` when a file exists and no identity can be found (a
+host treats that as a refusal). The resolvers that the compiler keeps as the content of the document are not wrapped (a
+scope is recognized by its type for links), only the consumers. Limits: the fonts installed on the machine
+(`UseSystemFonts`) are read outside any resolver, a caller's own resolver is recorded only when it reports a real path
+in `Resource.Identity`, and a path replaced between the check and the write is not covered.
 
 #### PrintMarkProject.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
 
@@ -753,10 +779,10 @@ generic types are avoided in its prose.
 The level is `options.PdfA ?? project.pdfa ?? None`; with a level, the renderer records the identification and, because
 PDF/A needs dates, the date comes from `CreationDate`, else the `date` of the metadata, else the fixed date 1970-01-01
 with the note `PM0033`. This fixed date is the one deliberate exception to "a creation date is recorded only when the
-caller supplies one": PDF/A and embedded files cannot do without a date, so a constant stands in for the author's
-date, and it is reported, but the clock is never read, so the output stays reproducible. Attachments are the Markdown
-sources (when `AttachSources ?? project attachments.sources`), named relative to the folder of the project file or,
-without a project file, relative to the common parent folder of the inputs (`AttachmentFile.NameIn` with
+caller supplies one": PDF/A and embedded files cannot do without a date, so a constant stands in for the author's date,
+and it is reported, but the clock is never read, so the output stays reproducible. Attachments are the Markdown sources
+(when `AttachSources ?? project attachments.sources`), named relative to the folder of the project file or, without a
+project file, relative to the common parent folder of the inputs (`AttachmentFile.NameIn` with
 `AttachmentFile.CommonFolder`). The naming rule is the same everywhere: the folder and the file are compared as **full
 paths** (`AttachmentFile.FullPath`, which resolves a path against the base folder of the scope lexically, so no file
 system is read and the full path never reaches the PDF file); a file below the folder gets its path below the folder
@@ -764,13 +790,30 @@ with forward slashes, and any other file (above the folder, beside it, or on ano
 path that goes up with `..` and comes back into the folder is therefore below it from every working folder, and the
 working folder itself is never used, so the bytes of the PDF file do not depend on where the build runs. Without a scope
 (sources compiled from memory) the paths are used as written, cleaned lexically (`.` dropped, `a/..` collapsed), and a
-path that still has a `..` after the folder is outside it. Sources are embedded once per
-name as UTF-8 text without a byte order mark with the relationship of the project (default `Source`), then the files
-that the project loaded; a name that is already used is left out with the warning `PM0032`. `CheckPdfA` opens the
-finished file with PdfKit, runs the PDF/A checker, and returns one diagnostic `PM0034` per finding (a warning, an error
-when the project is strict). The compiler does not run the PDF/A checker on a file that the renderer refused to identify
-as PDF/A (a PDF/A level together with empty signature fields, `PdfRenderer.RefusesPdfA`): such a file makes no claim, so
-the findings (no identification, no output intent, no schema) would only repeat the `PM0032` error.
+path that still has a `..` after the folder is outside it. Sources are embedded once per name as UTF-8 text without a
+byte order mark with the relationship of the project (default `Source`), then the files that the project loaded; a name
+that is already used is left out with the warning `PM0032`. The attachments of the host come last: the entries of
+`CompileOptions.Attachments` in list order, which `MergeInfo` copies like the other options (a field that is not copied
+is dropped silently by every compilation of a project or of plain sources, so a test compiles a project with the list).
+The order is the contract, in one place (`CollectAttachments`): the sources (when attached), the files of the project,
+then the list; the first file with a name keeps it (names compare as exact text, after a backslash is written as a
+slash), and a later entry of the list with a used name is left out with `PM0058`, whose message says whether a source, a
+file of the project, or an earlier entry holds the name. An entry that has a bad name or media type is left out with
+`PM0058` too, and the PDF file and the other attachments are still produced. `PM0058` is an error by default (it is in
+the catalog as the last code, not escalated because it already is one): a PDF/A-3 file that lacks the record that was
+meant for it must not pass a build that fails on errors, and a code of its own (not the shared `PM0032` warning) lets a
+host decide exactly this case with `CompileOptions.SeverityOverrides`. The duplicates among the sources and the files of
+the project keep `PM0032`. A non-empty list is itself the request to attach, so `AttachSources = false` does not
+suppress it. The attachments are determinate: the list order is the embedded order (nothing is sorted), the bytes are
+those of the sources, and every file gets the document date (`AttachmentDate`: `CreationDate`, else the `date` metadata,
+else 1970-01-01 with `PM0033`; only set when there is at least one attachment, so an entry that was left out costs
+nothing), so no clock, no per-attachment date, and no random value reach the file, whichever array instance or moment
+the bytes came from. An attached PDF file is itself read by the PDF/A checker, so a host that attaches a PDF that does
+not conform can get `PM0034`. `CheckPdfA` opens the finished file with PdfKit, runs the PDF/A checker, and returns one
+diagnostic `PM0034` per finding (a warning, an error when the project is strict). The compiler does not run the PDF/A
+checker on a file that the renderer refused to identify as PDF/A (a PDF/A level together with empty signature fields,
+`PdfRenderer.RefusesPdfA`): such a file makes no claim, so the findings (no identification, no output intent, no schema)
+would only repeat the `PM0032` error.
 
 #### Generated parts
 

@@ -69,10 +69,10 @@ replacing a file the run read, give one `FileReadLog` to `ProjectOverrides.ReadL
 ask its `Contains(scope, path)`; `Compile(project, scope, path)` does so.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the dates and the
-document ID ([[project/determinism]]), the PDF/A level, attached sources, and `UseSystemFonts`
-(installed fonts; off by default; see [[theme/typography]]). They win over the project and the themes.
-Plain Markdown compiled without a project takes its themes in `CompileOptions.Themes`, below the page size,
-justification, and numbering options; a project ignores them.
+document ID ([[project/determinism]]), the PDF/A level, attached sources, `Attachments` (files in memory), and
+`UseSystemFonts` (installed fonts; off by default; see [[theme/typography]]). They win over the project and the
+themes. Plain Markdown takes its themes in `CompileOptions.Themes`, below the page size, justification, and numbering
+options; a project ignores them.
 
 ## Resources and memory
 

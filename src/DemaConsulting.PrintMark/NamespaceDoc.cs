@@ -279,7 +279,12 @@ namespace DemaConsulting.PrintMark;
 ///         <c>attachments</c> covers the files that a project embeds). Both need a document date and PrintMark never reads
 ///         the clock, so the date comes from <c>CreationDate</c>, else from the <c>date</c> metadata of the project, else
 ///         the fixed date 1970-01-01, which is reported as <c>PM0033</c>. The finished PDF/A file is checked, and the
-///         findings are reported as <c>PM0034</c>.
+///         findings are reported as <c>PM0034</c>. A host that holds a machine-readable record of its own (a JSON or XML
+///         file, a data set) gives it as an <c>AttachmentSource</c> in <c>CompileOptions.Attachments</c>: the bytes are
+///         embedded as an associated file after the sources and the files of the project, in list order, with the
+///         document date, so the same input gives the same file. An entry that cannot be embedded (a name that is not a
+///         relative path of names, a media type that is not <c>type/subtype</c>, or a name that is already used) is left out
+///         and reported as <c>PM0058</c>, an error by default.
 ///     </para>
 ///     <code language="csharp">
 /// using System;
