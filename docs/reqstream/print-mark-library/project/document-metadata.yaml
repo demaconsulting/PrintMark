@@ -359,6 +359,7 @@ sections:
                   - DocumentProperties_Resolve_LoneSurrogate_ReportsPM0059
                   - DocumentProperties_Resolve_ValueOverLimit_AndMoreThan256Facts_ReportPM0059AndKeepTheFirstInOrder
                   - DocumentProperties_Resolve_InvalidNamespace_ReportsPM0059AndWritesNothing
+                  - DocumentProperties_Resolve_AbsoluteUriOfAnyScheme_IsAValidNamespace
                   - DocumentProperties_Resolve_NamespaceThatIsNotText_ReportsPM0059UnlessTheHostGivesOne
                   - DocumentProperties_Resolve_InvalidPrefix_ReportsPM0059AndWritesNothing
                   - DocumentProperties_Resolve_NameInAMessage_HasNoControlCharacterAndIsCut

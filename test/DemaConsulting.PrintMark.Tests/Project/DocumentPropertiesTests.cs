@@ -10,7 +10,7 @@ namespace DemaConsulting.PrintMark.Tests.Project;
 /// </summary>
 public class DocumentPropertiesTests
 {
-    private const string DefaultNamespace = "https://github.com/demaconsulting/PrintMark/ns/properties/1.0/";
+    private const string DefaultNamespace = "urn:demaconsulting:printmark:properties:";
 
     private static readonly IReadOnlyDictionary<string, string> NoHost = new Dictionary<string, string>();
 
@@ -280,6 +280,31 @@ public class DocumentPropertiesTests
     }
 
     /// <summary>
+    ///     Proves that an absolute URI of any scheme is a usable namespace, a <c>urn:</c> name ending in a colon as the
+    ///     default does, one ending in a slash or a hash, and one that is a <c>urn:</c> without a trailing separator.
+    /// </summary>
+    [Theory]
+    [InlineData("urn:demaconsulting:printmark:properties:")]
+    [InlineData("urn:example:report")]
+    [InlineData("https://example.com/ns/report/1.0/")]
+    [InlineData("http://example.com/ns#")]
+    [InlineData("tag:example.com,2026:props/")]
+    public void DocumentProperties_Resolve_AbsoluteUriOfAnyScheme_IsAValidNamespace(string text)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var resolved = Resolve(Load("custom-properties:\n  namespace: \"" + text + "\"\n  values:\n    A: v\n"), diagnostics);
+
+        // Assert
+        Assert.True(DocumentProperties.IsValidNamespace(text));
+        Assert.Equal(text, resolved.Namespace);
+        Assert.Equal(["A"], Names(resolved));
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
     ///     Proves that a namespace that is not usable writes no fact at all and is reported once: a relative one, a rooted
     ///     path, one with white space, an empty one, one without a scheme, and one of the namespaces that the PDF library
     ///     manages itself; and that the same is true when it comes from the content, also for a key that is not a text.
@@ -290,6 +315,7 @@ public class DocumentPropertiesTests
     [InlineData("https://example.com/a b")]
     [InlineData("")]
     [InlineData("no-scheme")]
+    [InlineData("1abc:x")]
     [InlineData("http://purl.org/dc/elements/1.1/")]
     public void DocumentProperties_Resolve_InvalidNamespace_ReportsPM0059AndWritesNothing(string text)
     {

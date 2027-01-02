@@ -135,6 +135,8 @@ the facts, the copies, and the diagnostics (code, severity, file, and line):
   `DocumentProperties_Resolve_InfoNotAllowed_ReportsPM0060ForEachFactAndWritesNoInfoEntry`, and
   `DocumentProperties_Resolve_StrictMakesPM0060AnError`: the copy to the information dictionary (nine standard keys, one
   report for each fact for PDF/A-4, an error when strict).
+- `DocumentProperties_Resolve_AbsoluteUriOfAnyScheme_IsAValidNamespace`: a `urn:` name (the default ends in a colon), a
+  `tag:` name, and `http` and `https` names ending in a slash or a hash are accepted.
 - `DocumentProperties_Resolve_InvalidNamespace_ReportsPM0059AndWritesNothing`,
   `DocumentProperties_Resolve_NamespaceThatIsNotText_ReportsPM0059UnlessTheHostGivesOne`, and
   `DocumentProperties_Resolve_InvalidPrefix_ReportsPM0059AndWritesNothing`: fail closed, from the host and from the
