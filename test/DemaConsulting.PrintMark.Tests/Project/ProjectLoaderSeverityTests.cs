@@ -63,8 +63,9 @@ public class ProjectLoaderSeverityTests
     }
 
     /// <summary>
-    ///     Proves that an override beats strict mode downwards for the named code: the unknown key stays a warning in a
-    ///     strict project, the project has no errors, and it can be compiled.
+    ///     Proves that an override of the host beats strict mode downwards for the named code: the unknown key stays a
+    ///     warning in a strict project, the project has no errors, and it can be compiled; and that the key of the project
+    ///     file cannot do the same: there the unknown key stays an error and the refusal is reported.
     /// </summary>
     [Fact]
     public void ProjectLoader_Load_SeverityOverride_LowersWhatStrictRaised()
@@ -76,8 +77,9 @@ public class ProjectLoaderSeverityTests
         // Assert
         Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(byHost.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
         Assert.False(byHost.HasErrors);
-        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(byFile.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
-        Assert.False(byFile.HasErrors);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(byFile.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
+        Assert.True(byFile.HasErrors);
+        Assert.Single(byFile.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
         new PrintMarkCompiler().Compile(byHost, out var result);
         Assert.True(result.Success);
     }
@@ -121,20 +123,21 @@ public class ProjectLoaderSeverityTests
 
     /// <summary>
     ///     Proves the layers of loading: the overrides of the host win over the key of the project file, for the code that
-    ///     both name, and the codes that only one names are kept.
+    ///     both name, the codes that only one names are kept, and the file cannot lower the code that only it names.
     /// </summary>
     [Fact]
     public void ProjectLoader_Load_SeverityOverride_HostOverridesWinOverTheProjectFile()
     {
-        // Arrange: the file raises PM0013 to an error and lowers PM0012 to info; the host lowers PM0013 to info
+        // Arrange: the file raises PM0013 to an error and tries to lower PM0012 to info; the host lowers PM0013 to info
         const string yaml = "printmark: 1\nseverity: {PM0013: error, PM0012: info}\nfiles: [a.md, \"none/*.md\"]\noutputs: x\n";
 
         // Act
         var project = Load(yaml, Override(DiagnosticCodes.UnknownKey, DiagnosticSeverity.Info));
 
-        // Assert: the host wins for PM0013, the file decides PM0012, and the project has no errors
+        // Assert: the host wins for PM0013, the PM0012 warning stays a warning (the file cannot lower it), and the project has no errors
         Assert.Equal(DiagnosticSeverity.Info, Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
-        Assert.Equal(DiagnosticSeverity.Info, Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem).Severity);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem).Severity);
+        Assert.Single(project.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
         Assert.False(project.HasErrors);
     }
 

@@ -35,10 +35,10 @@ namespace DemaConsulting.PrintMark.Project;
 ///         <b>Strict.</b> When the project or the overrides ask for it, every Warning becomes an Error; Info stays Info.
 ///         <b>Severity overrides.</b> <see cref="ProjectOverrides.SeverityOverrides"/> (the host) replaces the severity of
 ///         the codes it names, beating strict mode in both directions for those codes; the <c>severity</c> key of the
-///         project file (content) ranks below it and may raise a code, but may lower one only as far as the host allows:
-///         never below what <see cref="ProjectOverrides.Strict"/> makes it, and never an Error of loading (the lowering is
-///         refused and reported as <see cref="DiagnosticCodes.SeverityOverrideRefused"/>). An Error of loading is never
-///         lowered by either. The project keeps both maps and the strict mode of the host for the compilation (see
+///         project file (content) ranks below it and may only raise a code: it never lowers one below the level the stage
+///         gives it (strict mode included), with or without <see cref="ProjectOverrides.Strict"/>, and never an Error of
+///         loading (the lowering is refused and reported as <see cref="DiagnosticCodes.SeverityOverrideRefused"/>). An Error
+///         of loading is never lowered by either. The project keeps both maps for the compilation (see
 ///         <see cref="SeverityPolicy"/>).
 ///     </para>
 ///     <para>
@@ -271,16 +271,15 @@ internal static class ProjectLoader
 
         var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics, reads);
         cancellationToken.ThrowIfCancellationRequested();
-        // The file of the project is content and the overrides are the host: the host wins, and its strict mode is the floor
-        return new PrintMarkProject(spec, model, sources, info, themeFiles, Settle(diagnostics, strict, overrides.Strict == true, model.SeverityOverrides, overrides.SeverityOverrides, SourceOf(model.Path)), themeTree, customFonts, images, scope)
+        // The file of the project is content and the overrides are the host: the host wins, and the file may only raise a severity
+        return new PrintMarkProject(spec, model, sources, info, themeFiles, Settle(diagnostics, strict, model.SeverityOverrides, overrides.SeverityOverrides, SourceOf(model.Path)), themeTree, customFonts, images, scope)
         {
             Attachments = attachments,
             MetadataPlace = metadataPlace,
             ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly(),
             ReadLog = reads,
             ContentSeverityOverrides = model.SeverityOverrides,
-            HostSeverityOverrides = overrides.SeverityOverrides,
-            HostStrict = overrides.Strict == true
+            HostSeverityOverrides = overrides.SeverityOverrides
         };
     }
 
@@ -655,11 +654,10 @@ internal static class ProjectLoader
             strict);
 
         // The file could not be read, so only the overrides of the host apply (the severity key of the file is not read)
-        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, Settle(diagnostics, strict, overrides.Strict == true, SeverityPolicy.None, overrides.SeverityOverrides, null))
+        return new PrintMarkProject(spec, null, [], DocumentMetadata.ToPdfInfo(MetaMap.Empty), overrides.ThemeFiles, Settle(diagnostics, strict, SeverityPolicy.None, overrides.SeverityOverrides, null))
         {
             ReadLog = reads,
-            HostSeverityOverrides = overrides.SeverityOverrides,
-            HostStrict = overrides.Strict == true
+            HostSeverityOverrides = overrides.SeverityOverrides
         };
     }
 
@@ -1169,24 +1167,24 @@ internal static class ProjectLoader
 
     /// <summary>
     ///     Settles the severities of the diagnostics of loading: strict mode, then the per-code overrides of the content and
-    ///     of the host, with the strict mode of the host as the floor of the content.
+    ///     of the host, where the content may only raise a severity.
     /// </summary>
     /// <remarks>
     ///     Strict mode and the overrides are decided together, per diagnostic, from the severity that the stage reported (see
     ///     <see cref="SeverityPolicy.Settle"/>): a code that the host names gets the host's level, except an error of loading,
     ///     which is never lowered (the project is not compiled, and the error may stand for a model that is missing); a code
-    ///     that only the project file names gets that level, but not below what the strict mode of the host makes it, and
-    ///     not below an error of loading. A load warning or note that is raised to an error makes the project have errors.
+    ///     that only the project file names may be raised, but never lowered below the level it has after strict mode (of the
+    ///     project or of the host), so an error of loading stays an error. A load warning or note that is raised to an error
+    ///     makes the project have errors.
     /// </remarks>
     /// <param name="diagnostics">The diagnostics of loading, as the stages reported them.</param>
     /// <param name="strict">Whether strict mode applies (the project asks for it, or the host does).</param>
-    /// <param name="hostStrict">Whether the host asks for strict mode, which is the floor of the project file.</param>
     /// <param name="content">The severity overrides of the project file.</param>
     /// <param name="host">The severity overrides of the host.</param>
     /// <param name="source">The project file that the overrides of the content come from, for the report of a refusal.</param>
     /// <returns>The diagnostics with the final severities, in the same order, and the reports of refused lowering.</returns>
-    private static List<Diagnostic> Settle(List<Diagnostic> diagnostics, bool strict, bool hostStrict, IReadOnlyDictionary<string, DiagnosticSeverity> content, IReadOnlyDictionary<string, DiagnosticSeverity> host, string? source) =>
-        SeverityPolicy.Settle(diagnostics, StrictLevel, strict, hostStrict, content, host, loadStage: true, source);
+    private static List<Diagnostic> Settle(List<Diagnostic> diagnostics, bool strict, IReadOnlyDictionary<string, DiagnosticSeverity> content, IReadOnlyDictionary<string, DiagnosticSeverity> host, string? source) =>
+        SeverityPolicy.Settle(diagnostics, StrictLevel, strict, content, host, loadStage: true, source);
 
     /// <summary>
     ///     Gives the severity that strict mode makes of a diagnostic of loading: a warning is an error.

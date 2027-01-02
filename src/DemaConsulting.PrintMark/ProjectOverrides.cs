@@ -149,12 +149,11 @@ public sealed class ProjectOverrides
     ///         applied), the <c>severity</c> key of the project file, these overrides, then
     ///         <see cref="CompileOptions.SeverityOverrides"/>. These overrides are the host's choice, so they may set any
     ///         code to any level, also below what <see cref="Strict"/> gives it. The <c>severity</c> key of the project file
-    ///         is content and may not: when <see cref="Strict"/> is <see langword="true"/> it is a floor, so the file may
-    ///         raise a code but never takes one below the level that strict mode gives it (a strict load with
-    ///         <c>severity: {PM0013: info}</c> in the file keeps an unknown key an error, and reports the refusal once as
-    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/>; <c>Strict = true</c> with
-    ///         <c>PM0013 = Info</c> here gives information). A project that is strict only by its own <c>strict: true</c>
-    ///         is not under the floor. An override beats <see cref="Strict"/> in both directions,
+    ///         is content and may only raise a code: it never takes one below the level the stage gives it, with or without
+    ///         strict mode (a strict load with <c>severity: {PM0013: info}</c> in the file keeps an unknown key an error, a
+    ///         load that is not strict keeps it a warning, and both report the refusal once as
+    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/>; <c>Strict = true</c> with <c>PM0013 = Info</c> here
+    ///         gives information). An override beats <see cref="Strict"/> in both directions,
     ///         for the code it names only (a strict project with <c>PM0013 = Warning</c> keeps an unknown key a warning; a
     ///         project that is not strict with <c>PM0013 = Error</c> fails on it); every other code follows strict mode
     ///         as before. The overrides apply to the diagnostics of loading and, because the project remembers them, to

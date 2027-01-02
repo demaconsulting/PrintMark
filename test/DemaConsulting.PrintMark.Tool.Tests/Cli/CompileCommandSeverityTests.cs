@@ -219,32 +219,32 @@ public class CompileCommandSeverityTests
     }
 
     /// <summary>
-    ///     Test that the override reaches a project: the strict project of a file fails on its link, and the option lowers
-    ///     it, and the option wins over the <c>severity</c> key of the project file.
+    ///     Test that the override reaches a project: the strict project of a file fails on its link and on the raw HTML that
+    ///     its own <c>severity</c> key raises to an error, and the option wins over the key, so that it lowers both.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_Project_SeverityOptionWinsOverTheProjectFileKey()
     {
-        // Arrange: a strict project whose file raises raw HTML to an error and lowers the link to a warning
+        // Arrange: a strict project whose file raises raw HTML to an error (the link is an error in a strict project)
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("a.md", LinkDocument + "\n<div>block</div>\n");
-        folder.WriteText("printmark.yaml", "printmark: 1\nstrict: true\nseverity: {PM0003: error, PM0006: warning}\nfiles: [a.md]\n");
+        folder.WriteText("printmark.yaml", "printmark: 1\nstrict: true\nseverity: {PM0003: error}\nfiles: [a.md]\n");
         var fileOnly = folder.PathOf("file.pdf");
         var optionWins = folder.PathOf("option.pdf");
 
         // Act
         var byFile = Run("--project", folder.PathOf("printmark.yaml"), "-o", fileOnly);
-        var byOption = Run("--project", folder.PathOf("printmark.yaml"), "-o", optionWins, "--severity", "PM0003=warning", "--severity", "PM0006=error");
+        var byOption = Run("--project", folder.PathOf("printmark.yaml"), "-o", optionWins, "--severity", "PM0003=warning", "--severity", "PM0006=warning");
 
-        // Assert: the file decides alone (raw HTML is an error); the option reverses both codes
+        // Assert: the file decides alone (raw HTML and the link are errors); the option lowers both, which the file could not
         Assert.Equal(1, byFile.ExitCode);
         Assert.Matches(@"Error: .*PM0003: ", byFile.Error);
-        Assert.Matches(@"Warning: .*PM0006: ", byFile.Error);
+        Assert.Matches(@"Error: .*PM0006: ", byFile.Error);
         Assert.False(File.Exists(fileOnly));
-        Assert.Equal(1, byOption.ExitCode);
+        Assert.Equal(0, byOption.ExitCode);
         Assert.Matches(@"Warning: .*PM0003: ", byOption.Error);
-        Assert.Matches(@"Error: .*PM0006: ", byOption.Error);
-        Assert.False(File.Exists(optionWins));
+        Assert.Matches(@"Warning: .*PM0006: ", byOption.Error);
+        Assert.True(PdfFile.HasPdfSignature(optionWins));
     }
 
     /// <summary>
@@ -339,32 +339,48 @@ public class CompileCommandSeverityTests
     }
 
     /// <summary>
-    ///     Test that the same project file lowers the link code without <c>--strict</c> (exit code 0, the file is written,
-    ///     no PM0057), and that the host's own <c>--strict --severity PM0006=info</c> works: exit code 0, the file is
-    ///     written, and nothing is refused.
+    ///     Test that the same project file does not lower the link code without <c>--strict</c> either (exit code 0 as the
+    ///     link is a warning, the file is written, a Warning is printed on standard error, and the note PM0057 says that it
+    ///     stays a warning), that a file that is strict by itself fails the same way, and that the host's own
+    ///     <c>--severity PM0006=info</c>, with and without <c>--strict</c>, works: exit code 0, the file is written, and
+    ///     nothing is refused.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt()
+    public void CompileCommand_Run_Project_ProjectFileLowering_IsRefusedWithoutStrictAndHostSeverityWorks()
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("a.md", LinkDocument);
         folder.WriteText("printmark.yaml", "printmark: 1\nseverity: {PM0006: info}\nfiles: [a.md]\n");
+        folder.WriteText("own.yaml", "printmark: 1\nstrict: true\nseverity: {PM0006: info}\nfiles: [a.md]\n");
         var lenient = folder.PathOf("lenient.pdf");
+        var own = folder.PathOf("own.pdf");
         var chosen = folder.PathOf("chosen.pdf");
+        var chosenLenient = folder.PathOf("chosen-lenient.pdf");
 
         // Act
         var withoutStrict = Run("--project", folder.PathOf("printmark.yaml"), "-o", lenient);
+        var ownStrict = Run("--project", folder.PathOf("own.yaml"), "-o", own);
         var hostChoice = Run("--project", folder.PathOf("printmark.yaml"), "-o", chosen, "--strict", "--severity", "PM0006=info");
+        var hostChoiceLenient = Run("--project", folder.PathOf("printmark.yaml"), "-o", chosenLenient, "--severity", "PM0006=info");
 
         // Assert
         Assert.Equal(0, withoutStrict.ExitCode);
-        Assert.Matches(@"Info: .*PM0006: ", withoutStrict.Output);
-        Assert.DoesNotContain("PM0057", withoutStrict.Output + withoutStrict.Error);
+        Assert.Matches(@"Warning: .*PM0006: ", withoutStrict.Error);
+        Assert.Matches(@"Info: .*printmark\.yaml: PM0057: The project file sets PM0006 to info, but it stays warning", withoutStrict.Output);
         Assert.True(PdfFile.HasPdfSignature(lenient));
-        Assert.Equal(0, hostChoice.ExitCode);
-        Assert.Matches(@"Info: .*PM0006: ", hostChoice.Output);
-        Assert.DoesNotContain("PM0057", hostChoice.Output + hostChoice.Error);
+        Assert.Equal(1, ownStrict.ExitCode);
+        Assert.Matches(@"Error: .*PM0006: ", ownStrict.Error);
+        Assert.Contains("PM0057: The project file sets PM0006 to info, but it stays error", ownStrict.Output, StringComparison.Ordinal);
+        Assert.False(File.Exists(own));
+        foreach (var hostRun in new[] { hostChoice, hostChoiceLenient })
+        {
+            Assert.Equal(0, hostRun.ExitCode);
+            Assert.Matches(@"Info: .*PM0006: ", hostRun.Output);
+            Assert.DoesNotContain("PM0057", hostRun.Output + hostRun.Error);
+        }
+
         Assert.True(PdfFile.HasPdfSignature(chosen));
+        Assert.True(PdfFile.HasPdfSignature(chosenLenient));
     }
 }

@@ -210,57 +210,75 @@ public class PrintMarkCompilerSeverityTests
     }
 
     /// <summary>
-    ///     Proves the reproduction of the review: a project file that lowers PM0006 to information does not lower it under
-    ///     the strict mode of the host. The broken link stays an error, the result is not successful, and one note PM0057
-    ///     names the code (the compilation reports it, as the load had nothing to refuse).
+    ///     Proves the reproduction of the review (PM0006): a project file that lowers PM0006 to information never lowers it, with
+    ///     or without the strict mode of the host and with or without <c>strict: true</c> in the file. The broken link keeps the
+    ///     level that the stage gave it, and one note PM0057 names the code and that level (the compilation reports it, as the
+    ///     load had nothing to refuse); without any strict mode the link is a warning and the result is still successful.
     /// </summary>
-    [Fact]
-    public void PrintMarkCompiler_SeverityFloor_ProjectFileLoweringUnderHostStrict_KeepsTheError()
+    /// <param name="fileStrict">Whether the file says <c>strict: true</c>.</param>
+    /// <param name="hostStrict">Whether the host asks for strict mode.</param>
+    /// <param name="kept">The level that stays.</param>
+    [Theory]
+    [InlineData(true, true, DiagnosticSeverity.Error)]
+    [InlineData(true, false, DiagnosticSeverity.Error)]
+    [InlineData(false, true, DiagnosticSeverity.Error)]
+    [InlineData(false, false, DiagnosticSeverity.Warning)]
+    public void PrintMarkCompiler_SeverityRaiseOnly_ProjectFileLowering_KeepsTheLevel(bool fileStrict, bool hostStrict, DiagnosticSeverity kept)
     {
-        // Arrange: the file is strict itself and lowers the broken link to information; the host asks for strict mode
-        const string File = "printmark: 1\nstrict: true\nseverity: {PM0006: info}\nfiles: [a.md]\n";
+        // Arrange: the file lowers the broken link to information
+        var file = $"printmark: 1\n{(fileStrict ? "strict: true\n" : string.Empty)}severity: {{PM0006: info}}\nfiles: [a.md]\n";
 
         // Act
-        var result = CompileProject(File, FileLinkMarkdown, new ProjectOverrides { Strict = true }, null, out var project);
+        var result = CompileProject(file, FileLinkMarkdown, hostStrict ? new ProjectOverrides { Strict = true } : null, null, out var project);
 
-        // Assert: the project loaded without errors, and the compilation keeps the error and explains the refusal once
+        // Assert: the project loaded without errors, and the compilation keeps the level and explains the refusal once
         Assert.False(project.HasErrors);
-        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(result!.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
-        Assert.False(result.Success);
+        Assert.Equal(kept, Assert.Single(result!.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
+        Assert.Equal(kept != DiagnosticSeverity.Error, result.Success);
         var note = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
         Assert.Equal((DiagnosticSeverity.Info, "printmark.yaml"), (note.Severity, note.Source));
-        Assert.Contains("sets PM0006 to info, but it stays error", note.Message, StringComparison.Ordinal);
+        Assert.Contains($"sets PM0006 to info, but it stays {(kept == DiagnosticSeverity.Error ? "error" : "warning")}", note.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that the same project file lowers the broken link when the host did not ask for strict mode (the project
-    ///     is strict by its own file or not), with no note, and that the result is successful.
-    /// </summary>
-    [Theory]
-    [InlineData("printmark: 1\nstrict: true\nseverity: {PM0006: info}\nfiles: [a.md]\n")]
-    [InlineData("printmark: 1\nseverity: {PM0006: info}\nfiles: [a.md]\n")]
-    public void PrintMarkCompiler_SeverityFloor_ProjectFileLoweringWithoutHostStrict_Lowers(string file)
-    {
-        // Act
-        var result = CompileProject(file, FileLinkMarkdown, null, null, out _);
-
-        // Assert
-        Assert.Equal(DiagnosticSeverity.Info, Assert.Single(result!.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
-        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
-        Assert.True(result.Success);
-    }
-
-    /// <summary>
-    ///     Proves that the overrides of the host lower the code under the host's strict mode, whatever the file says: the
-    ///     overrides of the project load, and the options of the compiler that compiles a project loaded with strict mode.
+    ///     Proves that the file may raise a code with and without strict mode, also one that strict mode leaves alone: the
+    ///     project's own <c>strict: true</c> with a map that raises a code, and a file that is not strict and raises the
+    ///     broken link to an error; no note.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_SeverityFloor_HostOverrideUnderHostStrict_LowersAndNothingIsRefused()
+    public void PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaising_WithAndWithoutOwnStrict_Raises()
+    {
+        // Arrange: a table of forty columns (PM0027, a warning that strict mode leaves alone)
+        var grid = "| " + string.Join(" | ", Enumerable.Range(1, 40).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", 40)) + "\n| " + string.Join(" | ", Enumerable.Repeat("WWWWWWWWWW", 40)) + " |\n";
+
+        // Act
+        var table = CompileProject("printmark: 1\nstrict: true\nseverity: {PM0027: error}\nfiles: [a.md]\n", "# Wide\n\n" + grid, null, null, out _);
+        var link = CompileProject("printmark: 1\nseverity: {PM0006: error}\nfiles: [a.md]\n", FileLinkMarkdown, null, null, out _);
+
+        // Assert
+        Assert.All(table!.Diagnostics.Where(d => d.Code == DiagnosticCodes.TableTooNarrow), d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.Contains(table.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.False(table.Success);
+        Assert.DoesNotContain(table.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(link!.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedLinkTarget).Severity);
+        Assert.False(link.Success);
+        Assert.DoesNotContain(link.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+    }
+
+    /// <summary>
+    ///     Proves that the overrides of the host lower the code, with and without the strict mode of the host, whatever the
+    ///     file says: the overrides of the project load, and the options of the compiler that compiles a project.
+    /// </summary>
+    /// <param name="hostStrict">Whether the host asks for strict mode.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PrintMarkCompiler_SeverityRaiseOnly_HostOverride_LowersAndNothingIsRefused(bool hostStrict)
     {
         // Arrange: the file lowers the code too, so that the host's level must win over a refused entry
         const string File = "printmark: 1\nseverity: {PM0006: info}\nfiles: [a.md]\n";
-        var byProject = new ProjectOverrides { Strict = true, SeverityOverrides = One(DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Warning) };
-        var strict = new ProjectOverrides { Strict = true };
+        var byProject = new ProjectOverrides { Strict = hostStrict, SeverityOverrides = One(DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Warning) };
+        var strict = new ProjectOverrides { Strict = hostStrict };
         var byOptions = new CompileOptions { CompressStreams = false, SeverityOverrides = One(DiagnosticCodes.UnsupportedLinkTarget, DiagnosticSeverity.Info) };
 
         // Act
@@ -281,7 +299,7 @@ public class PrintMarkCompilerSeverityTests
     ///     (a table that is too narrow stays a warning in strict mode), with no note.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_SeverityFloor_ProjectFileRaisingUnderHostStrict_Raises()
+    public void PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaisingUnderHostStrict_Raises()
     {
         // Arrange: a table of forty columns (PM0027), raised to an error by the file
         var grid = "| " + string.Join(" | ", Enumerable.Range(1, 40).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", 40)) + "\n| " + string.Join(" | ", Enumerable.Repeat("WWWWWWWWWW", 40)) + " |\n";
@@ -297,11 +315,11 @@ public class PrintMarkCompilerSeverityTests
     }
 
     /// <summary>
-    ///     Proves that the floor is the level that the host's settings give, also for a code that strict mode leaves a warning:
-    ///     the file cannot lower the table that is too narrow below the warning it is, under the strict mode of the host.
+    ///     Proves that the floor is the level that the stage gives, also for a code that strict mode leaves a warning: the
+    ///     file cannot lower the table that is too narrow below the warning it is, with or without the strict mode of the host.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_SeverityFloor_CodeThatStrictLeavesAWarning_StaysAWarning()
+    public void PrintMarkCompiler_SeverityRaiseOnly_CodeThatStrictLeavesAWarning_StaysAWarning()
     {
         // Arrange: the table of forty columns again, lowered to information by the file
         var grid = "| " + string.Join(" | ", Enumerable.Range(1, 40).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", 40)) + "\n| " + string.Join(" | ", Enumerable.Repeat("WWWWWWWWWW", 40)) + " |\n";
@@ -309,27 +327,29 @@ public class PrintMarkCompilerSeverityTests
 
         // Act
         var held = CompileProject(File, "# Wide\n\n" + grid, new ProjectOverrides { Strict = true }, null, out _);
-        var lowered = CompileProject(File, "# Wide\n\n" + grid, null, null, out _);
+        var lenient = CompileProject(File, "# Wide\n\n" + grid, null, null, out _);
 
-        // Assert: a warning under the strict mode of the host with the note, information without it
+        // Assert: a warning with the note under the strict mode of the host, and without it
         Assert.All(held!.Diagnostics.Where(d => d.Code == DiagnosticCodes.TableTooNarrow), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         Assert.Single(held.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
         Assert.True(held.Success);
-        Assert.All(lowered!.Diagnostics.Where(d => d.Code == DiagnosticCodes.TableTooNarrow), d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
-        Assert.DoesNotContain(lowered.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+        Assert.Contains(lenient!.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(lenient.Diagnostics.Where(d => d.Code == DiagnosticCodes.TableTooNarrow), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.SeverityOverrideRefused);
+        Assert.True(lenient.Success);
     }
 
     /// <summary>
-    ///     Proves the layers for one code: the project file, then the overrides of the project, then the options of the
-    ///     compiler; the last layer that names the code wins.
+    ///     Proves the layers for one code: the project file (which only raises), then the overrides of the project, then the
+    ///     options of the compiler; the last layer that names the code wins, and the host layers may lower.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_SeverityOverrides_Layers_LastLayerThatNamesTheCodeWins()
     {
-        // Arrange: the project file says info; the host overrides say warning; the compile options say error
-        const string File = "printmark: 1\nseverity: {PM0035: info}\nfiles: [a.md]\n";
+        // Arrange: the project file says error; the host overrides say warning; the compile options say info
+        const string File = "printmark: 1\nseverity: {PM0035: error}\nfiles: [a.md]\n";
         var projectOverrides = new ProjectOverrides { SeverityOverrides = One(DiagnosticCodes.MissingGlyph, DiagnosticSeverity.Warning) };
-        var compileOptions = new CompileOptions { CompressStreams = false, SeverityOverrides = One(DiagnosticCodes.MissingGlyph, DiagnosticSeverity.Error) };
+        var compileOptions = new CompileOptions { CompressStreams = false, SeverityOverrides = One(DiagnosticCodes.MissingGlyph, DiagnosticSeverity.Info) };
 
         // Act
         var fileOnly = CompileProject(File, MissingGlyphMarkdown, null, null, out _);
@@ -337,10 +357,11 @@ public class PrintMarkCompilerSeverityTests
         var withAllThree = CompileProject(File, MissingGlyphMarkdown, projectOverrides, compileOptions, out _);
 
         // Assert
-        Assert.Equal(DiagnosticSeverity.Info, Assert.Single(fileOnly!.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph).Severity);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(fileOnly!.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph).Severity);
+        Assert.False(fileOnly.Success);
         Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(withProjectOverrides!.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph).Severity);
-        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(withAllThree!.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph).Severity);
-        Assert.False(withAllThree.Success);
+        Assert.Equal(DiagnosticSeverity.Info, Assert.Single(withAllThree!.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph).Severity);
+        Assert.True(withAllThree.Success);
     }
 
     /// <summary>

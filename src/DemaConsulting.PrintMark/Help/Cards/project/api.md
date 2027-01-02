@@ -52,7 +52,8 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 - `Title`, `Author`, and `Meta` (metadata values by dotted path such as `author.0.name`): the highest level of the
   metadata, see [[metadata]]. A digit segment is a list index (see *List indexes in Meta*).
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
-- `SeverityOverrides`: codes to levels; beats strict and a project's `severity`: [[errors/severity]].
+- `SeverityOverrides`: codes to levels; beats strict and a project's `severity`, which can only raise:
+  [[errors/severity]].
 - `Output`: the output path, used as written, without fields.
 - `OutputDirectory`: the folder for the file that the project's `output` names; see [[project/schema]].
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.

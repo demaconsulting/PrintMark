@@ -284,7 +284,7 @@ second writes an `Error:` with code `PM0028`, exits with 1, and writes no file. 
 **CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**
 (`PrintMark-Cli-Severity`): the `--severity` option of the command line reaches the compilation of plain Markdown files
 and of a project through the context and the compile command, so that the report, the exit code, and whether the file is
-written follow the final severity, and `--strict` is a floor that the `severity` key of a project file cannot lower; the
+written follow the final severity, and the `severity` key of a project file can only raise a code; the
 scenarios are described in *Context Verification* and *CompileCommand Verification*, and the test names are those of the
 scenarios, so the subsystem requirement is traced to the tests that run the two units together on real files.
 

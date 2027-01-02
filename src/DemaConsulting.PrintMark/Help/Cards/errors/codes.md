@@ -46,7 +46,7 @@ a message, and the file and line if any. Strict mode changes some severities, se
 | PM0021 | Error | A first-page template has another content width than its part's template. |
 | PM0023 | Error | A layer or part names an undefined page template. |
 | PM0037 | Warning, Error in strict | A metadata override list index cannot be applied; it is ignored. |
-| PM0057 | Info | A project `severity` below the host's strict mode or a load error is refused. |
+| PM0057 | Info | A project `severity` that tried to lower a code is refused; the level stays. |
 
 ## Pictures, text, and layout
 

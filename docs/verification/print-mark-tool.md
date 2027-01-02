@@ -523,13 +523,14 @@ PDF file is written and holds the question mark in place of the character. With 
 with code 1 with `Error: Unknown diagnostic code 'PM9999'; see help errors/codes`, and writes no file. This scenario is
 tested by `PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode`.
 
-**PrintMarkTool_NativeProject_ProjectFileLoweringUnderStrict_KeepsTheErrorUnlessTheHostChoosesIt**: The tool runs as a
+**PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt**: The tool runs as a
 process on a native project whose `severity` key lowers `PM0006` to information, over a document with a link to a file
-outside it. Without `--strict` it exits with code 0 and writes the file. With `--strict` it exits with code 1, standard
-error has the `Error:` line with `PM0006` at the file and line, standard output has the `PM0057` note that says the code
-stays an error, and no file is written. With `--strict --severity PM0006=info` (the host's choice) it exits with code 0,
-writes the file, and has no `PM0057`. This scenario is tested by
-`PrintMarkTool_NativeProject_ProjectFileLoweringUnderStrict_KeepsTheErrorUnlessTheHostChoosesIt`.
+outside it. Without `--strict` it exits with code 0, standard error has the `Warning:` line with `PM0006` at the file
+and line, standard output has the `PM0057` note that says the code stays a warning, and the file is written. With
+`--strict` it exits with code 1, standard error has the `Error:` line with `PM0006` at the file and line, standard
+output has the `PM0057` note that says the code stays an error, and no file is written. With
+`--strict --severity PM0006=info` (the host's choice) it exits with code 0, writes the file, and has no `PM0057`. This
+scenario is tested by `PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt`.
 
 **PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption**: Two native projects over a file with an
 unresolved anchor differ only in `strict: true`; the first exits with code 0 with a `PM0028` warning and writes the

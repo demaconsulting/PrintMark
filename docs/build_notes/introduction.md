@@ -37,14 +37,14 @@ This build notes report covers:
   `DiagnosticSeverity`, a project file has a `severity` map (`severity: {PM0035: warning}`), and the tool has
   `--severity CODE=level` (repeatable; `info`, `warning`, or `error`, in any letter case). An override beats strict mode
   in both directions for the code it names (`--strict --severity PM0035=warning` keeps a missing glyph a warning, and
-  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. The host's
-  `--strict` is a floor that a project file cannot lower: the `severity` key of a project file (content) may raise a
-  code, and may lower one only when the host did not ask for strict mode; under `--strict` (or
-  `ProjectOverrides.Strict`) a code never goes below the level that strict mode gives it, so a project cannot turn a
-  broken link (`PM0006`) from an error back into information. The refused entry is reported once as the new note
-  `PM0057` (information, never escalated), which names the code; only the host can lower the code, with `--severity`,
-  `ProjectOverrides`, or `CompileOptions`, which may set any code to any level (`--strict --severity PM0006=info`
-  works). For one code the last layer that names it wins, within that floor: what the stage reports, the project file,
+  `--severity PM0027=error` fails on a broken word) and every other code follows strict mode as before. The `severity`
+  key of a project file is content, so it can only raise a code: it never lowers one below the level the code has, with
+  or without `--strict` (and the project's own `strict: true`), so a project cannot turn a broken link (`PM0006`) from a
+  warning into information, or from an error back into information. The refused entry is reported once as the new note
+  `PM0057` (information, never escalated), which names the code and the level that stays; only the host can lower the
+  code, with `--severity`, `ProjectOverrides`, or `CompileOptions`, which may set any code to any level (`--strict
+  --severity PM0006=info` works, and so does `--severity PM0006=info`). For one code the last layer that names it wins,
+  the project file only upwards: what the stage reports, the project file,
   `ProjectOverrides` (the command line), then `CompileOptions`. An error of loading a project is never lowered by any of
   them, because the project is not compiled; a load warning that is raised to an error makes the project have errors.
   There is no level that hides a diagnostic. The library and the command line refuse a code that is not in

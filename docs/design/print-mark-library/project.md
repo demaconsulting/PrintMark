@@ -157,8 +157,8 @@ of the file (or the command line) before it gives up, and returns the failed pro
 A per-code severity override (the `severity` key of the project file, then `ProjectOverrides.SeverityOverrides`) is the
 last step of loading, after strict mode: the code that it names has the asked severity, whatever strict mode made of
 it, in both directions, and the loader keeps the maps for the compilation. The overrides of the host may set any level;
-the key of the file is content, so the strict mode of the host is a floor under it (the file may raise a code, and may
-lower one only without `ProjectOverrides.Strict`, with the note `PM0057` for an entry that was refused). An error of
+the key of the file is content, so it may only raise a code, never lower one below the level that the stage gives it,
+with or without `ProjectOverrides.Strict`, with the note `PM0057` for an entry that was refused). An error of
 loading is never lowered, because a project with an error is not compiled and the error may stand for a model that is
 missing; a warning raised to an error makes the project have errors. See *ProjectLoader Design* and *ProjectFile
 Design*.

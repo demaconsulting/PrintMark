@@ -45,12 +45,13 @@ Reference*.
 Strict mode decides the severity of every code alike. To decide it for one code, set an override: the level of the code
 becomes `info`, `warning`, or `error`, for every diagnostic of that code, whatever strict mode made of it. On the
 command line, repeat `--severity CODE=level` (the code and the level in any letter case, the last entry for a code
-wins). In a project file, write a `severity` map (levels in lower case, as `info`, `warning`, or `error`):
+wins). In a project file, write a `severity` map (levels in lower case, as `info`, `warning`, or `error`); the map can
+only raise a code, and lowering is left to the host:
 
 ```yaml
 printmark: 1
 strict: true
-severity: {PM0035: warning, PM0027: error}
+severity: {PM0027: error}
 files: [guide.md]
 ```
 
@@ -59,13 +60,15 @@ a compiler, see *Library Usage*. How an override combines with the other rules:
 
 - **Layers.** For one code the last layer that names it wins: what the stage reports (with `--strict`), the `severity`
   key of the project file, `--severity` (`ProjectOverrides`), then `CompileOptions`. `--severity` and the options of a
-  library host are the host's choice and may set any level. The `severity` key of a file is content: it may raise a
-  code, and lower one only when the host did not ask for strict mode (see the next item).
-- **`--strict` is a floor.** A project file cannot lower a code below what the host's `--strict` makes it: with
-  `--strict`, `severity: {PM0006: info}` in the file leaves a broken link an error, the build fails and writes no PDF
-  file, and the refused entry is reported once as the information `PM0057`, which names the code. The host can still
-  decide the code with its own override: `--strict --severity PM0006=info`. Without `--strict` the file may lower a
-  code, and a project that is strict by its own `strict: true` may lower what that key raised.
+  library host are the host's choice and may set any level. The `severity` key of a file is content: it may only raise
+  a code (see the next item).
+- **A project file can only raise.** The file is content, and lowering is reserved for the host. The `severity` key
+  never takes a code below the level that the stage gives it, with or without `--strict` and with `strict: true` in the
+  file itself: `severity: {PM0006: info}` leaves a broken link a warning, and an error with `--strict` (the build fails
+  and writes no PDF file), and `severity: {PM0013: info}` leaves an unknown key a warning. The refused entry is reported
+  once as the information `PM0057`, which names the code and the level that stays. To accept the code, decide it in the
+  host with its own override: `--severity PM0006=info`, with or without `--strict`. The `strict: true` of the file
+  still raises as before.
 - **Against `--strict`.** An override beats strict mode in both directions, for the code it names only:
   `--strict --severity PM0035=warning` keeps a missing glyph a warning, and `--severity PM0027=error` fails on a broken
   word although `--strict` alone would not. Every other code follows `--strict` as before.
@@ -150,7 +153,7 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
 | `PM0054` | Warning | The tool's `--output` has field syntax like `{docnumber}`, which is not expanded (0.3.0) |
 | `PM0055` | Warning (Error, strict) | A text is not valid UTF-8, has a NUL, or mixes encodings (0.3.0) |
 | `PM0056` | Info | A UTF-16 or UTF-32 file with a byte order mark was converted (0.3.0) |
-| `PM0057` | Info | A project's `severity` was refused: below host `--strict` or a load error (0.3.0) |
+| `PM0057` | Info | A project's `severity` tried to lower a code; the level stays (0.3.0) |
 
 ## What to Do
 
@@ -226,13 +229,13 @@ changed. A library host reads the codes from the constants of `DiagnosticCodes` 
   was converted and is read correctly. Save it as UTF-8 to avoid the conversion. A file that has such a mark and is not
   clean text in that encoding is `PM0055`. Like every code, both can be given another level with `--severity`, see
   *Severity Overrides*.
-- `PM0057` is a note: the `severity` map of a project file asked to lower a code below what the host's `--strict` makes
-  it, or to lower an error that was found while the project was loaded, and the entry was not applied. The message names
-  the code and the level that was asked for. The code keeps its level (so under `--strict` a build that fails on it
-  still fails), and the note is reported once for each code. To accept the code in a strict build, name it on the
-  command line, `--strict --severity PM0006=info`, or in the library with `ProjectOverrides.SeverityOverrides`: the
-  host decides, not the document. Strict mode never makes the note an error, and a host can give it another level like
-  any code, see *Severity Overrides*.
+- `PM0057` is a note: the `severity` map of a project file asked to lower a code below the level that it has (a warning
+  to information, or an error to anything lower, with or without `--strict`), or to lower an error that was found while
+  the project was loaded, and the entry was not applied. The message names the code, the level that was asked for, and
+  the level that stays. The code keeps its level (so a build that fails on it still fails), and the note is reported
+  once for each code. To accept the code, name it on the command line, `--severity PM0006=info`, or in the library with
+  `ProjectOverrides.SeverityOverrides`: the host decides, not the document. Strict mode never makes the note an error,
+  and a host can give it another level like any code, see *Severity Overrides*.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
   and Bookmarks*. It is an error in a strict build, so a broken link stops the build.
 - `PM0036` names a class of a span, written as bracketed text followed by a class in braces, that no `styles.spans` of

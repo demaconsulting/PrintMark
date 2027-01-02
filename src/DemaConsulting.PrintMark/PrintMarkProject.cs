@@ -114,9 +114,9 @@ public sealed class PrintMarkProject
     /// </summary>
     /// <remarks>
     ///     The problems and notes of loading; empty when there are none. Strict mode has already turned warnings into
-    ///     errors here, and the per-code severity overrides (the <c>severity</c> key of the project file, which cannot lower a
-    ///     code below what the strict mode of the host makes it, and <see cref="ProjectOverrides.SeverityOverrides"/>, which
-    ///     can) have already replaced the severity of the codes they name, so
+    ///     errors here, and the per-code severity overrides (the <c>severity</c> key of the project file, which can only raise a
+    ///     code, and <see cref="ProjectOverrides.SeverityOverrides"/>, which can also lower one) have already replaced the
+    ///     severity of the codes they name, so
     ///     <see cref="HasErrors"/> follows the final severity.
     /// </remarks>
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
@@ -211,8 +211,8 @@ public sealed class PrintMarkProject
 
     /// <summary>
     ///     Gets the severity overrides that the file of the project asks for (its <c>severity</c> key): content, which ranks
-    ///     below the host and cannot lower a code below the floor of the host's strict mode. The compilation applies them to
-    ///     its own diagnostics, as the load applied them to the diagnostics of loading.
+    ///     below the host and can only raise a code. The compilation applies them to its own diagnostics, as the load applied
+    ///     them to the diagnostics of loading.
     /// </summary>
     internal IReadOnlyDictionary<string, DiagnosticSeverity> ContentSeverityOverrides { get; init; } = SeverityPolicy.None;
 
@@ -222,13 +222,6 @@ public sealed class PrintMarkProject
     ///     them too, so a host does not repeat them.
     /// </summary>
     internal IReadOnlyDictionary<string, DiagnosticSeverity> HostSeverityOverrides { get; init; } = SeverityPolicy.None;
-
-    /// <summary>
-    ///     Gets a value indicating whether the host asked for strict mode when it loaded the project
-    ///     (<see cref="ProjectOverrides.Strict"/>), as opposed to the project asking for it in its own file. The strict mode
-    ///     of the host is the floor that the content of the project cannot lower, in the load and in the compilation.
-    /// </summary>
-    internal bool HostStrict { get; init; }
 
     /// <summary>
     ///     Loads a project that consists of Markdown files only (no project file): the files are one content part, and

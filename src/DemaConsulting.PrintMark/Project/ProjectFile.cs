@@ -202,8 +202,8 @@ internal sealed record ProjectFile(
 
     /// <summary>
     ///     Gets the severities from the <c>severity</c> key, by code: the layer of the project file in the severity layers
-    ///     (above what the stage reports, below the overrides of the host). Empty when the file has no such key; a code
-    ///     that is well formed but not defined was reported and left out.
+    ///     (above nothing: the file may only raise what the stage reports, and ranks below the overrides of the host). Empty
+    ///     when the file has no such key; a code that is well formed but not defined was reported and left out.
     /// </summary>
     public IReadOnlyDictionary<string, DiagnosticSeverity> SeverityOverrides { get; init; } = SeverityPolicy.None;
 

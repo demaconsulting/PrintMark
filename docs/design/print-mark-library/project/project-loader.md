@@ -211,16 +211,17 @@ loader and keep their severity.
 
 A per-code override replaces the severity of the diagnostics of the code it names, and it beats strict mode in both
 directions. There are two kinds. The overrides of the host (`ProjectOverrides.SeverityOverrides`) may set any code to
-any level, because the host chose them. The `severity` key of the file is content, ranks below the host, and may raise a
-code but may lower one only as far as the host allows: **the strict mode of the host (`ProjectOverrides.Strict`) is a
-floor that the file cannot lower**, and an `Error` of the load is never lowered by the file either. A project that is
-strict by its own `strict: true` is not under the floor (the file may lower what its own strict mode raised). `Settle`
+any level, because the host chose them. The `severity` key of the file is content, ranks below the host, and **may only
+raise a code**: the level that the stage gives (after the strict level of the project or of the host) is a floor that
+the file cannot lower, with or without `ProjectOverrides.Strict` and with or without `strict: true` in the file, and an
+`Error` of the load is never lowered by the file either (it is already that floor). `Settle`
 decides each diagnostic at once (`SeverityPolicy.Settle`), from the severity that the stage reported: the strict level
 (`StrictLevel`, a warning becomes an error) applies when the project or the host is strict; a code of the host map gets
-the host's level; a code of the file map gets its level, but not below the floor, which is the strict level when
-`HostStrict` and `Error` for an error of the load. An entry of the file that would have lowered a code below the floor
-is reported once for each code as the note `PM0057` (Info, never escalated; `SeverityOverrideRefused`), at the end of
-the diagnostics, at the project file; a host override of `PM0057` decides the note too. The final pass never lowers an
+the host's level; a code of the file map gets its level only when that is higher than the level so reached. An entry of
+the file that would have lowered a code is reported once for each code as the note `PM0057` (Info, never escalated;
+`SeverityOverrideRefused`), at the end of
+the diagnostics, at the project file, naming the code, the level asked for, and the level that stays; a host override of
+`PM0057` decides the note too. The final pass never lowers an
 `Error` of the load (`loadStage`), because the load flow depends on errors (a project with an error is not compiled, and
 the error may stand for a model that is missing or partial: `ReadModel`, `Failed`, and the `errorsBefore` counters of
 the stages decide by them before the final pass, and the final pass cannot make the project usable by lowering one). An
@@ -228,8 +229,8 @@ override that raises a warning or note to an `Error` makes `HasErrors` true, so 
 the file names and this version does not define is a `PM0012` warning from `ProjectFile`, and is subject to the same
 rules as any other `PM0012` warning. Every shape of project gets the same rules, because the frame of a Pandoc defaults
 file and the shared project that it names both reach the loader as one `ProjectFile` model. `PrintMarkProject` keeps the
-two maps (`ContentSeverityOverrides`, `HostSeverityOverrides`) and `HostStrict` for the compilation, so the compiler
-applies the same floor to its own diagnostics.
+two maps (`ContentSeverityOverrides`, `HostSeverityOverrides`) for the compilation, so the compiler
+applies the same rule to its own diagnostics.
 
 ##### Cancellation
 

@@ -1472,7 +1472,7 @@ sections:
               throwing for an unknown code. A code that the command-line tool reports (PM0054, added in 0.3.0) is in the
               catalog like any other, and so are the codes for text inputs (the warning PM0055 that strict mode makes an
               error and the note PM0056, added in 0.3.0) and the note PM0057 that a project file gets when its severity
-              map asked to lower a code below the floor of the host's strict mode (added in 0.3.0; strict mode never
+              map asked to lower a code below the level that it has (added in 0.3.0; strict mode never
               makes it an error).
             justification: |
               Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
@@ -1502,18 +1502,18 @@ sections:
             title: >-
               The Compiler shall apply per-code severity overrides in one pure final pass over the finished diagnostics:
               a diagnostic of a code that the host names gets the asked severity whatever strict mode made of it, a code
-              that only the content (the severity key of a project file) names gets the asked severity but never below
-              the floor that the host's strict mode gives it (and never below an error of loading), each code whose
-              lowering was refused is reported once as the note PM0057 (at the end, at the project file, at the level
-              that the host gives that code), every other diagnostic is returned as it is, the order, the number, and
-              every field but the severity stay as they were, applying twice gives the same result, and in the load
-              stage an error is never lowered while a warning or a note can be raised to an error.
+              that only the content (the severity key of a project file) names gets the asked severity only when it is
+              higher than the level that the stage gave (strict mode included, so never below an error of loading), each
+              code whose lowering was refused is reported once as the note PM0057 (at the end, at the project file, at
+              the level that the host gives that code), every other diagnostic is returned as it is, the order, the
+              number, and every field but the severity stay as they were, applying twice gives the same result, and in
+              the load stage an error is never lowered while a warning or a note can be raised to an error.
             justification: |
               Strict mode is applied in four places (the load, the layout, the PDF/A check, and the links), so an
               override has to come after all of them to beat each one, and no producer should know about overrides. A
               pure function is tested by a matrix of strict and override combinations, and the load-stage rule keeps
-              a project whose model is missing from being compiled. The host's strict mode is a demand of whoever runs
-              the build, so the content of the project, which the host did not write, cannot lower it.
+              a project whose model is missing from being compiled. The host chooses what the build tolerates, so the
+              content of the project, which the host did not write, can only raise a level and never lower it.
             tests:
               - SeverityPolicy_Apply_NamedCode_GetsTheAskedSeverityAndKeepsTheOtherFields
               - SeverityPolicy_Apply_OtherCodes_StayAsReportedInTheSameOrder
@@ -1522,9 +1522,10 @@ sections:
               - SeverityPolicy_Apply_LoadStage_ErrorIsNeverLowered
               - SeverityPolicy_Apply_LoadStage_WarningAndNoteCanBeRaisedToError
               - SeverityPolicy_Apply_CompileStage_ErrorCanBeLowered
-              - SeverityPolicy_Settle_Content_MayLowerOnlyWithoutHostStrict
+              - SeverityPolicy_Settle_Content_MayOnlyRaise
               - SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote
-              - SeverityPolicy_Settle_LoadStage_AppliesStrictThenTheFloor
+              - SeverityPolicy_Settle_LoadStage_ContentOnlyRaisesWithAndWithoutStrict
+              - SeverityPolicy_Settle_LoadStage_ContentRaiseIsApplied
               - SeverityPolicy_Layered_UpperWinsForTheSameCodeAndNeitherMapChanges
               - SeverityPolicy_Layered_EmptySide_GivesTheOtherMap
 
@@ -1534,19 +1535,18 @@ sections:
               sources and of a loaded project, above the overrides of the project and the severity key of its file, so
               that the result, its Success, and the severity of each diagnostic follow the final level, an override
               beats strict mode for its code in both directions, the fallback that was applied stays, a project
-              applies its own overrides to its compilation, and the overrides are copied when set; and it shall keep the
-              floor of the host's strict mode under the severity key of the project file when it compiles a project that
-              was loaded with strict mode, so that the file cannot lower a code below what strict mode makes it (the
-              refusal is one PM0057 note, not repeated when the load reported it), while the overrides of the host
-              (ProjectOverrides and CompileOptions) can, and the file can raise a code or, without the host's strict
-              mode, lower one.
+              applies its own overrides to its compilation, and the overrides are copied when set; and it shall keep
+              the rule that the severity key of the project file can only raise a severity when it compiles a project
+              (with or without the host's strict mode, and with the strict key of the file), so that the file cannot
+              lower a code below the level that the stage gave it (the refusal is one PM0057 note, not repeated when the
+              load reported it), while the overrides of the host (ProjectOverrides and CompileOptions) can lower it.
             justification: |
               A host that compiles plain sources has no strict switch and a host that loads a project has strict mode;
               both need to decide single codes, and the decision must reach the result that the host reads. The
               fallback (the question mark, the broken word) is what makes the document complete, so an override changes
-              the level only. Without the floor a project file could switch off the check that the host required: a
-              broken link (PM0006) that strict mode made an error, set to information by the file, would give a
-              successful build and a PDF.
+              the level only. Without the rule a project file could switch off the check that the host required: a
+              broken link (PM0006) that is a warning, or an error under strict mode, set to information by the file,
+              would give a successful build and a PDF.
             tests:
               - PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode
               - PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback
@@ -1560,11 +1560,11 @@ sections:
               - PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet
               - PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread
               - PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing
-              - PrintMarkCompiler_SeverityFloor_ProjectFileLoweringUnderHostStrict_KeepsTheError
-              - PrintMarkCompiler_SeverityFloor_ProjectFileLoweringWithoutHostStrict_Lowers
-              - PrintMarkCompiler_SeverityFloor_HostOverrideUnderHostStrict_LowersAndNothingIsRefused
-              - PrintMarkCompiler_SeverityFloor_ProjectFileRaisingUnderHostStrict_Raises
-              - PrintMarkCompiler_SeverityFloor_CodeThatStrictLeavesAWarning_StaysAWarning
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileLowering_KeepsTheLevel
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaising_WithAndWithoutOwnStrict_Raises
+              - PrintMarkCompiler_SeverityRaiseOnly_HostOverride_LowersAndNothingIsRefused
+              - PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaisingUnderHostStrict_Raises
+              - PrintMarkCompiler_SeverityRaiseOnly_CodeThatStrictLeavesAWarning_StaysAWarning
 
           - id: PrintMark-Compiler-SeverityOverridesChecked
             title: >-

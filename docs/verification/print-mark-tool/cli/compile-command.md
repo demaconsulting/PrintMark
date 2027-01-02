@@ -544,12 +544,14 @@ scenarios are tested by `CompileCommand_Run_Project_SeverityErrorOnALoadWarning_
 **CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf**: A project whose
 `severity` key lowers `PM0006` to information, over a document with a link to a file outside it, is compiled with
 `--strict`: standard error has the `Error:` line with `PM0006`, standard output has the `Info:` note `PM0057` that says
-`The project file sets PM0006 to info, but it stays error`, the exit code is 1, and no file exists: the strict mode of
-the host is a floor that the file cannot lower.
-`CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt` compiles the same
-project without `--strict` (an `Info:` line with `PM0006`, exit code 0, the file is written, no `PM0057`) and with
-`--strict --severity PM0006=info` (the host's own choice: information, exit code 0, the file is written, no `PM0057`).
-These scenarios are tested by the two tests named.
+`The project file sets PM0006 to info, but it stays error`, the exit code is 1, and no file exists: the file cannot
+lower a code, with or without `--strict`.
+`CompileCommand_Run_Project_ProjectFileLowering_IsRefusedWithoutStrictAndHostSeverityWorks` compiles the same project
+without `--strict` (a `Warning:` line with `PM0006`, the note `PM0057` that says
+`The project file sets PM0006 to info, but it stays warning`, exit code 0, the file is written), a project that is
+strict by its own `strict: true` (`Error:`, the note, exit code 1, no file), and the project with
+`--strict --severity PM0006=info` and with `--severity PM0006=info` alone (the host's own choice: information, exit code
+0, the file is written, no `PM0057`). These scenarios are tested by the two tests named.
 
 **CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter**: A plain Markdown file whose front matter sets
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.

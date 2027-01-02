@@ -386,13 +386,14 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test, with the tool as a process, that the <c>severity</c> key of a project file cannot lower what <c>--strict</c>
-    ///     made an error: a project that sets PM0006 to information with a broken link exits 0 and writes the file without
-    ///     <c>--strict</c>, exits 1 and writes nothing with it (with the note PM0057), and
-    ///     <c>--strict --severity PM0006=info</c>, the host's own choice, exits 0 and writes the file.
+    ///     Test, with the tool as a process, that the <c>severity</c> key of a project file can only raise: a project that sets
+    ///     PM0006 to information with a broken link keeps it a warning without <c>--strict</c> (exit 0, the file is written,
+    ///     with the note PM0057 that names the level that stays), keeps it an error with <c>--strict</c> (exit 1, nothing is
+    ///     written, with the note), and <c>--strict --severity PM0006=info</c>, the host's own choice, exits 0 and writes
+    ///     the file.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_NativeProject_ProjectFileLoweringUnderStrict_KeepsTheErrorUnlessTheHostChoosesIt()
+    public void PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt()
     {
         // Arrange: a project whose file lowers the broken link, and a document with one
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -400,12 +401,14 @@ public class ProjectIntegrationTests
         Write(folder, "docs/a.md", "# Page\n\nSee [the other file](other/file.md).\n");
 
         // Act
-        var lenient = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
+        var lenient = Runner.RunSeparately(out var lenientOutput, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "-o", "lenient.pdf");
         var strict = Runner.RunSeparately(out var strictOutput, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "-o", "strict.pdf");
         var chosen = Runner.RunSeparately(out var chosenOutput, out var chosenError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--strict", "--severity", "PM0006=info", "-o", "chosen.pdf");
 
         // Assert
         Assert.Equal(0, lenient);
+        Assert.Matches(@"Warning: .*a\.md:3: PM0006: ", lenientError);
+        Assert.Contains("PM0057: The project file sets PM0006 to info, but it stays warning", lenientOutput, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Join(folder.Path, "lenient.pdf")));
         Assert.Equal(1, strict);
         Assert.Matches(@"Error: .*a\.md:3: PM0006: ", strictError);

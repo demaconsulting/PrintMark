@@ -69,8 +69,9 @@ drives a document with a cover, signatories, revisions, and a theme; see *Import
 
 Every path is relative to the folder of the project file. A `theme` or `files` entry may be one text instead of a list.
 The `severity` key lists codes with the level that each gets (`info`, `warning`, or `error`, in lower case); it beats
-the project's own `strict` for those codes and ranks below the `--severity` option. It cannot lower a code below what
-the host's `--strict` makes it (the information `PM0057` reports the entry that was refused); a code that this release
+the project's own `strict` for those codes upwards and ranks below the `--severity` option. It can only raise a code:
+it cannot lower one below the level that the code has, with or without `--strict` (the information `PM0057` reports the
+entry that was refused, and lowering is left to the host); a code that this release
 does not define is a `PM0012` warning. It is not a theme key, and a Pandoc defaults file can carry it in its
 `x-printmark` frame, and so can a shared project that the frame names; the same rules hold for each.
 

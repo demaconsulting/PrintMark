@@ -355,8 +355,8 @@ sections:
               the exit code, and whether the PDF file is written follow the final severity, a later option for a code
               wins over an earlier one, the option wins over the severity key of the project file, an error of loading
               is never lowered, a load warning raised to an error means that the project is not compiled, and with
-              `--strict` the severity key of the project file is not a way to lower a code below what strict mode makes
-              it.
+              `--strict` the severity key of the project file is not a way to lower a code below the level it has (it
+              can only raise a code, with or without `--strict`).
             justification: |
               The command line is where a build pipeline states which findings it accepts; one rule for plain files and
               projects keeps a document from failing in one form and passing in the other.

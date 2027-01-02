@@ -834,16 +834,16 @@ removed without a named test failing is a failure of the verification.
   `SeverityPolicy_Layered_EmptySide_GivesTheOtherMap` (`PrintMark-Compiler-SeverityPolicy`): the upper map wins for a
   code that both name, the codes that only one names are kept, neither input changes, and an empty side gives the other
   map itself.
-- `SeverityPolicy_Settle_Content_MayLowerOnlyWithoutHostStrict`,
-  `SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote`, and
-  `SeverityPolicy_Settle_LoadStage_AppliesStrictThenTheFloor` (`PrintMark-Compiler-SeverityPolicy`): the content map
-  lowers two errors and raises a warning when the host is not strict; with the host's strict mode it only raises, and
-  one note `PM0057` is the last diagnostic ("PM0006 to info, but it stays error"); a code of the host map gets the
-  host's level over the content, the other code stays at the floor, and the note has the level that the host gave
-  `PM0057`; in the load stage strict mode is applied to the natural severities by the given function, a project that is
-  strict by its own file lets the content lower the warning (but not the error of the load, which gets a note that says
-  it is never lowered), the host's strict mode keeps both at error with two notes, and the host's own map lowers the
-  warning and never the error.
+- `SeverityPolicy_Settle_Content_MayOnlyRaise`, `SeverityPolicy_Settle_Host_WinsOverContentAndDecidesTheNote`,
+  `SeverityPolicy_Settle_LoadStage_ContentOnlyRaisesWithAndWithoutStrict`, and
+  `SeverityPolicy_Settle_LoadStage_ContentRaiseIsApplied` (`PrintMark-Compiler-SeverityPolicy`): the content map tries
+  to lower two errors and a warning and raises another warning: the errors and the first warning stay, the raise is
+  applied, and one note `PM0057` for each refused code comes last ("PM0006 to info, but it stays error", "PM0035 to
+  info, but it stays warning"); a code of the host map gets the host's level over the content, the other code stays, and
+  the note has the level that the host gave `PM0057`; in the load stage strict mode is applied to the natural severities
+  by the given function, the content cannot lower the warning (it stays a warning without strict mode and an error with
+  it) or the error of the load (the note says it is never lowered), and the host's own map lowers the warning and never
+  the error; a raise to an error and a "raise" to the same level are applied with no note.
 - `PrintMarkCompiler_SeverityOverrides_PlainSources_RaiseAndLowerTheNamedCode`,
   `PrintMarkCompiler_SeverityOverrides_RaisedCode_StillAppliesTheFallback`, and
   `PrintMarkCompiler_SeverityOverrides_ActOnEveryDiagnosticOfTheCodeOnly` (`PrintMark-Compiler-SeverityOverrides`): a
@@ -866,21 +866,22 @@ removed without a named test failing is a failure of the verification.
   turn info, warning, and error; overrides that were given when the project was loaded apply to the compilation by a
   compiler that has none; an option that raises a warning of the load (an unknown key) to an error makes the result
   unsuccessful although the project had no errors and was compiled.
-- `PrintMarkCompiler_SeverityFloor_ProjectFileLoweringUnderHostStrict_KeepsTheError`
-  (`PrintMark-Compiler-SeverityOverrides`): the reproduction of the review: a project (strict by its own file) whose
-  `severity` key lowers `PM0006` to information, loaded with `ProjectOverrides.Strict`, compiles with the broken link
-  still an error, `Success` false, and exactly one `PM0057` note at `printmark.yaml` that says
-  `sets PM0006 to info, but it stays error`.
-- `PrintMarkCompiler_SeverityFloor_ProjectFileLoweringWithoutHostStrict_Lowers` (two rows, a project that is strict by
-  its own file and one that is not): the same file gives information, a successful result, and no note.
-- `PrintMarkCompiler_SeverityFloor_HostOverrideUnderHostStrict_LowersAndNothingIsRefused`: with the host's strict mode,
-  the `ProjectOverrides` of the load (warning) and the `CompileOptions` of a compiler that compiles a project loaded
-  with strict mode (information) lower the code whatever the file says, the result is successful, and no note is made.
-- `PrintMarkCompiler_SeverityFloor_ProjectFileRaisingUnderHostStrict_Raises` and
-  `PrintMarkCompiler_SeverityFloor_CodeThatStrictLeavesAWarning_StaysAWarning`: under the host's strict mode the file
-  raises a table that is too narrow (`PM0027`, left a warning by strict mode) to an error with no note, and cannot
-  lower it to information (it stays a warning, the result is successful, and one note is made), while without the host's
-  strict mode the same file lowers it.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileLowering_KeepsTheLevel` (`PrintMark-Compiler-SeverityOverrides`; four
+  rows, a file that is strict by its own `strict: true` or not, with and without the host's strict mode): the
+  reproduction of the review: a project whose `severity` key lowers `PM0006` to information compiles with the broken
+  link still an error (a warning when no strict mode is on, with a successful result), and exactly one `PM0057` note at
+  `printmark.yaml` that says `sets PM0006 to info, but it stays <level>`.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaising_WithAndWithoutOwnStrict_Raises`: the file raises a table that
+  is too narrow (`PM0027`, left a warning by strict mode) to an error next to its own `strict: true`, and raises the
+  broken link to an error without strict mode, with no note.
+- `PrintMarkCompiler_SeverityRaiseOnly_HostOverride_LowersAndNothingIsRefused` (two rows, with and without the host's
+  strict mode): the `ProjectOverrides` of the load (warning) and the `CompileOptions` of a compiler that compiles the
+  project (information) lower the code whatever the file says, the result is successful, and no note is made.
+- `PrintMarkCompiler_SeverityRaiseOnly_ProjectFileRaisingUnderHostStrict_Raises` and
+  `PrintMarkCompiler_SeverityRaiseOnly_CodeThatStrictLeavesAWarning_StaysAWarning`: under the host's strict mode the
+  file raises the table that is too narrow to an error with no note, and cannot lower it to information (it stays a
+  warning, the result is successful, and one note is made), and the same file cannot lower it without the host's strict
+  mode either.
 - `PrintMarkCompiler_SeverityOverrides_AreCopiedWhenSet`,
   `PrintMarkCompiler_SeverityOverrides_SharedCompiler_GivesTheSameResultOnEveryThread`, and
   `PrintMarkCompiler_SeverityOverrides_Default_ChangesNothing` (`PrintMark-Compiler-SeverityOverrides`): changing the

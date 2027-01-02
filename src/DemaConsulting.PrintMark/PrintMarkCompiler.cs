@@ -843,13 +843,12 @@ public sealed class PrintMarkCompiler
 
         // Every stage has reported, strict mode included, so the severity overrides are applied once to the finished list: those
         // of the host (the project loaded with, then the options, which win) beat strict mode for the codes they name, in both
-        // directions; those of the project file only raise a code, or lower it as far as the strict mode of the host allows
+        // directions; those of the project file only raise a code, never lower it below the level the stages gave it
         var hostSeverities = SeverityPolicy.Layered(project?.HostSeverityOverrides ?? SeverityPolicy.None, _options.SeverityOverrides);
         var settled = SeverityPolicy.Settle(
             diagnostics,
             static d => d.Severity,
             strict: false,
-            hostStrict: project?.HostStrict ?? false,
             project?.ContentSeverityOverrides ?? SeverityPolicy.None,
             hostSeverities,
             loadStage: false,

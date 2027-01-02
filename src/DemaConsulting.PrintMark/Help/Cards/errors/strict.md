@@ -95,9 +95,8 @@ attribute). A host that must fail on these checks the result for warnings itself
 
 ## Overriding one code
 
-The `SeverityOverrides` of a host beat strict mode for the codes they name. A `severity` map in the project file may
-raise a code, but never takes one below what the strict mode of the host gives it (the refusal is the note `PM0057`):
-see [[errors/severity]].
+The `SeverityOverrides` of a host beat strict mode for the codes they name. A `severity` map in the project file can
+only raise a code, never lower it (the refusal is the note `PM0057`): see [[errors/severity]].
 
 ## Even when the project is unusable
 

@@ -567,20 +567,21 @@ sections:
           The tool shall, with `--severity CODE=level` (repeatable; the level info, warning, or error in any letter
           case), set the severity of that code for Markdown files and for a project, above the severity key of the
           project file, so that it beats `--strict` for that code in both directions, the exit code and the output file
-          follow the final severity, the severity key of the project file cannot lower a code below what `--strict`
-          makes it (the note PM0057 reports the refusal), and an undefined code or level is an error with exit code 1
-          before any file is read.
+          follow the final severity, the severity key of the project file can only raise a code, never lower it below
+          the level it has, with or without `--strict` (the note PM0057 reports the refusal), and an undefined code or
+          level is an error with exit code 1 before any file is read.
         tags: [system]
         justification: |
           A release build that runs with `--strict` must be able to accept one finding (a character that no font has)
           without giving up the others, and a draft build must be able to fail on one that strict mode leaves alone;
           the command line is where a pipeline states that, and a typo in a code must not silently do nothing. The
-          document that the build compiles is content, so it cannot turn off a check that `--strict` turned on.
+          document that the build compiles is content, so it cannot turn off a check, and lowering is the build's
+          choice alone.
         children:
           - PrintMark-Cli-Severity
         tests:
           - PrintMarkTool_NativeProject_StrictWithSeverity_OverrideBeatsStrictForTheNamedCode
-          - PrintMarkTool_NativeProject_ProjectFileLoweringUnderStrict_KeepsTheErrorUnlessTheHostChoosesIt
+          - PrintMarkTool_NativeProject_ProjectFileLowering_KeepsTheLevelUnlessTheHostChoosesIt
 
       - id: PrintMark-Tool-StrictPictures
         title: >-

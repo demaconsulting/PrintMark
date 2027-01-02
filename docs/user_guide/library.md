@@ -598,9 +598,10 @@ PrintMark cannot render are replaced by readable text and reported as diagnostic
 An override sets the severity of every diagnostic of one code, so that a host decides what fails its build code by code
 instead of all or nothing. `CompileOptions.SeverityOverrides` is a dictionary from code to `DiagnosticSeverity`, and so
 is `ProjectOverrides.SeverityOverrides`, which a loaded project remembers for the load and for every compilation of it;
-a project file gives the same with its `severity` key. The dictionary is copied when it is set, and a code that is not
-in `DiagnosticCatalog` makes the compiler (or the load) throw `ArgumentException`, so that a typo does not silently do
-nothing (`DiagnosticSeverity` has no level that hides a diagnostic: lower it to `Info` and filter).
+a project file can raise a code with its `severity` key, but cannot lower one (see below). The dictionary is copied when
+it is set, and a code that is not in `DiagnosticCatalog` makes the compiler (or the load) throw `ArgumentException`, so
+that a typo does not silently do nothing (`DiagnosticSeverity` has no level that hides a diagnostic: lower it to `Info`
+and filter).
 
 ```csharp
 using System;
@@ -630,11 +631,11 @@ The rules are the same as for the command line:
 
 - For one code the last layer that names it wins: the severity that the stage reports (with strict mode), the `severity`
   key of the project file, `ProjectOverrides.SeverityOverrides`, then `CompileOptions.SeverityOverrides`. The two
-  dictionaries are the host's choice and may set any level. The `severity` key of the file is content, and the strict
-  mode of the host is a floor under it: when `ProjectOverrides.Strict` is `true`, the file may raise a code but never
-  takes one below what strict mode makes it (the refused entry is reported once as the note `PM0057`,
-  `DiagnosticCodes.SeverityOverrideRefused`), and a compiler that compiles a project loaded with `Strict = true` keeps
-  that floor. A project that is strict only by its own `strict: true` may lower its own codes.
+  dictionaries are the host's choice and may set any level. The `severity` key of the file is content, so it may only
+  raise a code: it never takes one below the level that the stage gives it (strict mode included), with or without
+  `ProjectOverrides.Strict` (the refused entry is reported once as the note `PM0057`,
+  `DiagnosticCodes.SeverityOverrideRefused`, which names the code and the level that stays), and a compiler that
+  compiles a project keeps that rule. The `strict: true` of the file still raises as before.
 - An override beats strict mode in both directions, for the code it names only. With `Strict = true`, a `MissingGlyph`
   override of `Warning` keeps a missing glyph a warning, and a `TableTooNarrow` override of `Error` fails on a broken
   word that strict mode alone would leave a warning. A code without an override follows strict mode as before.

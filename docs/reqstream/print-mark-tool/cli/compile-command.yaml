@@ -641,14 +641,14 @@ sections:
                   finding to an error exits 1 and writes nothing, one that lowers a finding that strict mode made an
                   error exits 0 and writes the file, one for a code that the document does not raise changes nothing, an
                   option wins over the severity key of the project file, a load warning raised to an error means that
-                  the project is not compiled, an error of loading is never lowered, and with `--strict` the severity
-                  key of the project file cannot lower a code below what strict mode makes it (the code stays an error,
-                  the exit code is 1, no file is written, and the note PM0057 says so) while `--strict --severity` for
-                  the code can.
+                  the project is not compiled, an error of loading is never lowered, and the severity key of the project
+                  file can only raise a code (with or without `--strict` it cannot lower a code below the level it has:
+                  the code keeps its level, a warning exits 0 and an error exits 1 with no file written, and the note
+                  PM0057 says so) while `--severity` for the code can lower it, with and without `--strict`.
                 justification: |
                   The exit code and the output file are what a pipeline acts on; they must follow the level that was
-                  asked for, and the rule must be the same for plain files and for a project. `--strict` is the demand
-                  of whoever runs the build, so the document it builds cannot withdraw it.
+                  asked for, and the rule must be the same for plain files and for a project. The document that the
+                  build compiles is content, so it cannot lower what the build demands.
                 tests:
                   - CompileCommand_Run_SeverityError_PlainFiles_ExitsOneAndWritesNothing
                   - CompileCommand_Run_SeverityInfo_PlainFiles_PrintsInformationAndWritesTheFile
@@ -661,7 +661,7 @@ sections:
                   - CompileCommand_Run_Project_SeverityErrorOnALoadWarning_ProjectIsNotCompiled
                   - CompileCommand_Run_Project_ErrorOfLoading_IsNeverLowered
                   - CompileCommand_Run_Project_StrictFlag_ProjectFileLoweringTheLinkCode_StillFailsAndWritesNoPdf
-                  - CompileCommand_Run_Project_ProjectFileLowering_IsAllowedWithoutStrictAndHostSeverityWorksWithIt
+                  - CompileCommand_Run_Project_ProjectFileLowering_IsRefusedWithoutStrictAndHostSeverityWorks
 
               - id: PrintMark-CompileCommand-LiteralOutputHint
                 title: >-

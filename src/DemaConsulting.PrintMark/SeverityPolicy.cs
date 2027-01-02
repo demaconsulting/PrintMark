@@ -23,9 +23,8 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <b>Host and content.</b> The overrides of the host (the command line, <see cref="CompileOptions.SeverityOverrides"/>,
 ///         <see cref="ProjectOverrides.SeverityOverrides"/>) may set any code to any level, because the host chose them. The
-///         <c>severity</c> key of a project file is content: it may raise a code, and it may lower one only as far as the
-///         host's settings allow, so it never takes a code below what the strict mode of the host makes it (see
-///         <see cref="Settle"/>).
+///         <c>severity</c> key of a project file is content: it may only raise a code, never lower it below the level that
+///         the stage gives it (strict mode, of the project or of the host, included; see <see cref="Settle"/>).
 ///     </para>
 ///     <para>
 ///         The functions are pure and thread-safe: they read their arguments, keep no state, and never change the list or
@@ -194,23 +193,23 @@ internal static class SeverityPolicy
 
     /// <summary>
     ///     Settles the severities of the diagnostics of a stage with the two kinds of overrides: those of the host and those
-    ///     of the content (the <c>severity</c> key of a project file), keeping the floor that the strict mode of the host sets.
+    ///     of the content (the <c>severity</c> key of a project file), which may only raise a severity.
     /// </summary>
     /// <remarks>
     ///     <para>
     ///         <b>Who may do what.</b> The host chose its overrides, so a code that the host names gets that level, whatever
     ///         the content says and whatever strict mode made of it (an error of loading excepted, see
-    ///         <paramref name="loadStage"/>). A code that only the content names may be raised freely. It may be lowered only
-    ///         as far as the host allows: with the strict mode of the host (<paramref name="hostStrict"/>) the floor is the
-    ///         severity that strict mode gives the diagnostic, so the content can never take it below that, and an error of
-    ///         loading is never lowered by the content either. Without the strict mode of the host there is no other floor:
-    ///         a project that is strict by its own file (<c>strict: true</c>) may lower what it raised itself.
+    ///         <paramref name="loadStage"/>). The content is not the host's choice: a code that only the content names may be
+    ///         raised, but never lowered below the level the stage gives it. That level, the floor, is the severity the
+    ///         diagnostic has after strict mode (the strict mode of the project file and of the host alike), so an error of
+    ///         loading, which is never lowered, is a floor too. The file therefore cannot tolerate a diagnostic, with or
+    ///         without the strict mode of the host.
     ///     </para>
     ///     <para>
     ///         <b>The report.</b> Each code whose lowering was refused is reported once, at the end of the list, as
-    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/> (information), which names the code and the level
-    ///         that was asked for; a host override of that code applies to the report too. The order and the number of the
-    ///         other diagnostics never change.
+    ///         <see cref="DiagnosticCodes.SeverityOverrideRefused"/> (information), which names the code, the level that was
+    ///         asked for, and the level that stays; a host override of that code applies to the report too. The order and the
+    ///         number of the other diagnostics never change.
     ///     </para>
     /// </remarks>
     /// <param name="diagnostics">The diagnostics of the stage.</param>
@@ -224,8 +223,7 @@ internal static class SeverityPolicy
     ///     stages of a compilation, which applied strict mode themselves, so that <paramref name="strictLevel"/> only
     ///     returns the severity as reported.
     /// </param>
-    /// <param name="hostStrict">Whether the host asked for strict mode, which sets the floor of the content.</param>
-    /// <param name="content">The overrides of the content (the project file); they rank below the host.</param>
+    /// <param name="content">The overrides of the content (the project file); they rank below the host and only raise.</param>
     /// <param name="host">The overrides of the host, layered in their order; they beat the content.</param>
     /// <param name="loadStage">
     ///     <see langword="true"/> for the diagnostics of loading, where an <see cref="DiagnosticSeverity.Error"/> that the
@@ -237,7 +235,6 @@ internal static class SeverityPolicy
         IReadOnlyList<Diagnostic> diagnostics,
         Func<Diagnostic, DiagnosticSeverity> strictLevel,
         bool strict,
-        bool hostStrict,
         IReadOnlyDictionary<string, DiagnosticSeverity> content,
         IReadOnlyDictionary<string, DiagnosticSeverity> host,
         bool loadStage,
@@ -248,8 +245,7 @@ internal static class SeverityPolicy
         foreach (var diagnostic in diagnostics)
         {
             var natural = diagnostic.Severity;
-            var strictSeverity = strictLevel(diagnostic);
-            var current = strict ? strictSeverity : natural;
+            var current = strict ? strictLevel(diagnostic) : natural;
 
             // An error of loading keeps its severity: the load flow depends on it, whoever asks
             var loadError = loadStage && natural == DiagnosticSeverity.Error;
@@ -259,16 +255,24 @@ internal static class SeverityPolicy
             }
             else if (content.TryGetValue(diagnostic.Code, out var asked))
             {
-                // The floor: what the host's own settings give. Content may raise above it, and lower down to it, never below
-                var floor = hostStrict ? strictSeverity : DiagnosticSeverity.Info;
-                if (loadError)
+                // The floor is the level the stage gives (strict mode included; an error of loading is already an error):
+                // content may raise above it and never lower below it
+                if (asked < current)
                 {
-                    floor = DiagnosticSeverity.Error;
+                    // One report for each code, for the most serious level that stays (a code can have several levels in a list)
+                    var known = (refused ??= []).FindIndex(entry => entry.Code == diagnostic.Code);
+                    if (known < 0)
+                    {
+                        refused.Add((diagnostic.Code, asked, current, loadError));
+                    }
+                    else if (current > refused[known].Floor)
+                    {
+                        refused[known] = (diagnostic.Code, asked, current, loadError);
+                    }
                 }
-                current = asked < floor ? floor : asked;
-                if (asked < floor && (refused ??= []).All(entry => entry.Code != diagnostic.Code))
+                else
                 {
-                    refused.Add((diagnostic.Code, asked, floor, loadError));
+                    current = asked;
                 }
             }
 
@@ -283,7 +287,7 @@ internal static class SeverityPolicy
             {
                 var reason = loadError
                     ? "an error that a project reports while it is loaded is never lowered"
-                    : "the host asked for strict mode, which is a floor that a project file cannot lower";
+                    : "the severity key of a project file can only raise a severity, never lower it below the level the compiler gives it";
                 var report = new Diagnostic(
                     reportLevel,
                     DiagnosticCodes.SeverityOverrideRefused,
