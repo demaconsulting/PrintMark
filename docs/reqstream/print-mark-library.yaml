@@ -4968,3 +4968,4 @@ sections:
           - PrintMark-Compiler-CustomPropertiesPdfA
         tests:
           - PrintMarkLibrary_CustomProperties_PdfA3EachLevel_IsValid
+          - PrintMarkLibrary_CustomProperties_UrnNamespace_RoundTripsAndIsDeclaredInTheExtensionSchema

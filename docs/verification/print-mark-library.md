@@ -2154,6 +2154,9 @@ with the PDF library (`FindXmpProperty`, `GetXmpProperties`, and `Info.GetCustom
 - `PrintMarkLibrary_CustomProperties_PdfA3EachLevel_IsValid` (six rows): each PDF/A-3 level, with and without the copy,
   compiles with no diagnostic above information, no `PM0034`, and no `PM0011`, and the PDF/A and accessibility checkers
   find nothing in the file.
+- `PrintMarkLibrary_CustomProperties_UrnNamespace_RoundTripsAndIsDeclaredInTheExtensionSchema`: a host gives a `urn:`
+  namespace and a PDF/A-3b file is compiled; the fact reads back with `FindXmpProperty` under that namespace, not under
+  the default one, the PDF/A checker finds nothing, and the XMP packet declares the namespace in its extension schema.
 - `PrintMarkLibrary_CustomProperties_SignedOutput_KeepsTheFacts`: the file is signed with a self-signed certificate
   after it is compiled; the signature verifies (intact, covering the whole file) and the facts read back from both
   places.

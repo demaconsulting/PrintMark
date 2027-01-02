@@ -189,7 +189,7 @@ The block has four keys, and the facts are under `values` so that a fact can nev
 | `prefix` | The XMP prefix; the default is `printmark` (a reader finds a fact by namespace and name) |
 | `info` | `true` also copies the facts to the Info dictionary (the default is `false`) |
 
-The default namespace is `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`. The value of `info` is a
+The default namespace is `urn:demaconsulting:printmark:properties:`. The value of `info` is a
 boolean of YAML 1.2 (an unquoted `true` or `false`; `yes`, `on`, and quoted text are refused). An unknown key of the
 block is the warning `PM0013` (an error with `--strict`). The value of a fact is a field template like `pdf-title`,
 with the fields of the metadata and the constants of the theme, so the fact and the page cannot drift apart:
@@ -227,6 +227,17 @@ A problem with a fact is reported as `PM0059` with the file and the line of its 
 (it is an error by default) while the PDF file is still produced without that fact; `--severity PM0059=warning` accepts
 the loss. A namespace or a prefix that cannot be used (a relative address, a namespace that the PDF library manages
 itself, a prefix that starts with `xml`) writes no fact at all, because the facts could not be found by their address.
+
+**About the namespace.** A namespace URI is an identifier, and nothing ever fetches it:
+`urn:demaconsulting:printmark:properties:` need not exist as a web page, and a namespace such as
+`https://example.com/ns/report/1.0/` is only a name. The XMP
+packet joins the namespace and the name of a fact, so the default namespace gives the fact `contentDigest` the identity
+`urn:demaconsulting:printmark:properties:contentDigest`. You may override the namespace with `namespace` in the front
+matter, in the project `metadata`, or with `CompileOptions.CustomPropertyNamespace`; the host wins, as for the facts. A
+program that reads the facts must use the same namespace URI to find them: a fact under another namespace is not found.
+A PDF/A document lists each custom namespace, with its prefix and the names of its facts, in the extension schema
+declaration of its XMP metadata, and PrintMark writes that declaration for you. End a namespace that you choose with
+`/`, `#`, or `:`, so that the joined identity stays readable and two names cannot run together.
 
 ## Fields
 

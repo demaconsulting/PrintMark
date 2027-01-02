@@ -208,7 +208,7 @@ adds problems to `diagnostics` without throwing for any content.
    about the block the place of the block, else the place of the metadata; a name that comes from a file is shown with
    control characters replaced and cut at 64 characters so that it cannot forge a line of a report.
 
-The default namespace is `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`; nothing else depends on its
+The default namespace is `urn:demaconsulting:printmark:properties:`; nothing else depends on its
 text.
 
 #### Error Handling

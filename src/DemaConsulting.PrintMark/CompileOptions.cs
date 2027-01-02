@@ -615,7 +615,7 @@ public sealed class CompileOptions
     }
 
     /// <summary>
-    ///     The default namespace of the custom properties: <c>https://github.com/demaconsulting/PrintMark/ns/properties/1.0/</c>.
+    ///     The default namespace of the custom properties: <c>urn:demaconsulting:printmark:properties:</c>.
     /// </summary>
     /// <remarks>
     ///     A reader program that looks for a fact by its default address (<c>PdfDocument.FindXmpProperty(ns, name)</c> of
@@ -623,7 +623,7 @@ public sealed class CompileOptions
     ///     <see cref="CustomPropertyNamespace"/> and the <c>namespace</c> key of the <c>custom-properties</c> block leave
     ///     unset.
     /// </remarks>
-    public const string DefaultCustomPropertyNamespace = "https://github.com/demaconsulting/PrintMark/ns/properties/1.0/";
+    public const string DefaultCustomPropertyNamespace = "urn:demaconsulting:printmark:properties:";
 
     /// <summary>
     ///     The default prefix of the custom properties in the XMP packet: <c>printmark</c>.

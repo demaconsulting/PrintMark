@@ -49,7 +49,7 @@ The metadata key `custom-properties` (front matter, `metadata-files`, project `m
 
 - `values`: the facts, name to text. A value is a field template like `pdf-title`, so `{docnumber}` and `{theme.name}`
   expand, `{{` and `}}` are literal braces, and the text is not trimmed. A list or a map is an error.
-- `namespace`: an absolute URI (default `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`).
+- `namespace`: an absolute URI (default `urn:demaconsulting:printmark:properties:`).
 - `prefix`: the XMP prefix (default: the lower-case product name); a reader finds a fact by namespace and name.
 - `info`: `true` also copies the facts to the Info dictionary (default `false`; only `true` and `false` are booleans).
 

@@ -106,6 +106,42 @@ public class PrintMarkLibraryCustomPropertiesTests
     }
 
     /// <summary>
+    ///     Proves that a <c>urn:</c> namespace given by the host round-trips: the fact is read back with the PDF library under
+    ///     that namespace and not under the default one, the PDF/A checker finds nothing in the PDF/A-3b file, and the XMP
+    ///     packet declares the namespace in its extension schema (which veraPDF validates in CI).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CustomProperties_UrnNamespace_RoundTripsAndIsDeclaredInTheExtensionSchema()
+    {
+        // Arrange
+        const string urn = "urn:example:acme:facts:";
+        var options = new CompileOptions
+        {
+            PdfA = PdfALevel.A3b,
+            CreationDate = Date,
+            CompressStreams = false,
+            CustomPropertyNamespace = urn,
+            CustomPropertyPrefix = "acme",
+            CustomProperties = new Dictionary<string, string> { ["contentDigest"] = "sha256:9f2c5a" }
+        };
+
+        // Act
+        var bytes = new PrintMarkCompiler(options).Compile(Report, out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal("sha256:9f2c5a", pdf.Document.FindXmpProperty(urn, "contentDigest"));
+        Assert.Equal("DOC-2026-001", pdf.Document.FindXmpProperty(urn, "DocNumber"));
+        Assert.Null(pdf.Document.FindXmpProperty(Namespace, "contentDigest"));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        Assert.Contains("pdfaExtension:schemas", raw, StringComparison.Ordinal);
+        Assert.Contains("<pdfaSchema:namespaceURI>" + urn + "</pdfaSchema:namespaceURI>", raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that signed output keeps the facts: a file that the library wrote is signed afterwards with a certificate
     ///     (the library writes facts before any signature), the signature is intact and covers the whole file, and the facts
     ///     read back unchanged from the signed file.

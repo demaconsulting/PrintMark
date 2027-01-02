@@ -12,7 +12,7 @@ namespace DemaConsulting.PrintMark.Tool.Tests;
 [Collection("Sequential")]
 public class CustomPropertiesIntegrationTests
 {
-    private const string DefaultNamespace = "https://github.com/demaconsulting/PrintMark/ns/properties/1.0/";
+    private const string DefaultNamespace = "urn:demaconsulting:printmark:properties:";
 
     private readonly string _dllPath = Path.Join(AppContext.BaseDirectory, "DemaConsulting.PrintMark.Tool.dll");
 

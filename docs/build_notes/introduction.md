@@ -139,7 +139,7 @@ This build notes report covers:
   written to the PDF file for a program to read back by name. The metadata key `custom-properties` (front matter, a
   metadata file, the project `metadata`, or `--meta custom-properties.values.NAME=text`) has the facts under `values`
   and the optional keys `namespace` (an absolute URI; the default is
-  `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`), `prefix` (default `printmark`), and `info` (`true`
+  `urn:demaconsulting:printmark:properties:`), `prefix` (default `printmark`), and `info` (`true`
   or `false`; default `false`). A value of the content is a field template, so `{docnumber}` and `{theme.name}` expand,
   and a field without a value, a page field, or bad syntax leaves the fact out. The library has
   `CompileOptions.CustomProperties` (literal facts that are never expanded), `CustomPropertyNamespace`,
