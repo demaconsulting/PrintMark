@@ -633,7 +633,7 @@ public sealed class CompileOptions
     /// <summary>
     ///     The copied custom properties.
     /// </summary>
-    private IReadOnlyDictionary<string, string> _customProperties = new Dictionary<string, string>(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, string> _customProperties = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal));
 
     /// <summary>
     ///     Gets the named facts that are written to the PDF file as custom properties, by name: the machine-readable record
@@ -708,7 +708,7 @@ public sealed class CompileOptions
                 copy[name] = text;
             }
 
-            _customProperties = copy;
+            _customProperties = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(copy);
         }
     }
 

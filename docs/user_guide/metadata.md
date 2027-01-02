@@ -190,10 +190,11 @@ The block has four keys, and the facts are under `values` so that a fact can nev
 | `info` | `true` also copies the facts to the Info dictionary (the default is `false`) |
 
 The default namespace is `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`. The value of `info` is a
-boolean of YAML 1.2\n(`true` or `false`; `yes` and `on` are text and are refused). An unknown key of the block is the
-warning `PM0013` (an error with `--strict`). The value of a fact is a field template like `pdf-title`, with the fields
-of the metadata and the constants of the theme, so the fact and the page cannot drift apart: `DocNumber: "{docnumber}"`
-is the document number that the header shows. `{{` and `}}` write literal braces. A field without a value, a page field
+boolean of YAML 1.2 (an unquoted `true` or `false`; `yes`, `on`, and quoted text are refused). An unknown key of the
+block is the warning `PM0013` (an error with `--strict`). The value of a fact is a field template like `pdf-title`,
+with the fields of the metadata and the constants of the theme, so the fact and the page cannot drift apart:
+`DocNumber: "{docnumber}"` is the document number that the header shows. `{{` and `}}` write literal braces. A field
+without a value, a page field
 such as `{page}`, and bad syntax leave the fact out with `PM0059`: a fact is never written empty or half expanded. The
 text is kept exactly (spaces are not trimmed or collapsed), except that a line break is written as a line feed. An empty
 text (`""` or `none`) is a valid, empty fact. The value must be text: a list or a map is `PM0059`.

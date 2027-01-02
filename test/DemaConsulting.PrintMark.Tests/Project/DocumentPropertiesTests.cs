@@ -633,6 +633,8 @@ public class DocumentPropertiesTests
     [InlineData("on")]
     [InlineData("1")]
     [InlineData("maybe")]
+    [InlineData("\"true\"")]
+    [InlineData("'false'")]
     public void DocumentProperties_Resolve_InfoNotABoolean_ReportsPM0059(string info)
     {
         // Arrange

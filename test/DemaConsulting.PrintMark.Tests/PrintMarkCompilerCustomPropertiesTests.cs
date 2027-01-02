@@ -441,6 +441,9 @@ public class PrintMarkCompilerCustomPropertiesTests
 
         // Act / Assert
         Assert.Equal(new Dictionary<string, string> { ["A"] = "1" }, options.CustomProperties);
+        Assert.False(options.CustomProperties is IDictionary<string, string> { IsReadOnly: false });
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, string>)options.CustomProperties).Add("C", "3"));
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, string>)new CompileOptions().CustomProperties).Add("C", "3"));
         Assert.Throws<ArgumentNullException>(() => new CompileOptions { CustomProperties = null! });
         Assert.Throws<ArgumentException>(() => new CompileOptions { CustomProperties = new Dictionary<string, string> { ["A"] = null! } });
         Assert.Throws<ArgumentException>(() => new CompileOptions { CustomProperties = new NullKeyDictionary() });

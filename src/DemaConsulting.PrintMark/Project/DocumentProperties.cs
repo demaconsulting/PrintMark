@@ -439,7 +439,7 @@ internal static class DocumentProperties
             return false;
         }
 
-        switch (value is MetaScalar scalar ? scalar.Text : null)
+        switch (value is MetaScalar { IsPlain: true } scalar ? scalar.Text : null)
         {
             case "true" or "True" or "TRUE":
                 return true;

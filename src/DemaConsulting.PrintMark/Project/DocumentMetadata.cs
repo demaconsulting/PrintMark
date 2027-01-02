@@ -109,7 +109,7 @@ internal static class DocumentMetadata
         var place = new SourcePlace(node.Source, keyLine ?? node.Line);
         return node switch
         {
-            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source) { Place = place },
+            YamlScalar scalar => new MetaScalar(scalar.IsNone ? string.Empty : scalar.Value, scalar.Source) { Place = place, IsPlain = scalar.IsPlain },
             YamlSequence sequence => new MetaList(sequence.Items.Select(item => FromYaml(item, null))) { Place = place },
             YamlMap map => new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, FromYaml(entry.Value, entry.Line)))) { Place = place },
             _ => throw new ArgumentException("Unknown YAML node.", nameof(node))
