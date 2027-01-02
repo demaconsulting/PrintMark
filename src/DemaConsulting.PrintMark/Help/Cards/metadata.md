@@ -7,6 +7,7 @@ tags:
 children:
   - fields
   - constants
+  - properties
 see-also:
   - project/schema
   - markdown
@@ -64,14 +65,13 @@ information takes the author from `author` (text, a list, or maps with `name`), 
 `lang` (default `en-US`; a bad tag is a `PM0012` error). The producer is `DemaConsulting.PrintMark <version>`.
 
 `pdf-title`, `pdf-author`, `pdf-subject`, and `pdf-keywords` are templates for these; see [[metadata/fields]].
-`pdf-author: "Example Co"` is an author who does not sign.
 
 `canvasnet-math: false` turns TeX math off, see [[markdown/math]].
 
 ## Dates
 
 The compiler never reads the clock. A creation date is written only when the host sets one, or when PDF/A or
-attachments are on: the host's date, else the metadata `date` (UTC), else 1970-01-01 with the information
+attachments are on: the host's date, else the metadata `date`, else 1970-01-01 with
 `PM0033`.
 
 ## Diagnostics

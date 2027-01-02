@@ -1481,14 +1481,75 @@ sections:
 
           - id: PrintMark-Compiler-AttachmentProblemCode
             title: >-
-              The Compiler shall define `PM0058` (`DiagnosticCodes.AttachmentProblem`, added in 0.3.0) as the last entry
-              of the DiagnosticCatalog, an error by default that strict mode has nothing to raise, so that the catalog
-              lists 55 codes.
+              The Compiler shall define `PM0058` (`DiagnosticCodes.AttachmentProblem`, added in 0.3.0) after `PM0057` in
+              the DiagnosticCatalog, an error by default that strict mode has nothing to raise.
             justification: |
               A code that a host can name and override is the way to decide what a lost attachment costs; the catalog
               promise (never renumbered) holds from the release that adds it.
             tests:
               - DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd
+
+          - id: PrintMark-Compiler-CustomProperties
+            title: >-
+              The Compiler shall offer the options `CustomProperties` (the literal facts of the host, copied, refusing a
+              null dictionary, name, or value), `CustomPropertyNamespace`, `CustomPropertyPrefix`, and
+              `CustomPropertiesInInfo`, shall read them and the `custom-properties` block of the metadata of plain
+              sources and of a loaded project (the project metadata and the command-line overrides above the front
+              matter) after the theme is bound, so that the host wins over the content fact by fact, the namespace, the
+              prefix, and the copy, shall expand the values of the content and keep the values of the host literal,
+              shall give the resolved facts to the renderer, and shall give the same bytes for the same facts whatever
+              the order in which they were given and the same bytes as before for a document without facts.
+            justification: |
+              A host that builds documents has the digest and the build number in code, and an author has the document
+              number in the front matter; one compiler step reads both the same way for every kind of compilation, so
+              nothing depends on whether a project was used. Reading after the theme is bound gives the templates the
+              constants of the theme, and the order and the absence of any clock or machine input keep the output
+              reproducible.
+            tests:
+              - PrintMarkCompiler_Compile_FrontMatterProperties_AreWrittenToXmpOnly
+              - PrintMarkCompiler_Compile_InfoTrue_CopiesTheFactsToTheInformationDictionary
+              - PrintMarkCompiler_CompileProject_ProjectMetadataAndFrontMatter_MergeByNameWithTheProjectWinning
+              - PrintMarkCompiler_Compile_HostProperties_WinOverFrontMatterAndProjectMetadata
+              - PrintMarkCompiler_Compile_HostValues_AreLiteralAndContentValuesExpand
+              - PrintMarkCompiler_Compile_HostNamespaceAndPrefix_ChangeTheAddress
+              - PrintMarkCompiler_Compile_CustomPropertiesInInfo_BeatsTheContent
+              - PrintMarkCompiler_CompileProject_DocNumberFact_EqualsTheVisibleHeaderField
+              - PrintMarkCompiler_Compile_BodyTextThatImitatesAFact_DoesNotChangeTheProperty
+              - PrintMarkCompiler_Compile_Properties_GiveIdenticalBytesWhateverTheOrder
+              - PrintMarkCompiler_Compile_NoProperties_OutputIsUnchanged
+              - PrintMarkCompiler_CustomProperties_NullAndLaterChanges_AreHandled
+
+          - id: PrintMark-Compiler-CustomPropertiesPdfA
+            title: >-
+              The Compiler shall keep a PDF/A-3 file (levels a, b, and u) with custom properties, with and without the
+              copy to the information dictionary, free of findings of the PDF/A check and of the accessibility check in
+              a strict project.
+            justification: |
+              The facts must not cost the claim of the file; a strict project compiles the claim and reports any finding
+              of the checks that run after every compilation.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfA3WithProperties_HasNoFindingsInStrictMode
+
+          - id: PrintMark-Compiler-CustomPropertyCodes
+            title: >-
+              The Compiler shall define `PM0059` (`DiagnosticCodes.PropertyProblem`) and `PM0060`
+              (`DiagnosticCodes.PropertyNotInInfo`), added in 0.3.0 as the last entries of the DiagnosticCatalog, shall
+              report a custom property or a setting that is not valid as `PM0059`, an error that strict mode has nothing
+              to raise, at the file and line of its key (a fact of the host has no file and the message names the entry
+              of `CompileOptions.CustomProperties`), and a copy to the information dictionary that cannot be written as
+              `PM0060`, a warning that is an error in a strict project, shall still produce the PDF file and the other
+              facts, and shall let the host change either severity with `CompileOptions.SeverityOverrides`.
+            justification: |
+              A file that silently lacks the fact that a verifier looks for must not pass a build that fails on errors,
+              and the loss of only a copy is a lesser problem, so the two cases have two codes that a host can name and
+              override separately. The location lets the author find the key.
+            tests:
+              - DiagnosticCatalog_PropertyCodes_AreTheLastTwoEntries
+              - PrintMarkCompiler_Compile_InvalidFact_ReportsPM0059AtTheKeyAndKeepsTheRest
+              - PrintMarkCompiler_Compile_SeverityOverride_LowersPM0059ButTheFactStaysOut
+              - PrintMarkCompiler_Compile_InvalidHostName_ReportsPM0059WithoutAFile
+              - PrintMarkCompiler_Compile_InvalidNamespace_WritesNoFactAndReportsPM0059
+              - PrintMarkCompiler_Compile_StandardInfoKey_ReportsPM0060AndStrictMakesItAnError
 
           - id: PrintMark-Compiler-FontSourceType
             title: >-
@@ -1688,7 +1749,9 @@ sections:
               error and the note PM0056, added in 0.3.0) and the note PM0057 that a project file gets when its severity
               map asked to lower a code below the level that it has (added in 0.3.0; strict mode never
               makes it an error), and the error PM0058 for an in-memory attachment that cannot be embedded (added in
-              0.3.0; the last entry).
+              0.3.0), the error PM0059 for a custom property or a setting of the `custom-properties` block that is not
+              valid, and the warning PM0060 that strict mode makes an error for a custom property that cannot be copied
+              to the information dictionary (added in 0.3.0; PM0060 is the last entry, so the catalog lists 57 codes).
             justification: |
               Tools that show, filter, or document diagnostics need the table of the codes without a copy of it. The
               catalog is built from the constants and checked against them, so the two cannot drift apart, and a flag of
@@ -1702,6 +1765,7 @@ sections:
               - DiagnosticCatalog_TextCodes_AreTheWarningAndTheNoteAfterTheHint
               - DiagnosticCatalog_SeverityOverrideRefused_IsAnInfoThatStrictDoesNotEscalateAtTheEnd
               - DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd
+              - DiagnosticCatalog_PropertyCodes_AreTheLastTwoEntries
 
           - id: PrintMark-Compiler-DiagnosticCodesEmitted
             title: >-

@@ -85,9 +85,11 @@ layout, which is why those are plain immutable values.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
   scope for pictures, the base address for links, the themes given as text (for compilations without a project), the
-  files held in memory that are embedded as associated files (`Attachments`), and the fonts held in memory that draw
+  files held in memory that are embedded as associated files (`Attachments`), the fonts held in memory that draw
   the characters no bundled font has (`FallbackFonts`; both for compilations with and without a
-  project), all optional.
+  project), and the named facts that are written as custom properties (`CustomProperties`, with
+  `CustomPropertyNamespace`, `CustomPropertyPrefix`, and `CustomPropertiesInInfo`; see the Compiler and DocumentMetadata
+  designs), all optional.
 - **`FontSource(name, content)`** (inbound, constructor call): `name` non-null and not empty or white space (the source
   of the diagnostics about the font); `content` is copied. **`FontSource.FromStream(name, stream)`** reads the rest of a
   readable stream and leaves it open; **`FontSource.FromFile(scope, path)`** reads the file through the scope of the

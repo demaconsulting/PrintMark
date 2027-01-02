@@ -151,8 +151,11 @@ history and the signatures are `toc: false` parts: they are in the document and 
 tables have the frame and the lines between the columns (`borders: vertical`), a frame color of their own
 (`outer-border-color`), cell text in the middle of the row (`valign: middle`), stripes that start at the first body row
 (`stripe-start: odd`), a padding of four sides (`padding: [4, 8, 6, 6]`), and 96% of the content width (`width: 96%`);
-the signatory and revision tables follow the same style but fill the width. Features: header `rule.offset`, `inset`,
-cell `align`, `header: inherit`, `navigation.toc` options, `text-transform`, the part key `toc`, and the table keys
+the signatory and revision tables follow the same style but fill the width. The metadata also has a `custom-properties`
+block with two facts (`Company` and `Revision`, expanded from the metadata) that are written to the XMP metadata of the
+file, which keeps it valid PDF/A-3. Features: header `rule.offset`, `inset`,
+cell `align`, `header: inherit`, `navigation.toc` options, `text-transform`, the part key `toc`, the `custom-properties`
+key, and the table keys
 above.
 
 ### maintenance-procedure

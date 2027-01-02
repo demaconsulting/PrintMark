@@ -78,6 +78,7 @@ examples before writing a key.
 | A `definition.yaml` (Pandoc defaults) project | `project/pandoc` |
 | Add a document, section, or other part to a project | `project/parts` |
 | Title, author, date, `{title}` fields, the PDF title and properties (`pdf-*` keys) | `metadata`, `metadata/fields` |
+| Named facts in the PDF for programs (`custom-properties`, document number, digest, XMP) | `metadata/properties` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Footnotes and inline notes | `markdown/footnotes` |

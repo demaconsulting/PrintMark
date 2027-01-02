@@ -202,7 +202,7 @@ public partial class DiagnosticCatalogTests
         Assert.False(info.EscalatesInStrict);
         Assert.False(info.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
-        Assert.Same(info, DiagnosticCatalog.All[^5]);
+        Assert.Same(info, DiagnosticCatalog.All[^7]);
     }
 
     /// <summary>
@@ -224,8 +224,8 @@ public partial class DiagnosticCatalogTests
         Assert.False(notUtf8.IsRetired);
         Assert.False(converted.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code is "PM0055" or "PM0056");
-        Assert.Same(notUtf8, DiagnosticCatalog.All[^4]);
-        Assert.Same(converted, DiagnosticCatalog.All[^3]);
+        Assert.Same(notUtf8, DiagnosticCatalog.All[^6]);
+        Assert.Same(converted, DiagnosticCatalog.All[^5]);
     }
 
     /// <summary>
@@ -244,14 +244,13 @@ public partial class DiagnosticCatalogTests
         Assert.Equal(("PM0057", nameof(DiagnosticCodes.SeverityOverrideRefused), DiagnosticSeverity.Info, false), (info.Code, info.Name, info.DefaultSeverity, info.EscalatesInStrict));
         Assert.False(info.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
-        Assert.Same(info, DiagnosticCatalog.All[^2]);
+        Assert.Same(info, DiagnosticCatalog.All[^4]);
     }
 
     /// <summary>
-    ///     Test that the code added in 0.3.0 for an in-memory attachment that cannot be embedded (<c>PM0058</c>) is the last
-    ///     entry of the catalog: an Error by default (so that a PDF/A-3 file that lacks its record does not pass unnoticed)
-    ///     that strict mode has nothing to escalate, not retired, and that the catalog has the 55 codes of this release (50
-    ///     released and five added).
+    ///     Test that the code added in 0.3.0 for an in-memory attachment that cannot be embedded (<c>PM0058</c>) is the third
+    ///     entry from the end of the catalog: an Error by default (so that a PDF/A-3 file that lacks its record does not pass
+    ///     unnoticed) that strict mode has nothing to escalate, and not retired.
     /// </summary>
     [Fact]
     public void DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd()
@@ -264,8 +263,34 @@ public partial class DiagnosticCatalogTests
         Assert.Equal(("PM0058", nameof(DiagnosticCodes.AttachmentProblem), DiagnosticSeverity.Error, false), (info.Code, info.Name, info.DefaultSeverity, info.EscalatesInStrict));
         Assert.False(info.IsRetired);
         Assert.DoesNotContain(ReleasedCodes, released => released.Code == info.Code);
-        Assert.Same(info, DiagnosticCatalog.All[^1]);
-        Assert.Equal(ReleasedCodes.Count + 5, DiagnosticCatalog.All.Count);
+        Assert.Same(info, DiagnosticCatalog.All[^3]);
+    }
+
+    /// <summary>
+    ///     Test that the codes added in 0.3.0 for custom properties are the last entries of the catalog: <c>PM0059</c> (a
+    ///     fact or a setting that is not valid) is an Error that strict mode has nothing to escalate, <c>PM0060</c> (a copy
+    ///     that cannot be written to the information dictionary) is a Warning that strict mode makes an error, neither is
+    ///     retired, and the catalog has the 57 codes of this release (50 released and seven added).
+    /// </summary>
+    [Fact]
+    public void DiagnosticCatalog_PropertyCodes_AreTheLastTwoEntries()
+    {
+        // Act: look up the codes of the constants
+        var problem = DiagnosticCatalog.Find(DiagnosticCodes.PropertyProblem);
+        var notInInfo = DiagnosticCatalog.Find(DiagnosticCodes.PropertyNotInInfo);
+
+        // Assert: appended after the released codes, with their severities, not retired, and at the end of the catalog
+        Assert.NotNull(problem);
+        Assert.NotNull(notInInfo);
+        Assert.Equal(("PM0059", nameof(DiagnosticCodes.PropertyProblem), DiagnosticSeverity.Error, false), (problem.Code, problem.Name, problem.DefaultSeverity, problem.EscalatesInStrict));
+        Assert.Equal(("PM0060", nameof(DiagnosticCodes.PropertyNotInInfo), DiagnosticSeverity.Warning, true), (notInInfo.Code, notInInfo.Name, notInInfo.DefaultSeverity, notInInfo.EscalatesInStrict));
+        Assert.False(problem.IsRetired);
+        Assert.False(notInInfo.IsRetired);
+        Assert.DoesNotContain(ReleasedCodes, released => released.Code is "PM0059" or "PM0060");
+        Assert.Same(problem, DiagnosticCatalog.All[^2]);
+        Assert.Same(notInInfo, DiagnosticCatalog.All[^1]);
+        Assert.Equal(ReleasedCodes.Count + 7, DiagnosticCatalog.All.Count);
+        Assert.Equal(57, DiagnosticCatalog.All.Count);
     }
 
     /// <summary>

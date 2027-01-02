@@ -77,7 +77,11 @@ options and project overrides and library diagnostics into messages.
   argument error, a failed compilation, a failed self-validation, a file that cannot be written, and a `help` command
   that fails); this is the one statement of the rule, which every other document refers to. The one exception is an
   unexpected defect, a failure that the input did not cause, which is re-thrown and ends the process with the crash code
-  of the runtime, so that it stays visible as a defect.
+  of the runtime, so that it stays visible as a defect. *Custom properties* (issue #125): the tool has no option of its
+  own for them in this release; `--meta custom-properties.values.NAME=text` (and `.namespace`, `.prefix`, and `.info`)
+  sets them through the layered metadata, above the front matter (a value that the command line sets is a host-level
+  value), and a name that contains a dot can only be written in YAML or through the library. A fact that is not valid
+  is a `PM0059` error at its file and line, and `--severity PM0059=warning` lowers it like any other code.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files or a
   project is an error, and so is a run that mixes Markdown files and a project; a run without an output file is an error
   unless the project names one; a `--log` file that is an input file or the output file is an error too (it is checked

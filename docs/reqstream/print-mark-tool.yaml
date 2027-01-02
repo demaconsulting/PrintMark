@@ -1243,3 +1243,19 @@ sections:
           - PrintMark-Cli-TextInputs
         tests:
           - PrintMarkTool_TextInputs_MixedUtf8AndUtf16_WarnsAndStrictFailsTheRun
+
+      - id: PrintMark-Tool-CustomProperties
+        title: >-
+          The tool shall write the custom properties of the front matter and of the metadata overrides of the command
+          line (`--meta custom-properties.values.NAME=...`, `.namespace`, `.prefix`, and `.info`, which win over the
+          front matter) to the PDF file, shall report a fact that is not valid as PM0059 with the file and line (no file
+          is written, unless `--severity` lowers the code), and shall give identical bytes for identical input.
+        tags: [system]
+        justification: |
+          A build script sets the digest or the build number of a document from the command line, and the script must
+          fail at the file and line of a key that cannot be written instead of publishing a file without the fact.
+        tests:
+          - PrintMarkTool_CustomProperties_FrontMatter_WritesTheFactsDeterministically
+          - PrintMarkTool_CustomProperties_MetaOption_SetsAndOverridesFacts
+          - PrintMarkTool_CustomProperties_NamespaceOption_MovesTheFacts
+          - PrintMarkTool_CustomProperties_BadName_IsAnErrorWithFileAndLineAndCanBeLowered

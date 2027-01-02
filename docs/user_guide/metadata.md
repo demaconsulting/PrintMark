@@ -162,6 +162,71 @@ of a compilation of plain files win over the templates, which are then not expan
 `canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
 `--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.
 
+### Custom Properties
+
+A custom property is a named fact about the document that a program can read back from the PDF file without parsing its
+text: a document number, a revision, the digest of a data set, a build number. The facts are written to the XMP metadata
+of the file, in a namespace, and can also be copied to the Info dictionary. They are metadata, so they are written in
+the key `custom-properties`, in the front matter, in a metadata file, in the project `metadata`, or on the command line:
+
+```yaml
+metadata:
+  title: Quality Record
+  docnumber: QR-2026-014
+  custom-properties:
+    values:
+      DocNumber: "{docnumber}"
+      Revision: "B"
+      Digest: "sha256:9f2c5a"
+```
+
+The block has four keys, and the facts are under `values` so that a fact can never be mistaken for a setting:
+
+| Key | Meaning |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `values` | The facts: a map from the name of a fact to its text |
+| `namespace` | The XMP namespace, an absolute URI (the default is given below) |
+| `prefix` | The XMP prefix; the default is `printmark` (a reader finds a fact by namespace and name) |
+| `info` | `true` also copies the facts to the Info dictionary (the default is `false`) |
+
+The default namespace is `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`. The value of `info` is a
+boolean of YAML 1.2\n(`true` or `false`; `yes` and `on` are text and are refused). An unknown key of the block is the
+warning `PM0013` (an error with `--strict`). The value of a fact is a field template like `pdf-title`, with the fields
+of the metadata and the constants of the theme, so the fact and the page cannot drift apart: `DocNumber: "{docnumber}"`
+is the document number that the header shows. `{{` and `}}` write literal braces. A field without a value, a page field
+such as `{page}`, and bad syntax leave the fact out with `PM0059`: a fact is never written empty or half expanded. The
+text is kept exactly (spaces are not trimmed or collapsed), except that a line break is written as a line feed. An empty
+text (`""` or `none`) is a valid, empty fact. The value must be text: a list or a map is `PM0059`.
+
+A name is an XML name without a colon: letters, digits, `.`, `-`, and `_`, not starting with a digit or a hyphen, at
+most 127 bytes in UTF-8. A name with a dot works in YAML but cannot be set with `--meta`, whose dots separate keys. A
+value has at most 4,096 characters and no control character (a tab and a line feed are allowed), and at most 256 facts
+are written (the first 256 in alphabetical order of the name, upper case before lower case, with one `PM0059` for the
+rest). The facts are written in that order, so the order of the keys in the front matter never changes the file.
+
+The XMP metadata always has the facts. The Info dictionary is old (it is deprecated in PDF 2.0), has no namespace, and
+PDF/A-4 allows only its `/ModDate` entry, so the copy is off by default; set `info: true` for a reader that only knows
+that dictionary. A name that cannot be an entry of the dictionary (one of `Title`, `Author`, `Subject`, `Keywords`,
+`Creator`, `Producer`, `CreationDate`, `ModDate`, and `Trapped`) stays in XMP and is reported as the warning `PM0060`
+(an error with `--strict`). The facts are written with the rest of the metadata, so a file that is signed afterwards
+keeps them intact.
+
+The levels of the metadata merge fact by fact: a later front matter file beats an earlier one, the project `metadata`
+beats the front matter, and `--meta` is the highest level:
+
+```text
+printmark report.md -o report.pdf --meta custom-properties.values.Digest=sha256:9f2c5a --meta custom-properties.info=true
+```
+
+`--meta` is the way to give a fact that a build computed (a digest, a build number), because it overrules the same name
+in the document. A program that uses the library gives literal facts with `CompileOptions.CustomProperties` (see *Custom
+Properties from the Host* in the library chapter), which win over the content in the same way.
+
+A problem with a fact is reported as `PM0059` with the file and the line of its key, and it makes the compilation fail
+(it is an error by default) while the PDF file is still produced without that fact; `--severity PM0059=warning` accepts
+the loss. A namespace or a prefix that cannot be used (a relative address, a namespace that the PDF library manages
+itself, a prefix that starts with `xml`) writes no fact at all, because the facts could not be found by their address.
+
 ## Fields
 
 A field is a placeholder in a piece of text that PrintMark fills in. Fields are written in braces:

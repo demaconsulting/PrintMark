@@ -4921,3 +4921,50 @@ sections:
           - PrintMarkLibrary_InMemoryAttachments_OutputIsByteIdenticalAcrossRuns
           - PrintMarkLibrary_InMemoryAttachments_NoAttachments_OutputIsUnchanged
           - PrintMarkLibrary_InMemoryAttachments_BadEntry_IsReportedAndTheFileStaysValid
+
+      - id: PrintMark-Lib-CustomProperties
+        title: >-
+          The library shall write named facts of a document (a document number, a revision, a digest) as custom
+          properties to the XMP metadata of the PDF file under a namespace, and also to the information dictionary when
+          asked, from the `custom-properties` block of the metadata (front matter, metadata files, project metadata) and
+          from `CompileOptions.CustomProperties`, so that the host wins over the content fact by fact, shall expand the
+          values of the content as field templates against the static metadata and the constants of the theme and write
+          the values of the host literally, shall leave out a fact that is not valid and report it as PM0059 (and a copy
+          that cannot be written to the information dictionary as PM0060), shall write the facts before any signature
+          field, and shall keep the output identical for identical input and unchanged for a document without facts.
+        tags: [system]
+        justification: |
+          A regulated document workflow needs to find the document number, the revision, or the digest of a file without
+          parsing its text, in a place that a program can address by name and that a signature then protects. The facts
+          belong to the document (front matter) or to the build (the host), and the build must be able to overrule the
+          content, so the precedence is fixed. A fact that is silently lost is worse than a failed build, so the errors
+          are diagnostics with a file and line, and the same input must give the same bytes so that a stored document
+          can be rebuilt.
+        children:
+          - PrintMark-Project-CustomProperties
+          - PrintMark-Compiler-CustomProperties
+          - PrintMark-Compiler-CustomPropertyCodes
+          - PrintMark-Rendering-CustomProperties
+        tests:
+          - PrintMarkLibrary_CustomProperties_FrontMatterFacts_AreReadBackExactlyFromXmp
+          - PrintMarkLibrary_CustomProperties_HostFactsAlsoInInfo_AreReadBackFromBothPlaces
+          - PrintMarkLibrary_CustomProperties_SignedOutput_KeepsTheFacts
+          - PrintMarkLibrary_CustomProperties_SameInput_GivesIdenticalBytesAndNoFactsChangeNothing
+          - PrintMarkLibrary_CustomProperties_InvalidFact_FailsTheResultWithTheLocation
+
+      - id: PrintMark-Lib-CustomPropertiesPdfA
+        title: >-
+          The library shall keep a file with custom properties valid as PDF/A-3 (levels a, b, and u) and PDF/UA, with
+          and without the copy to the information dictionary, and shall leave the copy out, keep the fact in the XMP
+          metadata, and report PM0060 for a file of PDF/A-4, whose information dictionary may hold only its modification
+          date.
+        tags: [system]
+        justification: |
+          Archived documents are the documents that carry machine-readable facts, so the facts must not cost the claim
+          of the file. The XMP packet is the one place that every PDF/A part allows, and the information dictionary is
+          deprecated and forbidden in PDF/A-4, so the copy is optional and the rule for it is one tested function.
+        children:
+          - PrintMark-Rendering-CustomPropertiesInfoPolicy
+          - PrintMark-Compiler-CustomPropertiesPdfA
+        tests:
+          - PrintMarkLibrary_CustomProperties_PdfA3EachLevel_IsValid

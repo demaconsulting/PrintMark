@@ -138,6 +138,8 @@ public static class DiagnosticCatalog
         Row(DiagnosticCodes.TextConverted, nameof(DiagnosticCodes.TextConverted), DiagnosticSeverity.Info, false, "A text input with a UTF-16 or UTF-32 byte order mark was converted to UTF-8 text (0.3.0)."),
         Row(DiagnosticCodes.SeverityOverrideRefused, nameof(DiagnosticCodes.SeverityOverrideRefused), DiagnosticSeverity.Info, false, "A project file's severity tried to lower a code below the level it has (0.3.0)."),
         Row(DiagnosticCodes.AttachmentProblem, nameof(DiagnosticCodes.AttachmentProblem), DiagnosticSeverity.Error, false, "An attachment of the host has a bad name or type, or a used name; left out (0.3.0)."),
+        Row(DiagnosticCodes.PropertyProblem, nameof(DiagnosticCodes.PropertyProblem), DiagnosticSeverity.Error, false, "A custom property or the custom-properties block is not valid; left out (0.3.0)."),
+        Row(DiagnosticCodes.PropertyNotInInfo, nameof(DiagnosticCodes.PropertyNotInInfo), DiagnosticSeverity.Warning, true, "A custom property was not copied to Info (standard key or PDF/A-4); XMP keeps it (0.3.0)."),
     ];
 
     /// <summary>

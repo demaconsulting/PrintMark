@@ -300,6 +300,29 @@ namespace DemaConsulting.PrintMark;
 /// Console.WriteLine($"{pdf.Length} bytes, findings: {result.Diagnostics.Count}");
 /// </code>
 ///     <para>
+///         Custom properties. Named facts such as a document number or a digest are written to the XMP packet of the file
+///         (and, when asked, to the information dictionary) so that a program reads them back without parsing the text.
+///         Write them in the front matter (<c>custom-properties:</c> with the facts under <c>values</c>, whose values
+///         expand static fields such as <c>{docnumber}</c>), or give literal facts with
+///         <c>CompileOptions.CustomProperties</c>; the host wins fact by fact. A name is an XML name without a colon, the
+///         default namespace is <c>CompileOptions.DefaultCustomPropertyNamespace</c>, and a fact that is not valid is left
+///         out and reported as <c>PM0059</c>, an error by default. A copy that cannot be written to the information
+///         dictionary is reported as <c>PM0060</c>; the help card <c>metadata/properties</c> has the rules.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.Collections.Generic;
+/// using DemaConsulting.PrintMark;
+///
+/// var options = new CompileOptions
+/// {
+///     CustomProperties = new Dictionary&lt;string, string&gt; { ["Digest"] = "sha256:9f2c" },
+///     CustomPropertiesInInfo = true
+/// };
+/// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", "# Report")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+/// </code>
+///     <para>
 ///         Fonts for other scripts. The bundled fonts cover Latin, Greek, Cyrillic, symbols, mathematics, and emoji, not the
 ///         ideographs of Chinese and Japanese, Hangul, or the scripts that need shaping; a character that no font has is
 ///         replaced by a question mark and reported (<c>PM0035</c>). A theme that ships a font names it in

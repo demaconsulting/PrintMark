@@ -3,7 +3,8 @@
 ![Project Structure](ProjectView.svg)
 
 The DocumentMetadata unit holds the metadata of a document, layers it, and maps it to the PDF document information. Its
-source files are `Project/DocumentMetadata.cs` (layering and mapping) and `MetaValue.cs` (the value types).
+source files are `Project/DocumentMetadata.cs` (layering and mapping), `Project/DocumentProperties.cs` (the custom
+properties), and `MetaValue.cs` (the value types).
 
 #### Purpose
 
@@ -31,6 +32,12 @@ consistent.
 - **`DocumentMetadata`** (static, internal): `FromYaml`, `FromEntry`, `FromRoot`, `FrontMatterLevels`, `Layer`,
   `ToPdfInfo`, `ExpandPdfTitle`, `ExpandPdfAuthor`, `ExpandPdfSubject`, `ExpandPdfKeywords`, `ExpandPdfInformation`,
   `PlaceOfMetadata`, and `TextOf`.
+- **`ResolvedProperties`** (record, internal): the custom properties of a document after they were read and checked: the
+  XMP `Namespace` and `Prefix`, the `Facts` (name and text, every one valid, in ordinal order of the name), the
+  `InfoEntries` (the facts that are also copied to the information dictionary, in the same order), and `Empty`.
+- **`DocumentProperties`** (static, internal): `Resolve` and the rules it applies (`IsValidName`, `IsValidInfoName`,
+  `IsValidNamespace`, `IsValidPrefix`, `NormalizeValue`, `ValueProblem`), and the limits `MaxProperties` (256),
+  `MaxValueLength` (4,096), and `MaxNameBytes` (127).
 
 Invariants: the root of metadata is a map; values are never changed, only copied with a change; a repeated key in a map
 keeps the last value.
@@ -151,6 +158,59 @@ Reads the value of the `metadata` key of a project or a Pandoc defaults file wit
 is `PM0012`) and gives the map the place of the key, so a report names the line of `metadata:` also for a map that is
 empty.
 
+##### DocumentProperties.Resolve(metadata, themeConstants, hostValues, host settings, strict, diagnostics)
+
+Reads the custom properties of a document (issue #125) from two sources and returns the `ResolvedProperties` that the
+renderer writes. The call is a pure function of its arguments: it reads no clock, machine, culture, or path, and it
+adds problems to `diagnostics` without throwing for any content.
+
+1. **The block.** The key `custom-properties` of the layered metadata (front matter, `metadata-files`, project
+   `metadata`, and `--meta`, merged by `Layer` and `MetaMap.Merge`, so a later level wins fact by fact) is a map with
+   the keys `namespace`, `prefix`, `info`, and `values`. An unknown key is `PM0013` (a warning, an error when `strict`)
+   at the place of the key. A block, a `values`, or a fact that is not a map or a text is `PM0059`; the plain word
+   `none` (empty text) is no block. The facts are under `values` so that a fact can never collide with a setting.
+2. **Settings.** The effective namespace, prefix, and copy to the information dictionary are the host value, else the
+   block, else the default (`CompileOptions.DefaultCustomPropertyNamespace`, the prefix `printmark`, and no copy). The
+   namespace must be an absolute URI that starts with a scheme (so `/docs` is never absolute on one operating system
+   and relative on another), without white space or control characters, and not one of the namespaces that the PDF
+   library manages; the prefix must be an NCName that does not start with `xml` (any letter case) and is not a prefix
+   that the library manages. A namespace or prefix that is not usable is `PM0059` (once for each) and no fact at all is
+   written, because the facts could not be found by their address (fail closed). `info` is read as a boolean of YAML 1.2
+   (`true`, `True`, `TRUE`, `false`, `False`, `FALSE`); `yes` and `on` are text and are `PM0059`.
+3. **The host wins, fact by fact.** The names of `hostValues` are reserved first: a fact of the content with a reserved
+   name is skipped without being checked, and a fact of the host replaces it. A name of the host that is not valid, or a
+   value that cannot be written, is reported (`PM0059`, no file, the message names
+   `CompileOptions.CustomProperties`) and the name stays reserved, so the content cannot supply the value that the host
+   tried to control.
+4. **Names.** A name is an XML name without a colon (an NCName, tested with `XmlReader.IsName` and no colon) of at most
+   127 UTF-8 bytes (the limit of a PDF name). The information dictionary also refuses the nine standard keys. The rule
+   is applied here because the PDF library does not validate a key of the information dictionary as a PDF name (it
+   accepted `a/b` and a name of 200 characters), and an NCName has no PDF delimiter, white space, number sign, or
+   control character. A name that is not valid is left out of XMP and Info (`PM0059`).
+5. **Values.** A value of the content is a field template, expanded by `FieldTemplate.Expand` with a static
+   `FieldContext` (the layered metadata and the constants of the theme, no late field), so `{docnumber}` is the text
+   that the header shows and `{{` and `}}` are literal braces. The expansion goes to a scratch list: a fact whose
+   expansion reported an error (a late field such as `{page}`, bad syntax) or a missing field (`PM0015`) is left out
+   with one `PM0059` that carries the reason, never written empty or half expanded; a template that is not empty and
+   expands to nothing is `PM0059` too, while an empty text (or the word `none`) is a valid empty fact. A value of the
+   host is literal (never expanded). The text is kept exactly (no trimming or collapsing) except that `\r\n` and `\r`
+   become `\n` (an XMP reader would normalize a carriage return, and the PDF library refuses it). A value with a control
+   character (tab and line feed are allowed), a non-character, a lone surrogate, or more than 4,096 characters is
+   `PM0059`.
+6. **Limits and order.** The facts are sorted by `string.CompareOrdinal` of the name, so the front matter order and the
+   insertion order of the host dictionary never reach the bytes. At most 256 facts are kept (the first in ordinal
+   order), with one `PM0059` for the rest; the limit exists because `SetXmpProperty` rewrites the packet for every fact
+   (256 facts take about 0.3 seconds, 3,000 about 28 seconds), and the content is untrusted.
+7. **The copy to the information dictionary.** Only when asked. With `infoAllowed` false (PDF/A-4) every fact is
+   reported as `PM0060` and no entry is written; a fact whose name is a standard key is `PM0060` and stays in XMP only.
+   `PM0060` is a warning, and an error when `strict`.
+8. **Places.** A report about a fact of the content names the file and line of its key (`MetaValue.Place`), a report
+   about the block the place of the block, else the place of the metadata; a name that comes from a file is shown with
+   control characters replaced and cut at 64 characters so that it cannot forge a line of a report.
+
+The default namespace is `https://github.com/demaconsulting/PrintMark/ns/properties/1.0/`; nothing else depends on its
+text.
+
 #### Error Handling
 
 The value types reject null arguments with `ArgumentNullException` and a list or map that contains null with
@@ -163,7 +223,8 @@ makes `TryGet` return false; nothing else can fail.
 #### Dependencies
 
 - **YamlReader**: the `YamlNode` tree that `FromYaml` converts.
-- **Compiler**: `Diagnostic` and its codes.
+- **Compiler**: `Diagnostic` and its codes, and `CompileOptions` for the default namespace and prefix.
+- **FieldTemplate**: the expansion of the values of the content.
 
 #### Callers
 

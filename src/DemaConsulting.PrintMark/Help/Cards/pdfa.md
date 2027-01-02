@@ -53,6 +53,11 @@ The claim is checked by the PDF writer after the file is built, but it is a chec
 what the writer can see, and a validator of your own may still find more. Each finding is a `PM0034` warning, an
 error in strict mode.
 
+## Custom properties
+
+Named facts from the `custom-properties` metadata are written to XMP, which is valid PDF/A-3, see
+[[metadata/properties]]. Their copy in the Info dictionary is skipped for PDF/A-4 (`PM0060`).
+
 ## Date
 
 A PDF/A file needs a creation date, and the compiler never reads the clock. The date is the date that the host sets,

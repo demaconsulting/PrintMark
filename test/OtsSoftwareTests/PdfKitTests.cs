@@ -990,4 +990,206 @@ public class PdfKitTests
         // Assert: the second field of the same name is refused by one of the exceptions of the packages
         Assert.True(duplicate is ArgumentException or PdfSigningException, duplicate?.GetType().Name);
     }
+
+    /// <summary>
+    ///     Proves that custom document properties are written and read back exactly: text properties in the XMP metadata
+    ///     under a namespace the caller names (white space, markup characters, non-ASCII text, and an emoji kept as given, in
+    ///     the order of the packet), and custom entries of the information dictionary, with the standard entries unchanged.
+    /// </summary>
+    [Fact]
+    public void PdfKit_CustomProperties_XmpAndInfo_AreWrittenAndReadBack()
+    {
+        // Arrange
+        const string Namespace = "https://example.com/ns/report/1.0/";
+        const string Note = "  a & <b> \"q\" \u00E9 \uD83D\uDE00\nline two  ";
+        using var document = PdfDocument.Create();
+        document.Info.Title = "The title";
+        document.AddPage(PdfPageSize.Letter);
+
+        // Act
+        document.SetXmpProperty(Namespace, "rep", "DocNumber", "D-100");
+        document.SetXmpProperty(Namespace, "rep", "Note", Note);
+        document.Info.SetCustomEntry("DocNumber", "D-100");
+        document.Info.SetCustomEntry("Note", Note);
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+
+        // Assert
+        Assert.Equal("D-100", reopened.FindXmpProperty(Namespace, "DocNumber"));
+        Assert.Equal(Note, reopened.FindXmpProperty(Namespace, "Note"));
+        Assert.Equal(["DocNumber", "Note"], reopened.GetXmpProperties(Namespace).Select(p => p.Key));
+        Assert.Null(reopened.FindXmpProperty("https://example.com/ns/other/1.0/", "DocNumber"));
+        var entries = reopened.Info.GetCustomEntries().ToDictionary(e => e.Key, e => e.Value);
+        Assert.Equal(Note, entries["Note"]);
+        Assert.Equal("D-100", entries["DocNumber"]);
+        Assert.Equal("The title", reopened.Info.Title);
+    }
+
+    /// <summary>
+    ///     Proves that a document with custom XMP properties, a custom information entry, and the PDF/UA identification
+    ///     passes the PDF/A checker at the PDF/A-3 levels b and u (level a also needs a tagged document, which this test does not build), and that the extension schema
+    ///     description of the property travels with it.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfAConformance.A3b)]
+    [InlineData(PdfAConformance.A3u)]
+    public void PdfKit_CustomProperties_PdfA3_PassTheCheckerWithTheExtensionSchema(PdfAConformance level)
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero);
+        using var document = PdfDocument.Create();
+        document.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Archive");
+        document.Info.CreationDate = date;
+        document.Info.ModificationDate = date;
+        document.AddPage(PdfPageSize.Letter);
+
+        // Act: the order of the two calls is free
+        document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "Digest", "sha256:9f2c");
+        document.Info.SetCustomEntry("Digest", "sha256:9f2c");
+        document.EnablePdfA(level);
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+
+        // Assert
+        Assert.Empty(PdfAChecker.Check(reopened));
+        Assert.Equal("sha256:9f2c", reopened.FindXmpProperty("https://example.com/ns/report/1.0/", "Digest"));
+        var raw = Encoding.Latin1.GetString(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        Assert.Contains("pdfaExtension:schemas", raw, StringComparison.Ordinal);
+        Assert.Contains("Digest", raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves where the PDF/A checker objects to a custom property: against PDF/A-1b, PDF/A-2b, and PDF/A-3b neither the
+    ///     XMP property nor the information entry is a finding, and against PDF/A-4 the information entry (the custom key) is reported as a forbidden
+    ///     feature while the XMP property alone is not.
+    /// </summary>
+    [Fact]
+    public void PdfKit_CustomProperties_InfoEntriesAreFlaggedAtPdfA4OnlyAndXmpIsNot()
+    {
+        // Arrange
+        using var withInfo = PdfDocument.Create();
+        using var xmpOnly = PdfDocument.Create();
+        foreach (var document in new[] { withInfo, xmpOnly })
+        {
+            document.Language = "en-US";
+            document.StructureBuilder.EnablePdfUa("Archive");
+            document.AddPage(PdfPageSize.Letter);
+            document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "Digest", "sha256:9f2c");
+        }
+
+        withInfo.Info.SetCustomEntry("Digest", "sha256:9f2c");
+        using var withInfoReopened = PdfDocument.Open(withInfo.ToArray());
+        using var xmpOnlyReopened = PdfDocument.Open(xmpOnly.ToArray());
+
+        // Act
+        static int PropertyFindings(PdfDocument document, PdfAConformance level) =>
+            PdfAChecker.Check(document, level).Count(issue => issue.Message.Contains("Digest", StringComparison.Ordinal));
+
+        // Assert: no level of parts 1 to 3 has a finding about the property
+        foreach (var level in new[] { PdfAConformance.A1b, PdfAConformance.A2b, PdfAConformance.A3b })
+        {
+            Assert.Equal(0, PropertyFindings(withInfoReopened, level));
+            Assert.Equal(0, PropertyFindings(xmpOnlyReopened, level));
+        }
+
+        // Assert: PDF/A-4 forbids the entry of the information dictionary and has nothing against the XMP property
+        Assert.Contains(PdfAChecker.Check(withInfoReopened, PdfAConformance.A4), issue => issue.Message.Contains("/Digest", StringComparison.Ordinal));
+        Assert.DoesNotContain(PdfAChecker.Check(xmpOnlyReopened, PdfAConformance.A4), issue => issue.Message.Contains("Digest", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that custom properties written before signing are kept and intact: the signature verifies, covers the whole
+    ///     file, and both places read back unchanged from the signed file.
+    /// </summary>
+    [Fact]
+    public async Task PdfKit_CustomProperties_BeforeSigning_AreKeptAndIntact()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "Digest", "sha256:9f2c");
+        document.Info.SetCustomEntry("Digest", "sha256:9f2c");
+        var unsigned = document.ToArray(new PdfSaveOptions { CompressStreams = false });
+        using var key = System.Security.Cryptography.RSA.Create(2048);
+        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest(
+            "CN=PrintMark test",
+            key,
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+
+        // Act
+        var signed = await PdfDocumentSigner.SignAsync(unsigned, new PdfCertificateSigner(certificate), cancellationToken: TestContext.Current.CancellationToken);
+        var verification = PdfSignatureVerifier.Verify(signed);
+        using var reopened = PdfDocument.Open(signed);
+
+        // Assert
+        Assert.True(verification.AreAllIntact);
+        Assert.Empty(verification.Issues);
+        Assert.Equal("sha256:9f2c", reopened.FindXmpProperty("https://example.com/ns/report/1.0/", "Digest"));
+        Assert.Equal("sha256:9f2c", reopened.Info.GetCustomEntries().Single().Value);
+    }
+
+    /// <summary>
+    ///     Proves what the PDF library refuses, which PrintMark checks before it asks: a name that is not an XML name without a
+    ///     colon, a prefix that the library manages, a namespace that is not absolute or is managed, a value with a carriage
+    ///     return or a control character, and a standard key of the information dictionary are an
+    ///     <see cref="ArgumentException"/>; a key that is not a valid PDF name is not refused by the information entry.
+    /// </summary>
+    [Fact]
+    public void PdfKit_CustomProperties_InvalidNamesAndValues_AreRefusedWithArgumentException()
+    {
+        // Arrange
+        const string Namespace = "https://example.com/ns/report/1.0/";
+        using var document = PdfDocument.Create();
+
+        // Act / Assert: names, prefixes, namespaces, and values of the XMP property
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "1a", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "a b", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "a:b", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", string.Empty, "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "dc", "Name", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "xml-a", "Name", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty("docs/ns", "rep", "Name", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty("http://purl.org/dc/elements/1.1/", "rep", "Name", "v"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "Name", "a\rb"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "Name", "a\u0001b"));
+        Assert.Throws<ArgumentException>(() => document.SetXmpProperty(Namespace, "rep", "Name", "a" + (char)0xD800));
+
+        // Act / Assert: the nine standard keys of the information dictionary
+        foreach (var key in new[] { "Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped" })
+        {
+            Assert.Throws<ArgumentException>(() => document.Info.SetCustomEntry(key, "v"));
+        }
+
+        // Act / Assert: valid values, including a tab, a line feed, an empty text, and a surrogate pair
+        document.SetXmpProperty(Namespace, "rep", "Tab", "a\tb\nc");
+        document.SetXmpProperty(Namespace, "rep", "Empty", string.Empty);
+        document.SetXmpProperty(Namespace, "rep", "Emoji", "\uD83D\uDE00");
+        Assert.Equal("a\tb\nc", document.FindXmpProperty(Namespace, "Tab"));
+        Assert.Equal(string.Empty, document.FindXmpProperty(Namespace, "Empty"));
+        Assert.Equal("\uD83D\uDE00", document.FindXmpProperty(Namespace, "Emoji"));
+    }
+
+    /// <summary>
+    ///     Proves that a document with custom properties saves to the same bytes every time, and that setting the same value
+    ///     again changes nothing.
+    /// </summary>
+    [Fact]
+    public void PdfKit_CustomProperties_Save_IsDeterministic()
+    {
+        // Arrange
+        static byte[] Build()
+        {
+            using var document = PdfDocument.Create();
+            document.AddPage(PdfPageSize.Letter);
+            document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "B", "2");
+            document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "A", "1");
+            document.SetXmpProperty("https://example.com/ns/report/1.0/", "rep", "A", "1");
+            document.Info.SetCustomEntry("A", "1");
+            return document.ToArray();
+        }
+
+        // Act / Assert
+        Assert.Equal(Build(), Build());
+    }
 }

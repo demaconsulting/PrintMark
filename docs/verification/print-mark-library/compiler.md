@@ -814,9 +814,13 @@ removed without a named test failing is a failure of the verification.
   last, an Info that never escalates (the code that was kept already fails a strict build, and the note must not add a
   second failure), is not among the codes released through 0.2.0, and is not retired.
 - `DiagnosticCatalog_AttachmentProblem_IsAnErrorAtTheEnd` (`PrintMark-Compiler-AttachmentProblemCode` and
-  `PrintMark-Compiler-DiagnosticCatalog`): `PM0058` (`AttachmentProblem`, added in 0.3.0) is the last entry, an Error
-  (strict mode has nothing to raise), is not among the codes released through 0.2.0, is not retired, and the catalog
-  has five entries more than the released table (55 in all).
+  `PrintMark-Compiler-DiagnosticCatalog`): `PM0058` (`AttachmentProblem`, added in 0.3.0) is the third entry from the
+  end, an Error (strict mode has nothing to raise), is not among the codes released through 0.2.0, and is not retired.
+- `DiagnosticCatalog_PropertyCodes_AreTheLastTwoEntries` (`PrintMark-Compiler-CustomPropertyCodes` and
+  `PrintMark-Compiler-DiagnosticCatalog`): `PM0059` (`PropertyProblem`, an Error that strict mode has nothing to raise)
+  and `PM0060` (`PropertyNotInInfo`, a Warning that strict mode escalates) are the last two entries, are not among the
+  codes released through 0.2.0, and are not retired, and the catalog has seven entries more than the released table (57
+  in all).
 - `DiagnosticCatalog_EmittedCodes_AreAllInTheCatalog` and
   `DiagnosticCatalog_EmittedCodes_OfAStrictProject_AreAllInTheCatalog` (`PrintMark-Compiler-DiagnosticCodesEmitted`):
   twelve documents that cause problems in the parser, the layout, the navigation, and the renderer (with PDF/A on), and
@@ -1040,6 +1044,56 @@ is sorted by name.
   `_OutputIsByteIdenticalAcrossRuns`, `_NoAttachments_OutputIsUnchanged`, and `_BadEntry_IsReportedAndTheFileStaysValid`
   prove the identical bytes of two runs with equal records made apart, that an empty list changes no byte, and that a
   duplicate and a rooted name give two `PM0058` errors while the file has the one good entry and no finding.
+
+#### Custom properties (`PrintMarkCompilerCustomPropertiesTests.cs` and `PrintMarkLibraryCustomPropertiesTests.cs`)
+
+The custom properties (issue #125) are read back from the finished file with the PDF library (`FindXmpProperty`,
+`GetXmpProperties`, and `Info.GetCustomEntries`), never from the compiler, so a test passes only when a reader of the
+file sees the fact. The reading and checking rules have their own unit tests (unit DocumentMetadata); the tests here
+prove the wiring of the compiler, the options, the diagnostics, and the system behavior.
+
+- `PrintMarkCompiler_Compile_FrontMatterProperties_AreWrittenToXmpOnly` and
+  `PrintMarkCompiler_Compile_InfoTrue_CopiesTheFactsToTheInformationDictionary` (`PrintMark-Compiler-CustomProperties`):
+  the facts of the front matter of plain sources are in XMP under the default namespace (a template expands to the
+  document number) and not in the information dictionary, and `info: true` copies them with the standard entries
+  unchanged.
+- `PrintMarkCompiler_CompileProject_ProjectMetadataAndFrontMatter_MergeByNameWithTheProjectWinning`: the metadata of a
+  project is above the front matter of its file, and a path of `ProjectOverrides.Meta` is above both.
+- `PrintMarkCompiler_Compile_HostProperties_WinOverFrontMatterAndProjectMetadata`,
+  `PrintMarkCompiler_Compile_HostValues_AreLiteralAndContentValuesExpand`,
+  `PrintMarkCompiler_Compile_HostNamespaceAndPrefix_ChangeTheAddress`, and
+  `PrintMarkCompiler_Compile_CustomPropertiesInInfo_BeatsTheContent`: the host wins fact by fact, over plain sources and
+  a project, its values are literal, and its namespace, prefix, and copy win over the block (the prefix is seen in the
+  packet, and the facts are not found at the old address).
+- `PrintMarkCompiler_CompileProject_DocNumberFact_EqualsTheVisibleHeaderField` and
+  `PrintMarkCompiler_Compile_BodyTextThatImitatesAFact_DoesNotChangeTheProperty`: a fact that expands `{docnumber}`
+  equals the text that the running header shows, and text or a code block in the body that looks like a fact changes
+  nothing.
+- `PrintMarkCompiler_Compile_Properties_GiveIdenticalBytesWhateverTheOrder` and
+  `PrintMarkCompiler_Compile_NoProperties_OutputIsUnchanged`: two compiles, a front matter with its facts in another
+  order, and a host dictionary filled in another order give the same bytes; an empty block changes no byte.
+- `PrintMarkCompiler_CustomProperties_NullAndLaterChanges_AreHandled`: a null dictionary, a null name, and a null value
+  are refused when the option is set, and a change of the source dictionary afterwards has no effect.
+- `PrintMarkCompiler_CompileProject_PdfA3WithProperties_HasNoFindingsInStrictMode`
+  (`PrintMark-Compiler-CustomPropertiesPdfA`): each PDF/A-3 level with facts (with and without the copy) in a strict
+  project reports nothing above information and no `PM0034`, and passes the PDF/A and accessibility checkers.
+- `PrintMarkCompiler_Compile_InvalidFact_ReportsPM0059AtTheKeyAndKeepsTheRest`,
+  `PrintMarkCompiler_Compile_SeverityOverride_LowersPM0059ButTheFactStaysOut`,
+  `PrintMarkCompiler_Compile_InvalidHostName_ReportsPM0059WithoutAFile`,
+  `PrintMarkCompiler_Compile_InvalidNamespace_WritesNoFactAndReportsPM0059`, and
+  `PrintMarkCompiler_Compile_StandardInfoKey_ReportsPM0060AndStrictMakesItAnError`
+  (`PrintMark-Compiler-CustomPropertyCodes`): the error at the file and line of the key (`a.md`, line 6) that fails the
+  result while the PDF file keeps the other facts; a severity override that makes it a warning while the fact stays out;
+  the host error without a file that reserves the name; a namespace that is not usable writes nothing; and `PM0060` for
+  a standard key at the file and line of the key, a warning that a strict project makes an error.
+- `PrintMarkLibrary_CustomProperties_FrontMatterFacts_AreReadBackExactlyFromXmp`,
+  `_HostFactsAlsoInInfo_AreReadBackFromBothPlaces`, `_PdfA3EachLevel_IsValid` (`PrintMark-Lib-CustomPropertiesPdfA`),
+  `_SignedOutput_KeepsTheFacts`, `_SameInput_GivesIdenticalBytesAndNoFactsChangeNothing`, and
+  `_InvalidFact_FailsTheResultWithTheLocation` (`PrintMark-Lib-CustomProperties`): the scenario end to end through the
+  public API. The signed output test signs the file with a self-signed certificate (`PdfDocumentSigner`), verifies the
+  signature (intact, covering the whole file) and reads the facts back from the signed file. PDF/A-1, PDF/A-2, and
+  PDF/A-4 cannot be written by the library (`PdfALevel` is PDF/A-3 only), so they are covered at the level of the PDF
+  library (unit Shared PdfKit) and through `PdfRenderer.AllowsCustomInfo`.
 
 #### Host fallback fonts (`FontSourceTests.cs`, `PrintMarkCompilerHostFallbackFontTests.cs`, and `PrintMarkLibraryHostFallbackFontsTests.cs`)
 

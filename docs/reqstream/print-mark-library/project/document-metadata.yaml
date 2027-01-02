@@ -300,3 +300,93 @@ sections:
                   - DocumentMetadata_ExpandPdfProperties_Templates_ExpandLikeAHeaderCell
                   - DocumentMetadata_ExpandPdfProperties_BadTemplates_AreReportedAtThePlaceOfTheMetadata
                   - DocumentMetadata_ExpandPdfInformation_SkippedProperties_AreNotExpanded
+
+              - id: PrintMark-DocumentMetadata-CustomPropertiesRead
+                title: >-
+                  The DocumentMetadata shall read the `custom-properties` block of the metadata (the keys `namespace`,
+                  `prefix`, `info` as a boolean of YAML 1.2, and the facts under `values`), shall report an unknown key
+                  of the block as PM0013 and a block, a `values`, or a fact that is not a map or a text as PM0059, shall
+                  expand the value of a fact of the content as a field template against the static metadata and the
+                  constants of the theme (doubled braces being literal), shall leave out a fact whose expansion reported
+                  an error, a missing field, or a late field, and a template that is not empty and expands to nothing,
+                  shall keep the text exactly (no trimming, a carriage return becoming a line feed), shall accept an
+                  empty text as a fact, and shall name the file and the line of the key in every report.
+                justification: |
+                  The point of a fact is that the machine-readable value equals what the document states, so the value
+                  is expanded from the same metadata that the header shows; a typo that produced an empty or half
+                  expanded fact must fail instead, and exact text is what a digest needs.
+                tests:
+                  - DocumentProperties_Resolve_FrontMatterValues_AreReadWithDefaultNamespaceAndPrefix
+                  - DocumentProperties_Resolve_NamespacePrefixAndInfoKeys_OverrideTheDefaults
+                  - DocumentProperties_Resolve_TwoFrontMatterFiles_MergeByNameAndLaterWins
+                  - DocumentProperties_Resolve_ValueTemplates_ExpandStaticFieldsAndThemeConstants
+                  - DocumentProperties_Resolve_TemplateWithMissingField_LeavesTheFactOutWithPM0059
+                  - DocumentProperties_Resolve_TemplateWithLateFieldOrBadSyntax_LeavesTheFactOut
+                  - DocumentProperties_Resolve_EmptyTemplateResult_IsAnErrorButAnEmptyTextIsAFact
+                  - DocumentProperties_Resolve_EscapedBraces_AreLiteral
+                  - DocumentProperties_Resolve_Values_KeepWhiteSpaceAndCrLfBecomesLf
+                  - DocumentProperties_Resolve_ListOrMapValue_ReportsPM0059
+                  - DocumentProperties_Resolve_UnknownKeyInBlock_ReportsPM0013
+                  - DocumentProperties_Resolve_InfoNotABoolean_ReportsPM0059
+                  - DocumentProperties_Resolve_NoBlockNoHostValues_GivesEmpty
+                  - DocumentProperties_Resolve_Location_NamesTheFileAndLineOfTheKey
+
+              - id: PrintMark-DocumentMetadata-CustomPropertyNames
+                title: >-
+                  The DocumentMetadata shall accept as the name of a fact an XML name without a colon (an NCName) of at
+                  most 127 UTF-8 bytes, and for the information dictionary also a name that is not one of its nine
+                  standard keys, shall leave out a name that is not valid and report PM0059, shall keep a fact whose
+                  name cannot be an entry of the information dictionary in the XMP metadata and report PM0060 (for
+                  PDF/A-4 once for each fact), shall refuse a value with a control character, a lone surrogate, or more
+                  than 4,096 characters, shall write at most 256 facts (the first in ordinal order of the name), shall
+                  write no fact when the namespace (an absolute URI with a scheme, without white space or control
+                  characters, that the PDF library does not manage) or the prefix (an XML name without a colon that does
+                  not start with `xml` and is not a prefix that the PDF library manages) is not usable, and shall show a
+                  name in a message without control characters.
+                justification: |
+                  The PDF library does not validate a key of the information dictionary as a PDF name and rewrites its
+                  packet for every fact, so the unit applies one strict rule before the library is asked: it keeps a
+                  fact from being unreachable, keeps hostile front matter from costing quadratic time, and keeps a
+                  name from forging a line of a report.
+                tests:
+                  - DocumentProperties_Resolve_ValidNames_AreAccepted
+                  - DocumentProperties_Resolve_InvalidNames_ReportPM0059AndAreLeftOut
+                  - DocumentProperties_Resolve_NameOver127Bytes_ReportsPM0059
+                  - DocumentProperties_Resolve_StandardInfoKeys_ReportPM0060AndStayInXmp
+                  - DocumentProperties_Resolve_InfoNotAllowed_ReportsPM0060ForEachFactAndWritesNoInfoEntry
+                  - DocumentProperties_Resolve_StrictMakesPM0060AnError
+                  - DocumentProperties_Resolve_ControlCharacterOrSurrogatePair_ReportsPM0059
+                  - DocumentProperties_Resolve_LoneSurrogate_ReportsPM0059
+                  - DocumentProperties_Resolve_ValueOverLimit_AndMoreThan256Facts_ReportPM0059AndKeepTheFirstInOrder
+                  - DocumentProperties_Resolve_InvalidNamespace_ReportsPM0059AndWritesNothing
+                  - DocumentProperties_Resolve_NamespaceThatIsNotText_ReportsPM0059UnlessTheHostGivesOne
+                  - DocumentProperties_Resolve_InvalidPrefix_ReportsPM0059AndWritesNothing
+                  - DocumentProperties_Resolve_NameInAMessage_HasNoControlCharacterAndIsCut
+
+              - id: PrintMark-DocumentMetadata-CustomPropertyPrecedence
+                title: >-
+                  The DocumentMetadata shall let a fact of the host replace the fact of the content with the same name,
+                  shall keep the content from supplying a name that the host gave even when the fact of the host is not
+                  valid (reporting only the fact of the host), shall let the namespace, the prefix, and the copy to the
+                  information dictionary of the host win over the block, and shall keep the value of the host literal
+                  (never expanded).
+                justification: |
+                  The content of a document must not be able to override what the build tried to control: a digest that
+                  the build computed, or a namespace that a verifier looks in. An invalid name of the host that let the
+                  content supply its own value would defeat that.
+                tests:
+                  - DocumentProperties_Resolve_HostValue_BeatsContentValueOfTheSameName
+                  - DocumentProperties_Resolve_HostNamespacePrefixAndInfo_BeatContent
+                  - DocumentProperties_Resolve_InvalidHostName_StillReservesTheNameAgainstContent
+                  - DocumentProperties_Resolve_HostValueWithBraces_IsNotExpanded
+
+              - id: PrintMark-DocumentMetadata-CustomPropertyOrder
+                title: >-
+                  The DocumentMetadata shall give the facts and the copies in the ordinal order of the name, whichever
+                  order the front matter, the levels of the metadata, or the dictionary of the host gave them in, and
+                  shall read no clock, machine, culture, or path.
+                justification: |
+                  Identical input must give identical bytes, and the order of the keys of a front matter block is not
+                  part of the meaning of a document.
+                tests:
+                  - DocumentProperties_Resolve_OrderIsOrdinalAndIndependentOfInputOrder

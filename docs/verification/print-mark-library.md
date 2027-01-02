@@ -2136,3 +2136,34 @@ The unit requirements (`PrintMark-Compiler-TextDecoder`, `PrintMark-Compiler-Tex
 `PrintMark-MarkdownParser-IncludeText`, `PrintMark-ProjectLoader-TextInputs`, and `PrintMark-ThemeLayers-TextInputs`)
 are proven by the unit tests (`TextDecoderTests.cs` and `PrintMarkCompilerTextEncodingTests.cs`), not by these
 scenarios.
+
+#### Custom properties
+
+The scenarios are in `PrintMarkLibraryCustomPropertiesTests.cs`, through the public API, and read the finished file back
+with the PDF library (`FindXmpProperty`, `GetXmpProperties`, and `Info.GetCustomEntries`)
+(`PrintMark-Lib-CustomProperties` and `PrintMark-Lib-CustomPropertiesPdfA`).
+
+- `PrintMarkLibrary_CustomProperties_FrontMatterFacts_AreReadBackExactlyFromXmp`: the front matter of a report has three
+  facts (two of them templates over `{docnumber}` and `{version}`); each reads back exactly from XMP under the default
+  namespace, the file has three properties in that namespace and no custom entry of the information dictionary, and
+  nothing above information is reported.
+- `PrintMarkLibrary_CustomProperties_HostFactsAlsoInInfo_AreReadBackFromBothPlaces`: a host gives a digest and a build
+  number in `CompileOptions.CustomProperties` with `CustomPropertiesInInfo`; the host digest wins over the front matter,
+  the facts read back from XMP, and four custom entries (the two of the host and the other two of the front matter) read
+  back from the information dictionary.
+- `PrintMarkLibrary_CustomProperties_PdfA3EachLevel_IsValid` (six rows): each PDF/A-3 level, with and without the copy,
+  compiles with no diagnostic above information, no `PM0034`, and no `PM0011`, and the PDF/A and accessibility checkers
+  find nothing in the file.
+- `PrintMarkLibrary_CustomProperties_SignedOutput_KeepsTheFacts`: the file is signed with a self-signed certificate
+  after it is compiled; the signature verifies (intact, covering the whole file) and the facts read back from both
+  places.
+- `PrintMarkLibrary_CustomProperties_SameInput_GivesIdenticalBytesAndNoFactsChangeNothing`: the same input gives the
+  same bytes twice, and a document without facts has the same bytes with and without the options.
+- `PrintMarkLibrary_CustomProperties_InvalidFact_FailsTheResultWithTheLocation`: a fact name with a space is a `PM0059`
+  error at `report.md` line 4, the result is not a success, and the PDF file is still produced.
+
+The unit requirements (`PrintMark-Project-CustomProperties`, `PrintMark-Compiler-CustomProperties`,
+`PrintMark-Compiler-CustomPropertyCodes`, `PrintMark-Rendering-CustomProperties`, and the others under the two system
+requirements) are proven by the unit tests of the units. The sample `formal-report` has a `custom-properties` block with
+two facts written to XMP only, so the veraPDF step of the build, which compiles the samples at PDF/A-3 and judges them
+with an independent validator, is the evidence of the extension schema description that only CI can give.
